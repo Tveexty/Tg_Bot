@@ -10,8 +10,9 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
-from config import Settings, calc_minutes, format_duration, format_hm, parse_iso_dt
-from database import ABSENCE_TYPE_LABELS, Absence, Database, User, WorkDay, WorkSegment
+from config import Settings, calc_minutes, format_hm, parse_iso_dt
+from database import Absence, Database, User, WorkDay, WorkSegment
+from i18n import DEFAULT_LANGUAGE, absence_type_label, format_duration_loc, t
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,17 +129,20 @@ class ReportService:
         segments: list[WorkSegment],
         absences: list[Absence],
         now_dt: datetime | None = None,
+        *,
+        lang: str = DEFAULT_LANGUAGE,
     ) -> DayMetrics:
         now = now_dt or self.settings.now()
         tz = self.settings.tz
         today_str = now.date().isoformat()
+        min_unit = t("min_unit", lang)
 
         if work_day is None:
             return DayMetrics(
                 work_date=work_date,
                 user=user,
                 work_day=None,
-                mode_label="Не отмечался",
+                mode_label=t("mode_none", lang),
                 arrival_display="—",
                 departure_display="—",
                 absence_intervals=(),
@@ -156,17 +160,17 @@ class ReportService:
         if work_day.had_office and work_day.had_remote:
             first_mode = segments[0].mode if segments else "office"
             if first_mode == "remote":
-                mode_label = "Смешанный (Дистанционка + Офис)"
+                mode_label = t("mode_mixed_ro", lang)
             else:
-                mode_label = "Смешанный (Офис + Дистанционка)"
+                mode_label = t("mode_mixed_or", lang)
         elif work_day.had_office:
-            mode_label = "Офис"
+            mode_label = t("mode_office", lang)
         elif work_day.had_remote:
-            mode_label = "Дистанционная работа"
+            mode_label = t("mode_remote", lang)
         elif work_day.current_status == "late_notice":
-            mode_label = "Опоздание (в пути)"
+            mode_label = t("mode_late", lang)
         else:
-            mode_label = "Не приступил"
+            mode_label = t("mode_not_started", lang)
 
         # Длительность рабочих сегментов
         office_gross = 0
@@ -204,7 +208,7 @@ class ReportService:
             )
             start_hm = format_hm(ab.start_time, tz)
             if is_open:
-                end_label = "сейчас" if work_date == today_str else "не закрыто"
+                end_label = t("end_now", lang) if work_date == today_str else t("end_unclosed", lang)
                 dur_prefix = "~"
             else:
                 end_label = format_hm(ab.end_time, tz)
@@ -217,14 +221,14 @@ class ReportService:
 
             if ab.is_lunch:
                 lunch_total += dur
-                lunch_parts.append(f"{start_hm} – {end_label} ({dur_prefix}{dur} мин)")
+                lunch_parts.append(f"{start_hm} – {end_label} ({dur_prefix}{dur} {min_unit})")
             else:
                 if ab.absence_type == "late":
                     late_minutes = max(late_minutes, dur)
                 non_lunch_absence_total += dur
-                short_reason = self._short_absence_reason(ab)
+                short_reason = self._short_absence_reason(ab, lang=lang)
                 absence_intervals.append(
-                    f"{start_hm} – {end_label} ({dur_prefix}{dur} мин, {short_reason})"
+                    f"{start_hm} – {end_label} ({dur_prefix}{dur} {min_unit}, {short_reason})"
                 )
 
         # Обед до LUNCH_FREE_MINUTES (30 мин) НЕ засчитывается в общее отсутствие.
@@ -236,7 +240,7 @@ class ReportService:
         if lunch_parts:
             lunch_display = "; ".join(lunch_parts)
             if lunch_excess > 0:
-                lunch_display += f" [сверх {free_lunch} мин: +{lunch_excess} мин]"
+                lunch_display += t("lunch_over_limit", lang, free=free_lunch, excess=lunch_excess)
         else:
             lunch_display = "—"
 
@@ -247,34 +251,42 @@ class ReportService:
         if work_day.first_start_time:
             arrival_display = format_hm(work_day.first_start_time, tz)
             if late_minutes > 0:
-                arrival_display += f" (опозд. {late_minutes} мин)"
+                arrival_display += t("late_short", lang, minutes=late_minutes)
             if (
                 work_day.had_office
                 and work_day.had_remote
                 and work_day.office_first_arrival
                 and work_day.office_first_arrival != work_day.first_start_time
             ):
-                arrival_display += f" [офис с {format_hm(work_day.office_first_arrival, tz)}]"
+                arrival_display += t(
+                    "office_since_short",
+                    lang,
+                    hm=format_hm(work_day.office_first_arrival, tz),
+                )
         else:
             arrival_display = "—"
 
         if work_day.end_time:
             departure_display = format_hm(work_day.end_time, tz)
         elif work_date == today_str:
-            departure_display = "В процессе"
+            departure_display = t("dep_in_progress", lang)
         else:
-            departure_display = "Не закрыто"
+            departure_display = t("dep_unclosed", lang)
 
         # Итоговое время в офисе
         if work_day.had_office and work_day.had_remote:
             office_total_display = (
-                f"{format_duration(office_presence)} "
-                f"(дист.: {format_duration(remote_worked)})"
+                f"{format_duration_loc(office_presence, lang)} "
+                f"({t('remote_short_tag', lang, duration=format_duration_loc(remote_worked, lang))})"
             )
         elif work_day.had_office:
-            office_total_display = format_duration(office_presence)
+            office_total_display = format_duration_loc(office_presence, lang)
         elif work_day.had_remote:
-            office_total_display = f"0 мин (дист.: {format_duration(remote_worked)})"
+            office_total_display = t(
+                "zero_min_remote",
+                lang,
+                duration=format_duration_loc(remote_worked, lang),
+            )
         else:
             office_total_display = "—"
 
@@ -297,62 +309,78 @@ class ReportService:
         )
 
     @staticmethod
-    def _short_absence_reason(ab: Absence) -> str:
+    def _short_absence_reason(ab: Absence, *, lang: str = DEFAULT_LANGUAGE) -> str:
         if ab.reason:
             return ab.reason
-        return ABSENCE_TYPE_LABELS.get(ab.absence_type, ab.absence_type)
+        return absence_type_label(ab.absence_type, lang)
 
     # ------------------------------------------------------------------
     # Персональный статус сотрудника за сегодня
     # ------------------------------------------------------------------
 
     async def build_user_today_summary(self, user: User) -> str:
+        lang = user.language
         now = self.settings.now()
         today_str = now.date().isoformat()
         wd = await self.db.get_work_day(user.id, today_str)
         segments = await self.db.get_segments_for_day(wd.id) if wd else []
         absences = await self.db.get_absences_for_day(wd.id) if wd else []
-        m = self.compute_day_metrics(user, today_str, wd, segments, absences, now)
+        m = self.compute_day_metrics(user, today_str, wd, segments, absences, now, lang=lang)
 
         safe_name = html.escape(user.full_name)
         lines = [
-            f"📋 <b>Мой статус — {format_date_ru(today_str)}</b>",
-            f"👤 Сотрудник: <b>{safe_name}</b>",
-            f"🕘 График: {self.settings.work_start_str} – {self.settings.work_end_str}",
+            t("today_header", lang, date=format_date_ru(today_str)),
+            t("today_employee", lang, name=safe_name),
+            t(
+                "today_schedule",
+                lang,
+                work_start=self.settings.work_start_str,
+                work_end=self.settings.work_end_str,
+            ),
             "",
         ]
 
         if wd is None:
-            lines.append("Статус: ⚪ <b>Рабочий день ещё не начат</b>")
+            lines.append(t("today_not_started", lang))
             lines.append(
-                "Нажмите «🏢 В офисе (Начать день)» или «🏠 Удалённая работа»."
+                t(
+                    "today_start_hint",
+                    lang,
+                    office_btn=t("btn_office_start", lang),
+                    remote_btn=t("btn_remote_start", lang),
+                )
             )
             return "\n".join(lines)
 
         open_abs = next((a for a in absences if a.end_time is None), None)
-        status_line = self._format_current_status_badge(wd, open_abs, now)
-        lines.append(f"Текущее состояние: {status_line}")
-        lines.append(f"Режим дня: <b>{html.escape(m.mode_label)}</b>")
-        lines.append(f"Приход / старт: <b>{html.escape(m.arrival_display)}</b>")
-        lines.append(f"Уход: <b>{html.escape(m.departure_display)}</b>")
+        status_line = self._format_current_status_badge(wd, open_abs, now, lang=lang)
+        lines.append(t("today_cur_state", lang, state=status_line))
+        lines.append(t("today_mode", lang, mode=html.escape(m.mode_label)))
+        lines.append(t("today_arrival", lang, arrival=html.escape(m.arrival_display)))
+        lines.append(t("today_departure", lang, departure=html.escape(m.departure_display)))
 
         if m.lunch_total_minutes > 0:
-            lines.append(f"🍽 Обед: {html.escape(m.lunch_display)}")
+            lines.append(t("today_lunch", lang, lunch=html.escape(m.lunch_display)))
         else:
-            lines.append("🍽 Обед: не брался")
+            lines.append(t("today_lunch_none", lang))
 
         if m.absence_intervals:
-            lines.append("\n🚪 <b>Интервалы отсутствия:</b>")
+            lines.append(t("today_absences_header", lang))
             for item in m.absence_intervals:
                 lines.append(f"  • {html.escape(item)}")
         else:
-            lines.append("\n🚪 Отлучек за сегодня: нет")
+            lines.append(t("today_absences_none", lang))
 
         lines.append(
-            f"\n⏱ Суммарное отсутствие (без {self.settings.lunch_free_minutes} мин обеда): "
-            f"<b>{format_duration(m.total_absence_minutes)} ({m.total_absence_minutes} мин)</b>"
+            t(
+                "today_total_absence",
+                lang,
+                free=self.settings.lunch_free_minutes,
+                duration=format_duration_loc(m.total_absence_minutes, lang),
+                minutes=m.total_absence_minutes,
+            )
         )
-        lines.append(f"🏢 Фактически в офисе: <b>{html.escape(m.office_total_display)}</b>")
+        lines.append(t("today_office_total", lang, office=html.escape(m.office_total_display)))
         return "\n".join(lines)
 
     def _format_current_status_badge(
@@ -360,43 +388,56 @@ class ReportService:
         wd: WorkDay | None,
         open_absence: Absence | None,
         now: datetime,
+        *,
+        lang: str = DEFAULT_LANGUAGE,
     ) -> str:
         tz = self.settings.tz
         if wd is None:
-            return "⚪ Не отмечался"
+            return t("badge_none", lang)
         if wd.current_status == "office":
             since = format_hm(wd.office_first_arrival or wd.first_start_time, tz)
-            extra = f", опоздание {wd.late_minutes} мин" if wd.late_minutes > 0 else ""
-            return f"🏢 <b>В офисе</b> (с {since}{extra})"
+            extra = (
+                t("badge_office_late", lang, minutes=wd.late_minutes)
+                if wd.late_minutes > 0
+                else ""
+            )
+            return t("badge_office", lang, since=since, extra=extra)
         if wd.current_status == "remote":
             since = format_hm(wd.first_start_time, tz)
-            return f"🏠 <b>На дистанционке</b> (с {since})"
+            return t("badge_remote", lang, since=since)
         if wd.current_status == "late_notice":
             if open_absence is not None:
-                return f"⏰ <b>Опаздывает</b> ({html.escape(open_absence.reason)})"
-            return "⏰ <b>Опаздывает</b>"
+                return t("badge_late_with_reason", lang, reason=html.escape(open_absence.reason))
+            return t("badge_late", lang)
         if wd.current_status == "absent":
             if open_absence is not None:
                 start_dt = parse_iso_dt(open_absence.start_time, tz)
                 elapsed = calc_minutes(start_dt, now)
                 start_hm = format_hm(start_dt, tz)
                 if open_absence.is_lunch:
-                    return f"🍽 <b>На обеде</b> (вышел в {start_hm}, {elapsed} мин)"
-                return (
-                    f"🚪 <b>Отсутствует</b> (вышел в {start_hm}, {elapsed} мин — "
-                    f"{html.escape(open_absence.reason)})"
+                    return t("badge_lunch", lang, hm=start_hm, elapsed=elapsed)
+                return t(
+                    "badge_absent_detail",
+                    lang,
+                    hm=start_hm,
+                    elapsed=elapsed,
+                    reason=html.escape(open_absence.reason),
                 )
-            return "🚪 <b>Отсутствует</b>"
+            return t("badge_absent", lang)
         # finished
         start_hm = format_hm(wd.first_start_time, tz)
         end_hm = format_hm(wd.end_time, tz)
-        return f"🏁 <b>Завершил день</b> ({start_hm} – {end_hm})"
+        return t("badge_finished", lang, start_hm=start_hm, end_hm=end_hm)
 
     # ------------------------------------------------------------------
     # Live-статус для администратора («Кто сейчас где»)
     # ------------------------------------------------------------------
 
-    async def build_live_status_text(self) -> tuple[str, dict[int, str]]:
+    async def build_live_status_text(
+        self,
+        *,
+        lang: str = DEFAULT_LANGUAGE,
+    ) -> tuple[str, dict[int, str]]:
         now = self.settings.now()
         today_str = now.date().isoformat()
         users = await self.db.list_users()
@@ -421,7 +462,10 @@ class ReportService:
             wd = wd_by_user.get(user.id)
             open_abs = open_abs_by_wd.get(wd.id) if wd else None
             safe_name = html.escape(user.full_name)
-            line = f"• <b>{safe_name}</b> — {self._format_current_status_badge(wd, open_abs, now)}"
+            line = (
+                f"• <b>{safe_name}</b> — "
+                f"{self._format_current_status_badge(wd, open_abs, now, lang=lang)}"
+            )
 
             if wd is None:
                 status_badges[user.id] = "⚪"
@@ -446,32 +490,34 @@ class ReportService:
                 status_badges[user.id] = "🏁"
                 buckets["finished"].append(line)
 
-        header = (
-            f"👀 <b>Кто сейчас где — {format_date_ru(today_str)} "
-            f"({now.strftime('%H:%M')})</b>\n"
-            f"Всего сотрудников: <b>{len(users)}</b> | "
-            f"🏢 {len(buckets['office'])} | "
-            f"🏠 {len(buckets['remote'])} | "
-            f"🍽 {len(buckets['lunch'])} | "
-            f"🚪 {len(buckets['absent'])} | "
-            f"⏰ {len(buckets['late_notice'])} | "
-            f"🏁 {len(buckets['finished'])} | "
-            f"⚪ {len(buckets['none'])}\n"
+        header = t(
+            "live_header",
+            lang,
+            date=format_date_ru(today_str),
+            now_hm=now.strftime("%H:%M"),
+            total=len(users),
+            c_office=len(buckets["office"]),
+            c_remote=len(buckets["remote"]),
+            c_lunch=len(buckets["lunch"]),
+            c_absent=len(buckets["absent"]),
+            c_late=len(buckets["late_notice"]),
+            c_finished=len(buckets["finished"]),
+            c_none=len(buckets["none"]),
         )
 
         sections = [
-            ("🏢 В офисе", buckets["office"]),
-            ("🏠 На дистанционке", buckets["remote"]),
-            ("🍽 На обеде", buckets["lunch"]),
-            ("🚪 Вышли / Отсутствуют", buckets["absent"]),
-            ("⏰ Опаздывают", buckets["late_notice"]),
-            ("🏁 Завершили день", buckets["finished"]),
-            ("⚪ Не отмечались", buckets["none"]),
+            (t("live_sec_office", lang), buckets["office"]),
+            (t("live_sec_remote", lang), buckets["remote"]),
+            (t("live_sec_lunch", lang), buckets["lunch"]),
+            (t("live_sec_absent", lang), buckets["absent"]),
+            (t("live_sec_late", lang), buckets["late_notice"]),
+            (t("live_sec_finished", lang), buckets["finished"]),
+            (t("live_sec_none", lang), buckets["none"]),
         ]
 
         parts = [header]
         if not users:
-            parts.append("В базе пока нет зарегистрированных сотрудников.")
+            parts.append(t("live_no_users", lang))
         else:
             for title, items in sections:
                 if items:
@@ -492,6 +538,8 @@ class ReportService:
         self,
         start_date: str,
         end_date: str,
+        *,
+        lang: str = DEFAULT_LANGUAGE,
     ) -> tuple[list[DayMetrics], list[DetailedLogRow]]:
         now = self.settings.now()
         tz = self.settings.tz
@@ -525,6 +573,7 @@ class ReportService:
                     segs_by_wd.get(wd.id, []) if wd else [],
                     abs_by_wd.get(wd.id, []) if wd else [],
                     now,
+                    lang=lang,
                 )
                 metrics.append(m)
         else:
@@ -549,6 +598,7 @@ class ReportService:
                     segs_by_wd.get(wd.id, []),
                     abs_by_wd.get(wd.id, []),
                     now,
+                    lang=lang,
                 )
                 metrics.append(m)
 
@@ -566,9 +616,15 @@ class ReportService:
                 seg.work_date,
                 now,
             )
-            event_type = "Работа в офисе" if seg.mode == "office" else "Удалённая работа"
+            event_type = (
+                t("event_office", lang) if seg.mode == "office" else t("event_remote", lang)
+            )
             end_hm = (
-                ("В процессе" if seg.work_date == today_str else "Не закрыто")
+                (
+                    t("dep_in_progress", lang)
+                    if seg.work_date == today_str
+                    else t("dep_unclosed", lang)
+                )
                 if is_open
                 else format_hm(seg.end_time, tz)
             )
@@ -597,9 +653,13 @@ class ReportService:
                 now,
                 is_late=(ab.absence_type == "late"),
             )
-            event_type = ABSENCE_TYPE_LABELS.get(ab.absence_type, ab.absence_type)
+            event_type = absence_type_label(ab.absence_type, lang)
             end_hm = (
-                ("В процессе" if ab.work_date == today_str else "Не закрыто")
+                (
+                    t("dep_in_progress", lang)
+                    if ab.work_date == today_str
+                    else t("dep_unclosed", lang)
+                )
                 if is_open
                 else format_hm(ab.end_time, tz)
             )
@@ -607,9 +667,15 @@ class ReportService:
             if ab.is_lunch:
                 free = self.settings.lunch_free_minutes
                 if dur <= free:
-                    comment = f"{comment} (в пределах бесплатного лимита {free} мин)"
+                    comment = t("lunch_within_note", lang, comment=comment, free=free)
                 else:
-                    comment = f"{comment} (превышение лимита {free} мин на {dur - free} мин)"
+                    comment = t(
+                        "lunch_over_note",
+                        lang,
+                        comment=comment,
+                        free=free,
+                        excess=dur - free,
+                    )
             log_rows.append(
                 DetailedLogRow(
                     work_date=ab.work_date,
@@ -630,11 +696,13 @@ class ReportService:
         self,
         start_date: str,
         end_date: str,
+        *,
+        lang: str = DEFAULT_LANGUAGE,
     ) -> tuple[str, bytes, str]:
         """Возвращает (краткая текстовая сводка HTML, байты .xlsx, имя файла)."""
-        metrics, log_rows = await self.collect_report_data(start_date, end_date)
-        summary_text = self._build_text_summary(start_date, end_date, metrics)
-        excel_bytes = self._build_excel_bytes(start_date, end_date, metrics, log_rows)
+        metrics, log_rows = await self.collect_report_data(start_date, end_date, lang=lang)
+        summary_text = self._build_text_summary(start_date, end_date, metrics, lang=lang)
+        excel_bytes = self._build_excel_bytes(start_date, end_date, metrics, log_rows, lang=lang)
 
         if start_date == end_date:
             filename = f"attendance_{start_date}.xlsx"
@@ -648,19 +716,23 @@ class ReportService:
         start_date: str,
         end_date: str,
         metrics: list[DayMetrics],
+        *,
+        lang: str = DEFAULT_LANGUAGE,
     ) -> str:
         is_single_day = start_date == end_date
         if is_single_day:
-            title = f"📊 <b>Сводка за {format_date_ru(start_date)}</b>"
+            title = t("rep_title_day", lang, date=format_date_ru(start_date))
         else:
-            title = (
-                f"📊 <b>Сводка за период {format_date_ru(start_date)} – "
-                f"{format_date_ru(end_date)}</b>"
+            title = t(
+                "rep_title_period",
+                lang,
+                start=format_date_ru(start_date),
+                end=format_date_ru(end_date),
             )
 
         lines = [title]
         if not metrics:
-            lines.append("\nЗа выбранный период записей не найдено.")
+            lines.append(t("rep_empty", lang))
             return "\n".join(lines)
 
         if is_single_day:
@@ -672,13 +744,19 @@ class ReportService:
             )
             missing_cnt = sum(1 for m in metrics if m.work_day is None)
             lines.append(
-                f"Всего: <b>{len(metrics)}</b> | Офис/смешанный: <b>{office_cnt}</b> | "
-                f"Дистанционка: <b>{remote_cnt}</b> | Не отмечались: <b>{missing_cnt}</b>\n"
+                t(
+                    "rep_day_counts",
+                    lang,
+                    total=len(metrics),
+                    office=office_cnt,
+                    remote=remote_cnt,
+                    missing=missing_cnt,
+                )
             )
             for m in metrics:
                 safe_name = html.escape(m.user.full_name)
                 if m.work_day is None:
-                    lines.append(f"⚪ <b>{safe_name}</b> — не отмечался")
+                    lines.append(t("rep_day_missing_row", lang, name=safe_name))
                     continue
                 icon = (
                     "🔄"
@@ -686,20 +764,32 @@ class ReportService:
                     else ("🏢" if m.work_day.had_office else "🏠")
                 )
                 abs_info = (
-                    f"отсутствие {format_duration(m.total_absence_minutes)}"
+                    t(
+                        "rep_abs_some",
+                        lang,
+                        duration=format_duration_loc(m.total_absence_minutes, lang),
+                    )
                     if m.total_absence_minutes > 0
-                    else "без отлучек"
+                    else t("rep_abs_none", lang)
                 )
                 lunch_info = (
-                    f", обед {m.lunch_total_minutes} мин"
+                    t("rep_lunch_part", lang, minutes=m.lunch_total_minutes)
                     if m.lunch_total_minutes > 0
                     else ""
                 )
                 lines.append(
-                    f"{icon} <b>{safe_name}</b> ({html.escape(m.mode_label)})\n"
-                    f"   ⏱ {html.escape(m.arrival_display)} – {html.escape(m.departure_display)} | "
-                    f"В офисе: <b>{html.escape(m.office_total_display)}</b> | "
-                    f"{abs_info}{lunch_info}"
+                    t(
+                        "rep_day_row",
+                        lang,
+                        icon=icon,
+                        name=safe_name,
+                        mode=html.escape(m.mode_label),
+                        arrival=html.escape(m.arrival_display),
+                        departure=html.escape(m.departure_display),
+                        office=html.escape(m.office_total_display),
+                        abs_info=abs_info,
+                        lunch_info=lunch_info,
+                    )
                 )
                 if m.absence_intervals:
                     lines.append(
@@ -712,8 +802,12 @@ class ReportService:
                 by_user[m.user.id].append(m)
 
             lines.append(
-                f"Зафиксировано рабочих смен: <b>{len(metrics)}</b> "
-                f"(сотрудников: <b>{len(by_user)}</b>)\n"
+                t(
+                    "rep_period_counts",
+                    lang,
+                    shifts=len(metrics),
+                    users=len(by_user),
+                )
             )
             for user_metrics in sorted(
                 by_user.values(), key=lambda lst: lst[0].user.full_name.lower()
@@ -740,14 +834,22 @@ class ReportService:
                 tot_remote = sum(m.remote_worked_minutes for m in user_metrics)
 
                 lines.append(
-                    f"👤 <b>{html.escape(u.full_name)}</b> — смен: {days_total} "
-                    f"(🏢 {days_office}, 🏠 {days_remote}, 🔄 {days_mixed})\n"
-                    f"   В офисе: <b>{format_duration(tot_office)}</b> | "
-                    f"Дист.: <b>{format_duration(tot_remote)}</b> | "
-                    f"Отсутствие: <b>{format_duration(tot_abs)} ({tot_abs} мин)</b>"
+                    t(
+                        "rep_period_row",
+                        lang,
+                        name=html.escape(u.full_name),
+                        days_total=days_total,
+                        days_office=days_office,
+                        days_remote=days_remote,
+                        days_mixed=days_mixed,
+                        tot_office=format_duration_loc(tot_office, lang),
+                        tot_remote=format_duration_loc(tot_remote, lang),
+                        tot_abs=format_duration_loc(tot_abs, lang),
+                        tot_abs_min=tot_abs,
+                    )
                 )
 
-        lines.append("\n📎 Полный отчёт прикреплён в Excel-файле ниже.")
+        lines.append(t("rep_excel_footer", lang))
         return "\n".join(lines)
 
     def _build_excel_bytes(
@@ -756,6 +858,8 @@ class ReportService:
         end_date: str,
         metrics: list[DayMetrics],
         log_rows: list[DetailedLogRow],
+        *,
+        lang: str = DEFAULT_LANGUAGE,
     ) -> bytes:
         wb = Workbook()
         is_single_day = start_date == end_date
@@ -784,19 +888,19 @@ class ReportService:
         # Лист 1: Сводка за день / Сводка по дням
         # --------------------------------------------------------------
         ws1 = wb.active
-        ws1.title = "Сводка за день" if is_single_day else "Сводка по дням"
+        ws1.title = t("xls_sheet_day", lang) if is_single_day else t("xls_sheet_days", lang)
 
         base_headers = [
-            "Имя Фамилия",
-            "Режим работы (Офис / Дистанционка)",
-            "Время прихода",
-            "Время ухода",
-            "Интервалы отлучек (с ... до ...)",
-            "Обед",
-            "Общее время отсутствия (мин)",
-            "Итого в офисе",
+            t("xls_col_name", lang),
+            t("xls_col_mode", lang),
+            t("xls_col_arrival", lang),
+            t("xls_col_departure", lang),
+            t("xls_col_absences", lang),
+            t("xls_col_lunch", lang),
+            t("xls_col_total_abs", lang),
+            t("xls_col_office_total", lang),
         ]
-        headers_1 = base_headers if is_single_day else ["Дата", *base_headers]
+        headers_1 = base_headers if is_single_day else [t("xls_col_date", lang), *base_headers]
         ws1.append(headers_1)
         ws1.row_dimensions[1].height = 30
         for col_idx in range(1, len(headers_1) + 1):
@@ -873,15 +977,15 @@ class ReportService:
         # --------------------------------------------------------------
         # Лист 2: Детальный лог всех событий
         # --------------------------------------------------------------
-        ws2 = wb.create_sheet(title="Детальный лог событий")
+        ws2 = wb.create_sheet(title=t("xls_sheet_log", lang))
         headers_2 = [
-            "Дата",
-            "Имя Фамилия",
-            "Тип события",
-            "Начало (HH:MM)",
-            "Конец (HH:MM)",
-            "Длительность (мин)",
-            "Комментарий/Причина",
+            t("xls_col_date", lang),
+            t("xls_col_name", lang),
+            t("xls_col_event_type", lang),
+            t("xls_col_start", lang),
+            t("xls_col_end", lang),
+            t("xls_col_duration", lang),
+            t("xls_col_comment", lang),
         ]
         ws2.append(headers_2)
         ws2.row_dimensions[1].height = 28
@@ -928,18 +1032,18 @@ class ReportService:
         # Лист 3 (только для многодневного периода): Итоги за период
         # --------------------------------------------------------------
         if not is_single_day:
-            ws3 = wb.create_sheet(title="Итоги за период")
+            ws3 = wb.create_sheet(title=t("xls_sheet_totals", lang))
             headers_3 = [
-                "Имя Фамилия",
-                "Всего смен",
-                "Дней в офисе",
-                "Дней дистанционно",
-                "Смешанных дней",
-                "Опозданий (мин)",
-                "Суммарный обед (мин)",
-                "Общее отсутствие (мин)",
-                "Итого в офисе",
-                "Итого на дистанционке",
+                t("xls_col_name", lang),
+                t("xls_col_total_shifts", lang),
+                t("xls_col_days_office", lang),
+                t("xls_col_days_remote", lang),
+                t("xls_col_days_mixed", lang),
+                t("xls_col_late_min", lang),
+                t("xls_col_lunch_min", lang),
+                t("xls_col_abs_min", lang),
+                t("xls_col_office_total", lang),
+                t("xls_col_remote_total", lang),
             ]
             ws3.append(headers_3)
             ws3.row_dimensions[1].height = 28
@@ -990,8 +1094,8 @@ class ReportService:
                         sum_late,
                         sum_lunch,
                         sum_abs,
-                        format_duration(sum_office),
-                        format_duration(sum_remote),
+                        format_duration_loc(sum_office, lang),
+                        format_duration_loc(sum_remote, lang),
                     ]
                 )
                 ws3.row_dimensions[row_idx].height = 21

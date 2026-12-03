@@ -19,6 +19,7 @@ from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_applicati
 from config import Settings, format_hm, load_settings
 from database import Database, OverdueAbsence
 from handlers import admin_router, user_router
+from i18n import t
 from services.reports import ReportService
 
 logger = logging.getLogger(__name__)
@@ -26,31 +27,41 @@ logger = logging.getLogger(__name__)
 
 def build_reminder_text(item: OverdueAbsence, settings: Settings) -> str:
     ab = item.absence
+    lang = item.language
     start_hm = format_hm(ab.start_time, settings.tz)
     elapsed = item.elapsed_minutes
+    return_btn = (
+        t("btn_return_remote", lang)
+        if ab.during_mode == "remote"
+        else t("btn_return_office", lang)
+    )
 
     if ab.absence_type == "late":
-        return (
-            "⏰ <b>Мягкое напоминание</b>\n\n"
-            f"Вы предупреждали об опоздании, с начала рабочего дня ({start_hm}) "
-            f"прошло уже <b>{elapsed} мин</b>.\n"
-            "Если вы уже на месте, нажмите «🏢 В офисе (Начать день)»."
+        return t(
+            "reminder_late",
+            lang,
+            start_hm=start_hm,
+            elapsed=elapsed,
+            office_start_btn=t("btn_office_start", lang),
         )
 
     if ab.is_lunch:
-        free = settings.lunch_free_minutes
-        return (
-            "🍽 <b>Мягкое напоминание</b>\n\n"
-            f"Вы ушли на обед в <b>{start_hm}</b>, прошло уже <b>{elapsed} мин</b> "
-            f"(стандартный бесплатный лимит — {free} мин).\n"
-            "Если вы уже вернулись, не забудьте нажать «✅ Вернулся в офис»!"
+        return t(
+            "reminder_lunch",
+            lang,
+            start_hm=start_hm,
+            elapsed=elapsed,
+            free=settings.lunch_free_minutes,
+            return_btn=return_btn,
         )
 
-    return (
-        "⏰ <b>Мягкое напоминание</b>\n\n"
-        f"Вы отметились «<b>{html.escape(ab.reason)}</b>» в <b>{start_hm}</b>, "
-        f"прошло уже <b>{elapsed} мин</b>.\n"
-        "Если вы уже на рабочем месте, нажмите кнопку «✅ Вернулся в офис»."
+    return t(
+        "reminder_absence",
+        lang,
+        reason=html.escape(ab.reason),
+        start_hm=start_hm,
+        elapsed=elapsed,
+        return_btn=return_btn,
     )
 
 
@@ -112,15 +123,51 @@ async def reminder_loop(
 
 
 async def setup_bot_commands(bot: Bot) -> None:
-    try:
-        await bot.set_my_commands(
+    commands_by_lang: list[tuple[str | None, list[BotCommand]]] = [
+        (
+            None,
             [
                 BotCommand(command="start", description="Главное меню / Регистрация"),
                 BotCommand(command="status", description="Мой статус за сегодня"),
+                BotCommand(command="language", description="Язык / Language / Limbă"),
                 BotCommand(command="admin", description="Админ-панель"),
                 BotCommand(command="cancel", description="Отменить текущий ввод"),
-            ]
-        )
+            ],
+        ),
+        (
+            "ru",
+            [
+                BotCommand(command="start", description="Главное меню / Регистрация"),
+                BotCommand(command="status", description="Мой статус за сегодня"),
+                BotCommand(command="language", description="Сменить язык"),
+                BotCommand(command="admin", description="Админ-панель"),
+                BotCommand(command="cancel", description="Отменить текущий ввод"),
+            ],
+        ),
+        (
+            "en",
+            [
+                BotCommand(command="start", description="Main menu / Registration"),
+                BotCommand(command="status", description="My status today"),
+                BotCommand(command="language", description="Change language"),
+                BotCommand(command="admin", description="Admin panel"),
+                BotCommand(command="cancel", description="Cancel current input"),
+            ],
+        ),
+        (
+            "ro",
+            [
+                BotCommand(command="start", description="Meniu principal / Înregistrare"),
+                BotCommand(command="status", description="Statusul meu azi"),
+                BotCommand(command="language", description="Schimbă limba"),
+                BotCommand(command="admin", description="Panou admin"),
+                BotCommand(command="cancel", description="Anulează introducerea"),
+            ],
+        ),
+    ]
+    try:
+        for lang_code, commands in commands_by_lang:
+            await bot.set_my_commands(commands, language_code=lang_code)
     except TelegramUnauthorizedError:
         raise
     except Exception as exc:

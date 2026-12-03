@@ -9,6 +9,15 @@ from typing import Any
 import aiosqlite
 
 from config import Settings, calc_minutes, format_hm, parse_iso_dt
+from i18n import DEFAULT_LANGUAGE, normalize_lang, t
+
+
+class DomainError(ValueError):
+    """Бизнес-ошибка с кодом локализации из i18n."""
+
+    def __init__(self, code: str) -> None:
+        self.code = code
+        super().__init__(t(code, DEFAULT_LANGUAGE))
 
 
 ABSENCE_TYPE_LABELS: dict[str, str] = {
@@ -27,6 +36,7 @@ class User:
     full_name: str
     role: str
     created_at: str
+    language: str = DEFAULT_LANGUAGE
 
     @property
     def is_admin(self) -> bool:
@@ -84,6 +94,7 @@ class OverdueAbsence:
     telegram_id: int
     full_name: str
     elapsed_minutes: int
+    language: str = DEFAULT_LANGUAGE
 
 
 @dataclass(frozen=True, slots=True)
@@ -186,7 +197,8 @@ class Database:
                     telegram_id INTEGER UNIQUE NOT NULL,
                     full_name TEXT NOT NULL,
                     role TEXT NOT NULL DEFAULT 'employee',
-                    created_at TEXT NOT NULL
+                    created_at TEXT NOT NULL,
+                    language TEXT NOT NULL DEFAULT 'ru'
                 );
 
                 CREATE TABLE IF NOT EXISTS work_days (
@@ -248,6 +260,13 @@ class Database:
                     ON absences(end_time, reminded);
                 """
             )
+            cursor = await self.conn.execute("PRAGMA table_info(users);")
+            user_cols = {str(r["name"]) for r in await cursor.fetchall()}
+            await cursor.close()
+            if "language" not in user_cols:
+                await self.conn.execute(
+                    "ALTER TABLE users ADD COLUMN language TEXT NOT NULL DEFAULT 'ru';"
+                )
             await self.conn.commit()
 
     # ------------------------------------------------------------------
@@ -256,12 +275,15 @@ class Database:
 
     @staticmethod
     def _row_to_user(row: aiosqlite.Row) -> User:
+        keys = row.keys()
+        raw_lang = row["language"] if "language" in keys else DEFAULT_LANGUAGE
         return User(
             id=int(row["id"]),
             telegram_id=int(row["telegram_id"]),
             full_name=str(row["full_name"]),
             role=str(row["role"]),
             created_at=str(row["created_at"]),
+            language=normalize_lang(raw_lang),
         )
 
     @staticmethod
@@ -351,19 +373,27 @@ class Database:
         rows = await cursor.fetchall()
         return [self._row_to_user(r) for r in rows]
 
-    async def register_user(self, telegram_id: int, full_name: str) -> User:
+    async def register_user(
+        self,
+        telegram_id: int,
+        full_name: str,
+        *,
+        language: str = DEFAULT_LANGUAGE,
+    ) -> User:
         role = "admin" if self.settings.is_admin_id(telegram_id) else "employee"
         created_at = self.settings.now().isoformat()
+        lang_code = normalize_lang(language)
         async with self._lock:
             await self.conn.execute(
                 """
-                INSERT INTO users (telegram_id, full_name, role, created_at)
-                VALUES (?, ?, ?, ?)
+                INSERT INTO users (telegram_id, full_name, role, created_at, language)
+                VALUES (?, ?, ?, ?, ?)
                 ON CONFLICT(telegram_id) DO UPDATE SET
                     full_name = excluded.full_name,
-                    role = excluded.role
+                    role = excluded.role,
+                    language = excluded.language
                 """,
-                (telegram_id, full_name.strip(), role, created_at),
+                (telegram_id, full_name.strip(), role, created_at, lang_code),
             )
             await self.conn.commit()
         user = await self.get_user_by_telegram_id(telegram_id)
@@ -389,6 +419,16 @@ class Database:
             await self.conn.execute(
                 "UPDATE users SET full_name = ? WHERE id = ?",
                 (new_full_name.strip(), user_id),
+            )
+            await self.conn.commit()
+        return await self.get_user_by_id(user_id)
+
+    async def update_user_language(self, user_id: int, language: str) -> User | None:
+        lang_code = normalize_lang(language)
+        async with self._lock:
+            await self.conn.execute(
+                "UPDATE users SET language = ? WHERE id = ?",
+                (lang_code, user_id),
             )
             await self.conn.commit()
         return await self.get_user_by_id(user_id)
@@ -519,7 +559,8 @@ class Database:
                 wd.end_time AS wd_end_time, wd.late_minutes AS wd_late_minutes,
                 wd.had_office AS wd_had_office, wd.had_remote AS wd_had_remote,
                 u.id AS u_id, u.telegram_id AS u_telegram_id,
-                u.full_name AS u_full_name, u.role AS u_role, u.created_at AS u_created_at
+                u.full_name AS u_full_name, u.role AS u_role,
+                u.created_at AS u_created_at, u.language AS u_language
             FROM work_days wd
             JOIN users u ON u.id = wd.user_id
             WHERE wd.current_status != 'finished'
@@ -554,6 +595,7 @@ class Database:
                 full_name=str(row["u_full_name"]),
                 role=str(row["u_role"]),
                 created_at=str(row["u_created_at"]),
+                language=normalize_lang(row["u_language"]),
             )
             open_abs = await self.get_open_absence(wd.id)
             result.append(OpenWorkDayInfo(work_day=wd, user=user, open_absence=open_abs))
@@ -689,6 +731,8 @@ class Database:
         user_id: int,
         expected_minutes: int = 15,
         now: datetime | None = None,
+        *,
+        lang: str = DEFAULT_LANGUAGE,
     ) -> LateNoticeResult:
         now_dt = now or self.settings.now()
         work_date = now_dt.date().isoformat()
@@ -703,7 +747,12 @@ class Database:
         else:
             effective_expected = expected_minutes
 
-        reason = f"Опоздание (предупредил в {format_hm(now_dt, self.settings.tz)}, ~{expected_minutes} мин)"
+        reason = t(
+            "absence_late_notice_reason",
+            lang,
+            hm=format_hm(now_dt, self.settings.tz),
+            expected=expected_minutes,
+        )
 
         async with self._lock:
             cursor = await self.conn.execute(
@@ -714,7 +763,7 @@ class Database:
             if existing_row is not None:
                 wd = self._row_to_work_day(existing_row)
                 if wd.current_status != "late_notice":
-                    raise ValueError("Рабочий день сегодня уже начат.")
+                    raise DomainError("err_day_already_started")
                 open_abs = await self.get_open_absence(wd.id)
                 if open_abs is not None:
                     return LateNoticeResult(work_day=wd, absence=open_abs)
@@ -763,6 +812,8 @@ class Database:
         self,
         user_id: int,
         now: datetime | None = None,
+        *,
+        lang: str = DEFAULT_LANGUAGE,
     ) -> StartOfficeResult:
         now_dt = now or self.settings.now()
         now_iso = now_dt.isoformat()
@@ -813,7 +864,11 @@ class Database:
                             work_day_id,
                             user_id,
                             work_date,
-                            f"Опоздание (приход в {format_hm(now_dt, self.settings.tz)})",
+                            t(
+                                "absence_late_arrival_reason",
+                                lang,
+                                hm=format_hm(now_dt, self.settings.tz),
+                            ),
                             work_start_dt.isoformat(),
                             now_iso,
                             late_minutes,
@@ -1082,15 +1137,15 @@ class Database:
             )
             row = await cursor.fetchone()
             if row is None:
-                raise ValueError("Сначала начните рабочий день (в офисе или удалённо).")
+                raise DomainError("err_start_day_first")
 
             wd = self._row_to_work_day(row)
             if wd.current_status not in ("office", "remote"):
                 if wd.current_status == "absent":
-                    raise ValueError("У вас уже зафиксирована активная отлучка.")
+                    raise DomainError("err_already_absent")
                 if wd.current_status == "late_notice":
-                    raise ValueError("Вы ещё не отметились в офисе или на удалёнке.")
-                raise ValueError("Рабочий день уже завершён.")
+                    raise DomainError("err_not_started_mode")
+                raise DomainError("err_day_already_finished")
 
             during_mode = wd.current_mode or wd.current_status
             cur = await self.conn.execute(
@@ -1150,15 +1205,15 @@ class Database:
             )
             row = await cursor.fetchone()
             if row is None:
-                raise ValueError("Сегодня вы ещё не начинали рабочий день.")
+                raise DomainError("err_day_not_started_today")
 
             wd = self._row_to_work_day(row)
             if wd.current_status != "absent":
-                raise ValueError("Сейчас у вас нет активной отлучки.")
+                raise DomainError("err_no_active_absence")
 
             closed_absence = await self._close_open_absences_unlocked(wd.id, now_dt)
             if closed_absence is None:
-                raise ValueError("Не найдена активная отлучка для закрытия.")
+                raise DomainError("err_no_absence_to_close")
 
             returned_mode = wd.current_mode or closed_absence.during_mode or "office"
             await self.conn.execute(
@@ -1189,11 +1244,11 @@ class Database:
             )
             row = await cursor.fetchone()
             if row is None:
-                raise ValueError("Сегодня вы ещё не начинали рабочий день.")
+                raise DomainError("err_day_not_started_today")
 
             wd = self._row_to_work_day(row)
             if wd.current_status == "finished":
-                raise ValueError("Рабочий день сегодня уже завершён.")
+                raise DomainError("err_day_already_finished")
 
             return await self._finish_work_day_by_record_unlocked(wd, now_dt)
 
@@ -1240,10 +1295,10 @@ class Database:
             )
             row = await cursor.fetchone()
             if row is None:
-                raise ValueError("Смена не найдена.")
+                raise DomainError("err_shift_not_found")
             wd = self._row_to_work_day(row)
             if wd.current_status == "finished":
-                raise ValueError("Смена уже закрыта.")
+                raise DomainError("err_shift_already_closed")
 
             # Для прошлых дней закрываем по концу рабочего дня (например, 18:00),
             # но не раньше времени последнего открытого события.
@@ -1275,11 +1330,11 @@ class Database:
             )
             row = await cursor.fetchone()
             if row is None:
-                raise ValueError("Смена не найдена.")
+                raise DomainError("err_shift_not_found")
             wd = self._row_to_work_day(row)
             open_abs = await self.get_open_absence(wd.id)
             if open_abs is None:
-                raise ValueError("У сотрудника нет открытой отлучки.")
+                raise DomainError("err_employee_no_open_absence")
 
             if wd.work_date < today_str:
                 start_dt = parse_iso_dt(open_abs.start_time, self.settings.tz)
@@ -1325,7 +1380,8 @@ class Database:
 
         cursor = await self.conn.execute(
             """
-            SELECT a.*, u.telegram_id AS u_telegram_id, u.full_name AS u_full_name
+            SELECT a.*, u.telegram_id AS u_telegram_id,
+                   u.full_name AS u_full_name, u.language AS u_language
             FROM absences a
             JOIN users u ON u.id = a.user_id
             WHERE a.end_time IS NULL
@@ -1351,6 +1407,7 @@ class Database:
                         telegram_id=int(row["u_telegram_id"]),
                         full_name=str(row["u_full_name"]),
                         elapsed_minutes=elapsed,
+                        language=normalize_lang(row["u_language"]),
                     )
                 )
         return overdue

@@ -1,0 +1,1506 @@
+from __future__ import annotations
+
+from typing import Literal
+
+LangCode = Literal["ru", "en", "ro"]
+
+SUPPORTED_LANGUAGES: tuple[LangCode, ...] = ("ru", "en", "ro")
+DEFAULT_LANGUAGE: LangCode = "ru"
+
+LANGUAGE_LABELS: dict[LangCode, str] = {
+    "ru": "🇷🇺 Русский",
+    "en": "🇬🇧 English",
+    "ro": "🇷🇴 Română",
+}
+
+
+def normalize_lang(lang: str | None) -> LangCode:
+    if not lang:
+        return DEFAULT_LANGUAGE
+    short = lang.strip().lower().split("-", maxsplit=1)[0].split("_", maxsplit=1)[0]
+    if short in ("ru", "en", "ro"):
+        return short  # type: ignore[return-value]
+    return DEFAULT_LANGUAGE
+
+
+def detect_lang(tg_language_code: str | None) -> LangCode:
+    return normalize_lang(tg_language_code)
+
+
+def format_duration_loc(minutes: int, lang: str = "ru") -> str:
+    code = normalize_lang(lang)
+    minutes = max(0, int(minutes))
+    hours, mins = divmod(minutes, 60)
+    if code == "ru":
+        if hours and mins:
+            return f"{hours} ч {mins} мин"
+        if hours:
+            return f"{hours} ч 00 мин"
+        return f"{mins} мин"
+    if hours and mins:
+        return f"{hours} h {mins} min"
+    if hours:
+        return f"{hours} h 00 min"
+    return f"{mins} min"
+
+
+TRANSLATIONS: dict[LangCode, dict[str, str]] = {
+    "ru": {
+        # --- Reply-кнопки ---
+        "btn_office_start": "🏢 В офисе (Начать день)",
+        "btn_office_switch": "🏢 Приехал в офис",
+        "btn_remote_start": "🏠 Удалённая работа",
+        "btn_remote_switch": "🏠 Перейти на дистанционку",
+        "btn_late_15": "⏰ Опоздаю на 15 мин",
+        "btn_leave": "🚪 Выйти / Отлучиться",
+        "btn_return_office": "✅ Вернулся в офис",
+        "btn_return_remote": "✅ Вернулся к работе",
+        "btn_finish_day": "🏁 Завершить рабочий день",
+        "btn_resume_office": "🏢 Возобновить (Офис)",
+        "btn_resume_remote": "🏠 Возобновить (Дистанционка)",
+        "btn_my_status": "📋 Мой статус за сегодня",
+        "btn_language": "🌐 Язык",
+        "btn_admin_panel": "📊 Админ-панель",
+
+        # --- Inline-кнопки: регистрация / язык / общие ---
+        "ibtn_reg_confirm": "✅ Подтвердить",
+        "ibtn_reg_edit_name": "✏️ Изменить ФИО",
+        "ibtn_change_lang": "🌐 Сменить язык",
+        "ibtn_cancel": "❌ Отмена",
+        "ibtn_back": "⬅️ Назад",
+
+        # --- Inline-кнопки: отлучки и завершение дня ---
+        "ibtn_abs_short_15": "⏱ Вышел на 15 мин",
+        "ibtn_abs_lunch": "🍽 Обед ({minutes} мин — не в счёт отлучек)",
+        "ibtn_abs_personal_60": "👤 По личным делам (1 час)",
+        "ibtn_abs_personal_custom": "✏️ По личным делам (произвольно)",
+        "ibtn_abs_work_trip": "🚗 Выехал по рабочим делам",
+        "ibtn_dur_30": "30 мин",
+        "ibtn_dur_60": "1 час",
+        "ibtn_dur_120": "2 часа",
+        "ibtn_dur_none": "🕒 Без таймера (до возврата)",
+        "ibtn_skip_comment": "➡️ Без комментария",
+        "ibtn_add_note": "💬 Добавить комментарий / место",
+        "ibtn_finish_confirm": "✅ Да, завершить день",
+
+        # --- Inline-кнопки: админка ---
+        "ibtn_adm_live": "👀 Кто сейчас где (Live-статус)",
+        "ibtn_adm_report_today": "📥 Отчёт за сегодня (Excel + сводка)",
+        "ibtn_adm_report_period": "📅 Отчёт за дату / период",
+        "ibtn_adm_users": "👥 Управление сотрудниками",
+        "ibtn_adm_hanging": "⚠️ Незакрытые смены и отлучки",
+        "ibtn_adm_refresh": "🔄 Обновить",
+        "ibtn_adm_menu": "⬅️ В админ-панель",
+        "ibtn_adm_yesterday": "📆 За вчера",
+        "ibtn_adm_week": "📅 Текущая неделя",
+        "ibtn_adm_month": "🗓 Текущий месяц",
+        "ibtn_adm_custom": "✍️ Ввести дату / период",
+        "ibtn_adm_prev": "◀️ Назад",
+        "ibtn_adm_next": "Вперёд ▶️",
+        "ibtn_adm_close_abs": "🔓 Закрыть отлучку ({date})",
+        "ibtn_adm_close_day": "🛑 Закрыть смену ({date})",
+        "ibtn_adm_rename": "✏️ Изменить ФИО",
+        "ibtn_adm_delete": "🗑 Удалить сотрудника",
+        "ibtn_adm_back_users": "⬅️ К списку сотрудников",
+        "ibtn_adm_del_yes": "✅ Да, удалить навсегда",
+        "ibtn_adm_hang_abs": "🔓 Отлучка: {name} ({date})",
+        "ibtn_adm_hang_day": "🛑 Смена: {name} ({date})",
+
+        # --- Регистрация и выбор языка ---
+        "reg_choose_language": (
+            "👋 Добро пожаловать! / Welcome! / Bine ați venit!\n\n"
+            "🌐 Выберите язык / Choose language / Alegeți limba:"
+        ),
+        "reg_unregistered_choose_language": (
+            "👋 Вы ещё не зарегистрированы / You are not registered yet / Nu sunteți înregistrat încă.\n\n"
+            "🌐 Выберите язык для регистрации / Choose your language / Alegeți limba:"
+        ),
+        "reg_enter_name": (
+            "👋 Добро пожаловать в бот учёта рабочего времени!\n\n"
+            "🕘 Стандартный график: <b>{work_start} – {work_end}</b> ({timezone}).\n\n"
+            "Введите ваши <b>Имя и Фамилию</b> (например: <i>Максим Кистол</i>):"
+        ),
+        "reg_edit_name_prompt": (
+            "✏️ Введите исправленные <b>Имя и Фамилию</b> (например: <i>Максим Кистол</i>):"
+        ),
+        "reg_invalid_name": (
+            "⚠️ Пожалуйста, введите корректные <b>Имя и Фамилию</b> через пробел "
+            "(например: <i>Максим Кистол</i>):"
+        ),
+        "reg_confirm_name": (
+            "🔎 <b>Проверьте введённые данные:</b>\n\n"
+            "👤 ФИО: <b>{full_name}</b>\n"
+            "🌐 Язык: <b>{language_label}</b>\n\n"
+            "Если допустили опечатку — нажмите «✏️ Изменить ФИО» "
+            "или просто отправьте исправленное ФИО сообщением."
+        ),
+        "reg_name_confirmed_short": "✅ ФИО подтверждено: <b>{full_name}</b>",
+        "reg_session_expired": "⚠️ Сессия регистрации устарела. Нажмите /start, чтобы начать заново.",
+        "reg_admin_role_line": "\n👑 Вам назначены права <b>администратора</b> (доступна кнопка «{admin_btn}»).",
+        "reg_completed": (
+            "✅ Регистрация завершена, <b>{full_name}</b>!{role_line}\n\n"
+            "🕘 Рабочий график: <b>{work_start} – {work_end}</b>.\n"
+            "Используйте кнопки меню ниже, чтобы отмечать приход, отлучки и завершение дня."
+        ),
+        "lang_choose_prompt": "🌐 <b>Выберите язык интерфейса:</b>",
+        "lang_updated": "✅ Язык изменён на <b>{language_label}</b>.",
+        "lang_updated_toast": "Язык обновлён",
+
+        # --- Отмена и общие ошибки ---
+        "cancel_unregistered": "Действие отменено. Нажмите /start для регистрации.",
+        "cancel_done": "❌ Ввод отменён.",
+        "cancel_action": "❌ Действие отменено.",
+        "register_first_alert": "Сначала зарегистрируйтесь через /start.",
+
+        # --- Ошибки домена (Database) ---
+        "err_day_already_started": "Рабочий день сегодня уже начат.",
+        "err_start_day_first": "Сначала начните рабочий день (в офисе или удалённо).",
+        "err_already_absent": "У вас уже зафиксирована активная отлучка.",
+        "err_not_started_mode": "Вы ещё не отметились в офисе или на удалёнке.",
+        "err_day_already_finished": "Рабочий день уже завершён.",
+        "err_day_not_started_today": "Сегодня вы ещё не начинали рабочий день.",
+        "err_no_active_absence": "Сейчас у вас нет активной отлучки.",
+        "err_no_absence_to_close": "Не найдена активная отлучка для закрытия.",
+        "err_shift_not_found": "Смена не найдена.",
+        "err_shift_already_closed": "Смена уже закрыта.",
+        "err_employee_no_open_absence": "У сотрудника нет открытой отлучки.",
+
+        # --- Рабочий день: офис / удалёнка / опоздание ---
+        "office_already": "🏢 Вы уже отмечены в офисе.",
+        "office_switched": (
+            "🏢 <b>Режим обновлён: вы приехали в офис в {hm}.</b>\n"
+            "Предыдущий удалённый отрезок закрыт, оба сегмента учтены в рамках одного рабочего дня."
+        ),
+        "office_resumed": "🔄 <b>Рабочий день возобновлён в офисе с {hm}.</b>",
+        "office_after_late": (
+            "🏢 <b>Вы прибыли в офис в {hm}.</b>\n"
+            "⏰ Интервал опоздания закрыт: <b>{start_hm} – {hm} ({late_dur} мин)</b>."
+        ),
+        "office_late": (
+            "🏢 Доброе утро, <b>{full_name}</b>!\n"
+            "Приход в офис зафиксирован в <b>{hm}</b>.\n"
+            "⚠️ Зафиксировано опоздание: <b>{late_minutes} мин</b> "
+            "(начало рабочего дня — {work_start})."
+        ),
+        "office_on_time": (
+            "🏢 Доброе утро, <b>{full_name}</b>!\n"
+            "Вы отметились в офисе в <b>{hm}</b>. Продуктивного дня!"
+        ),
+        "remote_already": "🏠 Вы уже отмечены на удалённой работе.",
+        "remote_switched": (
+            "🏠 <b>Режим обновлён: переход на дистанционную работу с {hm}.</b>\n"
+            "Офисный отрезок закрыт, оба сегмента учтены в рамках одного рабочего дня."
+        ),
+        "remote_resumed": "🔄 <b>Рабочий день возобновлён удалённо с {hm}.</b>",
+        "remote_late_closed": "\n⏰ Предупреждение об опоздании закрыто ({late_dur} мин).",
+        "remote_started": (
+            "🏠 <b>Удалённая работа начата в {hm}.</b>{extra}\n"
+            "Если позже приедете в офис — просто нажмите «{office_switch_btn}»."
+        ),
+        "late_accepted": (
+            "⏰ <b>Предупреждение об опоздании принято ({hm}).</b>\n"
+            "Интервал опоздания отсчитывается от <b>{work_start}</b>.\n"
+            "Как только будете в офисе — нажмите «{office_start_btn}»."
+        ),
+
+        # --- Отлучки / обед / возврат ---
+        "leave_only_active": (
+            "⚠️ Отметить отлучку можно только во время активной работы "
+            "(когда вы в офисе или на удалёнке)."
+        ),
+        "leave_choose_reason": "🚪 <b>Выберите причину и формат отлучки:</b>",
+        "leave_cancelled": "❌ Выбор отлучки отменён.",
+        "lunch_started": (
+            "🍽 <b>Обед начат в {hm}.</b>\n"
+            "Стандартный перерыв ({free_minutes} мин) "
+            "<b>не засчитывается</b> в время отсутствия."
+        ),
+        "absence_timer_hint": (
+            "\n⏱ Планово: {expected_minutes} мин "
+            "(напомню через {remind_at} мин, если забудете отметиться)."
+        ),
+        "absence_started": (
+            "🚪 <b>Отлучка зафиксирована в {hm}.</b>\n"
+            "Причина: <b>{reason}</b>{timer_hint}"
+        ),
+        "absence_return_hint": "Когда вернётесь, нажмите «{return_btn}».",
+        "absence_recorded_toast": "Отлучка зафиксирована",
+        "absence_reason_short_15": "Вышел на 15 мин",
+        "absence_reason_lunch": "Обед",
+        "absence_reason_personal_60": "Личные дела (1 час)",
+        "absence_reason_personal": "Личные дела",
+        "absence_reason_personal_dur": "Личные дела ({duration})",
+        "absence_reason_work_trip": "Выезд по рабочим делам",
+        "absence_prefix_work_trip": "Выезд по работе",
+        "absence_prefix_personal": "Личные дела",
+        "absence_late_notice_reason": "Опоздание (предупредил в {hm}, ~{expected} мин)",
+        "absence_late_arrival_reason": "Опоздание (приход в {hm})",
+        "personal_duration_prompt": "⏱ <b>На сколько ориентировочно отходите по личным делам?</b>",
+        "no_timer": "без таймера",
+        "personal_comment_prompt": (
+            "✏️ Плановая длительность: <b>{dur_text}</b>.\n\n"
+            "Напишите краткую причину/комментарий (например: <i>банк</i>, <i>врач</i>) "
+            "или нажмите «{skip_btn}»:"
+        ),
+        "absence_started_with_comment": (
+            "🚪 <b>Отлучка зафиксирована в {hm}.</b>\n"
+            "Причина: <b>{reason}</b>\n\n"
+            "Когда вернётесь, нажмите кнопку возврата ниже."
+        ),
+        "absence_not_found": "Запись об отлучке не найдена.",
+        "absence_note_prompt": (
+            "💬 Введите краткий комментарий к текущей отлучке "
+            "(например: <i>встреча с клиентом</i> или <i>банк</i>):"
+        ),
+        "record_not_found": "⚠️ Запись не найдена.",
+        "absence_not_found_warn": "⚠️ Запись об отлучке не найдена.",
+        "absence_note_saved": "✅ Комментарий сохранён: <b>{reason}</b>",
+        "return_place_office": "в офис",
+        "return_place_remote": "к удалённой работе",
+        "return_lunch_within": (
+            "🍽 Обед в пределах бесплатного лимита ({free} мин) — "
+            "в отсутствие <b>не засчитан</b>."
+        ),
+        "return_lunch_excess": (
+            "🍽 Превышен лимит обеда ({free} мин): "
+            "в время отсутствия засчитано <b>{excess} мин</b>."
+        ),
+        "return_lunch_msg": (
+            "✅ <b>С возвращением {place}!</b>\n"
+            "Интервал обеда: <b>{start_hm} – {end_hm}</b> ({duration}).\n"
+            "{lunch_note}"
+        ),
+        "return_absence_msg": (
+            "✅ <b>С возвращением {place}!</b>\n"
+            "Интервал отлучки: <b>{start_hm} – {end_hm}</b> "
+            "(<b>{duration}</b>, {reason})."
+        ),
+
+        # --- Завершение дня ---
+        "finish_not_started": "ℹ️ Вы ещё не начинали рабочий день сегодня.",
+        "finish_already": "ℹ️ Рабочий день сегодня уже завершён.",
+        "finish_open_absence_warn": "\n⚠️ У вас сейчас открыта отлучка — она также будет закрыта текущим временем.",
+        "finish_confirm_prompt": "🏁 <b>Завершить рабочий день сейчас?</b>{extra}",
+        "finish_cancelled": "👍 Рабочий день продолжается.",
+        "finish_completed": "🏁 <b>Рабочий день завершён в {hm}.</b> Хорошего отдыха!",
+        "finish_completed_toast": "Рабочий день завершён",
+
+        # --- Напоминания (main.py) ---
+        "reminder_late": (
+            "⏰ <b>Мягкое напоминание</b>\n\n"
+            "Вы предупреждали об опоздании, с начала рабочего дня ({start_hm}) "
+            "прошло уже <b>{elapsed} мин</b>.\n"
+            "Если вы уже на месте, нажмите «{office_start_btn}»."
+        ),
+        "reminder_lunch": (
+            "🍽 <b>Мягкое напоминание</b>\n\n"
+            "Вы ушли на обед в <b>{start_hm}</b>, прошло уже <b>{elapsed} мин</b> "
+            "(стандартный бесплатный лимит — {free} мин).\n"
+            "Если вы уже вернулись, не забудьте нажать «{return_btn}»!"
+        ),
+        "reminder_absence": (
+            "⏰ <b>Мягкое напоминание</b>\n\n"
+            "Вы отметились «<b>{reason}</b>» в <b>{start_hm}</b>, "
+            "прошло уже <b>{elapsed} мин</b>.\n"
+            "Если вы уже на рабочем месте, нажмите кнопку «{return_btn}»."
+        ),
+
+        # --- Админ-панель ---
+        "adm_only_msg": "⛔ Доступ к админ-панели разрешён только администраторам.",
+        "adm_only_alert": "⛔ Недостаточно прав.",
+        "adm_panel_text": (
+            "📊 <b>Админ-панель учёта рабочего времени</b>\n\n"
+            "🕘 График офиса: <b>{work_start} – {work_end}</b> ({timezone})\n"
+            "🍽 Бесплатный лимит обеда: <b>{lunch_free} мин</b>\n\n"
+            "Выберите нужный раздел:"
+        ),
+        "adm_updated_toast": "Обновлено",
+        "adm_building_report_toast": "Формирую отчёт...",
+        "adm_report_caption_day": "📊 Отчёт по учёту рабочего времени за {date}",
+        "adm_report_caption_period": "📊 Отчёт по учёту рабочего времени за период {start} – {end}",
+        "adm_report_period_prompt": (
+            "📅 <b>Выгрузка отчёта за дату или период</b>\n\n"
+            "Выберите готовый вариант или введите произвольный диапазон дат:"
+        ),
+        "adm_report_custom_prompt": (
+            "✍️ Введите дату или период в одном из форматов:\n"
+            "• Одна дата: <code>27.11.2026</code> или <code>2026-11-27</code>\n"
+            "• Период: <code>01.11.2026 - 27.11.2026</code>"
+        ),
+        "adm_unknown_period": "Неизвестный период.",
+        "adm_date_parse_err": "Не удалось распознать дату: '{raw}'",
+        "adm_date_order_err": "Дата начала периода не может быть позже даты окончания.",
+        "adm_date_max_err": "Максимальный период для одного отчёта — 366 дней.",
+        "adm_date_format_example": (
+            "⚠️ {error}\n\n"
+            "Пример правильного формата:\n"
+            "• <code>27.11.2026</code>\n"
+            "• <code>01.11.2026 - 27.11.2026</code>"
+        ),
+        "adm_role_admin": "👑 Администратор",
+        "adm_role_employee": "👤 Сотрудник",
+        "adm_card_title": "👤 <b>Карточка сотрудника</b>",
+        "adm_card_name": "ФИО: <b>{name}</b>",
+        "adm_card_tg_id": "Telegram ID: <code>{tg_id}</code>",
+        "adm_card_role": "Роль: {role}",
+        "adm_card_lang": "Язык: {language}",
+        "adm_card_status_today": "Статус сегодня: <b>{status}</b>",
+        "adm_card_status_none": "Статус сегодня: ⚪ Не отмечался",
+        "adm_card_open_shifts": "\n⚠️ <b>Открытые (незакрытые) смены:</b>",
+        "adm_card_past_mark": " <i>(прошлая дата!)</i>",
+        "adm_card_shift_line": "• {date}{mark} — статус: {status}",
+        "adm_card_shift_abs": " (отлучка с {hm}: {reason})",
+        "adm_card_no_open": "\n✅ Открытых / зависших смен нет.",
+        "adm_users_empty": "👥 <b>Сотрудники</b>\n\nСписок пока пуст.",
+        "adm_users_title": (
+            "👥 <b>Управление сотрудниками (всего: {count})</b>\n\n"
+            "Выберите сотрудника для просмотра карточки, редактирования ФИО, "
+            "удаления или принудительного закрытия смены/отлучки:"
+        ),
+        "adm_users_short_title": "👥 <b>Управление сотрудниками (всего: {count})</b>",
+        "adm_user_not_found": "Сотрудник не найден.",
+        "adm_user_not_found_warn": "⚠️ Сотрудник не найден.",
+        "adm_user_already_deleted": "Сотрудник уже удалён.",
+        "adm_cannot_delete_self": "Нельзя удалить собственную учётную запись.",
+        "adm_force_abs_emp_notify": "ℹ️ Администратор закрыл вашу активную отлучку ({reason}, {dur} мин).",
+        "adm_force_abs_toast": "Отлучка принудительно закрыта",
+        "adm_force_day_emp_notify": "ℹ️ Администратор закрыл вашу рабочую смену за {date} (время закрытия: {hm}).",
+        "adm_force_day_toast": "Смена принудительно закрыта",
+        "adm_rename_prompt": "✏️ Введите новые <b>Имя и Фамилию</b> для сотрудника <b>{name}</b>:",
+        "adm_rename_invalid": "⚠️ Введите корректные Имя и Фамилию (от 3 до 100 символов):",
+        "adm_rename_done": "✅ ФИО обновлено на <b>{name}</b>.",
+        "adm_delete_confirm": (
+            "🗑 <b>Удалить сотрудника {name}?</b>\n\n"
+            "⚠️ Вместе с сотрудником будут безвозвратно удалены все его записи "
+            "по рабочим дням и отлучкам."
+        ),
+        "adm_user_deleted": "✅ Сотрудник <b>{name}</b> удалён.",
+        "adm_user_deleted_toast": "Сотрудник удалён",
+        "adm_hanging_title": "⚠️ <b>Незакрытые смены и активные отлучки</b>\n",
+        "adm_hanging_none": "✅ Зависших или открытых смен сейчас нет.",
+        "adm_hanging_past_tag": " <b>[ПРОШЛАЯ ДАТА]</b>",
+        "adm_hanging_today_tag": " [сегодня]",
+        "adm_hanging_line": "• <b>{name}</b> — {date}{tag} (статус: {status})",
+        "adm_hanging_abs": "\n   ↳ открыта отлучка с {hm}: {reason}",
+        "adm_hanging_note": (
+            "\n<i>При закрытии прошлой даты время окончания автоматически "
+            "фиксируется по концу рабочего дня ({work_end}).</i>"
+        ),
+        "adm_hang_abs_closed_toast": "Отлучка закрыта",
+        "adm_hang_day_closed_toast": "Смена закрыта",
+
+        # --- Статусы и отчёты (reports.py) ---
+        "status_office": "🏢 В офисе",
+        "status_remote": "🏠 На дистанционке",
+        "status_absent": "🚪 Отсутствует / Обед",
+        "status_late_notice": "⏰ Предупредил об опоздании",
+        "status_finished": "🏁 Завершил рабочий день",
+        "abs_type_short_break": "Вышел на 15 мин",
+        "abs_type_personal": "Личные дела",
+        "abs_type_work_trip": "Выезд по работе",
+        "abs_type_lunch": "Обед",
+        "abs_type_late": "Опоздание",
+        "mode_none": "Не отмечался",
+        "mode_mixed_ro": "Смешанный (Дистанционка + Офис)",
+        "mode_mixed_or": "Смешанный (Офис + Дистанционка)",
+        "mode_office": "Офис",
+        "mode_remote": "Дистанционная работа",
+        "mode_late": "Опоздание (в пути)",
+        "mode_not_started": "Не приступил",
+        "end_now": "сейчас",
+        "end_unclosed": "не закрыто",
+        "dep_in_progress": "В процессе",
+        "dep_unclosed": "Не закрыто",
+        "min_unit": "мин",
+        "lunch_over_limit": " [сверх {free} мин: +{excess} мин]",
+        "late_short": " (опозд. {minutes} мин)",
+        "office_since_short": " [офис с {hm}]",
+        "remote_short_tag": "дист.: {duration}",
+        "zero_min_remote": "0 мин (дист.: {duration})",
+        "today_header": "📋 <b>Мой статус — {date}</b>",
+        "today_employee": "👤 Сотрудник: <b>{name}</b>",
+        "today_schedule": "🕘 График: {work_start} – {work_end}",
+        "today_not_started": "Статус: ⚪ <b>Рабочий день ещё не начат</b>",
+        "today_start_hint": "Нажмите «{office_btn}» или «{remote_btn}».",
+        "today_cur_state": "Текущее состояние: {state}",
+        "today_mode": "Режим дня: <b>{mode}</b>",
+        "today_arrival": "Приход / старт: <b>{arrival}</b>",
+        "today_departure": "Уход: <b>{departure}</b>",
+        "today_lunch": "🍽 Обед: {lunch}",
+        "today_lunch_none": "🍽 Обед: не брался",
+        "today_absences_header": "\n🚪 <b>Интервалы отсутствия:</b>",
+        "today_absences_none": "\n🚪 Отлучек за сегодня: нет",
+        "today_total_absence": (
+            "\n⏱ Суммарное отсутствие (без {free} мин обеда): "
+            "<b>{duration} ({minutes} мин)</b>"
+        ),
+        "today_office_total": "🏢 Фактически в офисе: <b>{office}</b>",
+        "badge_none": "⚪ Не отмечался",
+        "badge_office_late": ", опоздание {minutes} мин",
+        "badge_office": "🏢 <b>В офисе</b> (с {since}{extra})",
+        "badge_remote": "🏠 <b>На дистанционке</b> (с {since})",
+        "badge_late_with_reason": "⏰ <b>Опаздывает</b> ({reason})",
+        "badge_late": "⏰ <b>Опаздывает</b>",
+        "badge_lunch": "🍽 <b>На обеде</b> (вышел в {hm}, {elapsed} мин)",
+        "badge_absent_detail": "🚪 <b>Отсутствует</b> (вышел в {hm}, {elapsed} мин — {reason})",
+        "badge_absent": "🚪 <b>Отсутствует</b>",
+        "badge_finished": "🏁 <b>Завершил день</b> ({start_hm} – {end_hm})",
+        "live_header": (
+            "👀 <b>Кто сейчас где — {date} ({now_hm})</b>\n"
+            "Всего сотрудников: <b>{total}</b> | "
+            "🏢 {c_office} | 🏠 {c_remote} | 🍽 {c_lunch} | 🚪 {c_absent} | "
+            "⏰ {c_late} | 🏁 {c_finished} | ⚪ {c_none}\n"
+        ),
+        "live_sec_office": "🏢 В офисе",
+        "live_sec_remote": "🏠 На дистанционке",
+        "live_sec_lunch": "🍽 На обеде",
+        "live_sec_absent": "🚪 Вышли / Отсутствуют",
+        "live_sec_late": "⏰ Опаздывают",
+        "live_sec_finished": "🏁 Завершили день",
+        "live_sec_none": "⚪ Не отмечались",
+        "live_no_users": "В базе пока нет зарегистрированных сотрудников.",
+        "event_office": "Работа в офисе",
+        "event_remote": "Удалённая работа",
+        "lunch_within_note": "{comment} (в пределах бесплатного лимита {free} мин)",
+        "lunch_over_note": "{comment} (превышение лимита {free} мин на {excess} мин)",
+        "rep_title_day": "📊 <b>Сводка за {date}</b>",
+        "rep_title_period": "📊 <b>Сводка за период {start} – {end}</b>",
+        "rep_empty": "\nЗа выбранный период записей не найдено.",
+        "rep_day_counts": (
+            "Всего: <b>{total}</b> | Офис/смешанный: <b>{office}</b> | "
+            "Дистанционка: <b>{remote}</b> | Не отмечались: <b>{missing}</b>\n"
+        ),
+        "rep_day_missing_row": "⚪ <b>{name}</b> — не отмечался",
+        "rep_abs_some": "отсутствие {duration}",
+        "rep_abs_none": "без отлучек",
+        "rep_lunch_part": ", обед {minutes} мин",
+        "rep_day_row": (
+            "{icon} <b>{name}</b> ({mode})\n"
+            "   ⏱ {arrival} – {departure} | "
+            "В офисе: <b>{office}</b> | "
+            "{abs_info}{lunch_info}"
+        ),
+        "rep_period_counts": (
+            "Зафиксировано рабочих смен: <b>{shifts}</b> "
+            "(сотрудников: <b>{users}</b>)\n"
+        ),
+        "rep_period_row": (
+            "👤 <b>{name}</b> — смен: {days_total} "
+            "(🏢 {days_office}, 🏠 {days_remote}, 🔄 {days_mixed})\n"
+            "   В офисе: <b>{tot_office}</b> | "
+            "Дист.: <b>{tot_remote}</b> | "
+            "Отсутствие: <b>{tot_abs} ({tot_abs_min} мин)</b>"
+        ),
+        "rep_excel_footer": "\n📎 Полный отчёт прикреплён в Excel-файле ниже.",
+        "xls_sheet_day": "Сводка за день",
+        "xls_sheet_days": "Сводка по дням",
+        "xls_sheet_log": "Детальный лог событий",
+        "xls_sheet_totals": "Итоги за период",
+        "xls_col_date": "Дата",
+        "xls_col_name": "Имя Фамилия",
+        "xls_col_mode": "Режим работы (Офис / Дистанционка)",
+        "xls_col_arrival": "Время прихода",
+        "xls_col_departure": "Время ухода",
+        "xls_col_absences": "Интервалы отлучек (с ... до ...)",
+        "xls_col_lunch": "Обед",
+        "xls_col_total_abs": "Общее время отсутствия (мин)",
+        "xls_col_office_total": "Итого в офисе",
+        "xls_col_event_type": "Тип события",
+        "xls_col_start": "Начало (HH:MM)",
+        "xls_col_end": "Конец (HH:MM)",
+        "xls_col_duration": "Длительность (мин)",
+        "xls_col_comment": "Комментарий/Причина",
+        "xls_col_total_shifts": "Всего смен",
+        "xls_col_days_office": "Дней в офисе",
+        "xls_col_days_remote": "Дней дистанционно",
+        "xls_col_days_mixed": "Смешанных дней",
+        "xls_col_late_min": "Опозданий (мин)",
+        "xls_col_lunch_min": "Суммарный обед (мин)",
+        "xls_col_abs_min": "Общее отсутствие (мин)",
+        "xls_col_remote_total": "Итого на дистанционке",
+    },
+    "en": {
+        # --- Reply buttons ---
+        "btn_office_start": "🏢 In Office (Start Day)",
+        "btn_office_switch": "🏢 Arrived at Office",
+        "btn_remote_start": "🏠 Remote Work",
+        "btn_remote_switch": "🏠 Switch to Remote",
+        "btn_late_15": "⏰ Late by 15 min",
+        "btn_leave": "🚪 Step Out / Break",
+        "btn_return_office": "✅ Back in Office",
+        "btn_return_remote": "✅ Back to Work",
+        "btn_finish_day": "🏁 Finish Workday",
+        "btn_resume_office": "🏢 Resume (Office)",
+        "btn_resume_remote": "🏠 Resume (Remote)",
+        "btn_my_status": "📋 My Status Today",
+        "btn_language": "🌐 Language",
+        "btn_admin_panel": "📊 Admin Panel",
+
+        # --- Inline buttons: registration / language / common ---
+        "ibtn_reg_confirm": "✅ Confirm",
+        "ibtn_reg_edit_name": "✏️ Edit Name",
+        "ibtn_change_lang": "🌐 Change Language",
+        "ibtn_cancel": "❌ Cancel",
+        "ibtn_back": "⬅️ Back",
+
+        # --- Inline buttons: absences & finish ---
+        "ibtn_abs_short_15": "⏱ Stepping out for 15 min",
+        "ibtn_abs_lunch": "🍽 Lunch ({minutes} min — not counted as absence)",
+        "ibtn_abs_personal_60": "👤 Personal errands (1 hour)",
+        "ibtn_abs_personal_custom": "✏️ Personal errands (custom)",
+        "ibtn_abs_work_trip": "🚗 Work trip / Off-site",
+        "ibtn_dur_30": "30 min",
+        "ibtn_dur_60": "1 hour",
+        "ibtn_dur_120": "2 hours",
+        "ibtn_dur_none": "🕒 No timer (until return)",
+        "ibtn_skip_comment": "➡️ Skip comment",
+        "ibtn_add_note": "💬 Add comment / location",
+        "ibtn_finish_confirm": "✅ Yes, finish workday",
+
+        # --- Inline buttons: admin ---
+        "ibtn_adm_live": "👀 Who is Where (Live Status)",
+        "ibtn_adm_report_today": "📥 Today's Report (Excel + Summary)",
+        "ibtn_adm_report_period": "📅 Report by Date / Period",
+        "ibtn_adm_users": "👥 Manage Employees",
+        "ibtn_adm_hanging": "⚠️ Open Shifts & Absences",
+        "ibtn_adm_refresh": "🔄 Refresh",
+        "ibtn_adm_menu": "⬅️ Admin Panel",
+        "ibtn_adm_yesterday": "📆 Yesterday",
+        "ibtn_adm_week": "📅 Current Week",
+        "ibtn_adm_month": "🗓 Current Month",
+        "ibtn_adm_custom": "✍️ Enter Date / Period",
+        "ibtn_adm_prev": "◀️ Prev",
+        "ibtn_adm_next": "Next ▶️",
+        "ibtn_adm_close_abs": "🔓 Close absence ({date})",
+        "ibtn_adm_close_day": "🛑 Close shift ({date})",
+        "ibtn_adm_rename": "✏️ Edit Full Name",
+        "ibtn_adm_delete": "🗑 Delete Employee",
+        "ibtn_adm_back_users": "⬅️ Back to Employees",
+        "ibtn_adm_del_yes": "✅ Yes, delete permanently",
+        "ibtn_adm_hang_abs": "🔓 Absence: {name} ({date})",
+        "ibtn_adm_hang_day": "🛑 Shift: {name} ({date})",
+
+        # --- Registration & language ---
+        "reg_choose_language": (
+            "👋 Добро пожаловать! / Welcome! / Bine ați venit!\n\n"
+            "🌐 Выберите язык / Choose language / Alegeți limba:"
+        ),
+        "reg_unregistered_choose_language": (
+            "👋 Вы ещё не зарегистрированы / You are not registered yet / Nu sunteți înregistrat încă.\n\n"
+            "🌐 Выберите язык для регистрации / Choose your language / Alegeți limba:"
+        ),
+        "reg_enter_name": (
+            "👋 Welcome to the Attendance Tracking Bot!\n\n"
+            "🕘 Standard schedule: <b>{work_start} – {work_end}</b> ({timezone}).\n\n"
+            "Please enter your <b>First and Last Name</b> (e.g.: <i>John Smith</i>):"
+        ),
+        "reg_edit_name_prompt": (
+            "✏️ Enter your corrected <b>First and Last Name</b> (e.g.: <i>John Smith</i>):"
+        ),
+        "reg_invalid_name": (
+            "⚠️ Please enter a valid <b>First and Last Name</b> separated by a space "
+            "(e.g.: <i>John Smith</i>):"
+        ),
+        "reg_confirm_name": (
+            "🔎 <b>Please check your details:</b>\n\n"
+            "👤 Full Name: <b>{full_name}</b>\n"
+            "🌐 Language: <b>{language_label}</b>\n\n"
+            "If there is a typo, tap «✏️ Edit Name» "
+            "or simply send the corrected name as a message."
+        ),
+        "reg_name_confirmed_short": "✅ Full name confirmed: <b>{full_name}</b>",
+        "reg_session_expired": "⚠️ Registration session expired. Press /start to begin again.",
+        "reg_admin_role_line": "\n👑 You have been granted <b>admin</b> rights («{admin_btn}» button is available).",
+        "reg_completed": (
+            "✅ Registration completed, <b>{full_name}</b>!{role_line}\n\n"
+            "🕘 Work schedule: <b>{work_start} – {work_end}</b>.\n"
+            "Use the menu buttons below to log arrivals, breaks, and the end of your workday."
+        ),
+        "lang_choose_prompt": "🌐 <b>Choose your interface language:</b>",
+        "lang_updated": "✅ Language changed to <b>{language_label}</b>.",
+        "lang_updated_toast": "Language updated",
+
+        # --- Cancel & general errors ---
+        "cancel_unregistered": "Action cancelled. Press /start to register.",
+        "cancel_done": "❌ Input cancelled.",
+        "cancel_action": "❌ Action cancelled.",
+        "register_first_alert": "Please register first using /start.",
+
+        # --- Domain errors (Database) ---
+        "err_day_already_started": "Your workday has already started today.",
+        "err_start_day_first": "Please start your workday first (in office or remote).",
+        "err_already_absent": "You already have an active absence.",
+        "err_not_started_mode": "You haven't checked in at the office or remotely yet.",
+        "err_day_already_finished": "Your workday is already finished.",
+        "err_day_not_started_today": "You haven't started your workday today.",
+        "err_no_active_absence": "You don't have an active absence right now.",
+        "err_no_absence_to_close": "No active absence found to close.",
+        "err_shift_not_found": "Shift not found.",
+        "err_shift_already_closed": "Shift is already closed.",
+        "err_employee_no_open_absence": "This employee has no open absence.",
+
+        # --- Workday: office / remote / late ---
+        "office_already": "🏢 You are already checked in at the office.",
+        "office_switched": (
+            "🏢 <b>Mode updated: you arrived at the office at {hm}.</b>\n"
+            "The previous remote segment is closed; both segments are logged in the same workday."
+        ),
+        "office_resumed": "🔄 <b>Workday resumed in the office at {hm}.</b>",
+        "office_after_late": (
+            "🏢 <b>You arrived at the office at {hm}.</b>\n"
+            "⏰ Late interval closed: <b>{start_hm} – {hm} ({late_dur} min)</b>."
+        ),
+        "office_late": (
+            "🏢 Good morning, <b>{full_name}</b>!\n"
+            "Office arrival logged at <b>{hm}</b>.\n"
+            "⚠️ Late arrival recorded: <b>{late_minutes} min</b> "
+            "(workday starts at {work_start})."
+        ),
+        "office_on_time": (
+            "🏢 Good morning, <b>{full_name}</b>!\n"
+            "Checked in at the office at <b>{hm}</b>. Have a productive day!"
+        ),
+        "remote_already": "🏠 You are already working remotely.",
+        "remote_switched": (
+            "🏠 <b>Mode updated: switched to remote work at {hm}.</b>\n"
+            "The office segment is closed; both segments are logged in the same workday."
+        ),
+        "remote_resumed": "🔄 <b>Workday resumed remotely at {hm}.</b>",
+        "remote_late_closed": "\n⏰ Late notice closed ({late_dur} min).",
+        "remote_started": (
+            "🏠 <b>Remote work started at {hm}.</b>{extra}\n"
+            "If you come to the office later, just tap «{office_switch_btn}»."
+        ),
+        "late_accepted": (
+            "⏰ <b>Late notice received ({hm}).</b>\n"
+            "Late duration is counted from <b>{work_start}</b>.\n"
+            "Once you arrive at the office, tap «{office_start_btn}»."
+        ),
+
+        # --- Absences / lunch / return ---
+        "leave_only_active": (
+            "⚠️ You can log an absence only during active work "
+            "(while in the office or working remotely)."
+        ),
+        "leave_choose_reason": "🚪 <b>Select the reason and duration for stepping out:</b>",
+        "leave_cancelled": "❌ Absence selection cancelled.",
+        "lunch_started": (
+            "🍽 <b>Lunch started at {hm}.</b>\n"
+            "Standard break ({free_minutes} min) "
+            "is <b>not counted</b> towards absence time."
+        ),
+        "absence_timer_hint": (
+            "\n⏱ Planned: {expected_minutes} min "
+            "(I will remind you in {remind_at} min if you forget to check back in)."
+        ),
+        "absence_started": (
+            "🚪 <b>Absence logged at {hm}.</b>\n"
+            "Reason: <b>{reason}</b>{timer_hint}"
+        ),
+        "absence_return_hint": "When you return, tap «{return_btn}».",
+        "absence_recorded_toast": "Absence logged",
+        "absence_reason_short_15": "Stepped out for 15 min",
+        "absence_reason_lunch": "Lunch",
+        "absence_reason_personal_60": "Personal errands (1 hour)",
+        "absence_reason_personal": "Personal errands",
+        "absence_reason_personal_dur": "Personal errands ({duration})",
+        "absence_reason_work_trip": "Work trip / Off-site",
+        "absence_prefix_work_trip": "Work trip",
+        "absence_prefix_personal": "Personal errands",
+        "absence_late_notice_reason": "Late (notified at {hm}, ~{expected} min)",
+        "absence_late_arrival_reason": "Late (arrived at {hm})",
+        "personal_duration_prompt": "⏱ <b>Approximately how long will you be away for personal errands?</b>",
+        "no_timer": "no timer",
+        "personal_comment_prompt": (
+            "✏️ Planned duration: <b>{dur_text}</b>.\n\n"
+            "Write a short reason/comment (e.g.: <i>bank</i>, <i>doctor</i>) "
+            "or tap «{skip_btn}»:"
+        ),
+        "absence_started_with_comment": (
+            "🚪 <b>Absence logged at {hm}.</b>\n"
+            "Reason: <b>{reason}</b>\n\n"
+            "When you return, tap the return button below."
+        ),
+        "absence_not_found": "Absence record not found.",
+        "absence_note_prompt": (
+            "💬 Enter a short comment for the current absence "
+            "(e.g.: <i>client meeting</i> or <i>bank</i>):"
+        ),
+        "record_not_found": "⚠️ Record not found.",
+        "absence_not_found_warn": "⚠️ Absence record not found.",
+        "absence_note_saved": "✅ Comment saved: <b>{reason}</b>",
+        "return_place_office": "to the office",
+        "return_place_remote": "to remote work",
+        "return_lunch_within": (
+            "🍽 Lunch within the free limit ({free} min) — "
+            "<b>not counted</b> as absence."
+        ),
+        "return_lunch_excess": (
+            "🍽 Lunch limit exceeded ({free} min): "
+            "<b>{excess} min</b> counted as absence."
+        ),
+        "return_lunch_msg": (
+            "✅ <b>Welcome back {place}!</b>\n"
+            "Lunch interval: <b>{start_hm} – {end_hm}</b> ({duration}).\n"
+            "{lunch_note}"
+        ),
+        "return_absence_msg": (
+            "✅ <b>Welcome back {place}!</b>\n"
+            "Absence interval: <b>{start_hm} – {end_hm}</b> "
+            "(<b>{duration}</b>, {reason})."
+        ),
+
+        # --- Finish workday ---
+        "finish_not_started": "ℹ️ You haven't started your workday today.",
+        "finish_already": "ℹ️ Your workday is already finished today.",
+        "finish_open_absence_warn": "\n⚠️ You currently have an open absence — it will also be closed at the current time.",
+        "finish_confirm_prompt": "🏁 <b>Finish your workday now?</b>{extra}",
+        "finish_cancelled": "👍 Workday continues.",
+        "finish_completed": "🏁 <b>Workday finished at {hm}.</b> Have a great rest!",
+        "finish_completed_toast": "Workday finished",
+
+        # --- Reminders (main.py) ---
+        "reminder_late": (
+            "⏰ <b>Gentle Reminder</b>\n\n"
+            "You notified that you would be late; <b>{elapsed} min</b> have passed "
+            "since the workday started ({start_hm}).\n"
+            "If you have already arrived, tap «{office_start_btn}»."
+        ),
+        "reminder_lunch": (
+            "🍽 <b>Gentle Reminder</b>\n\n"
+            "You went to lunch at <b>{start_hm}</b>; <b>{elapsed} min</b> have passed "
+            "(standard free limit is {free} min).\n"
+            "If you are already back, don't forget to tap «{return_btn}»!"
+        ),
+        "reminder_absence": (
+            "⏰ <b>Gentle Reminder</b>\n\n"
+            "You logged «<b>{reason}</b>» at <b>{start_hm}</b>; "
+            "<b>{elapsed} min</b> have passed.\n"
+            "If you are back at work, tap «{return_btn}»."
+        ),
+
+        # --- Admin panel ---
+        "adm_only_msg": "⛔ Access to the admin panel is restricted to administrators.",
+        "adm_only_alert": "⛔ Insufficient permissions.",
+        "adm_panel_text": (
+            "📊 <b>Attendance Admin Panel</b>\n\n"
+            "🕘 Office schedule: <b>{work_start} – {work_end}</b> ({timezone})\n"
+            "🍽 Free lunch limit: <b>{lunch_free} min</b>\n\n"
+            "Select an option:"
+        ),
+        "adm_updated_toast": "Updated",
+        "adm_building_report_toast": "Generating report...",
+        "adm_report_caption_day": "📊 Attendance report for {date}",
+        "adm_report_caption_period": "📊 Attendance report for {start} – {end}",
+        "adm_report_period_prompt": (
+            "📅 <b>Export Report by Date or Period</b>\n\n"
+            "Choose a preset or enter a custom date range:"
+        ),
+        "adm_report_custom_prompt": (
+            "✍️ Enter a date or period in one of these formats:\n"
+            "• Single date: <code>27.11.2026</code> or <code>2026-11-27</code>\n"
+            "• Period: <code>01.11.2026 - 27.11.2026</code>"
+        ),
+        "adm_unknown_period": "Unknown period.",
+        "adm_date_parse_err": "Could not parse date: '{raw}'",
+        "adm_date_order_err": "Start date cannot be later than end date.",
+        "adm_date_max_err": "Maximum period for a single report is 366 days.",
+        "adm_date_format_example": (
+            "⚠️ {error}\n\n"
+            "Valid format examples:\n"
+            "• <code>27.11.2026</code>\n"
+            "• <code>01.11.2026 - 27.11.2026</code>"
+        ),
+        "adm_role_admin": "👑 Administrator",
+        "adm_role_employee": "👤 Employee",
+        "adm_card_title": "👤 <b>Employee Card</b>",
+        "adm_card_name": "Full Name: <b>{name}</b>",
+        "adm_card_tg_id": "Telegram ID: <code>{tg_id}</code>",
+        "adm_card_role": "Role: {role}",
+        "adm_card_lang": "Language: {language}",
+        "adm_card_status_today": "Today's status: <b>{status}</b>",
+        "adm_card_status_none": "Today's status: ⚪ Not checked in",
+        "adm_card_open_shifts": "\n⚠️ <b>Open (unclosed) shifts:</b>",
+        "adm_card_past_mark": " <i>(past date!)</i>",
+        "adm_card_shift_line": "• {date}{mark} — status: {status}",
+        "adm_card_shift_abs": " (absence since {hm}: {reason})",
+        "adm_card_no_open": "\n✅ No open / hanging shifts.",
+        "adm_users_empty": "👥 <b>Employees</b>\n\nThe list is empty so far.",
+        "adm_users_title": (
+            "👥 <b>Manage Employees (total: {count})</b>\n\n"
+            "Select an employee to view their card, edit their name, "
+            "delete them, or force-close a shift/absence:"
+        ),
+        "adm_users_short_title": "👥 <b>Manage Employees (total: {count})</b>",
+        "adm_user_not_found": "Employee not found.",
+        "adm_user_not_found_warn": "⚠️ Employee not found.",
+        "adm_user_already_deleted": "Employee has already been deleted.",
+        "adm_cannot_delete_self": "You cannot delete your own account.",
+        "adm_force_abs_emp_notify": "ℹ️ An administrator closed your active absence ({reason}, {dur} min).",
+        "adm_force_abs_toast": "Absence force-closed",
+        "adm_force_day_emp_notify": "ℹ️ An administrator closed your shift for {date} (closing time: {hm}).",
+        "adm_force_day_toast": "Shift force-closed",
+        "adm_rename_prompt": "✏️ Enter a new <b>First and Last Name</b> for <b>{name}</b>:",
+        "adm_rename_invalid": "⚠️ Please enter a valid Full Name (3 to 100 characters):",
+        "adm_rename_done": "✅ Full name updated to <b>{name}</b>.",
+        "adm_delete_confirm": (
+            "🗑 <b>Delete employee {name}?</b>\n\n"
+            "⚠️ All workdays and absence records for this employee will be permanently deleted."
+        ),
+        "adm_user_deleted": "✅ Employee <b>{name}</b> deleted.",
+        "adm_user_deleted_toast": "Employee deleted",
+        "adm_hanging_title": "⚠️ <b>Open Shifts & Active Absences</b>\n",
+        "adm_hanging_none": "✅ No open or hanging shifts right now.",
+        "adm_hanging_past_tag": " <b>[PAST DATE]</b>",
+        "adm_hanging_today_tag": " [today]",
+        "adm_hanging_line": "• <b>{name}</b> — {date}{tag} (status: {status})",
+        "adm_hanging_abs": "\n   ↳ open absence since {hm}: {reason}",
+        "adm_hanging_note": (
+            "\n<i>When closing a past date, the end time is automatically set "
+            "to the end of the workday ({work_end}).</i>"
+        ),
+        "adm_hang_abs_closed_toast": "Absence closed",
+        "adm_hang_day_closed_toast": "Shift closed",
+
+        # --- Statuses & reports (reports.py) ---
+        "status_office": "🏢 In office",
+        "status_remote": "🏠 Working remotely",
+        "status_absent": "🚪 Absent / Lunch",
+        "status_late_notice": "⏰ Late notice",
+        "status_finished": "🏁 Finished workday",
+        "abs_type_short_break": "Stepped out 15 min",
+        "abs_type_personal": "Personal errands",
+        "abs_type_work_trip": "Work trip",
+        "abs_type_lunch": "Lunch",
+        "abs_type_late": "Late arrival",
+        "mode_none": "Not checked in",
+        "mode_mixed_ro": "Mixed (Remote + Office)",
+        "mode_mixed_or": "Mixed (Office + Remote)",
+        "mode_office": "Office",
+        "mode_remote": "Remote work",
+        "mode_late": "Late (on the way)",
+        "mode_not_started": "Not started",
+        "end_now": "now",
+        "end_unclosed": "unclosed",
+        "dep_in_progress": "In progress",
+        "dep_unclosed": "Unclosed",
+        "min_unit": "min",
+        "lunch_over_limit": " [over {free} min: +{excess} min]",
+        "late_short": " (late {minutes} min)",
+        "office_since_short": " [office from {hm}]",
+        "remote_short_tag": "remote: {duration}",
+        "zero_min_remote": "0 min (remote: {duration})",
+        "today_header": "📋 <b>My Status — {date}</b>",
+        "today_employee": "👤 Employee: <b>{name}</b>",
+        "today_schedule": "🕘 Schedule: {work_start} – {work_end}",
+        "today_not_started": "Status: ⚪ <b>Workday not started yet</b>",
+        "today_start_hint": "Tap «{office_btn}» or «{remote_btn}».",
+        "today_cur_state": "Current status: {state}",
+        "today_mode": "Work mode: <b>{mode}</b>",
+        "today_arrival": "Arrival / start: <b>{arrival}</b>",
+        "today_departure": "Departure: <b>{departure}</b>",
+        "today_lunch": "🍽 Lunch: {lunch}",
+        "today_lunch_none": "🍽 Lunch: none taken",
+        "today_absences_header": "\n🚪 <b>Absence intervals:</b>",
+        "today_absences_none": "\n🚪 Absences today: none",
+        "today_total_absence": (
+            "\n⏱ Total absence (excl. {free} min lunch): "
+            "<b>{duration} ({minutes} min)</b>"
+        ),
+        "today_office_total": "🏢 Time in office: <b>{office}</b>",
+        "badge_none": "⚪ Not checked in",
+        "badge_office_late": ", late {minutes} min",
+        "badge_office": "🏢 <b>In office</b> (since {since}{extra})",
+        "badge_remote": "🏠 <b>Remote</b> (since {since})",
+        "badge_late_with_reason": "⏰ <b>Running late</b> ({reason})",
+        "badge_late": "⏰ <b>Running late</b>",
+        "badge_lunch": "🍽 <b>At lunch</b> (left at {hm}, {elapsed} min)",
+        "badge_absent_detail": "🚪 <b>Away</b> (left at {hm}, {elapsed} min — {reason})",
+        "badge_absent": "🚪 <b>Away</b>",
+        "badge_finished": "🏁 <b>Finished day</b> ({start_hm} – {end_hm})",
+        "live_header": (
+            "👀 <b>Who is Where — {date} ({now_hm})</b>\n"
+            "Total employees: <b>{total}</b> | "
+            "🏢 {c_office} | 🏠 {c_remote} | 🍽 {c_lunch} | 🚪 {c_absent} | "
+            "⏰ {c_late} | 🏁 {c_finished} | ⚪ {c_none}\n"
+        ),
+        "live_sec_office": "🏢 In Office",
+        "live_sec_remote": "🏠 Remote",
+        "live_sec_lunch": "🍽 At Lunch",
+        "live_sec_absent": "🚪 Away / Stepped Out",
+        "live_sec_late": "⏰ Running Late",
+        "live_sec_finished": "🏁 Finished Day",
+        "live_sec_none": "⚪ Not Checked In",
+        "live_no_users": "No registered employees in the database yet.",
+        "event_office": "Office work",
+        "event_remote": "Remote work",
+        "lunch_within_note": "{comment} (within {free} min free limit)",
+        "lunch_over_note": "{comment} (exceeded {free} min limit by {excess} min)",
+        "rep_title_day": "📊 <b>Summary for {date}</b>",
+        "rep_title_period": "📊 <b>Summary for {start} – {end}</b>",
+        "rep_empty": "\nNo records found for the selected period.",
+        "rep_day_counts": (
+            "Total: <b>{total}</b> | Office/mixed: <b>{office}</b> | "
+            "Remote: <b>{remote}</b> | Not checked in: <b>{missing}</b>\n"
+        ),
+        "rep_day_missing_row": "⚪ <b>{name}</b> — not checked in",
+        "rep_abs_some": "absence {duration}",
+        "rep_abs_none": "no absences",
+        "rep_lunch_part": ", lunch {minutes} min",
+        "rep_day_row": (
+            "{icon} <b>{name}</b> ({mode})\n"
+            "   ⏱ {arrival} – {departure} | "
+            "In office: <b>{office}</b> | "
+            "{abs_info}{lunch_info}"
+        ),
+        "rep_period_counts": (
+            "Shifts recorded: <b>{shifts}</b> "
+            "(employees: <b>{users}</b>)\n"
+        ),
+        "rep_period_row": (
+            "👤 <b>{name}</b> — shifts: {days_total} "
+            "(🏢 {days_office}, 🏠 {days_remote}, 🔄 {days_mixed})\n"
+            "   Office: <b>{tot_office}</b> | "
+            "Remote: <b>{tot_remote}</b> | "
+            "Absence: <b>{tot_abs} ({tot_abs_min} min)</b>"
+        ),
+        "rep_excel_footer": "\n📎 Full report is attached in the Excel file below.",
+        "xls_sheet_day": "Daily Summary",
+        "xls_sheet_days": "Summary by Days",
+        "xls_sheet_log": "Detailed Event Log",
+        "xls_sheet_totals": "Period Totals",
+        "xls_col_date": "Date",
+        "xls_col_name": "Full Name",
+        "xls_col_mode": "Work Mode (Office / Remote)",
+        "xls_col_arrival": "Arrival Time",
+        "xls_col_departure": "Departure Time",
+        "xls_col_absences": "Absence Intervals",
+        "xls_col_lunch": "Lunch",
+        "xls_col_total_abs": "Total Absence (min)",
+        "xls_col_office_total": "Total in Office",
+        "xls_col_event_type": "Event Type",
+        "xls_col_start": "Start (HH:MM)",
+        "xls_col_end": "End (HH:MM)",
+        "xls_col_duration": "Duration (min)",
+        "xls_col_comment": "Comment / Reason",
+        "xls_col_total_shifts": "Total Shifts",
+        "xls_col_days_office": "Office Days",
+        "xls_col_days_remote": "Remote Days",
+        "xls_col_days_mixed": "Mixed Days",
+        "xls_col_late_min": "Late (min)",
+        "xls_col_lunch_min": "Total Lunch (min)",
+        "xls_col_abs_min": "Total Absence (min)",
+        "xls_col_remote_total": "Total Remote",
+    },
+    "ro": {
+        # --- Butoane Reply ---
+        "btn_office_start": "🏢 La birou (Începe ziua)",
+        "btn_office_switch": "🏢 Am ajuns la birou",
+        "btn_remote_start": "🏠 Lucru la distanță",
+        "btn_remote_switch": "🏠 Treci la distanță",
+        "btn_late_15": "⏰ Întârzii 15 min",
+        "btn_leave": "🚪 Ieșire / Absență",
+        "btn_return_office": "✅ Am revenit la birou",
+        "btn_return_remote": "✅ Am revenit la lucru",
+        "btn_finish_day": "🏁 Încheie ziua de lucru",
+        "btn_resume_office": "🏢 Reia (Birou)",
+        "btn_resume_remote": "🏠 Reia (La distanță)",
+        "btn_my_status": "📋 Statusul meu azi",
+        "btn_language": "🌐 Limbă",
+        "btn_admin_panel": "📊 Panou admin",
+
+        # --- Butoane Inline: înregistrare / limbă / generale ---
+        "ibtn_reg_confirm": "✅ Confirmă",
+        "ibtn_reg_edit_name": "✏️ Editează numele",
+        "ibtn_change_lang": "🌐 Schimbă limba",
+        "ibtn_cancel": "❌ Anulează",
+        "ibtn_back": "⬅️ Înapoi",
+
+        # --- Butoane Inline: absențe și încheierea zilei ---
+        "ibtn_abs_short_15": "⏱ Am ieșit 15 min",
+        "ibtn_abs_lunch": "🍽 Prânz ({minutes} min — nu intră la absențe)",
+        "ibtn_abs_personal_60": "👤 Treburi personale (1 oră)",
+        "ibtn_abs_personal_custom": "✏️ Treburi personale (altă durată)",
+        "ibtn_abs_work_trip": "🚗 Deplasare în interes de serviciu",
+        "ibtn_dur_30": "30 min",
+        "ibtn_dur_60": "1 oră",
+        "ibtn_dur_120": "2 ore",
+        "ibtn_dur_none": "🕒 Fără cronometru (până la revenire)",
+        "ibtn_skip_comment": "➡️ Fără comentariu",
+        "ibtn_add_note": "💬 Adaugă comentariu / locație",
+        "ibtn_finish_confirm": "✅ Da, încheie ziua",
+
+        # --- Butoane Inline: panou admin ---
+        "ibtn_adm_live": "👀 Cine unde este acum (Live)",
+        "ibtn_adm_report_today": "📥 Raport pentru azi (Excel + sumar)",
+        "ibtn_adm_report_period": "📅 Raport pe dată / perioadă",
+        "ibtn_adm_users": "👥 Gestionare angajați",
+        "ibtn_adm_hanging": "⚠️ Ture și absențe neînchise",
+        "ibtn_adm_refresh": "🔄 Actualizează",
+        "ibtn_adm_menu": "⬅️ Panou admin",
+        "ibtn_adm_yesterday": "📆 Ieri",
+        "ibtn_adm_week": "📅 Săptămâna curentă",
+        "ibtn_adm_month": "🗓 Luna curentă",
+        "ibtn_adm_custom": "✍️ Introdu dată / perioadă",
+        "ibtn_adm_prev": "◀️ Înapoi",
+        "ibtn_adm_next": "Înainte ▶️",
+        "ibtn_adm_close_abs": "🔓 Închide absența ({date})",
+        "ibtn_adm_close_day": "🛑 Închide tura ({date})",
+        "ibtn_adm_rename": "✏️ Editează numele",
+        "ibtn_adm_delete": "🗑 Șterge angajatul",
+        "ibtn_adm_back_users": "⬅️ La lista de angajați",
+        "ibtn_adm_del_yes": "✅ Da, șterge definitiv",
+        "ibtn_adm_hang_abs": "🔓 Absență: {name} ({date})",
+        "ibtn_adm_hang_day": "🛑 Tură: {name} ({date})",
+
+        # --- Înregistrare și limbă ---
+        "reg_choose_language": (
+            "👋 Добро пожаловать! / Welcome! / Bine ați venit!\n\n"
+            "🌐 Выберите язык / Choose language / Alegeți limba:"
+        ),
+        "reg_unregistered_choose_language": (
+            "👋 Вы ещё не зарегистрированы / You are not registered yet / Nu sunteți înregistrat încă.\n\n"
+            "🌐 Выберите язык для регистрации / Choose your language / Alegeți limba:"
+        ),
+        "reg_enter_name": (
+            "👋 Bine ați venit în botul de evidență a timpului de lucru!\n\n"
+            "🕘 Program standard: <b>{work_start} – {work_end}</b> ({timezone}).\n\n"
+            "Introduceți <b>Prenumele și Numele</b> dvs. (de exemplu: <i>Ion Popescu</i>):"
+        ),
+        "reg_edit_name_prompt": (
+            "✏️ Introduceți <b>Prenumele și Numele</b> corectate (de exemplu: <i>Ion Popescu</i>):"
+        ),
+        "reg_invalid_name": (
+            "⚠️ Vă rugăm să introduceți corect <b>Prenumele și Numele</b> separate prin spațiu "
+            "(de exemplu: <i>Ion Popescu</i>):"
+        ),
+        "reg_confirm_name": (
+            "🔎 <b>Verificați datele introduse:</b>\n\n"
+            "👤 Nume și prenume: <b>{full_name}</b>\n"
+            "🌐 Limbă: <b>{language_label}</b>\n\n"
+            "Dacă ați făcut o greșeală — apăsați «✏️ Editează numele» "
+            "sau trimiteți direct numele corectat prin mesaj."
+        ),
+        "reg_name_confirmed_short": "✅ Numele a fost confirmat: <b>{full_name}</b>",
+        "reg_session_expired": "⚠️ Sesiunea de înregistrare a expirat. Apăsați /start pentru a relua.",
+        "reg_admin_role_line": "\n👑 Vi s-au atribuit drepturi de <b>administrator</b> (butonul «{admin_btn}» este disponibil).",
+        "reg_completed": (
+            "✅ Înregistrare finalizată, <b>{full_name}</b>!{role_line}\n\n"
+            "🕘 Program de lucru: <b>{work_start} – {work_end}</b>.\n"
+            "Folosiți butoanele de mai jos pentru a marca sosirea, absențele și încheierea zilei."
+        ),
+        "lang_choose_prompt": "🌐 <b>Alegeți limba interfeței:</b>",
+        "lang_updated": "✅ Limba a fost schimbată în <b>{language_label}</b>.",
+        "lang_updated_toast": "Limba a fost actualizată",
+
+        # --- Anulare și erori generale ---
+        "cancel_unregistered": "Acțiunea a fost anulată. Apăsați /start pentru înregistrare.",
+        "cancel_done": "❌ Introducerea a fost anulată.",
+        "cancel_action": "❌ Acțiunea a fost anulată.",
+        "register_first_alert": "Mai întâi înregistrați-vă prin /start.",
+
+        # --- Erori de domeniu (Database) ---
+        "err_day_already_started": "Ziua de lucru a început deja astăzi.",
+        "err_start_day_first": "Începeți mai întâi ziua de lucru (la birou sau la distanță).",
+        "err_already_absent": "Aveți deja o absență activă înregistrată.",
+        "err_not_started_mode": "Nu v-ați marcat încă la birou sau la distanță.",
+        "err_day_already_finished": "Ziua de lucru este deja încheiată.",
+        "err_day_not_started_today": "Nu ați început încă ziua de lucru astăzi.",
+        "err_no_active_absence": "Nu aveți nicio absență activă acum.",
+        "err_no_absence_to_close": "Nu a fost găsită o absență activă de închis.",
+        "err_shift_not_found": "Tura nu a fost găsită.",
+        "err_shift_already_closed": "Tura este deja închisă.",
+        "err_employee_no_open_absence": "Angajatul nu are o absență deschisă.",
+
+        # --- Ziua de lucru: birou / la distanță / întârziere ---
+        "office_already": "🏢 Sunteți deja marcat la birou.",
+        "office_switched": (
+            "🏢 <b>Regim actualizat: ați ajuns la birou la {hm}.</b>\n"
+            "Segmentul anterior la distanță a fost închis; ambele sunt incluse în aceeași zi de lucru."
+        ),
+        "office_resumed": "🔄 <b>Ziua de lucru a fost reluată la birou de la {hm}.</b>",
+        "office_after_late": (
+            "🏢 <b>Ați ajuns la birou la {hm}.</b>\n"
+            "⏰ Intervalul de întârziere a fost închis: <b>{start_hm} – {hm} ({late_dur} min)</b>."
+        ),
+        "office_late": (
+            "🏢 Bună dimineața, <b>{full_name}</b>!\n"
+            "Sosirea la birou a fost înregistrată la <b>{hm}</b>.\n"
+            "⚠️ Întârziere înregistrată: <b>{late_minutes} min</b> "
+            "(începutul programului — {work_start})."
+        ),
+        "office_on_time": (
+            "🏢 Bună dimineața, <b>{full_name}</b>!\n"
+            "V-ați marcat la birou la <b>{hm}</b>. O zi productivă!"
+        ),
+        "remote_already": "🏠 Sunteți deja marcat în regim de lucru la distanță.",
+        "remote_switched": (
+            "🏠 <b>Regim actualizat: trecere la lucru la distanță de la {hm}.</b>\n"
+            "Segmentul de la birou a fost închis; ambele sunt incluse în aceeași zi de lucru."
+        ),
+        "remote_resumed": "🔄 <b>Ziua de lucru a fost reluată la distanță de la {hm}.</b>",
+        "remote_late_closed": "\n⏰ Avertizarea de întârziere a fost închisă ({late_dur} min).",
+        "remote_started": (
+            "🏠 <b>Lucrul la distanță a început la {hm}.</b>{extra}\n"
+            "Dacă ajungeți mai târziu la birou, apăsați «{office_switch_btn}»."
+        ),
+        "late_accepted": (
+            "⏰ <b>Avertizarea de întârziere a fost acceptată ({hm}).</b>\n"
+            "Intervalul de întârziere se calculează de la <b>{work_start}</b>.\n"
+            "Imediat ce ajungeți la birou, apăsați «{office_start_btn}»."
+        ),
+
+        # --- Absențe / prânz / revenire ---
+        "leave_only_active": (
+            "⚠️ Puteți marca o absență doar în timpul lucrului activ "
+            "(când sunteți la birou sau la distanță)."
+        ),
+        "leave_choose_reason": "🚪 <b>Alegeți motivul și durata absenței:</b>",
+        "leave_cancelled": "❌ Selectarea absenței a fost anulată.",
+        "lunch_started": (
+            "🍽 <b>Pauza de prânz a început la {hm}.</b>\n"
+            "Pauza standard ({free_minutes} min) "
+            "<b>nu se include</b> în timpul de absență."
+        ),
+        "absence_timer_hint": (
+            "\n⏱ Planificat: {expected_minutes} min "
+            "(vă voi aminti peste {remind_at} min dacă uitați să marcați revenirea)."
+        ),
+        "absence_started": (
+            "🚪 <b>Absență înregistrată la {hm}.</b>\n"
+            "Motiv: <b>{reason}</b>{timer_hint}"
+        ),
+        "absence_return_hint": "Când reveniți, apăsați «{return_btn}».",
+        "absence_recorded_toast": "Absență înregistrată",
+        "absence_reason_short_15": "Am ieșit 15 min",
+        "absence_reason_lunch": "Prânz",
+        "absence_reason_personal_60": "Treburi personale (1 oră)",
+        "absence_reason_personal": "Treburi personale",
+        "absence_reason_personal_dur": "Treburi personale ({duration})",
+        "absence_reason_work_trip": "Deplasare în interes de serviciu",
+        "absence_prefix_work_trip": "Deplasare de serviciu",
+        "absence_prefix_personal": "Treburi personale",
+        "absence_late_notice_reason": "Întârziere (anunțat la {hm}, ~{expected} min)",
+        "absence_late_arrival_reason": "Întârziere (sosire la {hm})",
+        "personal_duration_prompt": "⏱ <b>Cât timp aproximativ veți lipsi în interes personal?</b>",
+        "no_timer": "fără cronometru",
+        "personal_comment_prompt": (
+            "✏️ Durata planificată: <b>{dur_text}</b>.\n\n"
+            "Scrieți un scurt motiv/comentariu (de ex.: <i>bancă</i>, <i>medic</i>) "
+            "sau apăsați «{skip_btn}»:"
+        ),
+        "absence_started_with_comment": (
+            "🚪 <b>Absență înregistrată la {hm}.</b>\n"
+            "Motiv: <b>{reason}</b>\n\n"
+            "Când reveniți, apăsați butonul de revenire de mai jos."
+        ),
+        "absence_not_found": "Înregistrarea absenței nu a fost găsită.",
+        "absence_note_prompt": (
+            "💬 Introduceți un scurt comentariu pentru absența curentă "
+            "(de ex.: <i>întâlnire cu clientul</i> sau <i>bancă</i>):"
+        ),
+        "record_not_found": "⚠️ Înregistrarea nu a fost găsită.",
+        "absence_not_found_warn": "⚠️ Înregistrarea absenței nu a fost găsită.",
+        "absence_note_saved": "✅ Comentariul a fost salvat: <b>{reason}</b>",
+        "return_place_office": "la birou",
+        "return_place_remote": "la lucrul la distanță",
+        "return_lunch_within": (
+            "🍽 Prânzul se încadrează în limita gratuită ({free} min) — "
+            "<b>nu a fost contorizat</b> ca absență."
+        ),
+        "return_lunch_excess": (
+            "🍽 Limita de prânz ({free} min) a fost depășită: "
+            "<b>{excess} min</b> au fost incluse în absențe."
+        ),
+        "return_lunch_msg": (
+            "✅ <b>Bine ați revenit {place}!</b>\n"
+            "Interval prânz: <b>{start_hm} – {end_hm}</b> ({duration}).\n"
+            "{lunch_note}"
+        ),
+        "return_absence_msg": (
+            "✅ <b>Bine ați revenit {place}!</b>\n"
+            "Interval absență: <b>{start_hm} – {end_hm}</b> "
+            "(<b>{duration}</b>, {reason})."
+        ),
+
+        # --- Încheierea zilei ---
+        "finish_not_started": "ℹ️ Nu ați început încă ziua de lucru astăzi.",
+        "finish_already": "ℹ️ Ziua de lucru de astăzi este deja încheiată.",
+        "finish_open_absence_warn": "\n⚠️ Aveți o absență deschisă — aceasta va fi închisă automat cu ora curentă.",
+        "finish_confirm_prompt": "🏁 <b>Încheiați ziua de lucru acum?</b>{extra}",
+        "finish_cancelled": "👍 Ziua de lucru continuă.",
+        "finish_completed": "🏁 <b>Ziua de lucru s-a încheiat la {hm}.</b> Odihnă plăcută!",
+        "finish_completed_toast": "Ziua de lucru încheiată",
+
+        # --- Mementouri (main.py) ---
+        "reminder_late": (
+            "⏰ <b>Memento</b>\n\n"
+            "Ați anunțat că întârziați; au trecut deja <b>{elapsed} min</b> "
+            "de la începutul programului ({start_hm}).\n"
+            "Dacă ați ajuns deja, apăsați «{office_start_btn}»."
+        ),
+        "reminder_lunch": (
+            "🍽 <b>Memento</b>\n\n"
+            "Ați plecat la prânz la <b>{start_hm}</b>; au trecut deja <b>{elapsed} min</b> "
+            "(limita gratuită standard este {free} min).\n"
+            "Dacă ați revenit deja, nu uitați să apăsați «{return_btn}»!"
+        ),
+        "reminder_absence": (
+            "⏰ <b>Memento</b>\n\n"
+            "Ați marcat «<b>{reason}</b>» la <b>{start_hm}</b>; "
+            "au trecut deja <b>{elapsed} min</b>.\n"
+            "Dacă ați revenit la locul de muncă, apăsați «{return_btn}»."
+        ),
+
+        # --- Panou admin ---
+        "adm_only_msg": "⛔ Accesul la panoul de administrare este permis doar administratorilor.",
+        "adm_only_alert": "⛔ Permisiuni insuficiente.",
+        "adm_panel_text": (
+            "📊 <b>Panou de administrare — evidența timpului</b>\n\n"
+            "🕘 Program birou: <b>{work_start} – {work_end}</b> ({timezone})\n"
+            "🍽 Limită gratuită prânz: <b>{lunch_free} min</b>\n\n"
+            "Alegeți secțiunea dorită:"
+        ),
+        "adm_updated_toast": "Actualizat",
+        "adm_building_report_toast": "Se generează raportul...",
+        "adm_report_caption_day": "📊 Raport de prezență pentru {date}",
+        "adm_report_caption_period": "📊 Raport de prezență pentru perioada {start} – {end}",
+        "adm_report_period_prompt": (
+            "📅 <b>Export raport pe dată sau perioadă</b>\n\n"
+            "Alegeți o opțiune sau introduceți un interval personalizat:"
+        ),
+        "adm_report_custom_prompt": (
+            "✍️ Introduceți o dată sau o perioadă într-unul din formatele:\n"
+            "• O dată: <code>27.11.2026</code> sau <code>2026-11-27</code>\n"
+            "• Perioadă: <code>01.11.2026 - 27.11.2026</code>"
+        ),
+        "adm_unknown_period": "Perioadă necunoscută.",
+        "adm_date_parse_err": "Nu s-a putut recunoaște data: '{raw}'",
+        "adm_date_order_err": "Data de început nu poate fi ulterioară datei de sfârșit.",
+        "adm_date_max_err": "Perioada maximă pentru un raport este de 366 de zile.",
+        "adm_date_format_example": (
+            "⚠️ {error}\n\n"
+            "Exemple de format corect:\n"
+            "• <code>27.11.2026</code>\n"
+            "• <code>01.11.2026 - 27.11.2026</code>"
+        ),
+        "adm_role_admin": "👑 Administrator",
+        "adm_role_employee": "👤 Angajat",
+        "adm_card_title": "👤 <b>Fișa angajatului</b>",
+        "adm_card_name": "Nume și prenume: <b>{name}</b>",
+        "adm_card_tg_id": "Telegram ID: <code>{tg_id}</code>",
+        "adm_card_role": "Rol: {role}",
+        "adm_card_lang": "Limbă: {language}",
+        "adm_card_status_today": "Status azi: <b>{status}</b>",
+        "adm_card_status_none": "Status azi: ⚪ Nemarcat",
+        "adm_card_open_shifts": "\n⚠️ <b>Ture deschise (neînchise):</b>",
+        "adm_card_past_mark": " <i>(dată anterioară!)</i>",
+        "adm_card_shift_line": "• {date}{mark} — status: {status}",
+        "adm_card_shift_abs": " (absență de la {hm}: {reason})",
+        "adm_card_no_open": "\n✅ Nu există ture deschise / blocate.",
+        "adm_users_empty": "👥 <b>Angajați</b>\n\nLista este goală momentan.",
+        "adm_users_title": (
+            "👥 <b>Gestionare angajați (total: {count})</b>\n\n"
+            "Selectați un angajat pentru a vedea fișa, a edita numele, "
+            "a șterge sau a închide forțat tura/absența:"
+        ),
+        "adm_users_short_title": "👥 <b>Gestionare angajați (total: {count})</b>",
+        "adm_user_not_found": "Angajatul nu a fost găsit.",
+        "adm_user_not_found_warn": "⚠️ Angajatul nu a fost găsit.",
+        "adm_user_already_deleted": "Angajatul a fost deja șters.",
+        "adm_cannot_delete_self": "Nu vă puteți șterge propriul cont.",
+        "adm_force_abs_emp_notify": "ℹ️ Administratorul a închis absența dvs. activă ({reason}, {dur} min).",
+        "adm_force_abs_toast": "Absența a fost închisă forțat",
+        "adm_force_day_emp_notify": "ℹ️ Administratorul a închis tura dvs. din {date} (ora închiderii: {hm}).",
+        "adm_force_day_toast": "Tura a fost închisă forțat",
+        "adm_rename_prompt": "✏️ Introduceți noile <b>Prenume și Nume</b> pentru <b>{name}</b>:",
+        "adm_rename_invalid": "⚠️ Introduceți un nume valid (între 3 și 100 de caractere):",
+        "adm_rename_done": "✅ Numele a fost actualizat la <b>{name}</b>.",
+        "adm_delete_confirm": (
+            "🗑 <b>Ștergeți angajatul {name}?</b>\n\n"
+            "⚠️ Odată cu angajatul vor fi șterse definitiv toate înregistrările "
+            "sale de prezență și absențe."
+        ),
+        "adm_user_deleted": "✅ Angajatul <b>{name}</b> a fost șters.",
+        "adm_user_deleted_toast": "Angajat șters",
+        "adm_hanging_title": "⚠️ <b>Ture neînchise și absențe active</b>\n",
+        "adm_hanging_none": "✅ Nu există ture deschise sau blocate acum.",
+        "adm_hanging_past_tag": " <b>[DATĂ ANTERIOARĂ]</b>",
+        "adm_hanging_today_tag": " [azi]",
+        "adm_hanging_line": "• <b>{name}</b> — {date}{tag} (status: {status})",
+        "adm_hanging_abs": "\n   ↳ absență deschisă de la {hm}: {reason}",
+        "adm_hanging_note": (
+            "\n<i>La închiderea unei date anterioare, ora de finalizare se fixează "
+            "automat la sfârșitul programului ({work_end}).</i>"
+        ),
+        "adm_hang_abs_closed_toast": "Absență închisă",
+        "adm_hang_day_closed_toast": "Tură închisă",
+
+        # --- Statusuri și rapoarte (reports.py) ---
+        "status_office": "🏢 La birou",
+        "status_remote": "🏠 La distanță",
+        "status_absent": "🚪 Absent / Prânz",
+        "status_late_notice": "⏰ A anunțat întârziere",
+        "status_finished": "🏁 A încheiat ziua",
+        "abs_type_short_break": "Ieșit 15 min",
+        "abs_type_personal": "Treburi personale",
+        "abs_type_work_trip": "Deplasare de serviciu",
+        "abs_type_lunch": "Prânz",
+        "abs_type_late": "Întârziere",
+        "mode_none": "Nemarcat",
+        "mode_mixed_ro": "Mixt (La distanță + Birou)",
+        "mode_mixed_or": "Mixt (Birou + La distanță)",
+        "mode_office": "Birou",
+        "mode_remote": "Lucru la distanță",
+        "mode_late": "Întârziere (pe drum)",
+        "mode_not_started": "Neînceput",
+        "end_now": "acum",
+        "end_unclosed": "neînchis",
+        "dep_in_progress": "În desfășurare",
+        "dep_unclosed": "Neînchis",
+        "min_unit": "min",
+        "lunch_over_limit": " [peste {free} min: +{excess} min]",
+        "late_short": " (întârz. {minutes} min)",
+        "office_since_short": " [birou de la {hm}]",
+        "remote_short_tag": "dist.: {duration}",
+        "zero_min_remote": "0 min (dist.: {duration})",
+        "today_header": "📋 <b>Statusul meu — {date}</b>",
+        "today_employee": "👤 Angajat: <b>{name}</b>",
+        "today_schedule": "🕘 Program: {work_start} – {work_end}",
+        "today_not_started": "Status: ⚪ <b>Ziua de lucru nu a început încă</b>",
+        "today_start_hint": "Apăsați «{office_btn}» sau «{remote_btn}».",
+        "today_cur_state": "Stare curentă: {state}",
+        "today_mode": "Regim de lucru: <b>{mode}</b>",
+        "today_arrival": "Sosire / start: <b>{arrival}</b>",
+        "today_departure": "Plecare: <b>{departure}</b>",
+        "today_lunch": "🍽 Prânz: {lunch}",
+        "today_lunch_none": "🍽 Prânz: nu a fost luat",
+        "today_absences_header": "\n🚪 <b>Intervale de absență:</b>",
+        "today_absences_none": "\n🚪 Absențe azi: nu există",
+        "today_total_absence": (
+            "\n⏱ Absență totală (fără {free} min prânz): "
+            "<b>{duration} ({minutes} min)</b>"
+        ),
+        "today_office_total": "🏢 Timp efectiv la birou: <b>{office}</b>",
+        "badge_none": "⚪ Nemarcat",
+        "badge_office_late": ", întârziere {minutes} min",
+        "badge_office": "🏢 <b>La birou</b> (de la {since}{extra})",
+        "badge_remote": "🏠 <b>La distanță</b> (de la {since})",
+        "badge_late_with_reason": "⏰ <b>Întârzie</b> ({reason})",
+        "badge_late": "⏰ <b>Întârzie</b>",
+        "badge_lunch": "🍽 <b>La prânz</b> (ieșit la {hm}, {elapsed} min)",
+        "badge_absent_detail": "🚪 <b>Absent</b> (ieșit la {hm}, {elapsed} min — {reason})",
+        "badge_absent": "🚪 <b>Absent</b>",
+        "badge_finished": "🏁 <b>A încheiat ziua</b> ({start_hm} – {end_hm})",
+        "live_header": (
+            "👀 <b>Cine unde este acum — {date} ({now_hm})</b>\n"
+            "Total angajați: <b>{total}</b> | "
+            "🏢 {c_office} | 🏠 {c_remote} | 🍽 {c_lunch} | 🚪 {c_absent} | "
+            "⏰ {c_late} | 🏁 {c_finished} | ⚪ {c_none}\n"
+        ),
+        "live_sec_office": "🏢 La birou",
+        "live_sec_remote": "🏠 La distanță",
+        "live_sec_lunch": "🍽 La prânz",
+        "live_sec_absent": "🚪 Ieșiți / Absenți",
+        "live_sec_late": "⏰ Întârzie",
+        "live_sec_finished": "🏁 Au încheiat ziua",
+        "live_sec_none": "⚪ Nemarcați",
+        "live_no_users": "Nu există încă angajați înregistrați în baza de date.",
+        "event_office": "Lucru la birou",
+        "event_remote": "Lucru la distanță",
+        "lunch_within_note": "{comment} (în limita gratuită de {free} min)",
+        "lunch_over_note": "{comment} (depășire limită {free} min cu {excess} min)",
+        "rep_title_day": "📊 <b>Sumar pentru {date}</b>",
+        "rep_title_period": "📊 <b>Sumar pentru perioada {start} – {end}</b>",
+        "rep_empty": "\nNu au fost găsite înregistrări pentru perioada selectată.",
+        "rep_day_counts": (
+            "Total: <b>{total}</b> | Birou/mixt: <b>{office}</b> | "
+            "La distanță: <b>{remote}</b> | Nemarcați: <b>{missing}</b>\n"
+        ),
+        "rep_day_missing_row": "⚪ <b>{name}</b> — nemarcat",
+        "rep_abs_some": "absență {duration}",
+        "rep_abs_none": "fără absențe",
+        "rep_lunch_part": ", prânz {minutes} min",
+        "rep_day_row": (
+            "{icon} <b>{name}</b> ({mode})\n"
+            "   ⏱ {arrival} – {departure} | "
+            "La birou: <b>{office}</b> | "
+            "{abs_info}{lunch_info}"
+        ),
+        "rep_period_counts": (
+            "Ture înregistrate: <b>{shifts}</b> "
+            "(angajați: <b>{users}</b>)\n"
+        ),
+        "rep_period_row": (
+            "👤 <b>{name}</b> — ture: {days_total} "
+            "(🏢 {days_office}, 🏠 {days_remote}, 🔄 {days_mixed})\n"
+            "   Birou: <b>{tot_office}</b> | "
+            "La dist.: <b>{tot_remote}</b> | "
+            "Absență: <b>{tot_abs} ({tot_abs_min} min)</b>"
+        ),
+        "rep_excel_footer": "\n📎 Raportul complet este atașat în fișierul Excel de mai jos.",
+        "xls_sheet_day": "Sumar zilnic",
+        "xls_sheet_days": "Sumar pe zile",
+        "xls_sheet_log": "Jurnal detaliat",
+        "xls_sheet_totals": "Total pe perioadă",
+        "xls_col_date": "Dată",
+        "xls_col_name": "Nume Prenume",
+        "xls_col_mode": "Regim de lucru (Birou / La distanță)",
+        "xls_col_arrival": "Ora sosirii",
+        "xls_col_departure": "Ora plecării",
+        "xls_col_absences": "Intervale absențe",
+        "xls_col_lunch": "Prânz",
+        "xls_col_total_abs": "Timp total absență (min)",
+        "xls_col_office_total": "Total la birou",
+        "xls_col_event_type": "Tip eveniment",
+        "xls_col_start": "Început (HH:MM)",
+        "xls_col_end": "Sfârșit (HH:MM)",
+        "xls_col_duration": "Durată (min)",
+        "xls_col_comment": "Comentariu / Motiv",
+        "xls_col_total_shifts": "Total ture",
+        "xls_col_days_office": "Zile la birou",
+        "xls_col_days_remote": "Zile la distanță",
+        "xls_col_days_mixed": "Zile mixte",
+        "xls_col_late_min": "Întârzieri (min)",
+        "xls_col_lunch_min": "Total prânz (min)",
+        "xls_col_abs_min": "Total absență (min)",
+        "xls_col_remote_total": "Total la distanță",
+    },
+}
+
+
+def t(key: str, lang: str = DEFAULT_LANGUAGE, **kwargs: object) -> str:
+    code = normalize_lang(lang)
+    table = TRANSLATIONS.get(code, TRANSLATIONS[DEFAULT_LANGUAGE])
+    template = table.get(key) or TRANSLATIONS[DEFAULT_LANGUAGE][key]
+    if kwargs:
+        return template.format(**kwargs)
+    return template
+
+
+def btn_texts(*keys: str) -> frozenset[str]:
+    values: set[str] = set()
+    for key in keys:
+        for code in SUPPORTED_LANGUAGES:
+            values.add(TRANSLATIONS[code][key])
+    return frozenset(values)
+
+
+def language_label(lang: str) -> str:
+    return LANGUAGE_LABELS[normalize_lang(lang)]
+
+
+def absence_type_label(absence_type: str, lang: str = DEFAULT_LANGUAGE) -> str:
+    key = f"abs_type_{absence_type}"
+    code = normalize_lang(lang)
+    if key in TRANSLATIONS[code]:
+        return TRANSLATIONS[code][key]
+    return absence_type
+
+
+def status_label(status: str, lang: str = DEFAULT_LANGUAGE) -> str:
+    key = f"status_{status}"
+    code = normalize_lang(lang)
+    if key in TRANSLATIONS[code]:
+        return TRANSLATIONS[code][key]
+    return status
