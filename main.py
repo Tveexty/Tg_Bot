@@ -4,12 +4,17 @@ import asyncio
 import contextlib
 import html
 import logging
+import signal
+import sys
 
+from aiohttp import web
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
+from aiogram.exceptions import TelegramRetryAfter, TelegramUnauthorizedError
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import BotCommand
+from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_application
 
 from config import Settings, format_hm, load_settings
 from database import Database, OverdueAbsence
@@ -107,20 +112,251 @@ async def reminder_loop(
 
 
 async def setup_bot_commands(bot: Bot) -> None:
-    await bot.set_my_commands(
-        [
-            BotCommand(command="start", description="Главное меню / Регистрация"),
-            BotCommand(command="status", description="Мой статус за сегодня"),
-            BotCommand(command="admin", description="Админ-панель"),
-            BotCommand(command="cancel", description="Отменить текущий ввод"),
-        ]
-    )
+    try:
+        await bot.set_my_commands(
+            [
+                BotCommand(command="start", description="Главное меню / Регистрация"),
+                BotCommand(command="status", description="Мой статус за сегодня"),
+                BotCommand(command="admin", description="Админ-панель"),
+                BotCommand(command="cancel", description="Отменить текущий ввод"),
+            ]
+        )
+    except TelegramUnauthorizedError:
+        raise
+    except Exception as exc:
+        logger.warning("Не удалось обновить список команд бота: %s", exc)
+
+
+async def register_webhook_with_retries(
+    bot: Bot,
+    dp: Dispatcher,
+    settings: Settings,
+    *,
+    attempts: int = 5,
+) -> None:
+    webhook_url = settings.webhook_url
+    if not webhook_url:
+        raise ValueError("URL вебхука не задан.")
+
+    allowed_updates = dp.resolve_used_update_types()
+    for attempt in range(1, attempts + 1):
+        try:
+            await bot.set_webhook(
+                url=webhook_url,
+                secret_token=settings.webhook_secret or None,
+                allowed_updates=allowed_updates,
+                drop_pending_updates=False,
+            )
+            logger.info("Webhook успешно зарегистрирован: %s", webhook_url)
+            return
+        except TelegramUnauthorizedError:
+            raise
+        except TelegramRetryAfter as exc:
+            if attempt == attempts:
+                raise
+            wait_seconds = max(1.0, float(exc.retry_after) + 1.0)
+            logger.warning(
+                "Telegram ограничил set_webhook (попытка %s/%s), повтор через %.1f сек.",
+                attempt,
+                attempts,
+                wait_seconds,
+            )
+            await asyncio.sleep(wait_seconds)
+        except Exception as exc:
+            if attempt == attempts:
+                raise
+            wait_seconds = float(attempt * 2)
+            logger.warning(
+                "Ошибка set_webhook (попытка %s/%s): %s. Повтор через %.1f сек.",
+                attempt,
+                attempts,
+                exc,
+                wait_seconds,
+            )
+            await asyncio.sleep(wait_seconds)
+
+
+def create_web_app(
+    dp: Dispatcher,
+    bot: Bot,
+    db: Database,
+    settings: Settings,
+    *,
+    webhook_mode: bool,
+) -> tuple[web.Application, SimpleRequestHandler | None]:
+    app = web.Application()
+
+    async def health_check(_request: web.Request) -> web.Response:
+        db_ok = await db.ping()
+        payload = {
+            "status": "ok" if db_ok else "degraded",
+            "service": "tg-attendance-bot",
+            "mode": settings.resolved_mode,
+        }
+        return web.json_response(payload, status=200 if db_ok else 503)
+
+    app.router.add_get("/", health_check)
+    app.router.add_get("/health", health_check)
+    app.router.add_get("/healthz", health_check)
+
+    webhook_handler: SimpleRequestHandler | None = None
+    if webhook_mode:
+        webhook_handler = SimpleRequestHandler(
+            dispatcher=dp,
+            bot=bot,
+            handle_in_background=True,
+            secret_token=settings.webhook_secret or None,
+        )
+        webhook_handler.register(app, path=settings.webhook_path)
+        setup_application(app, dp, bot=bot)
+
+    return app, webhook_handler
+
+
+def _install_stop_signals(stop_event: asyncio.Event) -> list[signal.Signals]:
+    installed: list[signal.Signals] = []
+    if sys.platform == "win32":
+        return installed
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        try:
+            loop.add_signal_handler(sig, stop_event.set)
+            installed.append(sig)
+        except (NotImplementedError, RuntimeError):
+            pass
+    return installed
+
+
+def _remove_stop_signals(signals_to_remove: list[signal.Signals]) -> None:
+    if not signals_to_remove:
+        return
+    loop = asyncio.get_running_loop()
+    for sig in signals_to_remove:
+        with contextlib.suppress(NotImplementedError, RuntimeError):
+            loop.remove_signal_handler(sig)
+
+
+async def run_webhook(
+    bot: Bot,
+    dp: Dispatcher,
+    db: Database,
+    settings: Settings,
+) -> None:
+    app, webhook_handler = create_web_app(dp, bot, db, settings, webhook_mode=True)
+    runner = web.AppRunner(app)
+    site: web.TCPSite | None = None
+    reminder_task: asyncio.Task[None] | None = None
+    stop_event = asyncio.Event()
+    installed_signals = _install_stop_signals(stop_event)
+
+    try:
+        await runner.setup()
+        site = web.TCPSite(runner, host=settings.host, port=settings.effective_port)
+        await site.start()
+        logger.info(
+            "HTTP-сервер запущен на http://%s:%s (health: /health, webhook: %s)",
+            settings.host,
+            settings.effective_port,
+            settings.webhook_path,
+        )
+
+        await setup_bot_commands(bot)
+        await register_webhook_with_retries(bot, dp, settings)
+
+        reminder_task = asyncio.create_task(
+            reminder_loop(bot, db, settings),
+            name="absence-reminders",
+        )
+
+        logger.info(
+            "Бот запущен в режиме WEBHOOK! URL: %s | График: %s-%s, часовой пояс: %s, БД: %s",
+            settings.webhook_url,
+            settings.work_start_str,
+            settings.work_end_str,
+            settings.timezone_name,
+            settings.db_path,
+        )
+        await stop_event.wait()
+        logger.info("Получен сигнал остановки, завершаем работу...")
+    finally:
+        _remove_stop_signals(installed_signals)
+        if site is not None:
+            with contextlib.suppress(Exception):
+                await site.stop()
+        if reminder_task is not None:
+            reminder_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await reminder_task
+        if webhook_handler is not None:
+            pending = set(webhook_handler._background_feed_update_tasks)
+            if pending:
+                logger.info("Ожидаем завершения %s активных обновлений...", len(pending))
+                with contextlib.suppress(asyncio.TimeoutError):
+                    await asyncio.wait_for(
+                        asyncio.gather(*pending, return_exceptions=True),
+                        timeout=10.0,
+                    )
+        # Не вызываем delete_webhook при остановке, чтобы при передеплое на Render
+        # старый контейнер не удалил webhook, уже зарегистрированный новым контейнером.
+        await runner.cleanup()
+
+
+async def run_polling(
+    bot: Bot,
+    dp: Dispatcher,
+    db: Database,
+    settings: Settings,
+) -> None:
+    runner: web.AppRunner | None = None
+    reminder_task: asyncio.Task[None] | None = None
+
+    try:
+        if settings.should_run_http_server:
+            app, _ = create_web_app(dp, bot, db, settings, webhook_mode=False)
+            runner = web.AppRunner(app)
+            await runner.setup()
+            site = web.TCPSite(runner, host=settings.host, port=settings.effective_port)
+            await site.start()
+            logger.info(
+                "HTTP health-сервер запущен на http://%s:%s (/health)",
+                settings.host,
+                settings.effective_port,
+            )
+
+        await setup_bot_commands(bot)
+        await bot.delete_webhook(drop_pending_updates=False)
+
+        reminder_task = asyncio.create_task(
+            reminder_loop(bot, db, settings),
+            name="absence-reminders",
+        )
+
+        logger.info(
+            "Бот запущен в режиме POLLING! График: %s-%s, часовой пояс: %s, БД: %s",
+            settings.work_start_str,
+            settings.work_end_str,
+            settings.timezone_name,
+            settings.db_path,
+        )
+
+        await dp.start_polling(
+            bot,
+            allowed_updates=dp.resolve_used_update_types(),
+        )
+    finally:
+        if reminder_task is not None:
+            reminder_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await reminder_task
+        if runner is not None:
+            await runner.cleanup()
 
 
 async def main() -> None:
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
+        stream=sys.stdout,
     )
 
     settings = load_settings(require_token=True)
@@ -141,29 +377,12 @@ async def main() -> None:
     dp.include_router(admin_router)
     dp.include_router(user_router)
 
-    await setup_bot_commands(bot)
-    reminder_task = asyncio.create_task(
-        reminder_loop(bot, db, settings),
-        name="absence-reminders",
-    )
-
-    logger.info(
-        "Бот запущен! График: %s-%s, часовой пояс: %s, БД: %s",
-        settings.work_start_str,
-        settings.work_end_str,
-        settings.timezone_name,
-        settings.db_path,
-    )
-
     try:
-        await dp.start_polling(
-            bot,
-            allowed_updates=dp.resolve_used_update_types(),
-        )
+        if settings.resolved_mode == "webhook":
+            await run_webhook(bot, dp, db, settings)
+        else:
+            await run_polling(bot, dp, db, settings)
     finally:
-        reminder_task.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await reminder_task
         await db.close()
         await bot.session.close()
         logger.info("Бот корректно остановлен.")

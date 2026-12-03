@@ -71,3 +71,31 @@ python main.py
 - `TIMEZONE` — часовой пояс IANA (по умолчанию `Europe/Chisinau`)
 - `LUNCH_FREE_MINUTES` — бесплатный лимит обеда в минутах (по умолчанию `30`)
 - `REMINDER_GRACE_MINUTES` — запас минут до напоминания (по умолчанию `5`)
+
+## Деплой на Render (Dashboard → Web Service)
+
+Бот готов к деплою на **Render** как **Web Service** (работает и на бесплатном тарифе Free):
+- На Render бот автоматически определяет переменную `RENDER_EXTERNAL_URL`, поднимает HTTP-сервер на `0.0.0.0:$PORT`, регистрирует Telegram Webhook (`/webhook`) и отдаёт health-check на `/health` и `/`.
+- Локально (без `RENDER_EXTERNAL_URL`) бот по-прежнему запускается в режиме `polling`.
+
+### Поля в Render Dashboard (New → Web Service)
+- **Language / Runtime:** `Python 3` (версия `3.12` зафиксирована в `.python-version`)
+- **Build Command:** `pip install -r requirements.txt`
+- **Start Command:** `python main.py`
+- **Health Check Path (в Advanced / Settings):** `/health`
+
+### Environment Variables на Render
+Обязательно добавьте:
+- `BOT_TOKEN` — токен бота от `@BotFather`
+- `ADMIN_IDS` — ваш Telegram ID (или несколько ID через запятую)
+
+Опционально (уже есть значения по умолчанию):
+- `WORK_START=09:00`
+- `WORK_END=18:00`
+- `TIMEZONE=Europe/Chisinau`
+- `LUNCH_FREE_MINUTES=30`
+- `REMINDER_GRACE_MINUTES=5`
+
+> **Важно про тариф Free на Render:**
+> 1. **Сон сервиса:** бесплатный Web Service засыпает после 15 минут без HTTP-запросов. В режиме Webhook бот сам проснётся при новом сообщении от Telegram (~30–50 сек на первый ответ). Чтобы бот отвечал мгновенно и вовремя слал фоновые напоминания, можно настроить бесплатный пинг на `https://<ваш-сервис>.onrender.com/health` каждые 5–10 минут (например, через UptimeRobot или cron-job.org).
+> 2. **Хранение SQLite (`attendance.db`):** на бесплатном тарифе Render файловая система временная — при перезапуске/передеплое файл БД сбрасывается. Для постоянного хранения на платном тарифе Starter подключите Render Persistent Disk (например, `/var/data`) и укажите `DB_PATH=/var/data/attendance.db`.

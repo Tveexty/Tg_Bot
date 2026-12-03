@@ -1,15 +1,21 @@
 from __future__ import annotations
 
+import hashlib
+import hmac
 import os
+import re
 from dataclasses import dataclass
 from datetime import date, datetime, time
 from pathlib import Path
+from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
+
+_WEBHOOK_SECRET_RE = re.compile(r"^[A-Za-z0-9_-]{1,256}$")
 
 
 def _parse_admin_ids(raw: str) -> frozenset[int]:
@@ -51,6 +57,61 @@ def _parse_int(raw: str, env_name: str, minimum: int = 0) -> int:
     return value
 
 
+def _parse_optional_port(raw: str | None) -> int | None:
+    if raw is None or not raw.strip():
+        return None
+    port = _parse_int(raw, "PORT", minimum=1)
+    if port > 65535:
+        raise ValueError("Значение PORT должно быть в диапазоне 1..65535.")
+    return port
+
+
+def _parse_bot_mode(raw: str) -> Literal["auto", "webhook", "polling"]:
+    normalized = raw.strip().lower() or "auto"
+    if normalized not in ("auto", "webhook", "polling"):
+        raise ValueError(
+            f"Некорректный BOT_MODE='{raw}'. Допустимые значения: auto, webhook, polling."
+        )
+    return normalized  # type: ignore[return-value]
+
+
+def _normalize_webhook_base_url(raw: str | None) -> str | None:
+    if not raw:
+        return None
+    cleaned = raw.strip().rstrip("/")
+    if not cleaned:
+        return None
+    if not cleaned.startswith(("https://", "http://")):
+        raise ValueError(
+            f"Некорректный URL вебхука '{cleaned}'. URL должен начинаться с https://."
+        )
+    return cleaned
+
+
+def _normalize_webhook_path(raw: str) -> str:
+    cleaned = raw.strip() or "/webhook"
+    if not cleaned.startswith("/"):
+        cleaned = f"/{cleaned}"
+    return cleaned
+
+
+def _resolve_webhook_secret(raw_secret: str | None, bot_token: str) -> str:
+    cleaned = (raw_secret or "").strip()
+    if cleaned:
+        if not _WEBHOOK_SECRET_RE.match(cleaned):
+            raise ValueError(
+                "WEBHOOK_SECRET должен содержать 1–256 символов (латиница, цифры, '_' и '-')."
+            )
+        return cleaned
+    if not bot_token:
+        return ""
+    return hmac.new(
+        bot_token.encode("utf-8"),
+        b"tg-attendance-bot-webhook-secret",
+        hashlib.sha256,
+    ).hexdigest()[:48]
+
+
 def _load_timezone(tz_name: str) -> ZoneInfo:
     try:
         return ZoneInfo(tz_name)
@@ -73,6 +134,12 @@ class Settings:
     lunch_free_minutes: int
     reminder_grace_minutes: int
     reminder_check_interval_seconds: int
+    bot_mode: Literal["auto", "webhook", "polling"] = "auto"
+    host: str = "0.0.0.0"
+    port: int | None = None
+    webhook_base_url: str | None = None
+    webhook_path: str = "/webhook"
+    webhook_secret: str = ""
 
     def now(self) -> datetime:
         return datetime.now(self.tz)
@@ -102,13 +169,33 @@ class Settings:
     def work_end_str(self) -> str:
         return self.work_end.strftime("%H:%M")
 
+    @property
+    def resolved_mode(self) -> Literal["webhook", "polling"]:
+        if self.bot_mode == "auto":
+            return "webhook" if self.webhook_base_url else "polling"
+        return self.bot_mode
+
+    @property
+    def webhook_url(self) -> str | None:
+        if not self.webhook_base_url:
+            return None
+        return f"{self.webhook_base_url}{self.webhook_path}"
+
+    @property
+    def should_run_http_server(self) -> bool:
+        return self.resolved_mode == "webhook" or self.port is not None
+
+    @property
+    def effective_port(self) -> int:
+        return self.port if self.port is not None else 10000
+
 
 def load_settings(*, require_token: bool = True) -> Settings:
     bot_token = os.getenv("BOT_TOKEN", "").strip()
     if require_token and (not bot_token or "replace_with_your_bot_token" in bot_token):
         raise ValueError(
-            "Переменная BOT_TOKEN не задана в .env. "
-            "Скопируйте .env.example в .env и укажите реальный токен от @BotFather."
+            "Переменная BOT_TOKEN не задана. "
+            "Укажите реальный токен от @BotFather в .env или в Environment Variables (Render)."
         )
 
     admin_ids = _parse_admin_ids(os.getenv("ADMIN_IDS", ""))
@@ -134,6 +221,20 @@ def load_settings(*, require_token: bool = True) -> Settings:
         minimum=5,
     )
 
+    bot_mode = _parse_bot_mode(os.getenv("BOT_MODE", "auto"))
+    host = os.getenv("HOST", "0.0.0.0").strip() or "0.0.0.0"
+    port = _parse_optional_port(os.getenv("PORT"))
+    webhook_base_url = _normalize_webhook_base_url(
+        os.getenv("WEBHOOK_BASE_URL") or os.getenv("RENDER_EXTERNAL_URL")
+    )
+    webhook_path = _normalize_webhook_path(os.getenv("WEBHOOK_PATH", "/webhook"))
+    webhook_secret = _resolve_webhook_secret(os.getenv("WEBHOOK_SECRET"), bot_token)
+
+    if bot_mode == "webhook" and not webhook_base_url:
+        raise ValueError(
+            "Для BOT_MODE=webhook требуется WEBHOOK_BASE_URL или RENDER_EXTERNAL_URL."
+        )
+
     return Settings(
         bot_token=bot_token,
         admin_ids=admin_ids,
@@ -145,6 +246,12 @@ def load_settings(*, require_token: bool = True) -> Settings:
         lunch_free_minutes=lunch_free_minutes,
         reminder_grace_minutes=reminder_grace_minutes,
         reminder_check_interval_seconds=reminder_check_interval,
+        bot_mode=bot_mode,
+        host=host,
+        port=port,
+        webhook_base_url=webhook_base_url,
+        webhook_path=webhook_path,
+        webhook_secret=webhook_secret,
     )
 
 

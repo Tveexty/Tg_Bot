@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: tg-attendance-bot
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python main.py
+    healthCheckPath: /health
+    envVars:
+      - key: BOT_TOKEN
+        sync: false
+      - key: ADMIN_IDS
+        sync: false
+      - key: WORK_START
+        value: "09:00"
+      - key: WORK_END
+        value: "18:00"
+      - key: TIMEZONE
+        value: Europe/Chisinau
+      - key: DB_PATH
+        value: attendance.db
+      - key: LUNCH_FREE_MINUTES
+        value: "30"
+      - key: REMINDER_GRACE_MINUTES
+        value: "5"
+      - key: REMINDER_CHECK_INTERVAL_SECONDS
+        value: "60"

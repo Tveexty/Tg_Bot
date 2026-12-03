@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -159,10 +160,22 @@ class Database:
         await self._conn.execute("PRAGMA journal_mode = WAL;")
         await self._init_schema()
 
+    async def ping(self) -> bool:
+        if self._conn is None:
+            return False
+        async with self._lock:
+            cursor = await self.conn.execute("SELECT 1;")
+            row = await cursor.fetchone()
+            await cursor.close()
+            return row is not None
+
     async def close(self) -> None:
         if self._conn is not None:
-            await self._conn.close()
-            self._conn = None
+            async with self._lock:
+                with contextlib.suppress(Exception):
+                    await self._conn.execute("PRAGMA wal_checkpoint(TRUNCATE);")
+                await self._conn.close()
+                self._conn = None
 
     async def _init_schema(self) -> None:
         async with self._lock:
