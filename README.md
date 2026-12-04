@@ -76,6 +76,31 @@ python main.py
 - `LUNCH_FREE_MINUTES` — бесплатный лимит обеда в минутах (по умолчанию `30`)
 - `REMINDER_GRACE_MINUTES` — запас минут до напоминания (по умолчанию `5`)
 
+## Деплой на Bot-Hosting.net (рекомендуется для 24/7 + SQLite)
+
+На **Bot-Hosting.net** контейнер работает **24/7 без засыпания**, а диск **постоянный** — файл SQLite (`attendance.db`) сохраняется между перезапусками и попадает в бэкапы.
+
+### Вариант 1: Long Polling (по умолчанию — самый простой)
+1. В панели **Bot-Hosting.net** создайте новый Deployment:
+   - **Type:** `Application` → **Runtime:** `Python` (рекомендуется версия `3.12` или `3.11+`)
+   - **Source:** подключите GitHub-репозиторий (или загрузите ZIP-архив)
+2. Во вкладке **Startup** проверьте:
+   - **Entry file (`STARTUP_FILE`):** `main.py`
+   - **Start command:** оставьте `Default` (панель сама установит зависимости из `requirements.txt` и запустит `main.py`)
+3. Во вкладке **Environment** (можно через **Table** или **Raw `.env`**) добавьте:
+   - `BOT_TOKEN` — токен от `@BotFather` *(отметьте Secret)*
+   - `ADMIN_IDS` — ваш Telegram ID (или несколько через запятую)
+   - Опционально: `WORK_START=09:00`, `WORK_END=18:00`, `TIMEZONE=Europe/Chisinau`, `LUNCH_FREE_MINUTES=30`, `REMINDER_GRACE_MINUTES=5`
+4. Нажмите **Save / Start**. Бот сам сбросит старый webhook (если до этого стоял на Render) и запустится в лёгком режиме `polling` без лишнего HTTP-сервера.
+
+> **Важно:** если раньше бот был запущен на Render или на вашем ПК с тем же `BOT_TOKEN`, остановите старый инстанс, чтобы избежать `TelegramConflictError`.
+
+### Вариант 2: Webhook на бесплатном HTTPS-поддомене Bot-Hosting.net (опционально)
+1. Во вкладке **Domains** активируйте бесплатный поддомен вида `https://<имя>.apps.bot-hosting.cloud`.
+2. Во вкладке **Environment** добавьте переменную:
+   - `BASE_URL` = `https://<имя>.apps.bot-hosting.cloud`
+3. Перезапустите контейнер — бот сам переключится в режим `webhook`, привяжется к системному порту `SERVER_PORT` на `0.0.0.0` и защитит `/webhook` секретным токеном.
+
 ## Деплой на Render (Dashboard → Web Service)
 
 Бот готов к деплою на **Render** как **Web Service** (работает и на бесплатном тарифе Free):

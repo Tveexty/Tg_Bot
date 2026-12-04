@@ -57,13 +57,26 @@ def _parse_int(raw: str, env_name: str, minimum: int = 0) -> int:
     return value
 
 
-def _parse_optional_port(raw: str | None) -> int | None:
+def _parse_optional_port(raw: str | None, env_name: str = "PORT") -> int | None:
     if raw is None or not raw.strip():
         return None
-    port = _parse_int(raw, "PORT", minimum=1)
+    port = _parse_int(raw, env_name, minimum=1)
     if port > 65535:
-        raise ValueError("Значение PORT должно быть в диапазоне 1..65535.")
+        raise ValueError(f"Значение {env_name} должно быть в диапазоне 1..65535.")
     return port
+
+
+def _parse_optional_bool(raw: str | None, env_name: str) -> bool | None:
+    if raw is None or not raw.strip():
+        return None
+    normalized = raw.strip().lower()
+    if normalized in ("1", "true", "yes", "on"):
+        return True
+    if normalized in ("0", "false", "no", "off"):
+        return False
+    raise ValueError(
+        f"Некорректное значение {env_name}='{raw}'. Используйте true/false или 1/0."
+    )
 
 
 def _parse_bot_mode(raw: str) -> Literal["auto", "webhook", "polling"]:
@@ -78,7 +91,7 @@ def _parse_bot_mode(raw: str) -> Literal["auto", "webhook", "polling"]:
 def _normalize_webhook_base_url(raw: str | None) -> str | None:
     if not raw:
         return None
-    cleaned = raw.strip().rstrip("/")
+    cleaned = raw.strip().strip('"').strip("'").rstrip("/")
     if not cleaned:
         return None
     if not cleaned.startswith(("https://", "http://")):
@@ -140,6 +153,8 @@ class Settings:
     webhook_base_url: str | None = None
     webhook_path: str = "/webhook"
     webhook_secret: str = ""
+    http_port_explicit: bool = False
+    health_server_enabled: bool | None = None
 
     def now(self) -> datetime:
         return datetime.now(self.tz)
@@ -183,7 +198,11 @@ class Settings:
 
     @property
     def should_run_http_server(self) -> bool:
-        return self.resolved_mode == "webhook" or self.port is not None
+        if self.resolved_mode == "webhook":
+            return True
+        if self.health_server_enabled is not None:
+            return self.health_server_enabled
+        return self.http_port_explicit
 
     @property
     def effective_port(self) -> int:
@@ -191,11 +210,13 @@ class Settings:
 
 
 def load_settings(*, require_token: bool = True) -> Settings:
-    bot_token = os.getenv("BOT_TOKEN", "").strip()
+    raw_token = os.getenv("BOT_TOKEN") or os.getenv("TELEGRAM_BOT_TOKEN") or ""
+    bot_token = raw_token.strip().strip('"').strip("'")
     if require_token and (not bot_token or "replace_with_your_bot_token" in bot_token):
         raise ValueError(
             "Переменная BOT_TOKEN не задана. "
-            "Укажите реальный токен от @BotFather в .env или в Environment Variables (Render)."
+            "Укажите реальный токен от @BotFather в .env или во вкладке Environment "
+            "(Bot-Hosting.net / Render)."
         )
 
     admin_ids = _parse_admin_ids(os.getenv("ADMIN_IDS", ""))
@@ -223,16 +244,28 @@ def load_settings(*, require_token: bool = True) -> Settings:
 
     bot_mode = _parse_bot_mode(os.getenv("BOT_MODE", "auto"))
     host = os.getenv("HOST", "0.0.0.0").strip() or "0.0.0.0"
-    port = _parse_optional_port(os.getenv("PORT"))
+
+    # PORT — стандарт Render / PaaS (требует открытый HTTP-порт);
+    # SERVER_PORT — системная переменная Bot-Hosting.net (Pterodactyl).
+    paas_port = _parse_optional_port(os.getenv("PORT"), "PORT")
+    server_port = _parse_optional_port(os.getenv("SERVER_PORT"), "SERVER_PORT")
+    port = paas_port if paas_port is not None else server_port
+    http_port_explicit = paas_port is not None
+    health_server_enabled = _parse_optional_bool(
+        os.getenv("ENABLE_HEALTH_SERVER"), "ENABLE_HEALTH_SERVER"
+    )
+
     webhook_base_url = _normalize_webhook_base_url(
-        os.getenv("WEBHOOK_BASE_URL") or os.getenv("RENDER_EXTERNAL_URL")
+        os.getenv("WEBHOOK_BASE_URL")
+        or os.getenv("BASE_URL")
+        or os.getenv("RENDER_EXTERNAL_URL")
     )
     webhook_path = _normalize_webhook_path(os.getenv("WEBHOOK_PATH", "/webhook"))
     webhook_secret = _resolve_webhook_secret(os.getenv("WEBHOOK_SECRET"), bot_token)
 
     if bot_mode == "webhook" and not webhook_base_url:
         raise ValueError(
-            "Для BOT_MODE=webhook требуется WEBHOOK_BASE_URL или RENDER_EXTERNAL_URL."
+            "Для BOT_MODE=webhook требуется WEBHOOK_BASE_URL, BASE_URL или RENDER_EXTERNAL_URL."
         )
 
     return Settings(
@@ -252,6 +285,8 @@ def load_settings(*, require_token: bool = True) -> Settings:
         webhook_base_url=webhook_base_url,
         webhook_path=webhook_path,
         webhook_secret=webhook_secret,
+        http_port_explicit=http_port_explicit,
+        health_server_enabled=health_server_enabled,
     )
 
 

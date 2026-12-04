@@ -11,7 +11,11 @@ from aiohttp import web
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
-from aiogram.exceptions import TelegramRetryAfter, TelegramUnauthorizedError
+from aiogram.exceptions import (
+    TelegramConflictError,
+    TelegramRetryAfter,
+    TelegramUnauthorizedError,
+)
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import BotCommand
 from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_application
@@ -348,6 +352,42 @@ async def run_webhook(
         await runner.cleanup()
 
 
+async def delete_webhook_with_retries(
+    bot: Bot,
+    *,
+    attempts: int = 5,
+) -> None:
+    for attempt in range(1, attempts + 1):
+        try:
+            await bot.delete_webhook(drop_pending_updates=False)
+            return
+        except TelegramUnauthorizedError:
+            raise
+        except TelegramRetryAfter as exc:
+            if attempt == attempts:
+                raise
+            wait_seconds = max(1.0, float(exc.retry_after) + 1.0)
+            logger.warning(
+                "Telegram ограничил delete_webhook (попытка %s/%s), повтор через %.1f сек.",
+                attempt,
+                attempts,
+                wait_seconds,
+            )
+            await asyncio.sleep(wait_seconds)
+        except Exception as exc:
+            if attempt == attempts:
+                raise
+            wait_seconds = float(attempt * 2)
+            logger.warning(
+                "Ошибка delete_webhook (попытка %s/%s): %s. Повтор через %.1f сек.",
+                attempt,
+                attempts,
+                exc,
+                wait_seconds,
+            )
+            await asyncio.sleep(wait_seconds)
+
+
 async def run_polling(
     bot: Bot,
     dp: Dispatcher,
@@ -371,7 +411,7 @@ async def run_polling(
             )
 
         await setup_bot_commands(bot)
-        await bot.delete_webhook(drop_pending_updates=False)
+        await delete_webhook_with_retries(bot)
 
         reminder_task = asyncio.create_task(
             reminder_loop(bot, db, settings),
@@ -386,10 +426,17 @@ async def run_polling(
             settings.db_path,
         )
 
-        await dp.start_polling(
-            bot,
-            allowed_updates=dp.resolve_used_update_types(),
-        )
+        try:
+            await dp.start_polling(
+                bot,
+                allowed_updates=dp.resolve_used_update_types(),
+            )
+        except TelegramConflictError:
+            logger.error(
+                "Конфликт запуска (TelegramConflictError): с этим BOT_TOKEN уже работает "
+                "другая копия бота (например, на Render или на локальном ПК). Остановите её."
+            )
+            raise
     finally:
         if reminder_task is not None:
             reminder_task.cancel()
@@ -400,6 +447,11 @@ async def run_polling(
 
 
 async def main() -> None:
+    with contextlib.suppress(Exception):
+        sys.stdout.reconfigure(line_buffering=True)
+    with contextlib.suppress(Exception):
+        sys.stderr.reconfigure(line_buffering=True)
+
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
