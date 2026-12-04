@@ -151,6 +151,25 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "cancel_done": "❌ Ввод отменён.",
         "cancel_action": "❌ Действие отменено.",
         "register_first_alert": "Сначала зарегистрируйтесь через /start.",
+        "help_text": (
+            "ℹ️ <b>Справка по боту учёта рабочего времени</b>\n\n"
+            "Для всех действий используйте <b>кнопки меню внизу экрана</b>:\n"
+            "• Начать день в офисе или удалённо\n"
+            "• Отметить выход / отлучку / обед и возврат\n"
+            "• Посмотреть свой статус за сегодня или завершить день\n\n"
+            "<b>Доступные команды:</b>\n"
+            "/start — главное меню / регистрация\n"
+            "/status — мой статус за сегодня\n"
+            "/language — сменить язык (RU / EN / RO)\n"
+            "/help — эта справка\n"
+            "/cancel — отменить текущий ввод\n"
+            "/admin — админ-панель (для администраторов)"
+        ),
+        "fallback_use_buttons": (
+            "ℹ️ Я понимаю команды и нажатия кнопок.\n"
+            "Пожалуйста, используйте <b>кнопки меню внизу экрана</b> "
+            "(например, «{leave_btn}» для отлучки) или команду /help."
+        ),
 
         # --- Ошибки домена (Database) ---
         "err_day_already_started": "Рабочий день сегодня уже начат.",
@@ -625,6 +644,25 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "cancel_done": "❌ Input cancelled.",
         "cancel_action": "❌ Action cancelled.",
         "register_first_alert": "Please register first using /start.",
+        "help_text": (
+            "ℹ️ <b>Attendance Bot Help</b>\n\n"
+            "Use the <b>menu buttons at the bottom</b> for all actions:\n"
+            "• Start your workday in the office or remotely\n"
+            "• Log breaks / absences / lunch and your return\n"
+            "• View today's status or finish your workday\n\n"
+            "<b>Available commands:</b>\n"
+            "/start — main menu / registration\n"
+            "/status — my status today\n"
+            "/language — change language (RU / EN / RO)\n"
+            "/help — show this help\n"
+            "/cancel — cancel current input\n"
+            "/admin — admin panel (for administrators)"
+        ),
+        "fallback_use_buttons": (
+            "ℹ️ I respond to commands and menu buttons.\n"
+            "Please use the <b>menu buttons at the bottom</b> "
+            "(for example, «{leave_btn}» to step out) or send /help."
+        ),
 
         # --- Domain errors (Database) ---
         "err_day_already_started": "Your workday has already started today.",
@@ -1098,6 +1136,25 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "cancel_done": "❌ Introducerea a fost anulată.",
         "cancel_action": "❌ Acțiunea a fost anulată.",
         "register_first_alert": "Mai întâi înregistrați-vă prin /start.",
+        "help_text": (
+            "ℹ️ <b>Ajutor — Bot evidență timp de lucru</b>\n\n"
+            "Pentru toate acțiunile folosiți <b>butoanele din meniul de jos</b>:\n"
+            "• Începeți ziua la birou sau la distanță\n"
+            "• Marcați ieșirile / absențele / prânzul și revenirea\n"
+            "• Verificați statusul de azi sau încheiați ziua de lucru\n\n"
+            "<b>Comenzi disponibile:</b>\n"
+            "/start — meniu principal / înregistrare\n"
+            "/status — statusul meu azi\n"
+            "/language — schimbă limba (RU / EN / RO)\n"
+            "/help — acest ajutor\n"
+            "/cancel — anulează introducerea curentă\n"
+            "/admin — panou admin (pentru administratori)"
+        ),
+        "fallback_use_buttons": (
+            "ℹ️ Răspund la comenzi și la apăsarea butoanelor.\n"
+            "Vă rugăm să folosiți <b>butoanele din meniul de jos</b> "
+            "(de exemplu, «{leave_btn}» pentru a ieși) sau comanda /help."
+        ),
 
         # --- Erori de domeniu (Database) ---
         "err_day_already_started": "Ziua de lucru a început deja astăzi.",

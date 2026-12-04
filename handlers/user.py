@@ -4,7 +4,7 @@ import html
 
 from aiogram import F, Router
 from aiogram.exceptions import TelegramBadRequest
-from aiogram.filters import Command, CommandStart
+from aiogram.filters import Command, CommandStart, StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
@@ -1213,3 +1213,53 @@ async def cb_finish_confirm(
         await _safe_edit(callback.message, t("finish_completed", lang, hm=hm))
         await callback.message.answer(summary, reply_markup=kb)
     await callback.answer(t("finish_completed_toast", lang))
+
+
+# ----------------------------------------------------------------------
+# Справка (/help, /commands) и обработка произвольных сообщений
+# ----------------------------------------------------------------------
+
+
+@router.message(Command("help", "commands"))
+async def cmd_help(
+    message: Message,
+    state: FSMContext,
+    db: Database,
+) -> None:
+    if message.from_user is None:
+        return
+    await state.clear()
+    user = await _get_registered_user(message.from_user.id, db)
+    if user is None:
+        await _send_unregistered_prompt(message, state)
+        return
+
+    wd = await db.get_today_work_day(user.id)
+    await message.answer(
+        t("help_text", user.language),
+        reply_markup=main_menu_keyboard(wd, is_admin=user.is_admin, lang=user.language),
+    )
+
+
+@router.message(StateFilter(None))
+async def handle_fallback_message(
+    message: Message,
+    state: FSMContext,
+    db: Database,
+) -> None:
+    if message.from_user is None:
+        return
+    user = await _get_registered_user(message.from_user.id, db)
+    if user is None:
+        await _send_unregistered_prompt(message, state)
+        return
+
+    wd = await db.get_today_work_day(user.id)
+    await message.answer(
+        t(
+            "fallback_use_buttons",
+            user.language,
+            leave_btn=t("btn_leave", user.language),
+        ),
+        reply_markup=main_menu_keyboard(wd, is_admin=user.is_admin, lang=user.language),
+    )

@@ -17,7 +17,7 @@ from aiogram.exceptions import (
     TelegramUnauthorizedError,
 )
 from aiogram.fsm.storage.memory import MemoryStorage
-from aiogram.types import BotCommand
+from aiogram.types import BotCommand, ErrorEvent
 from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_application
 
 from config import Settings, format_hm, load_settings
@@ -126,6 +126,26 @@ async def reminder_loop(
         await asyncio.sleep(settings.reminder_check_interval_seconds)
 
 
+async def verify_bot_identity(bot: Bot) -> None:
+    try:
+        me = await bot.get_me()
+    except TelegramUnauthorizedError:
+        logger.error(
+            "Ошибка авторизации (TelegramUnauthorizedError): BOT_TOKEN неверный или был "
+            "отозван в @BotFather. Обновите переменную BOT_TOKEN во вкладке Environment!"
+        )
+        raise
+    except Exception as exc:
+        logger.warning("Не удалось проверить get_me() при старте: %s", exc)
+        return
+    logger.info(
+        "Авторизован бот: @%s (id=%s, name='%s')",
+        me.username or "unknown",
+        me.id,
+        me.first_name,
+    )
+
+
 async def setup_bot_commands(bot: Bot) -> None:
     commands_by_lang: list[tuple[str | None, list[BotCommand]]] = [
         (
@@ -134,6 +154,7 @@ async def setup_bot_commands(bot: Bot) -> None:
                 BotCommand(command="start", description="Главное меню / Регистрация"),
                 BotCommand(command="status", description="Мой статус за сегодня"),
                 BotCommand(command="language", description="Язык / Language / Limbă"),
+                BotCommand(command="help", description="Справка / Help / Ajutor"),
                 BotCommand(command="admin", description="Админ-панель"),
                 BotCommand(command="cancel", description="Отменить текущий ввод"),
             ],
@@ -144,6 +165,7 @@ async def setup_bot_commands(bot: Bot) -> None:
                 BotCommand(command="start", description="Главное меню / Регистрация"),
                 BotCommand(command="status", description="Мой статус за сегодня"),
                 BotCommand(command="language", description="Сменить язык"),
+                BotCommand(command="help", description="Справка и команды"),
                 BotCommand(command="admin", description="Админ-панель"),
                 BotCommand(command="cancel", description="Отменить текущий ввод"),
             ],
@@ -154,6 +176,7 @@ async def setup_bot_commands(bot: Bot) -> None:
                 BotCommand(command="start", description="Main menu / Registration"),
                 BotCommand(command="status", description="My status today"),
                 BotCommand(command="language", description="Change language"),
+                BotCommand(command="help", description="Help & commands"),
                 BotCommand(command="admin", description="Admin panel"),
                 BotCommand(command="cancel", description="Cancel current input"),
             ],
@@ -164,6 +187,7 @@ async def setup_bot_commands(bot: Bot) -> None:
                 BotCommand(command="start", description="Meniu principal / Înregistrare"),
                 BotCommand(command="status", description="Statusul meu azi"),
                 BotCommand(command="language", description="Schimbă limba"),
+                BotCommand(command="help", description="Ajutor și comenzi"),
                 BotCommand(command="admin", description="Panou admin"),
                 BotCommand(command="cancel", description="Anulează introducerea"),
             ],
@@ -476,7 +500,16 @@ async def main() -> None:
     dp.include_router(admin_router)
     dp.include_router(user_router)
 
+    @dp.error()
+    async def on_dispatcher_error(event: ErrorEvent) -> None:
+        logger.exception(
+            "Ошибка при обработке обновления %s: %s",
+            event.update.update_id,
+            event.exception,
+        )
+
     try:
+        await verify_bot_identity(bot)
         if settings.resolved_mode == "webhook":
             await run_webhook(bot, dp, db, settings)
         else:
