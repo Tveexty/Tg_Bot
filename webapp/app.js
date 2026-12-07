@@ -11,6 +11,7 @@
       roleEmployee: "Сотрудник",
       navHome: "Главная",
       navCal: "Календарь",
+      navOffice: "В офисе",
       navProfile: "Профиль",
 
       onbTitle: "Добро пожаловать!",
@@ -87,6 +88,25 @@
       dayDetailHoursFmt: "Засчитано: {worked} ч из {std} ч",
       dayDetailDedFmt: " · вычет −{ded} ч",
 
+      officeTitle: "Кто сейчас в офисе",
+      officeMetaFmt: "{dmy} · {hm} · В офисе {inOffice} из {total}",
+      filterInOffice: "В офисе",
+      filterRemote: "Удалёнка",
+      filterOut: "Вышли",
+      filterAway: "Отсутствуют",
+      officeSearchPh: "Поиск по ФИО...",
+      officeEmptyBucket: "В этой категории сейчас никого нет.",
+      officeEmptySearch: "По запросу никого не найдено.",
+      rosterBadgeInOffice: "В офисе",
+      rosterBadgeOut: "Вышел",
+      rosterSubInOffice: "В офисе · {h} ч",
+      rosterSubDeducted: "В офисе · {h} ч (вычет −{ded} ч)",
+      rosterSubRemote: "Удалённо · {h} ч",
+      rosterSubOutPersonal: "С {hm} · личное ({dur})",
+      rosterSubOutBusiness: "С {hm} · по работе",
+      rosterAdminTag: "Админ",
+      toastRosterRefreshed: "Список обновлён",
+
       profLangTitle: "Язык интерфейса",
       profLangSub: "Мгновенно синхронизируется с Telegram-ботом",
       profNormTitle: "Правила учёта",
@@ -161,6 +181,7 @@
       roleEmployee: "Angajat",
       navHome: "Acasă",
       navCal: "Calendar",
+      navOffice: "La oficiu",
       navProfile: "Profil",
 
       onbTitle: "Bine ați venit!",
@@ -237,6 +258,25 @@
       dayDetailHoursFmt: "Calculat: {worked} h din {std} h",
       dayDetailDedFmt: " · deducere −{ded} h",
 
+      officeTitle: "Cine este la oficiu azi",
+      officeMetaFmt: "{dmy} · {hm} · La oficiu {inOffice} din {total}",
+      filterInOffice: "La oficiu",
+      filterRemote: "Distanță",
+      filterOut: "Plecați",
+      filterAway: "Absenți",
+      officeSearchPh: "Caută angajat...",
+      officeEmptyBucket: "Nu există angajați în această categorie.",
+      officeEmptySearch: "Niciun angajat găsit.",
+      rosterBadgeInOffice: "La oficiu",
+      rosterBadgeOut: "Plecat",
+      rosterSubInOffice: "La oficiu · {h} h",
+      rosterSubDeducted: "La oficiu · {h} h (deducere −{ded} h)",
+      rosterSubRemote: "La distanță · {h} h",
+      rosterSubOutPersonal: "De la {hm} · personal ({dur})",
+      rosterSubOutBusiness: "De la {hm} · serviciu",
+      rosterAdminTag: "Admin",
+      toastRosterRefreshed: "Lista a fost actualizată",
+
       profLangTitle: "Limba interfeței",
       profLangSub: "Se sincronizează instant cu botul Telegram",
       profNormTitle: "Reguli de evidență",
@@ -311,6 +351,7 @@
       roleEmployee: "Employee",
       navHome: "Home",
       navCal: "Calendar",
+      navOffice: "In Office",
       navProfile: "Profile",
 
       onbTitle: "Welcome!",
@@ -386,6 +427,25 @@
       monthSummaryFmt: "{attended} / {total} d. · {planH} h",
       dayDetailHoursFmt: "Credited: {worked} h of {std} h",
       dayDetailDedFmt: " · deducted −{ded} h",
+
+      officeTitle: "Who's in the Office",
+      officeMetaFmt: "{dmy} · {hm} · {inOffice} of {total} in office",
+      filterInOffice: "In Office",
+      filterRemote: "Remote",
+      filterOut: "Stepped Out",
+      filterAway: "Away",
+      officeSearchPh: "Search employee...",
+      officeEmptyBucket: "No employees in this category right now.",
+      officeEmptySearch: "No matching employees found.",
+      rosterBadgeInOffice: "In Office",
+      rosterBadgeOut: "Out",
+      rosterSubInOffice: "In office · {h} h",
+      rosterSubDeducted: "In office · {h} h (−{ded} h ded.)",
+      rosterSubRemote: "Remote · {h} h",
+      rosterSubOutPersonal: "Since {hm} · personal ({dur})",
+      rosterSubOutBusiness: "Since {hm} · work business",
+      rosterAdminTag: "Admin",
+      toastRosterRefreshed: "Roster refreshed",
 
       profLangTitle: "Interface language",
       profLangSub: "Synced immediately with Telegram bot",
@@ -482,6 +542,11 @@
     calYear: nowInit.getFullYear(),
     calMonth: nowInit.getMonth() + 1,
     selectedCalDate: null,
+
+    // Admin office roster tab
+    officeFilter: "in_office",
+    officeSearch: "",
+    rosterRefreshing: false,
 
     // Leave/Remote sheet picker
     leaveType: "concediu",
@@ -739,6 +804,94 @@
     }
 
     const openExit = demoStore.exits.find((e) => e.is_open) || null;
+    const nowHm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    const todayResolved = resolve(todayIso);
+
+    const demoRoster = demoStore.is_admin
+      ? (() => {
+          const selfBucket = openExit
+            ? "out_now"
+            : todayResolved.status === "present"
+              ? "in_office"
+              : todayResolved.status === "remote"
+                ? "remote"
+                : "away";
+          const employees = [
+            {
+              id: 1,
+              telegram_id: 1,
+              full_name: demoStore.full_name,
+              is_admin: true,
+              bucket: selfBucket,
+              status: todayResolved.status,
+              status_label: statusLabel(todayResolved.status),
+              worked_minutes: todayResolved.worked_minutes,
+              worked_hours: todayResolved.worked_hours,
+              worked_hours_str: todayResolved.worked_hours_str,
+              deducted_minutes: todayResolved.deducted_minutes,
+              deducted_hours: todayResolved.deducted_hours,
+              note: todayResolved.note,
+              open_exit: openExit,
+              exits_count: todayResolved.exits.length,
+            },
+            {
+              id: 2,
+              telegram_id: 2,
+              full_name: "Елена Морару",
+              is_admin: false,
+              bucket: "in_office",
+              status: "present",
+              status_label: statusLabel("present"),
+              worked_minutes: 480,
+              worked_hours: 8,
+              worked_hours_str: "8",
+              deducted_minutes: 0,
+              deducted_hours: 0,
+              note: "",
+              open_exit: null,
+              exits_count: 0,
+            },
+            {
+              id: 3,
+              telegram_id: 3,
+              full_name: "Андрей Попеску",
+              is_admin: false,
+              bucket: "remote",
+              status: "remote",
+              status_label: statusLabel("remote"),
+              worked_minutes: 480,
+              worked_hours: 8,
+              worked_hours_str: "8",
+              deducted_minutes: 0,
+              deducted_hours: 0,
+              note: "",
+              open_exit: null,
+              exits_count: 0,
+            },
+            {
+              id: 4,
+              telegram_id: 4,
+              full_name: "Ольга Сырбу",
+              is_admin: false,
+              bucket: "away",
+              status: "concediu",
+              status_label: statusLabel("concediu"),
+              worked_minutes: 0,
+              worked_hours: 0,
+              worked_hours_str: "0",
+              deducted_minutes: 0,
+              deducted_hours: 0,
+              note: "",
+              open_exit: null,
+              exits_count: 0,
+            },
+          ];
+          const counts = { in_office: 0, remote: 0, out_now: 0, away: 0, total: employees.length };
+          for (const e of employees) counts[e.bucket] = (counts[e.bucket] || 0) + 1;
+          return { date: todayIso, date_dmy: dmy(todayIso), now_hm: nowHm, counts, employees };
+        })()
+      : null;
+
     return {
       ok: true,
       registered: true,
@@ -751,12 +904,12 @@
         standard_work_minutes: 480,
         timezone: "Europe/Chisinau",
         now_iso: now.toISOString(),
-        now_hm: `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`,
+        now_hm: nowHm,
         today_date: todayIso,
         today_dmy: dmy(todayIso),
         weekday: (now.getDay() + 6) % 7,
       },
-      today: resolve(todayIso),
+      today: todayResolved,
       open_exit: openExit,
       month: {
         ym: `${y}-${String(m).padStart(2, "0")}`,
@@ -780,6 +933,7 @@
       },
       leaves: demoStore.leaves,
       admin_link: "/admin",
+      office_roster: demoRoster,
     };
   }
 
@@ -787,6 +941,10 @@
     const now = new Date();
     const hm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
     if (endpoint === "state") return buildDemoPayload(body.month || null);
+    if (endpoint === "admin/roster") {
+      const p = buildDemoPayload();
+      return { ok: true, office_roster: p.office_roster };
+    }
     if (endpoint === "language") { demoStore.lang = body.language || "ru"; return buildDemoPayload(); }
     if (endpoint === "leave") {
       const s = new Date(body.start_date + "T00:00:00");
@@ -930,6 +1088,7 @@
     set("greetingPrefix", "greetPrefix");
     set("navHomeLabel", "navHome");
     set("navCalLabel", "navCal");
+    set("navOfficeLabel", "navOffice");
     set("navProfileLabel", "navProfile");
 
     set("onbTitle", "onbTitle");
@@ -969,6 +1128,14 @@
     set("btnDayQuickConcediu", "titleConcediu");
     set("btnDayQuickMedical", "titleMedical");
     set("btnDayQuickRemote", "titleRemote");
+
+    set("lblOfficeRosterTitle", "officeTitle");
+    set("lblFilterInOffice", "filterInOffice");
+    set("lblFilterRemote", "filterRemote");
+    set("lblFilterOut", "filterOut");
+    set("lblFilterAway", "filterAway");
+    if ($("officeSearchInput")) $("officeSearchInput").placeholder = tr("officeSearchPh");
+    set("btnOfficeOpenAdminText", "btnOpenAdmin");
 
     set("profLangTitle", "profLangTitle");
     set("profLangSub", "profLangSub");
@@ -1289,6 +1456,198 @@
     }
   }
 
+  function syncBottomNav() {
+    const isAdmin = Boolean(state.data?.user?.is_admin);
+    const nav = $("bottomNav");
+    const officeBtn = $("navOfficeBtn");
+    if (nav) nav.classList.toggle("has-admin", isAdmin);
+    if (officeBtn) officeBtn.classList.toggle("hidden", !isAdmin);
+
+    if (!isAdmin && state.activeTab === "tabOffice") {
+      state.activeTab = "tabHome";
+    }
+
+    document.querySelectorAll(".tab-panel").forEach((p) => {
+      p.classList.toggle("active", p.id === state.activeTab);
+    });
+
+    const visibleBtns = Array.from(document.querySelectorAll("#bottomNav .nav-item:not(.hidden)"));
+    let activeIdx = 0;
+    visibleBtns.forEach((b, i) => {
+      const isAct = b.dataset.tab === state.activeTab;
+      b.classList.toggle("active", isAct);
+      if (isAct) activeIdx = i;
+    });
+
+    const ind = $("bottomNavIndicator");
+    if (ind) ind.style.transform = `translateX(${activeIdx * 100}%)`;
+  }
+
+  function switchTab(tab) {
+    if (!tab) return;
+    if (tab === "tabOffice" && !state.data?.user?.is_admin) return;
+    state.activeTab = tab;
+    syncBottomNav();
+    haptic("selection");
+    if (tab === "tabOffice") {
+      refreshOfficeRoster(false);
+    }
+  }
+
+  function renderOfficeRoster() {
+    const isAdmin = Boolean(state.data?.user?.is_admin);
+    const badge = $("navOfficeBadge");
+    if (!isAdmin) {
+      badge?.classList.add("hidden");
+      return;
+    }
+
+    const roster = state.data?.office_roster;
+    const counts = roster?.counts || { in_office: 0, remote: 0, out_now: 0, away: 0, total: 0 };
+
+    if (badge) {
+      badge.textContent = String(counts.in_office ?? 0);
+      badge.classList.toggle("hidden", !roster);
+    }
+
+    const metaEl = $("officeRosterMeta");
+    if (metaEl) {
+      if (roster) {
+        metaEl.textContent = tr("officeMetaFmt", {
+          dmy: roster.date_dmy || dmy(roster.date),
+          hm: roster.now_hm || "",
+          inOffice: counts.in_office ?? 0,
+          total: counts.total ?? 0,
+        });
+      } else {
+        metaEl.textContent = "—";
+      }
+    }
+
+    if ($("cntOfficeIn")) $("cntOfficeIn").textContent = String(counts.in_office ?? 0);
+    if ($("cntOfficeRemote")) $("cntOfficeRemote").textContent = String(counts.remote ?? 0);
+    if ($("cntOfficeOut")) $("cntOfficeOut").textContent = String(counts.out_now ?? 0);
+    if ($("cntOfficeAway")) $("cntOfficeAway").textContent = String(counts.away ?? 0);
+
+    document.querySelectorAll("#officeFilterBar .roster-chip").forEach((chip) => {
+      chip.classList.toggle("active", chip.dataset.bucket === state.officeFilter);
+    });
+
+    const listEl = $("officeRosterList");
+    if (!listEl) return;
+    listEl.textContent = "";
+
+    const employees = roster?.employees || [];
+    const q = (state.officeSearch || "").trim().toLowerCase();
+
+    const filtered = employees.filter((emp) => {
+      if (q) {
+        return (emp.full_name || "").toLowerCase().includes(q);
+      }
+      return emp.bucket === state.officeFilter;
+    });
+
+    if (!filtered.length) {
+      const card = document.createElement("div");
+      card.className = "card";
+      const empty = document.createElement("p");
+      empty.className = "empty-note";
+      empty.textContent = q ? tr("officeEmptySearch") : tr("officeEmptyBucket");
+      card.appendChild(empty);
+      listEl.appendChild(card);
+      return;
+    }
+
+    for (const emp of filtered) {
+      const card = document.createElement("div");
+      card.className = "roster-emp-card";
+
+      const left = document.createElement("div");
+      left.className = "roster-emp-left";
+
+      const av = document.createElement("div");
+      av.className = `roster-avatar bucket-${emp.bucket}`;
+      av.textContent = initials(emp.full_name);
+
+      const info = document.createElement("div");
+      info.className = "roster-emp-info";
+
+      const nameRow = document.createElement("div");
+      nameRow.className = "roster-emp-name-row";
+      const nameEl = document.createElement("strong");
+      nameEl.className = "roster-emp-name";
+      nameEl.textContent = emp.full_name;
+      nameRow.appendChild(nameEl);
+
+      if (emp.is_admin) {
+        const tag = document.createElement("span");
+        tag.className = "roster-admin-tag";
+        tag.textContent = tr("rosterAdminTag");
+        nameRow.appendChild(tag);
+      }
+
+      const subEl = document.createElement("span");
+      subEl.className = "roster-emp-sub";
+      const hrs = dayHoursStr(emp);
+      if (emp.bucket === "out_now" && emp.open_exit) {
+        const ex = emp.open_exit;
+        const extraMin = Math.floor((Date.now() - state.fetchedAtMs) / 60000);
+        const durStr = fmtDur((ex.elapsed_minutes || 0) + extraMin);
+        subEl.textContent =
+          ex.reason_type === "business"
+            ? tr("rosterSubOutBusiness", { hm: ex.start_hm || "" })
+            : tr("rosterSubOutPersonal", { hm: ex.start_hm || "", dur: durStr });
+        if (ex.comment) subEl.textContent += ` · ${ex.comment}`;
+      } else if (emp.bucket === "in_office") {
+        subEl.textContent =
+          emp.deducted_minutes > 0
+            ? tr("rosterSubDeducted", { h: hrs, ded: fmtHours(emp.deducted_minutes) })
+            : tr("rosterSubInOffice", { h: hrs });
+        if (emp.note) subEl.textContent += ` · ${emp.note}`;
+      } else if (emp.bucket === "remote") {
+        subEl.textContent = tr("rosterSubRemote", { h: hrs }) + (emp.note ? ` · ${emp.note}` : "");
+      } else {
+        subEl.textContent = statusLabel(emp.status) + (emp.note ? ` · ${emp.note}` : "");
+      }
+
+      info.appendChild(nameRow);
+      info.appendChild(subEl);
+      left.appendChild(av);
+      left.appendChild(info);
+
+      const stBadge = document.createElement("span");
+      stBadge.className = `roster-badge bucket-${emp.bucket}`;
+      if (emp.bucket === "in_office") stBadge.textContent = tr("rosterBadgeInOffice");
+      else if (emp.bucket === "out_now") stBadge.textContent = tr("rosterBadgeOut");
+      else stBadge.textContent = statusLabel(emp.status);
+
+      card.appendChild(left);
+      card.appendChild(stBadge);
+      listEl.appendChild(card);
+    }
+  }
+
+  async function refreshOfficeRoster(showSuccessToast = false) {
+    if (!state.data?.user?.is_admin || state.rosterRefreshing) return;
+    state.rosterRefreshing = true;
+    const btn = $("btnRefreshRoster");
+    btn?.classList.add("spinning");
+    try {
+      const res = await apiCall("admin/roster", {});
+      if (res && res.office_roster) {
+        state.data.office_roster = res.office_roster;
+        state.fetchedAtMs = Date.now();
+        renderOfficeRoster();
+        if (showSuccessToast) showToast(tr("toastRosterRefreshed"), "success");
+      }
+    } catch (err) {
+      if (showSuccessToast) showToast(err.message || tr("toastNetError"), "error");
+    } finally {
+      state.rosterRefreshing = false;
+      btn?.classList.remove("spinning");
+    }
+  }
+
   function renderProfile() {
     const user = state.data.user;
     const sched = state.data.schedule;
@@ -1321,8 +1680,10 @@
     $("mainView").classList.remove("hidden");
     $("bottomNav").classList.remove("hidden");
 
+    syncBottomNav();
     renderHome();
     renderPersonalCalendar();
+    renderOfficeRoster();
     renderProfile();
     updateClock();
   }
@@ -1535,6 +1896,7 @@
     if (state.data?.registered) {
       renderHome();
       renderPersonalCalendar();
+      renderOfficeRoster();
       renderProfile();
     }
     if (state.openSheetId === "leaveSheet") {
@@ -1665,15 +2027,32 @@
 
     // Bottom nav
     document.querySelectorAll("#bottomNav .nav-item").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const tab = btn.dataset.tab;
-        const idx = Number(btn.dataset.index) || 0;
-        state.activeTab = tab;
-        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === tab));
-        document.querySelectorAll("#bottomNav .nav-item").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
-        $("bottomNavIndicator").style.transform = `translateX(${idx * 100}%)`;
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    // Admin Office Roster controls
+    document.querySelectorAll("#officeFilterBar .roster-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const bucket = chip.dataset.bucket;
+        if (!bucket) return;
+        state.officeFilter = bucket;
+        if (state.officeSearch) {
+          state.officeSearch = "";
+          if ($("officeSearchInput")) $("officeSearchInput").value = "";
+        }
         haptic("selection");
+        renderOfficeRoster();
       });
+    });
+
+    $("officeSearchInput")?.addEventListener("input", (e) => {
+      state.officeSearch = e.target.value || "";
+      renderOfficeRoster();
+    });
+
+    $("btnRefreshRoster")?.addEventListener("click", () => {
+      haptic("impact", "light");
+      refreshOfficeRoster(true);
     });
 
     // 4 main employee buttons
@@ -1789,15 +2168,17 @@
       loadMonth(y, m);
     });
 
-    // Open Web Admin Panel
-    $("btnOpenAdminPanel")?.addEventListener("click", () => {
+    // Open Web Admin Panel (from Profile or Office Roster tab)
+    const openAdminWebPanel = () => {
       const url = state.data?.admin_link || "/admin";
       if (tg && typeof tg.openLink === "function" && url.startsWith("https://")) {
         tg.openLink(url);
       } else {
         window.location.href = url;
       }
-    });
+    };
+    $("btnOpenAdminPanel")?.addEventListener("click", openAdminWebPanel);
+    $("btnOfficeOpenAdmin")?.addEventListener("click", openAdminWebPanel);
 
     // Onboarding
     $("onbContinueBtn")?.addEventListener("click", () => {

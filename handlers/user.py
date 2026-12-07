@@ -37,6 +37,11 @@ from keyboards import (
     registration_confirm_name_keyboard,
     registration_enter_name_keyboard,
 )
+from services.chat_cleaner import (
+    replace_ui_message,
+    sync_chat_menu_button_for_user,
+    track_ui_message,
+)
 from services.reports import ReportService
 from services.timesheet_service import format_date_dmy, format_hours_str
 
@@ -89,6 +94,48 @@ async def _safe_edit(message: Message, text: str, reply_markup=None) -> None:
             raise
 
 
+async def _reply_clean(
+    message: Message,
+    db: Database,
+    text: str,
+    *,
+    reply_markup=None,
+    delete_trigger: bool = True,
+) -> Message:
+    if message.bot is not None:
+        return await replace_ui_message(
+            message.bot,
+            db,
+            message.chat.id,
+            text,
+            reply_markup=reply_markup,
+            trigger_message=message if delete_trigger else None,
+        )
+    return await message.answer(text, reply_markup=reply_markup)
+
+
+async def _replace_from_callback(
+    callback: CallbackQuery,
+    db: Database,
+    text: str,
+    *,
+    reply_markup=None,
+) -> None:
+    if callback.message is None:
+        return
+    if callback.bot is not None:
+        await replace_ui_message(
+            callback.bot,
+            db,
+            callback.message.chat.id,
+            text,
+            reply_markup=reply_markup,
+            extra_delete_id=callback.message.message_id,
+        )
+    else:
+        await callback.message.answer(text, reply_markup=reply_markup)
+
+
 async def _get_registered_user(telegram_id: int, db: Database) -> User | None:
     user = await db.get_user_by_telegram_id(telegram_id)
     if user is None:
@@ -105,13 +152,19 @@ async def _build_user_menu(user: User, db: Database):
     )
 
 
-async def _send_unregistered_prompt(message: Message, state: FSMContext) -> None:
+async def _send_unregistered_prompt(
+    message: Message,
+    state: FSMContext,
+    db: Database | None = None,
+) -> None:
     await state.clear()
     await state.set_state(UserStates.choosing_language)
-    await message.answer(
-        t("reg_unregistered_choose_language", DEFAULT_LANGUAGE),
-        reply_markup=language_selection_keyboard(prefix="reg_lang"),
-    )
+    text = t("reg_unregistered_choose_language", DEFAULT_LANGUAGE)
+    kb = language_selection_keyboard(prefix="reg_lang")
+    if db is not None:
+        await _reply_clean(message, db, text, reply_markup=kb)
+    else:
+        await message.answer(text, reply_markup=kb)
 
 
 async def _show_name_confirmation(
@@ -119,18 +172,21 @@ async def _show_name_confirmation(
     state: FSMContext,
     full_name: str,
     lang: str,
+    db: Database | None = None,
 ) -> None:
     await state.update_data(language=lang, pending_full_name=full_name)
     await state.set_state(UserStates.confirming_full_name)
-    await message.answer(
-        t(
-            "reg_confirm_name",
-            lang,
-            full_name=html.escape(full_name),
-            language_label=language_label(lang),
-        ),
-        reply_markup=registration_confirm_name_keyboard(lang),
+    text = t(
+        "reg_confirm_name",
+        lang,
+        full_name=html.escape(full_name),
+        language_label=language_label(lang),
     )
+    kb = registration_confirm_name_keyboard(lang)
+    if db is not None:
+        await _reply_clean(message, db, text, reply_markup=kb)
+    else:
+        await message.answer(text, reply_markup=kb)
 
 
 def _parse_personal_duration_input(
@@ -204,7 +260,9 @@ async def cmd_start(
     user = await _get_registered_user(message.from_user.id, db)
     if user is None:
         await state.set_state(UserStates.choosing_language)
-        await message.answer(
+        await _reply_clean(
+            message,
+            db,
             t("reg_choose_language", DEFAULT_LANGUAGE),
             reply_markup=language_selection_keyboard(prefix="reg_lang"),
         )
@@ -212,12 +270,14 @@ async def cmd_start(
 
     summary = await report_service.timesheet.build_user_today_summary(user)
     kb = await _build_user_menu(user, db)
-    await message.answer(summary, reply_markup=kb)
+    await _reply_clean(message, db, summary, reply_markup=kb)
 
 
 @router.message(UserStates.choosing_language, F.text, ~F.text.startswith("/"))
-async def msg_choosing_language_reminder(message: Message) -> None:
-    await message.answer(
+async def msg_choosing_language_reminder(message: Message, db: Database) -> None:
+    await _reply_clean(
+        message,
+        db,
         t("reg_choose_language", DEFAULT_LANGUAGE),
         reply_markup=language_selection_keyboard(prefix="reg_lang"),
     )
@@ -238,14 +298,16 @@ async def cb_registration_choose_language(
         await state.clear()
         if updated is not None and callback.message is not None:
             kb = await _build_user_menu(updated, db)
-            await _safe_edit(
-                callback.message,
-                t("lang_updated", lang, language_label=language_label(lang)),
-            )
-            await callback.message.answer(
+            await _replace_from_callback(
+                callback,
+                db,
                 t("lang_updated", lang, language_label=language_label(lang)),
                 reply_markup=kb,
             )
+            if callback.bot is not None:
+                await sync_chat_menu_button_for_user(
+                    callback.bot, settings, updated.telegram_id, lang
+                )
         await callback.answer(t("lang_updated_toast", lang))
         return
 
@@ -310,6 +372,7 @@ async def cb_registration_change_language(
 async def process_registration_name(
     message: Message,
     state: FSMContext,
+    db: Database,
 ) -> None:
     if message.from_user is None or not message.text:
         return
@@ -317,12 +380,14 @@ async def process_registration_name(
     lang = normalize_lang(str(data.get("language") or detect_lang(message.from_user.language_code)))
     full_name = " ".join(message.text.split())
     if not _is_valid_full_name(full_name):
-        await message.answer(
+        await _reply_clean(
+            message,
+            db,
             t("reg_invalid_name", lang),
             reply_markup=registration_enter_name_keyboard(lang),
         )
         return
-    await _show_name_confirmation(message, state, full_name, lang)
+    await _show_name_confirmation(message, state, full_name, lang, db=db)
 
 
 @router.callback_query(F.data == "reg:edit_name")
@@ -373,12 +438,10 @@ async def cb_registration_confirm(
         else ""
     )
     if callback.message is not None:
-        await _safe_edit(
-            callback.message,
-            t("reg_name_confirmed_short", user.language, full_name=html.escape(user.full_name)),
-        )
         kb = await _build_user_menu(user, db)
-        await callback.message.answer(
+        await _replace_from_callback(
+            callback,
+            db,
             t(
                 "reg_completed",
                 user.language,
@@ -389,6 +452,10 @@ async def cb_registration_confirm(
             ),
             reply_markup=kb,
         )
+        if callback.bot is not None:
+            await sync_chat_menu_button_for_user(
+                callback.bot, settings, user.telegram_id, user.language
+            )
     await callback.answer()
 
 
@@ -404,9 +471,11 @@ async def cmd_open_app(
     lang = user.language if user is not None else detect_lang(message.from_user.language_code)
     webapp_url = settings.telegram_webapp_url
     if not webapp_url:
-        await message.answer(t("webapp_not_configured", lang))
+        await _reply_clean(message, db, t("webapp_not_configured", lang))
         return
-    await message.answer(
+    await _reply_clean(
+        message,
+        db,
         t("webapp_open_prompt", lang),
         reply_markup=open_webapp_inline_keyboard(webapp_url, lang=lang),
     )
@@ -424,9 +493,11 @@ async def cmd_language(
         return
     user = await _get_registered_user(message.from_user.id, db)
     if user is None:
-        await _send_unregistered_prompt(message, state)
+        await _send_unregistered_prompt(message, state, db)
         return
-    await message.answer(
+    await _reply_clean(
+        message,
+        db,
         t("lang_choose_prompt", user.language),
         reply_markup=language_selection_keyboard(
             prefix="set_lang",
@@ -440,6 +511,7 @@ async def cb_set_language(
     callback: CallbackQuery,
     state: FSMContext,
     db: Database,
+    settings: Settings,
 ) -> None:
     await state.clear()
     new_lang = normalize_lang((callback.data or "").split(":", maxsplit=1)[1])
@@ -453,14 +525,16 @@ async def cb_set_language(
         return
     if callback.message is not None:
         kb = await _build_user_menu(updated, db)
-        await _safe_edit(
-            callback.message,
-            t("lang_updated", new_lang, language_label=language_label(new_lang)),
-        )
-        await callback.message.answer(
+        await _replace_from_callback(
+            callback,
+            db,
             t("lang_updated", new_lang, language_label=language_label(new_lang)),
             reply_markup=kb,
         )
+        if callback.bot is not None:
+            await sync_chat_menu_button_for_user(
+                callback.bot, settings, updated.telegram_id, new_lang
+            )
     await callback.answer(t("lang_updated_toast", new_lang))
 
 
@@ -476,10 +550,10 @@ async def cmd_cancel(
     user = await _get_registered_user(message.from_user.id, db)
     if user is None:
         lang = detect_lang(message.from_user.language_code)
-        await message.answer(t("cancel_unregistered", lang))
+        await _reply_clean(message, db, t("cancel_unregistered", lang))
         return
     kb = await _build_user_menu(user, db)
-    await message.answer(t("cancel_done", user.language), reply_markup=kb)
+    await _reply_clean(message, db, t("cancel_done", user.language), reply_markup=kb)
 
 
 @router.callback_query(F.data == "cancel_fsm")
@@ -493,6 +567,7 @@ async def cb_cancel_fsm(
     lang = user.language if user is not None else detect_lang(callback.from_user.language_code)
     if callback.message is not None:
         await _safe_edit(callback.message, t("cancel_action", lang))
+        await track_ui_message(db, callback.message.chat.id, callback.message.message_id)
     await callback.answer()
 
 
@@ -508,11 +583,10 @@ async def cmd_help(
     user = await _get_registered_user(message.from_user.id, db)
     if user is None:
         lang = detect_lang(message.from_user.language_code)
-        await message.answer(t("help_text", lang))
-        await _send_unregistered_prompt(message, state)
+        await _reply_clean(message, db, t("help_text", lang))
         return
     kb = await _build_user_menu(user, db)
-    await message.answer(t("help_text", user.language), reply_markup=kb)
+    await _reply_clean(message, db, t("help_text", user.language), reply_markup=kb)
 
 
 # ----------------------------------------------------------------------
@@ -531,13 +605,15 @@ async def _start_leave_flow(
         return
     user = await _get_registered_user(message.from_user.id, db)
     if user is None:
-        await _send_unregistered_prompt(message, state)
+        await _send_unregistered_prompt(message, state, db)
         return
     lang = user.language
     title = t(f"leave_title_{event_type}", lang)
     await state.set_state(UserStates.choosing_leave_scope)
     await state.update_data(leave_type=event_type)
-    await message.answer(
+    await _reply_clean(
+        message,
+        db,
         t("leave_choose_scope", lang, title=title),
         reply_markup=leave_scope_keyboard(event_type, lang=lang),
     )
@@ -827,11 +903,17 @@ async def _finalize_leave_entry(
         comment_line=comment_line,
     )
     kb = await _build_user_menu(user, db)
-    if edit_message:
-        await _safe_edit(target_message, text)
-        await target_message.answer("👍", reply_markup=kb)
+    if edit_message and target_message.bot is not None:
+        await replace_ui_message(
+            target_message.bot,
+            db,
+            target_message.chat.id,
+            text,
+            reply_markup=kb,
+            extra_delete_id=target_message.message_id,
+        )
     else:
-        await target_message.answer(text, reply_markup=kb)
+        await _reply_clean(target_message, db, text, reply_markup=kb)
 
 
 @router.callback_query(F.data == "lv:save")
@@ -861,7 +943,7 @@ async def msg_leave_comment_and_save(
         return
     user = await _get_registered_user(message.from_user.id, db)
     if user is None:
-        await _send_unregistered_prompt(message, state)
+        await _send_unregistered_prompt(message, state, db)
         return
     await _finalize_leave_entry(
         message, user, state, db, comment=message.text.strip(), edit_message=False
@@ -885,10 +967,12 @@ async def handle_btn_exit_office(
         return
     user = await _get_registered_user(message.from_user.id, db)
     if user is None:
-        await _send_unregistered_prompt(message, state)
+        await _send_unregistered_prompt(message, state, db)
         return
     std_hours = format_hours_str(settings.standard_work_minutes)
-    await message.answer(
+    await _reply_clean(
+        message,
+        db,
         t("exit_choose_reason", user.language, hours=std_hours),
         reply_markup=exit_reason_keyboard(user.language),
     )
@@ -1066,10 +1150,17 @@ async def _save_business_exit(
         hours=format_hours_str(settings.standard_work_minutes),
     )
     kb = await _build_user_menu(user, db)
-    if edit_message:
-        await _safe_edit(target_message, text)
+    if edit_message and target_message.bot is not None:
+        await replace_ui_message(
+            target_message.bot,
+            db,
+            target_message.chat.id,
+            text,
+            reply_markup=kb,
+            extra_delete_id=target_message.message_id,
+        )
     else:
-        await target_message.answer(text, reply_markup=kb)
+        await _reply_clean(target_message, db, text, reply_markup=kb)
 
 
 async def _save_personal_now_exit(
@@ -1101,7 +1192,7 @@ async def _save_personal_now_exit(
         if edit_message:
             await _safe_edit(target_message, err)
         else:
-            await target_message.answer(err)
+            await _reply_clean(target_message, db, err)
         return
 
     comment_line = f"\n💬 {html.escape(ex.comment)}" if ex.comment else ""
@@ -1112,11 +1203,17 @@ async def _save_personal_now_exit(
         comment_line=comment_line,
     )
     kb = await _build_user_menu(user, db)
-    if edit_message:
-        await _safe_edit(target_message, text)
-        await target_message.answer(text, reply_markup=kb)
+    if edit_message and target_message.bot is not None:
+        await replace_ui_message(
+            target_message.bot,
+            db,
+            target_message.chat.id,
+            text,
+            reply_markup=kb,
+            extra_delete_id=target_message.message_id,
+        )
     else:
-        await target_message.answer(text, reply_markup=kb)
+        await _reply_clean(target_message, db, text, reply_markup=kb)
 
 
 @router.callback_query(F.data == "ex_comment:skip")
@@ -1156,7 +1253,7 @@ async def msg_business_exit_comment(
         return
     user = await _get_registered_user(message.from_user.id, db)
     if user is None:
-        await _send_unregistered_prompt(message, state)
+        await _send_unregistered_prompt(message, state, db)
         return
     await _save_business_exit(message, user, state, db, settings, message.text.strip())
 
@@ -1172,7 +1269,7 @@ async def msg_personal_now_comment(
         return
     user = await _get_registered_user(message.from_user.id, db)
     if user is None:
-        await _send_unregistered_prompt(message, state)
+        await _send_unregistered_prompt(message, state, db)
         return
     await _save_personal_now_exit(message, user, state, db, settings, message.text.strip())
 
@@ -1214,10 +1311,17 @@ async def _log_personal_duration_exit(
         std_hours=format_hours_str(settings.standard_work_minutes),
     )
     kb = await _build_user_menu(user, db)
-    if edit_message:
-        await _safe_edit(target_message, text)
+    if edit_message and target_message.bot is not None:
+        await replace_ui_message(
+            target_message.bot,
+            db,
+            target_message.chat.id,
+            text,
+            reply_markup=kb,
+            extra_delete_id=target_message.message_id,
+        )
     else:
-        await target_message.answer(text, reply_markup=kb)
+        await _reply_clean(target_message, db, text, reply_markup=kb)
 
 
 @router.callback_query(F.data.startswith("ex_dur:"))
@@ -1276,12 +1380,14 @@ async def msg_personal_custom_duration(
         return
     user = await _get_registered_user(message.from_user.id, db)
     if user is None:
-        await _send_unregistered_prompt(message, state)
+        await _send_unregistered_prompt(message, state, db)
         return
     try:
         mins, start_iso, end_iso = _parse_personal_duration_input(message.text, settings)
     except ValueError:
-        await message.answer(
+        await _reply_clean(
+            message,
+            db,
             t("exit_personal_invalid_input", user.language),
             reply_markup=cancel_input_keyboard(user.language),
         )
@@ -1312,14 +1418,14 @@ async def handle_return_to_office(
         return
     user = await _get_registered_user(message.from_user.id, db)
     if user is None:
-        await _send_unregistered_prompt(message, state)
+        await _send_unregistered_prompt(message, state, db)
         return
 
     try:
         ex = await db.close_open_office_exit(user.id)
     except ValueError as exc:
         kb = await _build_user_menu(user, db)
-        await message.answer(f"ℹ️ {_err_text(exc, user.language)}", reply_markup=kb)
+        await _reply_clean(message, db, f"ℹ️ {_err_text(exc, user.language)}", reply_markup=kb)
         return
 
     resolved = await report_service.timesheet.resolve_user_day(user.id, ex.work_date)
@@ -1338,7 +1444,9 @@ async def handle_return_to_office(
         )
 
     kb = await _build_user_menu(user, db)
-    await message.answer(
+    await _reply_clean(
+        message,
+        db,
         t(
             "exit_returned_msg",
             user.language,
@@ -1369,11 +1477,11 @@ async def handle_my_status(
         return
     user = await _get_registered_user(message.from_user.id, db)
     if user is None:
-        await _send_unregistered_prompt(message, state)
+        await _send_unregistered_prompt(message, state, db)
         return
     summary = await report_service.timesheet.build_user_today_summary(user)
     kb = await _build_user_menu(user, db)
-    await message.answer(summary, reply_markup=kb)
+    await _reply_clean(message, db, summary, reply_markup=kb)
 
 
 @router.message(StateFilter(None), F.text)
@@ -1386,10 +1494,12 @@ async def fallback_unmatched_text(
         return
     user = await _get_registered_user(message.from_user.id, db)
     if user is None:
-        await _send_unregistered_prompt(message, state)
+        await _send_unregistered_prompt(message, state, db)
         return
     kb = await _build_user_menu(user, db)
-    await message.answer(
+    await _reply_clean(
+        message,
+        db,
         t(
             "fallback_use_buttons",
             user.language,

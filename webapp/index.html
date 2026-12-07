@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="/app/style.css" />
+  <link rel="stylesheet" href="/app/style.css?v=5" />
 </head>
 <body>
   <div id="app" class="app-root">
@@ -321,7 +321,63 @@
           </article>
         </section>
 
-        <!-- Вкладка 3: Профиль и Админ-вход -->
+        <!-- Вкладка 3 (только для админов): Кто сейчас в офисе -->
+        <section id="tabOffice" class="tab-panel" role="tabpanel">
+          <article class="card roster-header-card">
+            <div class="roster-header-top">
+              <div class="roster-header-info">
+                <h2 class="roster-title" id="lblOfficeRosterTitle">Кто сейчас в офисе</h2>
+                <p class="roster-meta" id="officeRosterMeta">—</p>
+              </div>
+              <button type="button" class="roster-refresh-btn" id="btnRefreshRoster" aria-label="Refresh">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="23 4 23 10 17 10" />
+                  <polyline points="1 20 1 14 7 14" />
+                  <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+                </svg>
+              </button>
+            </div>
+
+            <div class="roster-filters" id="officeFilterBar" role="tablist">
+              <button type="button" class="roster-chip active chip-in" data-bucket="in_office" role="tab">
+                <span class="roster-chip-label" id="lblFilterInOffice">В офисе</span>
+                <strong class="roster-chip-count mono" id="cntOfficeIn">0</strong>
+              </button>
+              <button type="button" class="roster-chip chip-remote" data-bucket="remote" role="tab">
+                <span class="roster-chip-label" id="lblFilterRemote">Удалёнка</span>
+                <strong class="roster-chip-count mono" id="cntOfficeRemote">0</strong>
+              </button>
+              <button type="button" class="roster-chip chip-out" data-bucket="out_now" role="tab">
+                <span class="roster-chip-label" id="lblFilterOut">Вышли</span>
+                <strong class="roster-chip-count mono" id="cntOfficeOut">0</strong>
+              </button>
+              <button type="button" class="roster-chip chip-away" data-bucket="away" role="tab">
+                <span class="roster-chip-label" id="lblFilterAway">Отсутствуют</span>
+                <strong class="roster-chip-count mono" id="cntOfficeAway">0</strong>
+              </button>
+            </div>
+
+            <div class="roster-search-wrap">
+              <svg class="roster-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7.5" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+              <input type="search" id="officeSearchInput" class="roster-search-input" maxlength="80" autocomplete="off" placeholder="Поиск по ФИО..." />
+            </div>
+          </article>
+
+          <div id="officeRosterList" class="roster-list"></div>
+
+          <button type="button" class="btn btn-secondary btn-full roster-admin-btn" id="btnOfficeOpenAdmin">
+            <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="3" />
+              <path d="M8 15v-4M12 15V9M16 15v-6" />
+            </svg>
+            <span id="btnOfficeOpenAdminText">Открыть Веб-Админку</span>
+          </button>
+        </section>
+
+        <!-- Вкладка 4: Профиль и Админ-вход -->
         <section id="tabProfile" class="tab-panel" role="tabpanel">
           <article class="card profile-hero-card">
             <div class="gold-avatar lg" id="profAvatar">TT</div>
@@ -393,14 +449,14 @@
     <!-- Нижняя плавающая навигация -->
     <nav id="bottomNav" class="bottom-nav hidden" aria-label="Navigation">
       <div class="bottom-nav-indicator" id="bottomNavIndicator"></div>
-      <button type="button" class="nav-item active" data-tab="tabHome" data-index="0">
+      <button type="button" class="nav-item active" data-tab="tabHome">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M3 10.5L12 3l9 7.5" />
           <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5" />
         </svg>
         <span id="navHomeLabel">Главная</span>
       </button>
-      <button type="button" class="nav-item" data-tab="tabCalendar" data-index="1">
+      <button type="button" class="nav-item" data-tab="tabCalendar">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect x="3" y="4" width="18" height="18" rx="3" />
           <line x1="16" y1="2" x2="16" y2="6" />
@@ -409,7 +465,19 @@
         </svg>
         <span id="navCalLabel">Календарь</span>
       </button>
-      <button type="button" class="nav-item" data-tab="tabProfile" data-index="2">
+      <button type="button" class="nav-item hidden" id="navOfficeBtn" data-tab="tabOffice">
+        <span class="nav-icon-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg>
+          <span class="nav-badge hidden mono" id="navOfficeBadge">0</span>
+        </span>
+        <span id="navOfficeLabel">В офисе</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="tabProfile">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
           <circle cx="12" cy="7" r="4" />
@@ -579,6 +647,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/app/app.js"></script>
+  <script src="/app/app.js?v=5"></script>
 </body>
 </html>

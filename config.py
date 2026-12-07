@@ -20,7 +20,7 @@ _WEBHOOK_SECRET_RE = re.compile(r"^[A-Za-z0-9_-]{1,256}$")
 
 def _parse_admin_ids(raw: str) -> frozenset[int]:
     ids: set[int] = set()
-    for part in raw.split(","):
+    for part in re.split(r"[,;\s]+", raw):
         cleaned = part.strip()
         if not cleaned:
             continue

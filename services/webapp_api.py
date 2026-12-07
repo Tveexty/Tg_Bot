@@ -33,6 +33,7 @@ from i18n import (
     ts_status_label,
 )
 from keyboards import main_menu_keyboard
+from services.chat_cleaner import replace_ui_message, sync_chat_menu_button_for_user
 from services.reports import ReportService
 from services.timesheet_service import format_date_dmy, format_hours_str
 
@@ -347,6 +348,11 @@ async def _build_state_payload(
     admin_link = (
         settings.build_admin_magic_link(user.telegram_id) if user.is_admin else None
     )
+    office_roster = (
+        await _build_office_roster_payload(settings, report_service, lang)
+        if user.is_admin
+        else None
+    )
 
     return {
         "ok": True,
@@ -419,7 +425,92 @@ async def _build_state_payload(
             for lv in leaves
         ],
         "admin_link": admin_link,
+        "office_roster": office_roster,
     }
+
+
+async def _build_office_roster_payload(
+    settings: Settings,
+    report_service: ReportService,
+    lang: str,
+) -> dict[str, Any]:
+    """Срез на сегодня по всем сотрудникам для вкладки админа «В офисе»."""
+    now = settings.now()
+    today_str = now.date().isoformat()
+    users, _, matrix, _, _ = await report_service.timesheet.resolve_period(today_str, today_str)
+
+    employees: list[dict[str, Any]] = []
+    counts = {"in_office": 0, "remote": 0, "out_now": 0, "away": 0, "total": len(users)}
+
+    for u in users:
+        rd = matrix[u.id][today_str]
+        if rd.open_exit is not None:
+            bucket = "out_now"
+        elif rd.status == "present":
+            bucket = "in_office"
+        elif rd.status == "remote":
+            bucket = "remote"
+        else:
+            bucket = "away"
+        counts[bucket] += 1
+
+        employees.append(
+            {
+                "id": u.id,
+                "telegram_id": u.telegram_id,
+                "full_name": u.full_name,
+                "is_admin": u.is_admin,
+                "bucket": bucket,
+                "status": rd.status,
+                "status_label": ts_status_label(rd.status, lang),
+                "worked_minutes": rd.worked_minutes,
+                "worked_hours": rd.worked_hours,
+                "worked_hours_str": format_hours_str(rd.worked_minutes),
+                "deducted_minutes": rd.deducted_minutes,
+                "deducted_hours": rd.deducted_hours,
+                "note": rd.note,
+                "open_exit": _serialize_exit(rd.open_exit, settings, now) if rd.open_exit else None,
+                "exits_count": len(rd.exits),
+            }
+        )
+
+    order = {"in_office": 0, "out_now": 1, "remote": 2, "away": 3}
+    employees.sort(key=lambda e: (order.get(e["bucket"], 9), e["full_name"].lower()))
+
+    return {
+        "date": today_str,
+        "date_dmy": format_date_dmy(today_str),
+        "now_hm": now.strftime("%H:%M"),
+        "counts": counts,
+        "employees": employees,
+    }
+
+
+async def _schedule_chat_sync_task(
+    bot: Bot,
+    db: Database,
+    settings: Settings,
+    user: User,
+    text: str,
+) -> None:
+    try:
+        open_exit = await db.get_open_office_exit(user.id)
+        kb = main_menu_keyboard(
+            is_admin=user.is_admin,
+            lang=user.language,
+            webapp_url=settings.telegram_webapp_url,
+            has_open_exit=(open_exit is not None),
+        )
+        await replace_ui_message(
+            bot,
+            db,
+            user.telegram_id,
+            text,
+            reply_markup=kb,
+            disable_notification=True,
+        )
+    except Exception as exc:
+        logger.debug("Не удалось синхронизировать чат после регистрации в Mini App: %s", exc)
 
 
 def _schedule_chat_sync(
@@ -429,20 +520,7 @@ def _schedule_chat_sync(
     user: User,
     text: str,
 ) -> None:
-    async def _send() -> None:
-        try:
-            open_exit = await db.get_open_office_exit(user.id)
-            kb = main_menu_keyboard(
-                is_admin=user.is_admin,
-                lang=user.language,
-                webapp_url=settings.telegram_webapp_url,
-                has_open_exit=(open_exit is not None),
-            )
-            await bot.send_message(chat_id=user.telegram_id, text=text, reply_markup=kb)
-        except Exception as exc:
-            logger.debug("Не удалось синхронизировать чат после действия в Mini App: %s", exc)
-
-    asyncio.create_task(_send())
+    asyncio.create_task(_schedule_chat_sync_task(bot, db, settings, user, text))
 
 
 def register_webapp_routes(
@@ -544,12 +622,9 @@ def register_webapp_routes(
         if user is not None:
             updated = await db.update_user_language(user.id, new_lang)
             if updated is not None:
-                _schedule_chat_sync(
-                    bot,
-                    db,
-                    settings,
-                    updated,
-                    t("lang_updated", new_lang, language_label=language_label(new_lang)),
+                # Обновляем кнопку меню тихо без засорения чата сообщениями
+                asyncio.create_task(
+                    sync_chat_menu_button_for_user(bot, settings, updated.telegram_id, new_lang)
                 )
         state = await _build_state_payload(parsed, db, settings, report_service)
         state["language"] = new_lang
@@ -569,7 +644,7 @@ def register_webapp_routes(
         comment = str(body.get("comment") or "").strip()
 
         try:
-            ev, target_dates = await db.record_leave_or_remote(
+            await db.record_leave_or_remote(
                 user.id,
                 event_type=event_type,
                 start_date=start_date,
@@ -580,27 +655,6 @@ def register_webapp_routes(
         except ValueError as exc:
             return web.json_response({"ok": False, "error": _err_text(exc, lang)}, status=400)
 
-        title = t(f"leave_title_{ev.event_type}", lang)
-        dates_label = (
-            format_date_dmy(ev.start_date)
-            if ev.start_date == ev.end_date
-            else f"{format_date_dmy(ev.start_date)} – {format_date_dmy(ev.end_date)}"
-        )
-        comment_line = f"\n💬 {html.escape(ev.comment)}" if ev.comment else ""
-        _schedule_chat_sync(
-            bot,
-            db,
-            settings,
-            user,
-            t(
-                "leave_saved",
-                lang,
-                title=title,
-                dates_label=dates_label,
-                days_count=len(target_dates),
-                comment_line=comment_line,
-            ),
-        )
         month_param = start_date[:7] if len(start_date) >= 7 else None
         state = await _build_state_payload(
             parsed, db, settings, report_service, month_param=month_param
@@ -678,7 +732,7 @@ def register_webapp_routes(
                     duration_minutes = 60
 
         try:
-            ex = await db.create_office_exit(
+            await db.create_office_exit(
                 user.id,
                 work_date=work_date,
                 reason_type=reason_type,
@@ -692,35 +746,6 @@ def register_webapp_routes(
         except ValueError as exc:
             return web.json_response({"ok": False, "error": _err_text(exc, lang)}, status=400)
 
-        comment_line = f"\n💬 {html.escape(ex.comment)}" if ex.comment else ""
-        if reason_type == "business":
-            chat_msg = t(
-                "exit_business_saved",
-                lang,
-                hm=format_hm(now, settings.tz),
-                comment_line=comment_line,
-                hours=format_hours_str(settings.standard_work_minutes),
-            )
-        elif ex.end_time is None:
-            chat_msg = t(
-                "exit_personal_now_saved",
-                lang,
-                hm=format_hm(now, settings.tz),
-                comment_line=comment_line,
-            )
-        else:
-            rd = await report_service.timesheet.resolve_user_day(user.id, work_date)
-            chat_msg = t(
-                "exit_personal_logged",
-                lang,
-                date=format_date_dmy(work_date),
-                deducted=format_duration_loc(ex.duration_minutes or 0, lang),
-                comment_line=comment_line,
-                net_hours=format_hours_str(rd.worked_minutes),
-                std_hours=format_hours_str(settings.standard_work_minutes),
-            )
-        _schedule_chat_sync(bot, db, settings, user, chat_msg)
-
         state = await _build_state_payload(parsed, db, settings, report_service)
         return web.json_response(state, headers=_no_cache_headers())
 
@@ -731,34 +756,10 @@ def register_webapp_routes(
         now = settings.now()
 
         try:
-            ex = await db.close_open_office_exit(user.id, now=now)
+            await db.close_open_office_exit(user.id, now=now)
         except ValueError as exc:
             return web.json_response({"ok": False, "error": _err_text(exc, lang)}, status=400)
 
-        rd = await report_service.timesheet.resolve_user_day(user.id, ex.work_date)
-        ded_note = (
-            t("exit_return_deducted", lang, net_hours=format_hours_str(rd.worked_minutes))
-            if ex.is_deductible
-            else t(
-                "exit_return_not_deducted",
-                lang,
-                std_hours=format_hours_str(settings.standard_work_minutes),
-            )
-        )
-        _schedule_chat_sync(
-            bot,
-            db,
-            settings,
-            user,
-            t(
-                "exit_returned_msg",
-                lang,
-                start_hm=format_hm(ex.start_time, settings.tz),
-                end_hm=format_hm(ex.end_time, settings.tz),
-                duration=format_duration_loc(ex.duration_minutes or 0, lang),
-                deduction_note=ded_note,
-            ),
-        )
         state = await _build_state_payload(parsed, db, settings, report_service)
         return web.json_response(state, headers=_no_cache_headers())
 
@@ -774,6 +775,14 @@ def register_webapp_routes(
             return web.json_response({"ok": False, "error": "Not found"}, status=404)
         state = await _build_state_payload(parsed, db, settings, report_service)
         return web.json_response(state, headers=_no_cache_headers())
+
+    async def api_admin_roster(request: web.Request) -> web.Response:
+        parsed, _ = await _get_authenticated_context(request, settings)
+        user = await _require_registered(parsed)
+        if not (user.is_admin or settings.is_admin_id(user.telegram_id)):
+            return web.json_response({"ok": False, "error": "Admin access required"}, status=403)
+        roster = await _build_office_roster_payload(settings, report_service, user.language)
+        return web.json_response({"ok": True, "office_roster": roster}, headers=_no_cache_headers())
 
     # ------------------------------------------------------------------
     # Web Admin Panel API (/api/admin/*)
@@ -1111,6 +1120,7 @@ def register_webapp_routes(
     app.router.add_post("/api/webapp/exit", api_exit)
     app.router.add_post("/api/webapp/exit/return", api_exit_return)
     app.router.add_post("/api/webapp/exit/delete", api_exit_delete)
+    app.router.add_post("/api/webapp/admin/roster", api_admin_roster)
 
     # Admin Web Panel routes
     app.router.add_get("/api/admin/timesheet", api_admin_timesheet)

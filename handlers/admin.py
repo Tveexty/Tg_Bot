@@ -49,6 +49,11 @@ from keyboards import (
     main_menu_keyboard,
     set_default_webapp_url,
 )
+from services.chat_cleaner import (
+    cleanup_previous_ui,
+    delete_message_quietly,
+    replace_ui_message,
+)
 from services.reports import ReportService, format_date_ru, split_telegram_text
 
 logger = logging.getLogger(__name__)
@@ -64,6 +69,27 @@ def _err_text(exc: ValueError, lang: str) -> str:
     if isinstance(exc, DomainError):
         return t(exc.code, lang)
     return str(exc)
+
+
+async def _reply_clean_admin(
+    message: Message,
+    db: Database,
+    text: str,
+    *,
+    reply_markup=None,
+) -> Message:
+    """Отправляет одно чистое сервисное сообщение, удаляя предыдущее и триггер-сообщение."""
+    bot = message.bot
+    if bot is None:
+        return await message.answer(text, reply_markup=reply_markup)
+    return await replace_ui_message(
+        bot,
+        db,
+        message.chat.id,
+        text,
+        reply_markup=reply_markup,
+        trigger_message=message,
+    )
 
 
 async def _ensure_admin_message(
@@ -87,7 +113,7 @@ async def _ensure_admin_message(
             )
         return user
     lang = user.language if user is not None else detect_lang(message.from_user.language_code)
-    await message.answer(t("adm_only_msg", lang))
+    await _reply_clean_admin(message, db, t("adm_only_msg", lang))
     return None
 
 
@@ -213,9 +239,11 @@ async def _notify_employee_refresh(
 ) -> None:
     try:
         open_exit = await db.get_open_office_exit(employee.id)
-        await bot.send_message(
-            chat_id=employee.telegram_id,
-            text=text,
+        await replace_ui_message(
+            bot,
+            db,
+            employee.telegram_id,
+            text,
             reply_markup=main_menu_keyboard(
                 is_admin=employee.is_admin,
                 lang=employee.language,
@@ -265,7 +293,9 @@ async def open_admin_panel(
         if magic_link
         else t("adm_web_not_configured", lang)
     )
-    await message.answer(
+    await _reply_clean_admin(
+        message,
+        db,
         header,
         reply_markup=_admin_kb_for(admin, settings),
     )
@@ -288,12 +318,14 @@ async def cmd_set_public_url(
     raw_text = (message.text or "").strip()
     parts = raw_text.split(maxsplit=1)
     if len(parts) < 2 or not parts[1].strip():
-        await message.answer(
+        await _reply_clean_admin(
+            message,
+            db,
             t(
                 "adm_seturl_usage",
                 lang,
                 current=html.escape(settings.effective_public_base_url or "—"),
-            )
+            ),
         )
         return
 
@@ -304,7 +336,7 @@ async def cmd_set_public_url(
         normalized = None
 
     if not normalized or not normalized.startswith("https://"):
-        await message.answer(t("adm_seturl_invalid", lang))
+        await _reply_clean_admin(message, db, t("adm_seturl_invalid", lang))
         return
 
     for suffix in ("/app", "/admin"):
@@ -335,7 +367,9 @@ async def cmd_set_public_url(
         webapp_url=webapp_url,
         has_open_exit=(open_exit is not None),
     )
-    await message.answer(
+    await _reply_clean_admin(
+        message,
+        db,
         t(
             "adm_seturl_saved",
             lang,
@@ -469,10 +503,14 @@ async def cb_admin_export_period(
     if period_kind == "custom":
         await state.set_state(AdminStates.waiting_report_period)
         await state.update_data(export_format=report_format)
-        if callback.message is not None:
-            await callback.message.answer(
+        if callback.message is not None and callback.message.bot is not None:
+            await replace_ui_message(
+                callback.message.bot,
+                db,
+                callback.message.chat.id,
                 t("adm_enter_custom_period", lang),
                 reply_markup=cancel_input_keyboard(lang),
+                extra_delete_id=callback.message.message_id,
             )
         await callback.answer()
         return
@@ -515,7 +553,9 @@ async def msg_custom_report_period(
     try:
         start_d, end_d = _parse_date_or_period(message.text, lang)
     except ValueError as exc:
-        await message.answer(
+        await _reply_clean_admin(
+            message,
+            db,
             t("adm_date_format_example", lang, error=str(exc)),
             reply_markup=cancel_input_keyboard(lang),
         )
@@ -532,6 +572,10 @@ async def msg_custom_report_period(
         report_service,
         lang=lang,
     )
+    # Удаляем только текстовый запрос периода и сообщение пользователя — сам Excel остаётся в чате
+    if message.bot is not None:
+        await cleanup_previous_ui(message.bot, db, message.chat.id)
+        await delete_message_quietly(message.bot, message.chat.id, message.message_id)
 
 
 # ----------------------------------------------------------------------
@@ -788,10 +832,14 @@ async def cb_admin_rename_prompt(
 
     await state.set_state(AdminStates.waiting_new_full_name)
     await state.update_data(target_user_id=user_id, back_page=back_page)
-    if callback.message is not None:
-        await callback.message.answer(
+    if callback.message is not None and callback.message.bot is not None:
+        await replace_ui_message(
+            callback.message.bot,
+            db,
+            callback.message.chat.id,
             t("adm_rename_prompt", lang, name=html.escape(target.full_name)),
             reply_markup=cancel_input_keyboard(lang),
+            extra_delete_id=callback.message.message_id,
         )
     await callback.answer()
 
@@ -810,7 +858,9 @@ async def msg_admin_rename_apply(
     lang = admin.language
     new_name = " ".join(message.text.split())
     if len(new_name) < 3 or len(new_name) > 100 or new_name.startswith("/"):
-        await message.answer(
+        await _reply_clean_admin(
+            message,
+            db,
             t("adm_rename_invalid", lang),
             reply_markup=cancel_input_keyboard(lang),
         )
@@ -822,12 +872,12 @@ async def msg_admin_rename_apply(
     await state.clear()
 
     if not isinstance(target_user_id, int):
-        await message.answer(t("adm_user_not_found_warn", lang))
+        await _reply_clean_admin(message, db, t("adm_user_not_found_warn", lang))
         return
 
     updated = await db.update_user_full_name(target_user_id, new_name)
     if updated is None:
-        await message.answer(t("adm_user_not_found_warn", lang))
+        await _reply_clean_admin(message, db, t("adm_user_not_found_warn", lang))
         return
 
     text, kb = await _render_user_card(
@@ -838,8 +888,12 @@ async def msg_admin_rename_apply(
         settings,
         lang=lang,
     )
-    await message.answer(t("adm_rename_done", lang, name=html.escape(updated.full_name)))
-    await message.answer(text, reply_markup=kb)
+    await _reply_clean_admin(
+        message,
+        db,
+        f"{t('adm_rename_done', lang, name=html.escape(updated.full_name))}\n\n{text}",
+        reply_markup=kb,
+    )
 
 
 @router.callback_query(F.data.startswith("adm:del_ask:"))
