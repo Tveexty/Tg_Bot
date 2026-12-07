@@ -3,13 +3,24 @@ from __future__ import annotations
 import asyncio
 import contextlib
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 
 import aiosqlite
 
 from config import Settings, calc_minutes, format_hm, parse_iso_dt
 from i18n import DEFAULT_LANGUAGE, normalize_lang, t
+
+VALID_TIMESHEET_STATUSES: tuple[str, ...] = (
+    "present",
+    "remote",
+    "concediu",
+    "medical",
+    "absent",
+    "day_off",
+)
+VALID_LEAVE_TYPES: tuple[str, ...] = ("concediu", "medical", "remote")
+VALID_EXIT_REASONS: tuple[str, ...] = ("business", "personal")
 
 
 class DomainError(ValueError):
@@ -149,6 +160,57 @@ class OpenWorkDayInfo:
     open_absence: Absence | None
 
 
+@dataclass(frozen=True, slots=True)
+class DailyTimesheet:
+    id: int
+    user_id: int
+    work_date: str
+    status: str
+    deducted_minutes: int
+    worked_minutes_override: int | None
+    note: str
+    is_manual_override: bool
+    updated_by_telegram_id: int | None
+    updated_at: str
+
+
+@dataclass(frozen=True, slots=True)
+class LeaveEvent:
+    id: int
+    user_id: int
+    event_type: str
+    start_date: str
+    end_date: str
+    comment: str
+    created_by_telegram_id: int | None
+    created_at: str
+
+
+@dataclass(frozen=True, slots=True)
+class OfficeExit:
+    id: int
+    user_id: int
+    work_date: str
+    reason_type: str
+    is_deductible: bool
+    start_time: str
+    end_time: str | None
+    duration_minutes: int | None
+    expected_minutes: int | None
+    comment: str
+    reminded: bool
+    created_at: str
+
+
+@dataclass(frozen=True, slots=True)
+class OverdueOfficeExit:
+    exit_event: OfficeExit
+    telegram_id: int
+    full_name: str
+    elapsed_minutes: int
+    language: str = DEFAULT_LANGUAGE
+
+
 class Database:
     """Асинхронный слой доступа к локальной базе данных SQLite."""
 
@@ -244,6 +306,46 @@ class Database:
                     reminded INTEGER NOT NULL DEFAULT 0
                 );
 
+                CREATE TABLE IF NOT EXISTS daily_timesheets (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    work_date TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'present',
+                    deducted_minutes INTEGER NOT NULL DEFAULT 0,
+                    worked_minutes_override INTEGER,
+                    note TEXT NOT NULL DEFAULT '',
+                    is_manual_override INTEGER NOT NULL DEFAULT 0,
+                    updated_by_telegram_id INTEGER,
+                    updated_at TEXT NOT NULL,
+                    UNIQUE(user_id, work_date)
+                );
+
+                CREATE TABLE IF NOT EXISTS leave_events (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    event_type TEXT NOT NULL,
+                    start_date TEXT NOT NULL,
+                    end_date TEXT NOT NULL,
+                    comment TEXT NOT NULL DEFAULT '',
+                    created_by_telegram_id INTEGER,
+                    created_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS office_exits (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    work_date TEXT NOT NULL,
+                    reason_type TEXT NOT NULL,
+                    is_deductible INTEGER NOT NULL DEFAULT 0,
+                    start_time TEXT NOT NULL,
+                    end_time TEXT,
+                    duration_minutes INTEGER,
+                    expected_minutes INTEGER,
+                    comment TEXT NOT NULL DEFAULT '',
+                    reminded INTEGER NOT NULL DEFAULT 0,
+                    created_at TEXT NOT NULL
+                );
+
                 CREATE INDEX IF NOT EXISTS idx_work_days_date
                     ON work_days(work_date);
                 CREATE INDEX IF NOT EXISTS idx_work_days_user_status
@@ -258,6 +360,21 @@ class Database:
                     ON absences(work_date);
                 CREATE INDEX IF NOT EXISTS idx_absences_open
                     ON absences(end_time, reminded);
+
+                CREATE INDEX IF NOT EXISTS idx_daily_timesheets_date
+                    ON daily_timesheets(work_date);
+                CREATE INDEX IF NOT EXISTS idx_daily_timesheets_user_date
+                    ON daily_timesheets(user_id, work_date);
+                CREATE INDEX IF NOT EXISTS idx_leave_events_dates
+                    ON leave_events(start_date, end_date);
+                CREATE INDEX IF NOT EXISTS idx_leave_events_user
+                    ON leave_events(user_id, start_date);
+                CREATE INDEX IF NOT EXISTS idx_office_exits_user_date
+                    ON office_exits(user_id, work_date);
+                CREATE INDEX IF NOT EXISTS idx_office_exits_date
+                    ON office_exits(work_date);
+                CREATE INDEX IF NOT EXISTS idx_office_exits_open
+                    ON office_exits(end_time, reminded);
                 """
             )
             cursor = await self.conn.execute("PRAGMA table_info(users);")
@@ -1434,3 +1551,747 @@ class Database:
                 (absence_id,),
             )
             await self.conn.commit()
+
+    # ==================================================================
+    # Presumption of Presence: daily_timesheets, leave_events, office_exits
+    # ==================================================================
+
+    @staticmethod
+    def _row_to_timesheet(row: aiosqlite.Row) -> DailyTimesheet:
+        return DailyTimesheet(
+            id=int(row["id"]),
+            user_id=int(row["user_id"]),
+            work_date=str(row["work_date"]),
+            status=str(row["status"]),
+            deducted_minutes=int(row["deducted_minutes"] or 0),
+            worked_minutes_override=(
+                int(row["worked_minutes_override"])
+                if row["worked_minutes_override"] is not None
+                else None
+            ),
+            note=str(row["note"] or ""),
+            is_manual_override=bool(row["is_manual_override"]),
+            updated_by_telegram_id=(
+                int(row["updated_by_telegram_id"])
+                if row["updated_by_telegram_id"] is not None
+                else None
+            ),
+            updated_at=str(row["updated_at"]),
+        )
+
+    @staticmethod
+    def _row_to_leave_event(row: aiosqlite.Row) -> LeaveEvent:
+        return LeaveEvent(
+            id=int(row["id"]),
+            user_id=int(row["user_id"]),
+            event_type=str(row["event_type"]),
+            start_date=str(row["start_date"]),
+            end_date=str(row["end_date"]),
+            comment=str(row["comment"] or ""),
+            created_by_telegram_id=(
+                int(row["created_by_telegram_id"])
+                if row["created_by_telegram_id"] is not None
+                else None
+            ),
+            created_at=str(row["created_at"]),
+        )
+
+    @staticmethod
+    def _row_to_office_exit(row: aiosqlite.Row) -> OfficeExit:
+        return OfficeExit(
+            id=int(row["id"]),
+            user_id=int(row["user_id"]),
+            work_date=str(row["work_date"]),
+            reason_type=str(row["reason_type"]),
+            is_deductible=bool(row["is_deductible"]),
+            start_time=str(row["start_time"]),
+            end_time=row["end_time"],
+            duration_minutes=(
+                int(row["duration_minutes"])
+                if row["duration_minutes"] is not None
+                else None
+            ),
+            expected_minutes=(
+                int(row["expected_minutes"])
+                if row["expected_minutes"] is not None
+                else None
+            ),
+            comment=str(row["comment"] or ""),
+            reminded=bool(row["reminded"]),
+            created_at=str(row["created_at"]),
+        )
+
+    @staticmethod
+    def _expand_dates(start_iso: str, end_iso: str) -> list[str]:
+        start_d = date.fromisoformat(start_iso)
+        end_d = date.fromisoformat(end_iso)
+        if end_d < start_d:
+            raise DomainError("err_invalid_date_range")
+        span = (end_d - start_d).days + 1
+        if span > 95:
+            raise DomainError("err_date_range_too_long")
+        all_days = [start_d + timedelta(days=i) for i in range(span)]
+        if span == 1:
+            return [start_d.isoformat()]
+        # Для диапазона дат отмечаем рабочие дни (Пн–Пт); если выбран только уикенд — отмечаем его.
+        weekdays = [d.isoformat() for d in all_days if d.weekday() < 5]
+        return weekdays if weekdays else [d.isoformat() for d in all_days]
+
+    async def _recompute_day_deductions_unlocked(
+        self,
+        user_id: int,
+        work_date: str,
+        now_iso: str,
+    ) -> None:
+        cur = await self.conn.execute(
+            """
+            SELECT COALESCE(SUM(duration_minutes), 0) AS total_deducted
+            FROM office_exits
+            WHERE user_id = ? AND work_date = ?
+              AND is_deductible = 1 AND duration_minutes IS NOT NULL
+            """,
+            (user_id, work_date),
+        )
+        row = await cur.fetchone()
+        total_deducted = max(0, int(row["total_deducted"] or 0)) if row else 0
+
+        ts_cur = await self.conn.execute(
+            "SELECT * FROM daily_timesheets WHERE user_id = ? AND work_date = ?",
+            (user_id, work_date),
+        )
+        ts_row = await ts_cur.fetchone()
+
+        if ts_row is None:
+            if total_deducted > 0:
+                await self.conn.execute(
+                    """
+                    INSERT INTO daily_timesheets (
+                        user_id, work_date, status, deducted_minutes,
+                        worked_minutes_override, note, is_manual_override,
+                        updated_by_telegram_id, updated_at
+                    )
+                    VALUES (?, ?, 'present', ?, NULL, '', 0, NULL, ?)
+                    """,
+                    (user_id, work_date, total_deducted, now_iso),
+                )
+            return
+
+        status = str(ts_row["status"])
+        note = str(ts_row["note"] or "")
+        is_manual = bool(ts_row["is_manual_override"])
+        override_mins = ts_row["worked_minutes_override"]
+
+        if (
+            not is_manual
+            and status == "present"
+            and total_deducted == 0
+            and override_mins is None
+            and not note
+        ):
+            await self.conn.execute(
+                "DELETE FROM daily_timesheets WHERE id = ?",
+                (int(ts_row["id"]),),
+            )
+            return
+
+        await self.conn.execute(
+            """
+            UPDATE daily_timesheets
+            SET deducted_minutes = ?, updated_at = ?
+            WHERE id = ?
+            """,
+            (total_deducted, now_iso, int(ts_row["id"])),
+        )
+
+    async def record_leave_or_remote(
+        self,
+        user_id: int,
+        *,
+        event_type: str,
+        start_date: str,
+        end_date: str,
+        comment: str = "",
+        actor_telegram_id: int | None = None,
+        now: datetime | None = None,
+    ) -> tuple[LeaveEvent, list[str]]:
+        if event_type not in VALID_LEAVE_TYPES:
+            raise ValueError(f"Invalid leave event type: {event_type}")
+        target_dates = self._expand_dates(start_date, end_date)
+        now_dt = now or self.settings.now()
+        now_iso = now_dt.isoformat()
+        cleaned_comment = " ".join(comment.split())[:200]
+
+        async with self._lock:
+            cur = await self.conn.execute(
+                """
+                INSERT INTO leave_events (
+                    user_id, event_type, start_date, end_date,
+                    comment, created_by_telegram_id, created_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    user_id,
+                    event_type,
+                    start_date,
+                    end_date,
+                    cleaned_comment,
+                    actor_telegram_id,
+                    now_iso,
+                ),
+            )
+            event_id = int(cur.lastrowid)
+
+            for d_str in target_dates:
+                await self.conn.execute(
+                    """
+                    INSERT INTO daily_timesheets (
+                        user_id, work_date, status, deducted_minutes,
+                        worked_minutes_override, note, is_manual_override,
+                        updated_by_telegram_id, updated_at
+                    )
+                    VALUES (?, ?, ?, 0, NULL, ?, 0, ?, ?)
+                    ON CONFLICT(user_id, work_date) DO UPDATE SET
+                        status = excluded.status,
+                        worked_minutes_override = NULL,
+                        note = CASE
+                            WHEN excluded.note != '' THEN excluded.note
+                            ELSE daily_timesheets.note
+                        END,
+                        is_manual_override = 0,
+                        updated_by_telegram_id = excluded.updated_by_telegram_id,
+                        updated_at = excluded.updated_at
+                    """,
+                    (
+                        user_id,
+                        d_str,
+                        event_type,
+                        cleaned_comment,
+                        actor_telegram_id,
+                        now_iso,
+                    ),
+                )
+
+            await self.conn.commit()
+            ev_cur = await self.conn.execute(
+                "SELECT * FROM leave_events WHERE id = ?",
+                (event_id,),
+            )
+            ev_row = await ev_cur.fetchone()
+            assert ev_row is not None
+            return self._row_to_leave_event(ev_row), target_dates
+
+    async def cancel_leave_event(
+        self,
+        event_id: int,
+        *,
+        user_id: int | None = None,
+        now: datetime | None = None,
+    ) -> LeaveEvent | None:
+        now_iso = (now or self.settings.now()).isoformat()
+        async with self._lock:
+            cur = await self.conn.execute(
+                "SELECT * FROM leave_events WHERE id = ?",
+                (event_id,),
+            )
+            row = await cur.fetchone()
+            if row is None:
+                return None
+            ev = self._row_to_leave_event(row)
+            if user_id is not None and ev.user_id != user_id:
+                return None
+
+            await self.conn.execute("DELETE FROM leave_events WHERE id = ?", (event_id,))
+
+            affected_dates = self._expand_dates(ev.start_date, ev.end_date)
+            for d_str in affected_dates:
+                # Проверяем, нет ли другого leave_event на эту дату
+                other_cur = await self.conn.execute(
+                    """
+                    SELECT event_type, comment FROM leave_events
+                    WHERE user_id = ? AND start_date <= ? AND end_date >= ?
+                    ORDER BY id DESC LIMIT 1
+                    """,
+                    (ev.user_id, d_str, d_str),
+                )
+                other_row = await other_cur.fetchone()
+                ts_cur = await self.conn.execute(
+                    "SELECT * FROM daily_timesheets WHERE user_id = ? AND work_date = ?",
+                    (ev.user_id, d_str),
+                )
+                ts_row = await ts_cur.fetchone()
+                if ts_row is None or bool(ts_row["is_manual_override"]):
+                    continue
+                if other_row is not None:
+                    await self.conn.execute(
+                        """
+                        UPDATE daily_timesheets
+                        SET status = ?, note = ?, updated_at = ?
+                        WHERE id = ?
+                        """,
+                        (
+                            str(other_row["event_type"]),
+                            str(other_row["comment"] or ""),
+                            now_iso,
+                            int(ts_row["id"]),
+                        ),
+                    )
+                else:
+                    await self.conn.execute(
+                        """
+                        UPDATE daily_timesheets
+                        SET status = 'present', note = '', updated_at = ?
+                        WHERE id = ?
+                        """,
+                        (now_iso, int(ts_row["id"])),
+                    )
+                    await self._recompute_day_deductions_unlocked(
+                        ev.user_id, d_str, now_iso
+                    )
+
+            await self.conn.commit()
+            return ev
+
+    async def list_user_leave_events(
+        self,
+        user_id: int,
+        *,
+        from_date: str | None = None,
+        limit: int = 30,
+    ) -> list[LeaveEvent]:
+        if from_date is not None:
+            cur = await self.conn.execute(
+                """
+                SELECT * FROM leave_events
+                WHERE user_id = ? AND end_date >= ?
+                ORDER BY start_date ASC, id DESC
+                LIMIT ?
+                """,
+                (user_id, from_date, limit),
+            )
+        else:
+            cur = await self.conn.execute(
+                """
+                SELECT * FROM leave_events
+                WHERE user_id = ?
+                ORDER BY start_date DESC, id DESC
+                LIMIT ?
+                """,
+                (user_id, limit),
+            )
+        rows = await cur.fetchall()
+        return [self._row_to_leave_event(r) for r in rows]
+
+    async def get_leave_events_range(
+        self,
+        start_date: str,
+        end_date: str,
+        *,
+        user_id: int | None = None,
+    ) -> list[LeaveEvent]:
+        if user_id is not None:
+            cur = await self.conn.execute(
+                """
+                SELECT * FROM leave_events
+                WHERE user_id = ? AND start_date <= ? AND end_date >= ?
+                ORDER BY start_date ASC, id ASC
+                """,
+                (user_id, end_date, start_date),
+            )
+        else:
+            cur = await self.conn.execute(
+                """
+                SELECT * FROM leave_events
+                WHERE start_date <= ? AND end_date >= ?
+                ORDER BY start_date ASC, id ASC
+                """,
+                (end_date, start_date),
+            )
+        rows = await cur.fetchall()
+        return [self._row_to_leave_event(r) for r in rows]
+
+    async def create_office_exit(
+        self,
+        user_id: int,
+        *,
+        work_date: str,
+        reason_type: str,
+        start_time: str | None = None,
+        end_time: str | None = None,
+        duration_minutes: int | None = None,
+        expected_minutes: int | None = None,
+        comment: str = "",
+        now: datetime | None = None,
+    ) -> OfficeExit:
+        if reason_type not in VALID_EXIT_REASONS:
+            raise ValueError(f"Invalid exit reason: {reason_type}")
+        now_dt = now or self.settings.now()
+        now_iso = now_dt.isoformat()
+        start_iso = start_time or now_iso
+        is_deductible = reason_type == "personal"
+        cleaned_comment = " ".join(comment.split())[:200]
+
+        resolved_duration = duration_minutes
+        resolved_end = end_time
+        if resolved_duration is not None:
+            resolved_duration = max(1, min(24 * 60, int(resolved_duration)))
+            if resolved_end is None:
+                start_dt = parse_iso_dt(start_iso, self.settings.tz)
+                resolved_end = (start_dt + timedelta(minutes=resolved_duration)).isoformat()
+        elif resolved_end is not None:
+            start_dt = parse_iso_dt(start_iso, self.settings.tz)
+            end_dt = parse_iso_dt(resolved_end, self.settings.tz)
+            resolved_duration = max(1, calc_minutes(start_dt, end_dt))
+
+        async with self._lock:
+            # Если открываем «живой» выход, проверяем нет ли уже открытого сегодня
+            if resolved_end is None:
+                open_cur = await self.conn.execute(
+                    """
+                    SELECT id FROM office_exits
+                    WHERE user_id = ? AND work_date = ? AND end_time IS NULL
+                    LIMIT 1
+                    """,
+                    (user_id, work_date),
+                )
+                if await open_cur.fetchone() is not None:
+                    raise DomainError("err_already_exit_open")
+
+            cur = await self.conn.execute(
+                """
+                INSERT INTO office_exits (
+                    user_id, work_date, reason_type, is_deductible,
+                    start_time, end_time, duration_minutes, expected_minutes,
+                    comment, reminded, created_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+                """,
+                (
+                    user_id,
+                    work_date,
+                    reason_type,
+                    1 if is_deductible else 0,
+                    start_iso,
+                    resolved_end,
+                    resolved_duration,
+                    expected_minutes,
+                    cleaned_comment,
+                    now_iso,
+                ),
+            )
+            exit_id = int(cur.lastrowid)
+
+            if is_deductible and resolved_duration is not None:
+                await self._recompute_day_deductions_unlocked(user_id, work_date, now_iso)
+
+            await self.conn.commit()
+            row_cur = await self.conn.execute(
+                "SELECT * FROM office_exits WHERE id = ?",
+                (exit_id,),
+            )
+            row = await row_cur.fetchone()
+            assert row is not None
+            return self._row_to_office_exit(row)
+
+    async def close_open_office_exit(
+        self,
+        user_id: int,
+        *,
+        exit_id: int | None = None,
+        now: datetime | None = None,
+    ) -> OfficeExit:
+        now_dt = now or self.settings.now()
+        now_iso = now_dt.isoformat()
+        async with self._lock:
+            if exit_id is not None:
+                cur = await self.conn.execute(
+                    """
+                    SELECT * FROM office_exits
+                    WHERE id = ? AND user_id = ? AND end_time IS NULL
+                    """,
+                    (exit_id, user_id),
+                )
+            else:
+                cur = await self.conn.execute(
+                    """
+                    SELECT * FROM office_exits
+                    WHERE user_id = ? AND end_time IS NULL
+                    ORDER BY id DESC LIMIT 1
+                    """,
+                    (user_id,),
+                )
+            row = await cur.fetchone()
+            if row is None:
+                raise DomainError("err_no_open_exit")
+            ex = self._row_to_office_exit(row)
+            start_dt = parse_iso_dt(ex.start_time, self.settings.tz)
+            effective_end = max(now_dt, start_dt)
+            duration = max(1, calc_minutes(start_dt, effective_end))
+
+            await self.conn.execute(
+                """
+                UPDATE office_exits
+                SET end_time = ?, duration_minutes = ?
+                WHERE id = ?
+                """,
+                (effective_end.isoformat(), duration, ex.id),
+            )
+            if ex.is_deductible:
+                await self._recompute_day_deductions_unlocked(
+                    ex.user_id, ex.work_date, now_iso
+                )
+            await self.conn.commit()
+
+            updated_cur = await self.conn.execute(
+                "SELECT * FROM office_exits WHERE id = ?",
+                (ex.id,),
+            )
+            updated_row = await updated_cur.fetchone()
+            assert updated_row is not None
+            return self._row_to_office_exit(updated_row)
+
+    async def delete_office_exit(
+        self,
+        exit_id: int,
+        *,
+        user_id: int | None = None,
+        now: datetime | None = None,
+    ) -> OfficeExit | None:
+        now_iso = (now or self.settings.now()).isoformat()
+        async with self._lock:
+            cur = await self.conn.execute(
+                "SELECT * FROM office_exits WHERE id = ?",
+                (exit_id,),
+            )
+            row = await cur.fetchone()
+            if row is None:
+                return None
+            ex = self._row_to_office_exit(row)
+            if user_id is not None and ex.user_id != user_id:
+                return None
+            await self.conn.execute("DELETE FROM office_exits WHERE id = ?", (exit_id,))
+            if ex.is_deductible:
+                await self._recompute_day_deductions_unlocked(
+                    ex.user_id, ex.work_date, now_iso
+                )
+            await self.conn.commit()
+            return ex
+
+    async def get_open_office_exit(
+        self,
+        user_id: int,
+        *,
+        work_date: str | None = None,
+    ) -> OfficeExit | None:
+        if work_date is not None:
+            cur = await self.conn.execute(
+                """
+                SELECT * FROM office_exits
+                WHERE user_id = ? AND work_date = ? AND end_time IS NULL
+                ORDER BY id DESC LIMIT 1
+                """,
+                (user_id, work_date),
+            )
+        else:
+            cur = await self.conn.execute(
+                """
+                SELECT * FROM office_exits
+                WHERE user_id = ? AND end_time IS NULL
+                ORDER BY id DESC LIMIT 1
+                """,
+                (user_id,),
+            )
+        row = await cur.fetchone()
+        return self._row_to_office_exit(row) if row else None
+
+    async def get_office_exits_range(
+        self,
+        start_date: str,
+        end_date: str,
+        *,
+        user_id: int | None = None,
+    ) -> list[OfficeExit]:
+        if user_id is not None:
+            cur = await self.conn.execute(
+                """
+                SELECT * FROM office_exits
+                WHERE user_id = ? AND work_date BETWEEN ? AND ?
+                ORDER BY work_date ASC, start_time ASC, id ASC
+                """,
+                (user_id, start_date, end_date),
+            )
+        else:
+            cur = await self.conn.execute(
+                """
+                SELECT * FROM office_exits
+                WHERE work_date BETWEEN ? AND ?
+                ORDER BY work_date ASC, start_time ASC, id ASC
+                """,
+                (start_date, end_date),
+            )
+        rows = await cur.fetchall()
+        return [self._row_to_office_exit(r) for r in rows]
+
+    async def get_timesheet(self, user_id: int, work_date: str) -> DailyTimesheet | None:
+        cur = await self.conn.execute(
+            "SELECT * FROM daily_timesheets WHERE user_id = ? AND work_date = ?",
+            (user_id, work_date),
+        )
+        row = await cur.fetchone()
+        return self._row_to_timesheet(row) if row else None
+
+    async def get_timesheets_range(
+        self,
+        start_date: str,
+        end_date: str,
+        *,
+        user_id: int | None = None,
+    ) -> list[DailyTimesheet]:
+        if user_id is not None:
+            cur = await self.conn.execute(
+                """
+                SELECT * FROM daily_timesheets
+                WHERE user_id = ? AND work_date BETWEEN ? AND ?
+                ORDER BY work_date ASC
+                """,
+                (user_id, start_date, end_date),
+            )
+        else:
+            cur = await self.conn.execute(
+                """
+                SELECT * FROM daily_timesheets
+                WHERE work_date BETWEEN ? AND ?
+                ORDER BY work_date ASC, user_id ASC
+                """,
+                (start_date, end_date),
+            )
+        rows = await cur.fetchall()
+        return [self._row_to_timesheet(r) for r in rows]
+
+    async def admin_upsert_timesheet(
+        self,
+        user_id: int,
+        work_date: str,
+        *,
+        status: str,
+        deducted_minutes: int = 0,
+        worked_minutes_override: int | None = None,
+        note: str = "",
+        admin_telegram_id: int | None = None,
+        now: datetime | None = None,
+    ) -> DailyTimesheet:
+        if status not in VALID_TIMESHEET_STATUSES:
+            raise ValueError(f"Invalid timesheet status: {status}")
+        # Проверяем формат даты
+        date.fromisoformat(work_date)
+        deducted = max(0, min(24 * 60, int(deducted_minutes)))
+        override = (
+            max(0, min(24 * 60, int(worked_minutes_override)))
+            if worked_minutes_override is not None
+            else None
+        )
+        cleaned_note = " ".join(note.split())[:250]
+        now_iso = (now or self.settings.now()).isoformat()
+
+        async with self._lock:
+            await self.conn.execute(
+                """
+                INSERT INTO daily_timesheets (
+                    user_id, work_date, status, deducted_minutes,
+                    worked_minutes_override, note, is_manual_override,
+                    updated_by_telegram_id, updated_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)
+                ON CONFLICT(user_id, work_date) DO UPDATE SET
+                    status = excluded.status,
+                    deducted_minutes = excluded.deducted_minutes,
+                    worked_minutes_override = excluded.worked_minutes_override,
+                    note = excluded.note,
+                    is_manual_override = 1,
+                    updated_by_telegram_id = excluded.updated_by_telegram_id,
+                    updated_at = excluded.updated_at
+                """,
+                (
+                    user_id,
+                    work_date,
+                    status,
+                    deducted,
+                    override,
+                    cleaned_note,
+                    admin_telegram_id,
+                    now_iso,
+                ),
+            )
+            await self.conn.commit()
+            cur = await self.conn.execute(
+                "SELECT * FROM daily_timesheets WHERE user_id = ? AND work_date = ?",
+                (user_id, work_date),
+            )
+            row = await cur.fetchone()
+            assert row is not None
+            return self._row_to_timesheet(row)
+
+    async def admin_reset_timesheet(
+        self,
+        user_id: int,
+        work_date: str,
+        *,
+        now: datetime | None = None,
+    ) -> None:
+        now_iso = (now or self.settings.now()).isoformat()
+        async with self._lock:
+            await self.conn.execute(
+                "DELETE FROM daily_timesheets WHERE user_id = ? AND work_date = ?",
+                (user_id, work_date),
+            )
+            # Если на дату есть личные выходы — пересоберём deducted_minutes без override
+            await self._recompute_day_deductions_unlocked(user_id, work_date, now_iso)
+            await self.conn.commit()
+
+    async def get_overdue_office_exits(
+        self,
+        now: datetime | None = None,
+    ) -> list[OverdueOfficeExit]:
+        now_dt = now or self.settings.now()
+        grace = self.settings.reminder_grace_minutes
+        today_str = now_dt.date().isoformat()
+        cur = await self.conn.execute(
+            """
+            SELECT e.*, u.telegram_id AS u_telegram_id,
+                   u.full_name AS u_full_name, u.language AS u_language
+            FROM office_exits e
+            JOIN users u ON u.id = e.user_id
+            WHERE e.end_time IS NULL
+              AND e.reminded = 0
+              AND e.expected_minutes IS NOT NULL
+              AND e.work_date = ?
+            """,
+            (today_str,),
+        )
+        rows = await cur.fetchall()
+        overdue: list[OverdueOfficeExit] = []
+        for row in rows:
+            ex = self._row_to_office_exit(row)
+            start_dt = parse_iso_dt(ex.start_time, self.settings.tz)
+            elapsed = int((now_dt - start_dt).total_seconds() // 60)
+            assert ex.expected_minutes is not None
+            if elapsed >= ex.expected_minutes + grace:
+                overdue.append(
+                    OverdueOfficeExit(
+                        exit_event=ex,
+                        telegram_id=int(row["u_telegram_id"]),
+                        full_name=str(row["u_full_name"]),
+                        elapsed_minutes=elapsed,
+                        language=normalize_lang(row["u_language"]),
+                    )
+                )
+        return overdue
+
+    async def mark_office_exit_reminded(self, exit_id: int) -> None:
+        async with self._lock:
+            await self.conn.execute(
+                "UPDATE office_exits SET reminded = 1 WHERE id = ?",
+                (exit_id,),
+            )
+            await self.conn.commit()
+

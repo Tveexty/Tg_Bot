@@ -77,8 +77,11 @@ class ReportService:
     """Расчёт рабочего времени, отлучек, live-статусов и генерация Excel-отчётов."""
 
     def __init__(self, db: Database, settings: Settings) -> None:
+        from services.timesheet_service import TimesheetService
+
         self.db = db
         self.settings = settings
+        self.timesheet = TimesheetService(db, settings)
 
     # ------------------------------------------------------------------
     # Базовая математика интервалов

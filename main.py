@@ -104,6 +104,35 @@ async def send_overdue_reminders_once(
             if "forbidden" in str(exc).lower() or "blocked" in str(exc).lower():
                 await db.mark_absence_reminded(item.absence.id)
 
+    overdue_exits = await db.get_overdue_office_exits()
+    for ex_item in overdue_exits:
+        ex = ex_item.exit_event
+        reason_lbl = (
+            t("ibtn_exit_business", ex_item.language)
+            if ex.reason_type == "business"
+            else t("ibtn_exit_personal", ex_item.language)
+        )
+        text = t(
+            "exit_reminder_text",
+            ex_item.language,
+            reason=html.escape(ex.comment or reason_lbl),
+            start_hm=format_hm(ex.start_time, settings.tz),
+            elapsed=ex_item.elapsed_minutes,
+        )
+        try:
+            await bot.send_message(chat_id=ex_item.telegram_id, text=text)
+            await db.mark_office_exit_reminded(ex.id)
+            sent_count += 1
+        except Exception as exc:
+            logger.warning(
+                "Ошибка напоминания о выходе пользователю %s (%s): %s",
+                ex_item.full_name,
+                ex_item.telegram_id,
+                exc,
+            )
+            if "forbidden" in str(exc).lower() or "blocked" in str(exc).lower():
+                await db.mark_office_exit_reminded(ex.id)
+
     return sent_count
 
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import calendar
 from datetime import date, datetime, timedelta
 import html
 import logging
@@ -24,6 +25,7 @@ from i18n import (
 )
 from keyboards import (
     admin_confirm_delete_keyboard,
+    admin_export_period_keyboard,
     admin_hanging_list_keyboard,
     admin_live_keyboard,
     admin_panel_keyboard,
@@ -110,8 +112,21 @@ def _parse_single_date(raw: str, lang: str = DEFAULT_LANGUAGE) -> date:
 
 def _parse_date_or_period(raw: str, lang: str = DEFAULT_LANGUAGE) -> tuple[date, date]:
     cleaned = " ".join(raw.strip().split())
-    # Поддерживаем форматы:
-    # "27.11.2026", "2026-11-27", "01.11.2026 - 27.11.2026", "2026-11-01 — 2026-11-27"
+
+    # Весь месяц: "2026-12" или "12.2026"
+    m_ym = re.match(r"^(\d{4})-(\d{2})$", cleaned)
+    if m_ym:
+        y, mo = int(m_ym.group(1)), int(m_ym.group(2))
+        if 1 <= mo <= 12:
+            last_day = calendar.monthrange(y, mo)[1]
+            return date(y, mo, 1), date(y, mo, last_day)
+    m_my = re.match(r"^(\d{2})[./](\d{4})$", cleaned)
+    if m_my:
+        mo, y = int(m_my.group(1)), int(m_my.group(2))
+        if 1 <= mo <= 12:
+            last_day = calendar.monthrange(y, mo)[1]
+            return date(y, mo, 1), date(y, mo, last_day)
+
     range_match = re.match(
         r"^(\d{2}[./]\d{2}[./]\d{4}|\d{4}-\d{2}-\d{2})\s*(?:-|–|—|\.\.)\s*"
         r"(\d{2}[./]\d{2}[./]\d{4}|\d{4}-\d{2}-\d{2})$",
@@ -142,30 +157,36 @@ async def _safe_edit_text(
             raise
 
 
-async def _send_report_to_chat(
+async def _send_timesheet_excel(
     chat_message: Message,
     start_date: str,
     end_date: str,
+    report_format: str,
     report_service: ReportService,
     *,
     lang: str = DEFAULT_LANGUAGE,
 ) -> None:
-    summary_text, excel_bytes, filename = await report_service.generate_report(
-        start_date, end_date, lang=lang
-    )
-    for chunk in split_telegram_text(summary_text):
-        await chat_message.answer(chunk)
-
-    caption = (
-        t("adm_report_caption_day", lang, date=format_date_ru(start_date))
-        if start_date == end_date
-        else t(
-            "adm_report_caption_period",
-            lang,
-            start=format_date_ru(start_date),
-            end=format_date_ru(end_date),
+    if report_format == "brief":
+        excel_bytes = await report_service.timesheet.generate_brief_timesheet_excel(
+            start_date, end_date, lang=lang
         )
+        prefix = "tabel_pontaj"
+        label = t("ibtn_adm_export_brief", lang)
+    else:
+        excel_bytes = await report_service.timesheet.generate_detailed_hourly_excel(
+            start_date, end_date, lang=lang
+        )
+        prefix = "raport_ore_detaliat"
+        label = t("ibtn_adm_export_detailed", lang)
+
+    suffix = start_date if start_date == end_date else f"{start_date}_{end_date}"
+    filename = f"{prefix}_{suffix}.xlsx"
+    period_disp = (
+        format_date_ru(start_date)
+        if start_date == end_date
+        else f"{format_date_ru(start_date)} – {format_date_ru(end_date)}"
     )
+    caption = f"{label}\n📅 {period_disp}"
     document = BufferedInputFile(excel_bytes, filename=filename)
     await chat_message.answer_document(document=document, caption=caption)
 
@@ -177,14 +198,14 @@ async def _notify_employee_refresh(
     text: str,
 ) -> None:
     try:
-        wd = await db.get_today_work_day(employee.id)
+        open_exit = await db.get_open_office_exit(employee.id)
         await bot.send_message(
             chat_id=employee.telegram_id,
             text=text,
             reply_markup=main_menu_keyboard(
-                wd,
                 is_admin=employee.is_admin,
                 lang=employee.language,
+                has_open_exit=(open_exit is not None),
             ),
         )
     except Exception as exc:
@@ -196,12 +217,21 @@ async def _notify_employee_refresh(
         )
 
 
+def _admin_kb_for(admin: User, settings: Settings):
+    magic_link = settings.build_admin_magic_link(admin.telegram_id)
+    return admin_panel_keyboard(
+        admin.language,
+        admin_web_url=magic_link,
+        telegram_admin_url=settings.telegram_admin_panel_url,
+    )
+
+
 # ----------------------------------------------------------------------
-# Вход в админ-панель
+# Вход в админ-панель и /webadmin
 # ----------------------------------------------------------------------
 
 
-@router.message(Command("admin"))
+@router.message(Command("admin", "webadmin"))
 @router.message(F.text.in_(btn_texts("btn_admin_panel")))
 async def open_admin_panel(
     message: Message,
@@ -215,16 +245,15 @@ async def open_admin_panel(
         return
 
     lang = admin.language
+    magic_link = settings.build_admin_magic_link(admin.telegram_id)
+    header = (
+        t("adm_web_link_msg", lang)
+        if magic_link
+        else t("adm_web_not_configured", lang)
+    )
     await message.answer(
-        t(
-            "adm_panel_text",
-            lang,
-            work_start=settings.work_start_str,
-            work_end=settings.work_end_str,
-            timezone=settings.timezone_name,
-            lunch_free=settings.lunch_free_minutes,
-        ),
-        reply_markup=admin_panel_keyboard(lang),
+        header,
+        reply_markup=_admin_kb_for(admin, settings),
     )
 
 
@@ -240,18 +269,17 @@ async def cb_admin_menu(
     if admin is None:
         return
     lang = admin.language
+    magic_link = settings.build_admin_magic_link(admin.telegram_id)
+    header = (
+        t("adm_web_link_msg", lang)
+        if magic_link
+        else t("adm_web_not_configured", lang)
+    )
     if callback.message is not None:
         await _safe_edit_text(
             callback.message,
-            t(
-                "adm_panel_text",
-                lang,
-                work_start=settings.work_start_str,
-                work_end=settings.work_end_str,
-                timezone=settings.timezone_name,
-                lunch_free=settings.lunch_free_minutes,
-            ),
-            reply_markup=admin_panel_keyboard(lang),
+            header,
+            reply_markup=_admin_kb_for(admin, settings),
         )
     await callback.answer()
 
@@ -262,7 +290,7 @@ async def cb_admin_noop(callback: CallbackQuery) -> None:
 
 
 # ----------------------------------------------------------------------
-# Live-статус («Кто сейчас где»)
+# Live-статус («Кто сейчас где» по модели презумпции присутствия)
 # ----------------------------------------------------------------------
 
 
@@ -278,7 +306,7 @@ async def cb_admin_live(
         return
 
     lang = admin.language
-    text, _ = await report_service.build_live_status_text(lang=lang)
+    text = await report_service.timesheet.build_live_status_text(lang=lang)
     chunks = split_telegram_text(text)
     if callback.message is not None:
         if len(chunks) == 1:
@@ -296,32 +324,12 @@ async def cb_admin_live(
 
 
 # ----------------------------------------------------------------------
-# Выгрузка отчётов (сегодня / дата / период)
+# Выгрузка Excel-отчётов в 2 форматах (Краткий Табель / Расширенный Почасовой)
 # ----------------------------------------------------------------------
 
 
-@router.callback_query(F.data == "adm:report_today")
-async def cb_report_today(
-    callback: CallbackQuery,
-    db: Database,
-    settings: Settings,
-    report_service: ReportService,
-) -> None:
-    admin = await _ensure_admin_callback(callback, db, settings)
-    if admin is None:
-        return
-
-    lang = admin.language
-    await callback.answer(t("adm_building_report_toast", lang))
-    today_str = settings.today_str()
-    if callback.message is not None:
-        await _send_report_to_chat(
-            callback.message, today_str, today_str, report_service, lang=lang
-        )
-
-
-@router.callback_query(F.data == "adm:report_period_menu")
-async def cb_report_period_menu(
+@router.callback_query(F.data.startswith("adm:exp_fmt:"))
+async def cb_admin_export_format(
     callback: CallbackQuery,
     state: FSMContext,
     db: Database,
@@ -331,18 +339,27 @@ async def cb_report_period_menu(
     admin = await _ensure_admin_callback(callback, db, settings)
     if admin is None:
         return
+    report_format = (callback.data or "").split(":", maxsplit=2)[2]
+    if report_format not in ("brief", "detailed"):
+        await callback.answer()
+        return
     lang = admin.language
+    format_title = (
+        t("ibtn_adm_export_brief", lang)
+        if report_format == "brief"
+        else t("ibtn_adm_export_detailed", lang)
+    )
     if callback.message is not None:
         await _safe_edit_text(
             callback.message,
-            t("adm_report_period_prompt", lang),
-            reply_markup=admin_report_period_keyboard(lang),
+            t("adm_choose_report_period", lang, format_title=format_title),
+            reply_markup=admin_export_period_keyboard(report_format, lang),
         )
     await callback.answer()
 
 
-@router.callback_query(F.data.startswith("adm:rep:"))
-async def cb_report_preset(
+@router.callback_query(F.data.startswith("adm:exp_per:"))
+async def cb_admin_export_period(
     callback: CallbackQuery,
     state: FSMContext,
     db: Database,
@@ -352,39 +369,42 @@ async def cb_report_preset(
     admin = await _ensure_admin_callback(callback, db, settings)
     if admin is None:
         return
-
+    parts = (callback.data or "").split(":")
+    if len(parts) != 4:
+        await callback.answer()
+        return
+    _, _, report_format, period_kind = parts
     lang = admin.language
-    preset = (callback.data or "").split(":", maxsplit=2)[2]
     today = settings.today()
 
-    if preset == "custom":
+    if period_kind == "custom":
         await state.set_state(AdminStates.waiting_report_period)
+        await state.update_data(export_format=report_format)
         if callback.message is not None:
             await callback.message.answer(
-                t("adm_report_custom_prompt", lang),
+                t("adm_enter_custom_period", lang),
                 reply_markup=cancel_input_keyboard(lang),
             )
         await callback.answer()
         return
 
-    if preset == "yesterday":
-        start_d = end_d = today - timedelta(days=1)
-    elif preset == "week":
-        start_d = today - timedelta(days=today.weekday())
-        end_d = today
-    elif preset == "month":
+    if period_kind == "today":
+        start_d = end_d = today
+    elif period_kind == "month":
+        last_day = calendar.monthrange(today.year, today.month)[1]
         start_d = today.replace(day=1)
-        end_d = today
+        end_d = today.replace(day=last_day)
     else:
         await callback.answer(t("adm_unknown_period", lang), show_alert=True)
         return
 
     await callback.answer(t("adm_building_report_toast", lang))
     if callback.message is not None:
-        await _send_report_to_chat(
+        await _send_timesheet_excel(
             callback.message,
             start_d.isoformat(),
             end_d.isoformat(),
+            report_format,
             report_service,
             lang=lang,
         )
@@ -412,11 +432,14 @@ async def msg_custom_report_period(
         )
         return
 
+    data = await state.get_data()
+    report_format = str(data.get("export_format") or "detailed")
     await state.clear()
-    await _send_report_to_chat(
+    await _send_timesheet_excel(
         message,
         start_d.isoformat(),
         end_d.isoformat(),
+        report_format,
         report_service,
         lang=lang,
     )

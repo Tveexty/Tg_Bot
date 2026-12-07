@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TimeTrack Admin — Управление табелем и отчётами</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="/admin/style.css" />
+</head>
+<body>
+  <div class="admin-shell">
+    <!-- Top Header -->
+    <header class="admin-topbar">
+      <div class="topbar-brand">
+        <div class="brand-badge">🕒</div>
+        <div>
+          <h1 class="brand-title">TimeTrack <span class="brand-tag">Admin</span></h1>
+          <p class="brand-sub" id="lblHeaderSub">Презумпция присутствия · ручное редактирование табеля и экспорт Excel</p>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="lang-switch" id="adminLangSwitch">
+          <button type="button" class="lang-btn active" data-lang="ro">RO</button>
+          <button type="button" class="lang-btn" data-lang="ru">RU</button>
+          <button type="button" class="lang-btn" data-lang="en">EN</button>
+        </div>
+        <button type="button" class="icon-chip" id="btnToggleTheme" title="Toggle theme">🌙</button>
+      </div>
+    </header>
+
+    <!-- Auth Gate (показывается, если нет валидного токена / Telegram initData) -->
+    <section id="authGate" class="card auth-card hidden">
+      <div class="auth-icon">🔐</div>
+      <h2 id="authTitle">Требуется авторизация администратора</h2>
+      <p id="authDesc">Откройте эту страницу по персональной ссылке из команды <code>/admin</code> в Telegram-боте или введите пароль панели (если задан <code>ADMIN_WEB_PASSWORD</code>).</p>
+      <div class="auth-form">
+        <input type="password" id="adminPasswordInput" class="input" placeholder="Пароль администратора..." />
+        <button type="button" class="btn btn-gold" id="btnPasswordLogin">Войти</button>
+      </div>
+      <p class="auth-error hidden" id="authError"></p>
+    </section>
+
+    <!-- Main Dashboard -->
+    <main id="dashboardMain" class="dashboard-main hidden">
+      <!-- Filter & Export Toolbar -->
+      <section class="card toolbar-card">
+        <div class="toolbar-row">
+          <div class="period-modes" id="periodModeGroup">
+            <button type="button" class="mode-pill" data-mode="day" id="btnModeDay">1 день</button>
+            <button type="button" class="mode-pill" data-mode="range" id="btnModeRange">Диапазон дат</button>
+            <button type="button" class="mode-pill active" data-mode="month" id="btnModeMonth">Весь месяц</button>
+          </div>
+
+          <div class="period-inputs">
+            <input type="date" id="inpSingleDay" class="input hidden" />
+            <div id="rangeInputs" class="range-pair hidden">
+              <input type="date" id="inpRangeStart" class="input" />
+              <span class="range-sep">—</span>
+              <input type="date" id="inpRangeEnd" class="input" />
+            </div>
+            <input type="month" id="inpMonth" class="input" />
+            <button type="button" class="btn btn-secondary" id="btnApplyPeriod">🔄 Обновить</button>
+          </div>
+        </div>
+
+        <div class="toolbar-row bottom-row">
+          <div class="search-wrap">
+            <input type="search" id="inpSearchEmployee" class="input search-input" placeholder="Поиск сотрудника по ФИО..." />
+          </div>
+
+          <div class="export-actions">
+            <button type="button" class="btn btn-outline" id="btnExportBrief">
+              📄 <span id="lblExportBrief">Краткий табель (.xlsx)</span>
+            </button>
+            <button type="button" class="btn btn-gold" id="btnExportDetailed">
+              📊 <span id="lblExportDetailed">Расширенный почасовой (.xlsx)</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- KPI Strip -->
+      <section class="kpi-grid">
+        <div class="card kpi-item">
+          <span class="kpi-label" id="kpiLblEmp">Сотрудников</span>
+          <strong class="kpi-value mono" id="kpiValEmp">0</strong>
+        </div>
+        <div class="card kpi-item">
+          <span class="kpi-label">Prezent (сегодня)</span>
+          <strong class="kpi-value mono emerald" id="kpiValPresent">0</strong>
+        </div>
+        <div class="card kpi-item">
+          <span class="kpi-label">Distanță (сегодня)</span>
+          <strong class="kpi-value mono sky" id="kpiValRemote">0</strong>
+        </div>
+        <div class="card kpi-item">
+          <span class="kpi-label">Concediu / Medical</span>
+          <strong class="kpi-value mono amber" id="kpiValLeave">0</strong>
+        </div>
+        <div class="card kpi-item">
+          <span class="kpi-label" id="kpiLblDed">Личные вычеты (период)</span>
+          <strong class="kpi-value mono rose" id="kpiValDed">0 ч</strong>
+        </div>
+        <div class="card kpi-item">
+          <span class="kpi-label" id="kpiLblEdits">Ручных правок</span>
+          <strong class="kpi-value mono" id="kpiValEdits">0</strong>
+        </div>
+      </section>
+
+      <!-- Workspace Tabs -->
+      <div class="view-tabs" id="adminTabs">
+        <button type="button" class="view-tab active" data-view="viewMatrix" id="tabBtnMatrix">📋 Табель (Редактирование)</button>
+        <button type="button" class="view-tab" data-view="viewLogs" id="tabBtnLogs">📜 Журнал выходов и заявок</button>
+        <button type="button" class="view-tab" data-view="viewUsers" id="tabBtnUsers">👥 Сотрудники</button>
+      </div>
+
+      <!-- View 1: Editable Timesheet Matrix -->
+      <section id="viewMatrix" class="view-section active">
+        <div class="card table-card">
+          <div class="table-hint-bar">
+            <span id="lblTableHint">Нажмите на любую ячейку, чтобы изменить статус сотрудника или скорректировать часы вручную перед выгрузкой Excel.</span>
+            <div class="legend-pills">
+              <span class="pill present">P — Prezent</span>
+              <span class="pill remote">D — Distanță</span>
+              <span class="pill concediu">C — Concediu</span>
+              <span class="pill medical">M — Medical</span>
+              <span class="pill edited">✎ — Правка админа</span>
+            </div>
+          </div>
+          <div class="matrix-scroll">
+            <table class="matrix-table" id="matrixTable">
+              <thead id="matrixHead"></thead>
+              <tbody id="matrixBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- View 2: Event Logs (Leaves + Office Exits) -->
+      <section id="viewLogs" class="view-section">
+        <div class="logs-grid">
+          <div class="card">
+            <h3 class="section-heading" id="lblExitsLogTitle">🚪 Выходы из офиса (Ies din oficiu)</h3>
+            <div class="simple-table-wrap">
+              <table class="simple-table">
+                <thead>
+                  <tr>
+                    <th>Дата</th>
+                    <th>Сотрудник</th>
+                    <th>Тип</th>
+                    <th>Время</th>
+                    <th>Вычет</th>
+                    <th>Комментарий</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="exitsLogBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 class="section-heading" id="lblLeavesLogTitle">🗓 Заявки (Concediu / Medical / Distanță)</h3>
+            <div class="simple-table-wrap">
+              <table class="simple-table">
+                <thead>
+                  <tr>
+                    <th>Период</th>
+                    <th>Сотрудник</th>
+                    <th>Тип</th>
+                    <th>Комментарий</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="leavesLogBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- View 3: Employees Management -->
+      <section id="viewUsers" class="view-section">
+        <div class="card">
+          <h3 class="section-heading" id="lblUsersTitle">👥 Зарегистрированные сотрудники</h3>
+          <div class="simple-table-wrap">
+            <table class="simple-table">
+              <thead>
+                <tr>
+                  <th>ФИО</th>
+                  <th>Telegram ID</th>
+                  <th>Роль</th>
+                  <th>Язык</th>
+                  <th>Действия</th>
+                </tr>
+              </thead>
+              <tbody id="usersTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Edit Cell Modal -->
+  <div id="modalBackdrop" class="modal-backdrop hidden">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title" id="modalTitle">Редактирование дня</h2>
+          <p class="modal-subtitle" id="modalSubtitle">—</p>
+        </div>
+        <button type="button" class="modal-close" id="btnCloseModal">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Статус дня</label>
+          <div class="status-picker-grid" id="modalStatusGrid">
+            <button type="button" class="st-choice" data-status="present">✅ Prezent</button>
+            <button type="button" class="st-choice" data-status="remote">🏠 Distanță</button>
+            <button type="button" class="st-choice" data-status="concediu">🏖 Concediu</button>
+            <button type="button" class="st-choice" data-status="medical">🏥 Medical</button>
+            <button type="button" class="st-choice" data-status="absent">❌ Absent</button>
+            <button type="button" class="st-choice" data-status="day_off">📅 Liber</button>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="modalDeductedMin" class="form-label">Личные вычеты (минуты)</label>
+            <input type="number" id="modalDeductedMin" class="input mono" min="0" max="960" step="15" value="0" />
+            <div class="quick-mins">
+              <button type="button" class="q-min" data-min="0">0</button>
+              <button type="button" class="q-min" data-min="30">30m</button>
+              <button type="button" class="q-min" data-min="60">1h</button>
+              <button type="button" class="q-min" data-min="90">1.5h</button>
+              <button type="button" class="q-min" data-min="120">2h</button>
+              <button type="button" class="q-min" data-min="180">3h</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="modalWorkedOverride" class="form-label">Точные часы вручную (опц.)</label>
+            <input type="number" id="modalWorkedOverride" class="input mono" min="0" max="24" step="0.25" placeholder="Авто (8 − вычет)" />
+            <span class="net-preview-line" id="modalNetPreview">Итого: 8 ч</span>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="modalNote" class="form-label">Комментарий администратора</label>
+          <input type="text" id="modalNote" class="input" maxlength="250" placeholder="Причина правки или примечание..." />
+        </div>
+
+        <div id="modalExitsSection" class="form-group hidden">
+          <label class="form-label">Логи выходов за этот день</label>
+          <div id="modalExitsList" class="modal-exits-list"></div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost-danger" id="btnModalReset">↩ Сбросить к авто</button>
+        <div class="modal-footer-right">
+          <button type="button" class="btn btn-secondary" id="btnModalCancel">Отмена</button>
+          <button type="button" class="btn btn-gold" id="btnModalSave">💾 Сохранить</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status"></div>
+
+  <script src="/admin/app.js"></script>
+</body>
+</html>

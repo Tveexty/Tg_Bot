@@ -1,365 +1,127 @@
 (() => {
   "use strict";
 
-  const RING_CIRCUMFERENCE = 2 * Math.PI * 76; // 477.522
-
-  // =========================================================================
-  // Localization Dictionary (RU / EN / RO)
-  // =========================================================================
   const I18N = {
     ru: {
-      demoBanner: "Демо-режим предпросмотра · откройте в Telegram для синхронизации",
-      greetMorning: "Доброе утро",
-      greetDay: "Добрый день",
-      greetEvening: "Добрый вечер",
+      brandSub: "Учёт рабочего времени",
+      demoBanner: "Демо-режим предпросмотра · откройте через Telegram для синхронизации",
+      greetPrefix: "Привет,",
       roleAdmin: "Администратор",
       roleEmployee: "Сотрудник",
-      navHome: "Смена",
-      navStatus: "Статус",
+      navHome: "Главная",
+      navCal: "Календарь",
       navProfile: "Профиль",
 
       onbTitle: "Добро пожаловать!",
-      onbSubtitle: "Выберите язык и представьтесь, чтобы начать отмечать рабочее время.",
+      onbSubtitle: "Выберите язык и представьтесь, чтобы отмечать отпуска, дистанционку и выходы.",
       onbNameLabel: "Имя и Фамилия",
-      onbNamePlaceholder: "Максим Кистол",
+      onbNamePlaceholder: "Вадим Попеску",
       onbNameError: "Введите Имя и Фамилию через пробел (минимум 2 слова).",
       onbContinue: "Продолжить",
       onbVerifyLabel: "Проверьте введённое ФИО",
-      onbVerifyHint: "Если нашли опечатку — нажмите «Изменить».",
+      onbVerifyHint: "Если допустили опечатку — нажмите «Изменить».",
       onbEdit: "Изменить",
       onbConfirm: "Подтвердить",
 
-      statusIdle: "День не начат",
-      statusOffice: "В офисе",
-      statusRemote: "На дистанционке",
-      statusLunch: "На обеде",
-      statusAbsent: "В отлучке",
-      statusLate: "Опаздываю",
-      statusFinished: "День завершён",
+      todayKicker: "Статус на сегодня:",
+      statusDefaultSub: "Полный рабочий день ({h} ч) засчитывается автоматически",
+      statusDeductedSub: "Вычет личных выходов: −{ded} ч · из нормы {h} ч",
+      statusRemoteSub: "Удалённая работа · полный рабочий день ({h} ч)",
+      statusConcediuSub: "Отпуск · нерабочий день (0 ч)",
+      statusMedicalSub: "Больничный лист · нерабочий день (0 ч)",
+      statusDayOffSub: "Выходной день",
+      statusAbsentSub: "Отсутствие",
 
-      timerToday: "Сегодня",
-      timerWorked: "Отработано",
-      timerLunch: "Обед",
-      timerAbsent: "Отсутствие",
-      timerLate: "Опоздание",
-      timerDone: "Итог смены",
-      scheduleFmt: "График {start} – {end}",
+      openExitKicker: "Вы сейчас вне офиса",
+      openExitPersonal: "По личным делам",
+      openExitBusiness: "По рабочим делам",
+      openExitMeta: "С {hm} · прошло {dur}",
+      btnReturnOffice: "✅ Вернулся в офис",
 
-      lblArrival: "Приход",
-      lblAbsence: "Отлучки",
-      lblLunch: "Обед",
+      lblActionsKicker: "Отметить отсутствие или режим",
+      subConcediu: "Отпуск · 1 день / период",
+      subMedical: "Больничный · 1 день / период",
+      subRemote: "Удалёнка · 1 день / период",
+      subExit: "По работе / личные дела",
+      lblTodayExits: "Выходы из офиса сегодня",
+      lblMyLeavesTitle: "Мои записи и отпуска",
+      emptyLeaves: "Запланированных записей пока нет.",
+      deleteBtn: "Удалить",
 
-      absKickerLate: "Предупреждение об опоздании",
-      absKickerLunch: "Обеденный перерыв",
-      absKickerOut: "Активная отлучка",
-      absMetaSince: "С {hm} · прошло {dur}",
-      absMetaExpected: "С {hm} · прошло {dur} (план {exp})",
-      btnReturnWork: "Вернуться к работе",
-      btnArrivedOffice: "Я прибыл в офис",
-
-      modeTitle: "Формат работы",
-      modeCaptionIdle: "Начните смену в офисе или на дистанционке",
-      modeCaptionActive: "Переключайтесь между офисом и дистанционкой в 1 тап",
-      modeCaptionAbsent: "Вернитесь в офис или перейдите на дистанционку в 1 тап",
-      modeOffice: "В офисе",
-      modeRemote: "Дистанционка",
-
-      actionsHeading: "Действия",
-      tileStartOfficeTitle: "Начать работу в офисе",
-      tileStartOfficeDesc: "Зафиксировать приход и запустить смену",
-      tileArrivedOfficeTitle: "Я прибыл в офис",
-      tileArrivedOfficeDesc: "Закрыть опоздание и начать смену",
-      tileResumeOfficeTitle: "Возобновить в офисе",
-      tileResumeOfficeDesc: "Продолжить сегодняшний рабочий день",
-      tileLateTitle: "Предупредить об опоздании",
-      tileLateDesc: "Указать время ползунком и причину",
-      tileLateUpdateTitle: "Изменить время опоздания",
-      tileLateUpdateDesc: "Обновить минуты задержки или причину",
-      tileLeaveTitle: "Выйти / Отлучиться / Обед",
-      tileLeaveDesc: "Личные дела, обед, врач, выезд по работе",
-      tileFinishTitle: "Завершить рабочий день",
-      tileFinishDesc: "Закрыть смену и сохранить итоги дня",
-
-      statusPageTitle: "Мой статус",
-      stLblMode: "Режим дня",
-      stLblOffice: "В офисе",
-      stLblArrival: "Приход",
-      stLblDeparture: "Уход",
-      stLblLunch: "Обеденный перерыв",
-      stLunchBadge: "{used} / {free} мин",
-      stLunchNoteOk: "Бесплатный лимит — {free} мин",
-      stLunchNoteOver: "Превышение лимита на {excess} мин",
-      stTotalAbsence: "Отсутствие: {dur}",
-      stLblTimeline: "Хронология за сегодня",
-      timelineEmpty: "Сегодня событий ещё нет. Начните рабочий день на вкладке «Смена».",
-      timelineLive: "сейчас",
-
-      profPageTitle: "Профиль",
+      kpiHours: "Часы",
       profLangTitle: "Язык интерфейса",
-      profLangSub: "Мгновенно меняется и в приложении, и в Telegram-боте",
-      profScheduleTitle: "Рабочий график",
-      profLblHours: "Часы работы",
+      profLangSub: "Мгновенно синхронизируется с Telegram-ботом",
+      profNormTitle: "Правила учёта",
+      profLblNorm: "Норма по умолчанию",
+      profLblHours: "Рабочий график",
       profLblTz: "Часовой пояс",
-      profLblLunchLimit: "Бесплатный обед",
-      profThemeTitle: "Оформление",
-      profThemeSub: "Подстраивается под Telegram или вручную",
-      themeDark: "Тёмная",
-      themeLight: "Светлая",
+      adminPromoTitle: "Веб-Админка табеля",
+      adminPromoSub: "Ручное редактирование дней/часов и выгрузка 2 форматов Excel",
+      btnOpenAdmin: "🌐 Открыть Веб-Админку",
 
-      lateSheetTitle: "Предупредить об опоздании",
-      lateSheetSub: "Выберите ползунком на сколько задерживаетесь и причину",
-      lateUnitMin: "мин",
-      lateEta: "Ожидаемое прибытие ~{hm}",
-      lateReasonLabel: "Причина опоздания",
-      lateCustomPlaceholder: "Опишите причину опоздания...",
-      btnSubmitLate: "Отправить предупреждение",
+      leaveSheetSub: "Выберите один день или период дат",
+      scopeOne: "Один день",
+      scopePeriod: "Период (С / По)",
+      pickSinglePrompt: "Нажмите дату в календаре",
+      pickStartPrompt: "Выберите дату начала («С»)",
+      pickEndPrompt: "С {start} · теперь выберите дату окончания («По»)",
+      pickedSingle: "Выбрано: {date} (1 день)",
+      pickedRange: "{start} – {end} ({days} раб. дн.)",
+      lblLeaveComment: "Комментарий (необязательно)",
+      phLeaveComment: "Например: плановый отпуск, работа из дома...",
+      btnSaveEntry: "Сохранить запись",
 
-      leaveSheetTitle: "Выйти / Отлучиться",
-      leaveSheetSub: "Выберите причину и примерное время отсутствия",
-      leaveDurLabel: "Ориентировочно на сколько",
-      leaveNoTimer: "Без таймера",
-      leaveCommentLabel: "Комментарий (необязательно)",
-      leaveCommentPlaceholder: "Например: поликлиника, банк, встреча...",
-      btnSubmitLeave: "Отметить выход",
-      btnSubmitLunch: "Начать обед",
+      exitSheetSub: "Выберите причину выхода из офиса",
+      badgeExitBusiness: "8ч сохраняется",
+      titleExitBusiness: "По рабочим делам",
+      descExitBusiness: "Фиксируется в логах, часы не вычитаются",
+      badgeExitPersonal: "Вычет часов",
+      titleExitPersonal: "По личным делам",
+      descExitPersonal: "Время отсутствия вычитается из дня",
+      pmodeHours: "Указать часы",
+      pmodeNow: "Выхожу сейчас",
+      netPreview: "Итого за день: {net} ч",
+      personalNowHint: "Зафиксируем время выхода сейчас. Когда вернётесь — нажмите «Вернулся в офис», и время вычтется автоматически.",
+      lblExitComment: "Комментарий (необязательно)",
+      phExitComment: "Встреча с клиентом, банк, поликлиника...",
+      btnSubmitExit: "Зафиксировать выход",
 
-      finishSheetTitle: "Завершить рабочий день?",
-      finishSheetSub: "Проверьте итоги смены перед закрытием",
-      finLblArrival: "Приход",
-      finLblWorked: "В офисе / всего",
-      finLblAbsence: "Отсутствие",
-      finOpenAbsWarn: "Активная отлучка будет закрыта автоматически при завершении дня.",
-      finCancel: "Отмена",
-      finConfirm: "Завершить смену",
+      exitBusinessTag: "0ч вычет",
+      exitPersonalTag: "вычет",
 
+      unitH: "ч",
       unitMin: "мин",
-      unitHour: "ч",
-      freeTag: "беспл.",
+      normDayFmt: "{h} ч / день",
 
-      celebRegistered: "Добро пожаловать!",
-      celebOfficeStart: "Смена в офисе начата!",
-      celebOfficeSwitch: "Переключено: В офисе",
-      celebOfficeResume: "Смена возобновлена!",
-      celebRemoteStart: "Дистанционка запущена!",
-      celebRemoteSwitch: "Переключено: Дистанционка",
-      celebLate: "Опоздание зафиксировано",
-      celebLunch: "Приятного аппетита!",
-      celebLeave: "Отлучка отмечена",
+      celebSaved: "Запись сохранена!",
+      celebExit: "Выход зафиксирован!",
       celebReturn: "С возвращением!",
-      celebFinish: "Рабочий день завершён!",
-
-      toastAlreadyOffice: "Вы уже отмечены в офисе",
-      toastAlreadyRemote: "Вы уже на дистанционной работе",
-      toastReturnFirst: "Сначала нажмите «Вернуться к работе»",
+      celebReg: "Добро пожаловать!",
       toastLangUpdated: "Язык обновлён",
-      toastRefreshed: "Статус обновлён",
-      toastNeedCustomReason: "Напишите причину",
-      toastNetError: "Не удалось связаться с сервером",
+      toastDeleted: "Запись удалена",
+      toastSelectDate: "Выберите дату в календаре",
+      toastNetError: "Ошибка связи с сервером",
 
-      lateReasons: [
-        { id: "traffic", icon: "🚗", label: "Пробки / транспорт" },
-        { id: "personal", icon: "👤", label: "По личным причинам" },
-        { id: "doctor", icon: "🏥", label: "Врач / клиника" },
-        { id: "family", icon: "🏡", label: "Семейные дела" },
-        { id: "weather", icon: "🌧", label: "Погода / задержка" },
-        { id: "custom", icon: "✏️", label: "Другая причина" },
-      ],
-      leaveReasons: [
-        { id: "lunch", icon: "🍽", type: "lunch", isLunch: true, defaultMin: 30, badge: "30m free", title: "Обед", sub: "Не в счёт отлучек" },
-        { id: "short_15", icon: "☕", type: "short_break", isLunch: false, defaultMin: 15, badge: "15m", title: "Короткий перерыв", sub: "Кофе, проветриться" },
-        { id: "personal", icon: "👤", type: "personal", isLunch: false, defaultMin: 60, badge: "60m", title: "Личные причины", sub: "По личным делам" },
-        { id: "doctor", icon: "🏥", type: "personal", isLunch: false, defaultMin: 60, badge: "60m", title: "Врач / аптека", sub: "Приём или анализы" },
-        { id: "bank", icon: "🏦", type: "personal", isLunch: false, defaultMin: 45, badge: "45m", title: "Банк / документы", sub: "Срочные бумаги" },
-        { id: "work_trip", icon: "🚗", type: "work_trip", isLunch: false, defaultMin: 90, badge: "90m", title: "Выезд по работе", sub: "Встреча или объект" },
-        { id: "family", icon: "🏡", type: "personal", isLunch: false, defaultMin: 60, badge: "60m", title: "Семейные дела", sub: "Дети / близкие" },
-        { id: "other", icon: "✏️", type: "personal", isLunch: false, defaultMin: 30, badge: "30m", title: "Другая причина", sub: "Указать в комментарии" },
-      ],
-    },
-
-    en: {
-      demoBanner: "Preview demo mode · open from Telegram bot to sync",
-      greetMorning: "Good morning",
-      greetDay: "Good afternoon",
-      greetEvening: "Good evening",
-      roleAdmin: "Administrator",
-      roleEmployee: "Employee",
-      navHome: "Shift",
-      navStatus: "Status",
-      navProfile: "Profile",
-
-      onbTitle: "Welcome!",
-      onbSubtitle: "Choose your language and enter your name to start tracking work hours.",
-      onbNameLabel: "First and Last Name",
-      onbNamePlaceholder: "John Smith",
-      onbNameError: "Please enter your First and Last Name separated by a space.",
-      onbContinue: "Continue",
-      onbVerifyLabel: "Verify your full name",
-      onbVerifyHint: "Found a typo? Tap «Edit» to fix it.",
-      onbEdit: "Edit",
-      onbConfirm: "Confirm",
-
-      statusIdle: "Not started",
-      statusOffice: "In office",
-      statusRemote: "Working remotely",
-      statusLunch: "On lunch break",
-      statusAbsent: "Stepped out",
-      statusLate: "Running late",
-      statusFinished: "Shift finished",
-
-      timerToday: "Today",
-      timerWorked: "Worked",
-      timerLunch: "Lunch",
-      timerAbsent: "Away",
-      timerLate: "Late",
-      timerDone: "Shift total",
-      scheduleFmt: "Schedule {start} – {end}",
-
-      lblArrival: "Arrival",
-      lblAbsence: "Away",
-      lblLunch: "Lunch",
-
-      absKickerLate: "Late arrival notice",
-      absKickerLunch: "Lunch break",
-      absKickerOut: "Active absence",
-      absMetaSince: "Since {hm} · {dur} elapsed",
-      absMetaExpected: "Since {hm} · {dur} elapsed (est. {exp})",
-      btnReturnWork: "Return to work",
-      btnArrivedOffice: "I arrived at the office",
-
-      modeTitle: "Work mode",
-      modeCaptionIdle: "Start your shift in the office or remotely",
-      modeCaptionActive: "Switch between office and remote in 1 tap",
-      modeCaptionAbsent: "Return to office or switch to remote in 1 tap",
-      modeOffice: "In office",
-      modeRemote: "Remote",
-
-      actionsHeading: "Actions",
-      tileStartOfficeTitle: "Start workday in office",
-      tileStartOfficeDesc: "Log arrival and start your shift timer",
-      tileArrivedOfficeTitle: "I arrived at the office",
-      tileArrivedOfficeDesc: "Close late interval and begin shift",
-      tileResumeOfficeTitle: "Resume in office",
-      tileResumeOfficeDesc: "Continue today's workday",
-      tileLateTitle: "Notify late arrival",
-      tileLateDesc: "Set delay with slider and pick a reason",
-      tileLateUpdateTitle: "Update late notice",
-      tileLateUpdateDesc: "Adjust delay minutes or reason",
-      tileLeaveTitle: "Step out / Break / Lunch",
-      tileLeaveDesc: "Personal errand, lunch, doctor, work trip",
-      tileFinishTitle: "Finish workday",
-      tileFinishDesc: "Close shift and save today's totals",
-
-      statusPageTitle: "My Status",
-      stLblMode: "Day mode",
-      stLblOffice: "In office",
-      stLblArrival: "Arrival",
-      stLblDeparture: "Departure",
-      stLblLunch: "Lunch break",
-      stLunchBadge: "{used} / {free} min",
-      stLunchNoteOk: "Free allowance — {free} min",
-      stLunchNoteOver: "Exceeded free limit by {excess} min",
-      stTotalAbsence: "Total away: {dur}",
-      stLblTimeline: "Today's timeline",
-      timelineEmpty: "No events logged today yet. Start your workday on the Shift tab.",
-      timelineLive: "live",
-
-      profPageTitle: "Profile",
-      profLangTitle: "Interface language",
-      profLangSub: "Updates immediately in both the Mini App and Telegram bot",
-      profScheduleTitle: "Work schedule",
-      profLblHours: "Working hours",
-      profLblTz: "Time zone",
-      profLblLunchLimit: "Free lunch",
-      profThemeTitle: "Appearance",
-      profThemeSub: "Follows Telegram theme or manual override",
-      themeDark: "Dark",
-      themeLight: "Light",
-
-      lateSheetTitle: "Notify late arrival",
-      lateSheetSub: "Slide to set your expected delay and pick a reason",
-      lateUnitMin: "min",
-      lateEta: "Estimated arrival ~{hm}",
-      lateReasonLabel: "Reason for delay",
-      lateCustomPlaceholder: "Describe the reason...",
-      btnSubmitLate: "Send late notice",
-
-      leaveSheetTitle: "Step out / Break",
-      leaveSheetSub: "Pick a reason and approximate duration",
-      leaveDurLabel: "Approximate duration",
-      leaveNoTimer: "No timer",
-      leaveCommentLabel: "Comment (optional)",
-      leaveCommentPlaceholder: "e.g., clinic, bank, client visit...",
-      btnSubmitLeave: "Log departure",
-      btnSubmitLunch: "Start lunch",
-
-      finishSheetTitle: "Finish workday?",
-      finishSheetSub: "Review today's shift summary before closing",
-      finLblArrival: "Arrival",
-      finLblWorked: "In office / total",
-      finLblAbsence: "Absence",
-      finOpenAbsWarn: "Your active absence will be closed automatically.",
-      finCancel: "Cancel",
-      finConfirm: "Finish shift",
-
-      unitMin: "min",
-      unitHour: "h",
-      freeTag: "free",
-
-      celebRegistered: "Welcome aboard!",
-      celebOfficeStart: "Office shift started!",
-      celebOfficeSwitch: "Switched to Office",
-      celebOfficeResume: "Shift resumed!",
-      celebRemoteStart: "Remote shift started!",
-      celebRemoteSwitch: "Switched to Remote",
-      celebLate: "Late notice sent",
-      celebLunch: "Enjoy your lunch!",
-      celebLeave: "Break logged",
-      celebReturn: "Welcome back!",
-      celebFinish: "Workday completed!",
-
-      toastAlreadyOffice: "You are already checked in at the office",
-      toastAlreadyRemote: "You are already working remotely",
-      toastReturnFirst: "Tap «Return to work» first",
-      toastLangUpdated: "Language updated",
-      toastRefreshed: "Status refreshed",
-      toastNeedCustomReason: "Please enter a reason",
-      toastNetError: "Could not reach the server",
-
-      lateReasons: [
-        { id: "traffic", icon: "🚗", label: "Traffic / transit" },
-        { id: "personal", icon: "👤", label: "Personal reasons" },
-        { id: "doctor", icon: "🏥", label: "Doctor / clinic" },
-        { id: "family", icon: "🏡", label: "Family matters" },
-        { id: "weather", icon: "🌧", label: "Weather / delay" },
-        { id: "custom", icon: "✏️", label: "Other reason" },
-      ],
-      leaveReasons: [
-        { id: "lunch", icon: "🍽", type: "lunch", isLunch: true, defaultMin: 30, badge: "30m free", title: "Lunch", sub: "Excluded from away time" },
-        { id: "short_15", icon: "☕", type: "short_break", isLunch: false, defaultMin: 15, badge: "15m", title: "Short break", sub: "Coffee, quick break" },
-        { id: "personal", icon: "👤", type: "personal", isLunch: false, defaultMin: 60, badge: "60m", title: "Personal reasons", sub: "Personal errand" },
-        { id: "doctor", icon: "🏥", type: "personal", isLunch: false, defaultMin: 60, badge: "60m", title: "Doctor / pharmacy", sub: "Appointment or clinic" },
-        { id: "bank", icon: "🏦", type: "personal", isLunch: false, defaultMin: 45, badge: "45m", title: "Bank / paperwork", sub: "Urgent documents" },
-        { id: "work_trip", icon: "🚗", type: "work_trip", isLunch: false, defaultMin: 90, badge: "90m", title: "Work trip", sub: "Client or site visit" },
-        { id: "family", icon: "🏡", type: "personal", isLunch: false, defaultMin: 60, badge: "60m", title: "Family matters", sub: "Family / kids" },
-        { id: "other", icon: "✏️", type: "personal", isLunch: false, defaultMin: 30, badge: "30m", title: "Other reason", sub: "Add details below" },
-      ],
+      months: ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"],
+      monthsGen: ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"],
+      weekdaysFull: ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"],
+      weekdaysShort: ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"],
     },
 
     ro: {
-      demoBanner: "Mod demo previzualizare · deschideți din botul Telegram pentru sincronizare",
-      greetMorning: "Bună dimineața",
-      greetDay: "Bună ziua",
-      greetEvening: "Bună seara",
+      brandSub: "Evidența timpului de lucru",
+      demoBanner: "Mod demo · deschideți din Telegram pentru sincronizare",
+      greetPrefix: "Salut,",
       roleAdmin: "Administrator",
       roleEmployee: "Angajat",
-      navHome: "Tura",
-      navStatus: "Status",
+      navHome: "Acasă",
+      navCal: "Calendar",
       navProfile: "Profil",
 
       onbTitle: "Bine ați venit!",
-      onbSubtitle: "Alegeți limba și introduceți numele pentru a începe evidența timpului.",
+      onbSubtitle: "Alegeți limba și introduceți numele pentru a marca concedii, distanță și ieșiri.",
       onbNameLabel: "Nume și Prenume",
-      onbNamePlaceholder: "Ion Popescu",
+      onbNamePlaceholder: "Vadim Popescu",
       onbNameError: "Introduceți Numele și Prenumele separate prin spațiu.",
       onbContinue: "Continuă",
       onbVerifyLabel: "Verificați numele introdus",
@@ -367,210 +129,251 @@
       onbEdit: "Modifică",
       onbConfirm: "Confirmă",
 
-      statusIdle: "Ziua nu a început",
-      statusOffice: "La birou",
-      statusRemote: "La distanță",
-      statusLunch: "La prânz",
-      statusAbsent: "Plecat temporar",
-      statusLate: "Întârzii",
-      statusFinished: "Ziua încheiată",
+      todayKicker: "Statusul pentru azi:",
+      statusDefaultSub: "Ziua completă ({h} h) se calculează automat",
+      statusDeductedSub: "Deducere ieșiri personale: −{ded} h · din {h} h",
+      statusRemoteSub: "Lucru la distanță · zi completă ({h} h)",
+      statusConcediuSub: "Concediu · zi nelucrătoare (0 h)",
+      statusMedicalSub: "Concediu medical · zi nelucrătoare (0 h)",
+      statusDayOffSub: "Zi liberă (weekend)",
+      statusAbsentSub: "Absență",
 
-      timerToday: "Azi",
-      timerWorked: "Lucrat",
-      timerLunch: "Prânz",
-      timerAbsent: "Absență",
-      timerLate: "Întârziere",
-      timerDone: "Total tură",
-      scheduleFmt: "Program {start} – {end}",
+      openExitKicker: "Sunteți plecat din oficiu",
+      openExitPersonal: "Motive personale",
+      openExitBusiness: "În interes de serviciu",
+      openExitMeta: "De la {hm} · au trecut {dur}",
+      btnReturnOffice: "✅ Am revenit la oficiu",
 
-      lblArrival: "Sosire",
-      lblAbsence: "Absențe",
-      lblLunch: "Prânz",
+      lblActionsKicker: "Marchează absență sau regim",
+      subConcediu: "Concediu · 1 zi / perioadă",
+      subMedical: "Medical · 1 zi / perioadă",
+      subRemote: "De acasă · 1 zi / perioadă",
+      subExit: "Serviciu / motive personale",
+      lblTodayExits: "Ieșiri din oficiu azi",
+      lblMyLeavesTitle: "Înregistrările mele",
+      emptyLeaves: "Nu aveți înregistrări planificate.",
+      deleteBtn: "Șterge",
 
-      absKickerLate: "Avertizare de întârziere",
-      absKickerLunch: "Pauză de prânz",
-      absKickerOut: "Absență activă",
-      absMetaSince: "De la {hm} · au trecut {dur}",
-      absMetaExpected: "De la {hm} · au trecut {dur} (est. {exp})",
-      btnReturnWork: "Revino la muncă",
-      btnArrivedOffice: "Am ajuns la birou",
-
-      modeTitle: "Regim de lucru",
-      modeCaptionIdle: "Începeți tura la birou sau la distanță",
-      modeCaptionActive: "Comutați între birou și distanță dintr-o atingere",
-      modeCaptionAbsent: "Reveniți la birou sau treceți la distanță dintr-o atingere",
-      modeOffice: "La birou",
-      modeRemote: "La distanță",
-
-      actionsHeading: "Acțiuni",
-      tileStartOfficeTitle: "Începe munca la birou",
-      tileStartOfficeDesc: "Marchează sosirea și pornește cronometrul",
-      tileArrivedOfficeTitle: "Am ajuns la birou",
-      tileArrivedOfficeDesc: "Închide întârzierea și începe tura",
-      tileResumeOfficeTitle: "Reia la birou",
-      tileResumeOfficeDesc: "Continuă ziua de lucru de azi",
-      tileLateTitle: "Anunță întârziere",
-      tileLateDesc: "Alege minutele pe cursor și motivul",
-      tileLateUpdateTitle: "Modifică întârzierea",
-      tileLateUpdateDesc: "Actualizează minutele sau motivul",
-      tileLeaveTitle: "Ieși / Absență / Prânz",
-      tileLeaveDesc: "Motive personale, prânz, medic, deplasare",
-      tileFinishTitle: "Încheie ziua de lucru",
-      tileFinishDesc: "Închide tura și salvează totalurile",
-
-      statusPageTitle: "Statusul meu",
-      stLblMode: "Regim",
-      stLblOffice: "La birou",
-      stLblArrival: "Sosire",
-      stLblDeparture: "Plecare",
-      stLblLunch: "Pauza de prânz",
-      stLunchBadge: "{used} / {free} min",
-      stLunchNoteOk: "Limită gratuită — {free} min",
-      stLunchNoteOver: "Depășire cu {excess} min",
-      stTotalAbsence: "Absență: {dur}",
-      stLblTimeline: "Cronologia de azi",
-      timelineEmpty: "Nu există încă evenimente azi. Începeți tura în fila «Tura».",
-      timelineLive: "acum",
-
-      profPageTitle: "Profil",
+      kpiHours: "Ore",
       profLangTitle: "Limba interfeței",
-      profLangSub: "Se actualizează instant în aplicație și în botul Telegram",
-      profScheduleTitle: "Program de lucru",
-      profLblHours: "Ore de lucru",
+      profLangSub: "Se sincronizează instant cu botul Telegram",
+      profNormTitle: "Reguli de evidență",
+      profLblNorm: "Normă implicită",
+      profLblHours: "Program",
       profLblTz: "Fus orar",
-      profLblLunchLimit: "Prânz gratuit",
-      profThemeTitle: "Aspect",
-      profThemeSub: "Se adaptează după Telegram sau manual",
-      themeDark: "Întunecată",
-      themeLight: "Luminoasă",
+      adminPromoTitle: "Web Admin Pontaj",
+      adminPromoSub: "Editare manuală zile/ore și descărcare 2 rapoarte Excel",
+      btnOpenAdmin: "🌐 Deschide Web Admin",
 
-      lateSheetTitle: "Anunță întârziere",
-      lateSheetSub: "Alegeți durata cu cursorul și selectați motivul",
-      lateUnitMin: "min",
-      lateEta: "Sosire estimată ~{hm}",
-      lateReasonLabel: "Motivul întârzierii",
-      lateCustomPlaceholder: "Specificați motivul...",
-      btnSubmitLate: "Trimite avertizarea",
+      leaveSheetSub: "Alegeți o singură zi sau o perioadă",
+      scopeOne: "O zi",
+      scopePeriod: "Perioadă (De la / Până la)",
+      pickSinglePrompt: "Selectați o dată din calendar",
+      pickStartPrompt: "Selectați data de început («De la»)",
+      pickEndPrompt: "De la {start} · alegeți data de sfârșit («Până la»)",
+      pickedSingle: "Selectat: {date} (1 zi)",
+      pickedRange: "{start} – {end} ({days} zile lucr.)",
+      lblLeaveComment: "Comentariu (opțional)",
+      phLeaveComment: "De ex.: concediu planificat...",
+      btnSaveEntry: "Salvează",
 
-      leaveSheetTitle: "Ieși / Absență",
-      leaveSheetSub: "Alegeți motivul și durata aproximativă",
-      leaveDurLabel: "Durată estimată",
-      leaveNoTimer: "Fără timer",
-      leaveCommentLabel: "Comentariu (opțional)",
-      leaveCommentPlaceholder: "De ex.: clinică, bancă, întâlnire...",
-      btnSubmitLeave: "Marchează ieșirea",
-      btnSubmitLunch: "Începe prânzul",
+      exitSheetSub: "Alegeți motivul ieșirii din oficiu",
+      badgeExitBusiness: "8h se păstrează",
+      titleExitBusiness: "În interes de serviciu",
+      descExitBusiness: "Informativ în jurnal, orele nu se scad",
+      badgeExitPersonal: "Se scad orele",
+      titleExitPersonal: "Motive personale",
+      descExitPersonal: "Orele lipsă se scad din ziua de lucru",
+      pmodeHours: "Indică orele",
+      pmodeNow: "Ies acum",
+      netPreview: "Total azi: {net} h",
+      personalNowHint: "Înregistrăm ora ieșirii acum. Când reveniți, apăsați «Am revenit la oficiu» și orele se vor calcula automat.",
+      lblExitComment: "Comentariu (opțional)",
+      phExitComment: "Client, bancă, medic...",
+      btnSubmitExit: "Înregistrează ieșirea",
 
-      finishSheetTitle: "Încheiați ziua de lucru?",
-      finishSheetSub: "Verificați totalurile turei înainte de închidere",
-      finLblArrival: "Sosire",
-      finLblWorked: "La birou / total",
-      finLblAbsence: "Absență",
-      finOpenAbsWarn: "Absența activă va fi închisă automat la finalizarea zilei.",
-      finCancel: "Anulare",
-      finConfirm: "Încheie tura",
+      exitBusinessTag: "0h deducere",
+      exitPersonalTag: "deducere",
 
+      unitH: "h",
       unitMin: "min",
-      unitHour: "h",
-      freeTag: "gratuit",
+      normDayFmt: "{h} h / zi",
 
-      celebRegistered: "Bine ați venit!",
-      celebOfficeStart: "Tura la birou a început!",
-      celebOfficeSwitch: "Comutat: La birou",
-      celebOfficeResume: "Tura a fost reluată!",
-      celebRemoteStart: "Lucrul la distanță a început!",
-      celebRemoteSwitch: "Comutat: La distanță",
-      celebLate: "Întârzierea a fost anunțată",
-      celebLunch: "Poftă bună!",
-      celebLeave: "Absența a fost marcată",
+      celebSaved: "Salvat!",
+      celebExit: "Ieșire înregistrată!",
       celebReturn: "Bine ați revenit!",
-      celebFinish: "Ziua de lucru încheiată!",
-
-      toastAlreadyOffice: "Sunteți deja marcat la birou",
-      toastAlreadyRemote: "Lucrați deja la distanță",
-      toastReturnFirst: "Apăsați mai întâi «Revino la muncă»",
+      celebReg: "Bine ați venit!",
       toastLangUpdated: "Limba actualizată",
-      toastRefreshed: "Status actualizat",
-      toastNeedCustomReason: "Introduceți un motiv",
-      toastNetError: "Eroare de conexiune la server",
+      toastDeleted: "Înregistrare ștearsă",
+      toastSelectDate: "Selectați o dată din calendar",
+      toastNetError: "Eroare de conexiune",
 
-      lateReasons: [
-        { id: "traffic", icon: "🚗", label: "Trafic / transport" },
-        { id: "personal", icon: "👤", label: "Motive personale" },
-        { id: "doctor", icon: "🏥", label: "Medic / clinică" },
-        { id: "family", icon: "🏡", label: "Treburi de familie" },
-        { id: "weather", icon: "🌧", label: "Vreme / întârziere" },
-        { id: "custom", icon: "✏️", label: "Alt motiv" },
-      ],
-      leaveReasons: [
-        { id: "lunch", icon: "🍽", type: "lunch", isLunch: true, defaultMin: 30, badge: "30m free", title: "Prânz", sub: "Nu se scade din program" },
-        { id: "short_15", icon: "☕", type: "short_break", isLunch: false, defaultMin: 15, badge: "15m", title: "Pauză scurtă", sub: "Cafea, relaxare" },
-        { id: "personal", icon: "👤", type: "personal", isLunch: false, defaultMin: 60, badge: "60m", title: "Motive personale", sub: "Treburi personale" },
-        { id: "doctor", icon: "🏥", type: "personal", isLunch: false, defaultMin: 60, badge: "60m", title: "Medic / farmacie", sub: "Consultație sau analize" },
-        { id: "bank", icon: "🏦", type: "personal", isLunch: false, defaultMin: 45, badge: "45m", title: "Bancă / acte", sub: "Documente urgente" },
-        { id: "work_trip", icon: "🚗", type: "work_trip", isLunch: false, defaultMin: 90, badge: "90m", title: "Deplasare serviciu", sub: "Întâlnire sau teren" },
-        { id: "family", icon: "🏡", type: "personal", isLunch: false, defaultMin: 60, badge: "60m", title: "Treburi familie", sub: "Copii / apropiați" },
-        { id: "other", icon: "✏️", type: "personal", isLunch: false, defaultMin: 30, badge: "30m", title: "Alt motiv", sub: "Detalii mai jos" },
-      ],
+      months: ["Ianuarie", "Februarie", "Martie", "Aprilie", "Mai", "Iunie", "Iulie", "August", "Septembrie", "Octombrie", "Noiembrie", "Decembrie"],
+      monthsGen: ["ianuarie", "februarie", "martie", "aprilie", "mai", "iunie", "iulie", "august", "septembrie", "octombrie", "noiembrie", "decembrie"],
+      weekdaysFull: ["Luni", "Marți", "Miercuri", "Joi", "Vineri", "Sâmbătă", "Duminică"],
+      weekdaysShort: ["Lu", "Ma", "Mi", "Jo", "Vi", "Sâ", "Du"],
+    },
+
+    en: {
+      brandSub: "Work Time Tracking",
+      demoBanner: "Preview demo mode · open from Telegram bot to sync",
+      greetPrefix: "Hi,",
+      roleAdmin: "Administrator",
+      roleEmployee: "Employee",
+      navHome: "Home",
+      navCal: "Calendar",
+      navProfile: "Profile",
+
+      onbTitle: "Welcome!",
+      onbSubtitle: "Pick your language and enter your name to log leaves, remote days, and office exits.",
+      onbNameLabel: "First and Last Name",
+      onbNamePlaceholder: "John Smith",
+      onbNameError: "Enter First and Last Name separated by a space.",
+      onbContinue: "Continue",
+      onbVerifyLabel: "Verify your full name",
+      onbVerifyHint: "Found a typo? Tap «Edit».",
+      onbEdit: "Edit",
+      onbConfirm: "Confirm",
+
+      todayKicker: "Status for today:",
+      statusDefaultSub: "Full workday ({h} h) is credited automatically",
+      statusDeductedSub: "Personal exit deduction: −{ded} h · of {h} h",
+      statusRemoteSub: "Working remotely · full workday ({h} h)",
+      statusConcediuSub: "Vacation · non-working day (0 h)",
+      statusMedicalSub: "Sick leave · non-working day (0 h)",
+      statusDayOffSub: "Weekend / Day off",
+      statusAbsentSub: "Absent",
+
+      openExitKicker: "Currently out of office",
+      openExitPersonal: "Personal reasons",
+      openExitBusiness: "Work business",
+      openExitMeta: "Since {hm} · {dur} elapsed",
+      btnReturnOffice: "✅ Returned to Office",
+
+      lblActionsKicker: "Log leave, remote or exit",
+      subConcediu: "Vacation · 1 day / period",
+      subMedical: "Sick leave · 1 day / period",
+      subRemote: "Remote · 1 day / period",
+      subExit: "Business / personal exit",
+      lblTodayExits: "Office exits today",
+      lblMyLeavesTitle: "My leaves & remote entries",
+      emptyLeaves: "No entries scheduled yet.",
+      deleteBtn: "Remove",
+
+      kpiHours: "Hours",
+      profLangTitle: "Interface language",
+      profLangSub: "Synced immediately with Telegram bot",
+      profNormTitle: "Tracking rules",
+      profLblNorm: "Default daily norm",
+      profLblHours: "Work schedule",
+      profLblTz: "Time zone",
+      adminPromoTitle: "Web Admin Panel",
+      adminPromoSub: "Manual day/hour overrides & 2 Excel report formats",
+      btnOpenAdmin: "🌐 Open Web Admin",
+
+      leaveSheetSub: "Select a single day or date range",
+      scopeOne: "One Day",
+      scopePeriod: "Period (From / To)",
+      pickSinglePrompt: "Tap a date in the calendar",
+      pickStartPrompt: "Pick start date («From»)",
+      pickEndPrompt: "From {start} · now pick end date («To»)",
+      pickedSingle: "Selected: {date} (1 day)",
+      pickedRange: "{start} – {end} ({days} work days)",
+      lblLeaveComment: "Comment (optional)",
+      phLeaveComment: "e.g., annual vacation...",
+      btnSaveEntry: "Save Entry",
+
+      exitSheetSub: "Choose reason for stepping out",
+      badgeExitBusiness: "8h kept",
+      titleExitBusiness: "Work Business",
+      descExitBusiness: "Logged for visibility, 0h deducted",
+      badgeExitPersonal: "Hours deducted",
+      titleExitPersonal: "Personal Reasons",
+      descExitPersonal: "Absence time deducted from workday",
+      pmodeHours: "Set Hours",
+      pmodeNow: "Leaving Now",
+      netPreview: "Net day total: {net} h",
+      personalNowHint: "We'll record exit time now. Tap «Returned to Office» when back to auto-deduct.",
+      lblExitComment: "Comment (optional)",
+      phExitComment: "Client visit, bank, clinic...",
+      btnSubmitExit: "Log Office Exit",
+
+      exitBusinessTag: "0h ded.",
+      exitPersonalTag: "deducted",
+
+      unitH: "h",
+      unitMin: "min",
+      normDayFmt: "{h} h / day",
+
+      celebSaved: "Entry saved!",
+      celebExit: "Exit logged!",
+      celebReturn: "Welcome back!",
+      celebReg: "Welcome aboard!",
+      toastLangUpdated: "Language updated",
+      toastDeleted: "Entry removed",
+      toastSelectDate: "Pick a date first",
+      toastNetError: "Server connection error",
+
+      months: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+      monthsGen: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+      weekdaysFull: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+      weekdaysShort: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],
     },
   };
 
-  // =========================================================================
-  // Telegram WebApp SDK & Runtime State
-  // =========================================================================
   const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
   const INIT_DATA = tg && typeof tg.initData === "string" ? tg.initData : "";
   const IS_DEMO = !INIT_DATA;
+  const $ = (id) => document.getElementById(id);
 
+  const nowInit = new Date();
   const state = {
     lang: "ru",
-    theme: "light",
+    theme: "dark", // Warm espresso dark default (matches reference screenshot!)
     activeTab: "tabHome",
     openSheetId: null,
     data: null,
     fetchedAtMs: Date.now(),
-    serverOffsetMs: 0,
     busy: false,
-
-    // Onboarding local state
     pendingName: "",
 
-    // Late sheet state
-    lateMinutes: 15,
-    lateReasonId: "traffic",
+    // Personal calendar month
+    calYear: nowInit.getFullYear(),
+    calMonth: nowInit.getMonth() + 1,
 
-    // Leave sheet state
-    leaveReasonId: "lunch",
-    leaveMinutes: 30,
-    leaveNoTimer: false,
+    // Leave/Remote sheet picker
+    leaveType: "concediu",
+    leaveScope: "one", // one | period
+    pickerYear: nowInit.getFullYear(),
+    pickerMonth: nowInit.getMonth() + 1,
+    pickStart: null, // YYYY-MM-DD
+    pickEnd: null,
+
+    // Exit sheet
+    exitReason: "business", // business | personal
+    personalMode: "hours", // hours | now
+    exitDurationMin: 60,
   };
 
-  // Demo state backing store (used only when opened outside Telegram)
+  // Interactive demo store (used when opened outside Telegram)
   const demoStore = {
-    registered: true,
-    full_name: "Максим Кистол",
-    role: "employee",
-    language: "ru",
-    work_day: null,
-    segments: [],
-    absences: [],
+    full_name: "Вадим Попеску",
+    is_admin: true,
+    lang: "ru",
+    timesheets: {}, // YYYY-MM-DD -> { status, deducted_minutes, note }
+    leaves: [],
+    exits: [],
+    nextId: 1,
   };
-
-  // =========================================================================
-  // Helpers
-  // =========================================================================
-  const $ = (id) => document.getElementById(id);
 
   function tr(key, vars = {}) {
     const dict = I18N[state.lang] || I18N.ru;
-    let str = dict[key];
-    if (typeof str !== "string") {
-      str = I18N.ru[key] || key;
-    }
+    let s = dict[key];
+    if (typeof s !== "string") s = I18N.ru[key] || key;
     for (const [k, v] of Object.entries(vars)) {
-      str = str.replace(new RegExp(`\\{${k}\\}`, "g"), String(v));
+      s = s.replace(new RegExp(`\\{${k}\\}`, "g"), String(v));
     }
-    return str;
+    return s;
   }
 
   function haptic(type, style = "light") {
@@ -579,543 +382,291 @@
       if (type === "impact") tg.HapticFeedback.impactOccurred(style);
       else if (type === "selection") tg.HapticFeedback.selectionChanged();
       else if (type === "notify") tg.HapticFeedback.notificationOccurred(style);
-    } catch (_) {
-      // Ignore if unsupported in older Telegram clients
-    }
+    } catch (_) {}
   }
 
-  function formatDuration(minutes) {
-    const mins = Math.max(0, Math.floor(Number(minutes) || 0));
-    const h = Math.floor(mins / 60);
-    const m = mins % 60;
-    const uH = tr("unitHour");
-    const uM = tr("unitMin");
-    if (h > 0 && m > 0) return `${h} ${uH} ${m} ${uM}`;
-    if (h > 0) return `${h} ${uH} 00 ${uM}`;
-    return `${m} ${uM}`;
+  function isoDate(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   }
 
-  function formatHMS(totalSeconds) {
-    const sec = Math.max(0, Math.floor(totalSeconds));
-    const h = Math.floor(sec / 3600);
-    const m = Math.floor((sec % 3600) / 60);
-    const s = sec % 60;
-    return [h, m, s].map((v) => String(v).padStart(2, "0")).join(":");
+  function dmy(iso) {
+    if (!iso || iso.length < 10) return "—";
+    return `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
   }
 
-  function getInitials(name) {
+  function fmtHours(minutes) {
+    const h = Math.round((Math.max(0, Number(minutes) || 0) / 60) * 100) / 100;
+    return Number.isInteger(h) ? String(h) : String(h);
+  }
+
+  function fmtDur(minutes) {
+    const m = Math.max(0, Math.floor(Number(minutes) || 0));
+    const h = Math.floor(m / 60);
+    const rem = m % 60;
+    if (h > 0 && rem > 0) return `${h} ${tr("unitH")} ${rem} ${tr("unitMin")}`;
+    if (h > 0) return `${h} ${tr("unitH")} 00 ${tr("unitMin")}`;
+    return `${rem} ${tr("unitMin")}`;
+  }
+
+  function initials(name) {
     if (!name) return "TT";
     const parts = name.trim().split(/\s+/).filter(Boolean);
-    if (parts.length >= 2) {
-      return (parts[0][0] + parts[1][0]).toUpperCase();
+    return parts.length >= 2 ? (parts[0][0] + parts[1][0]).toUpperCase() : parts[0].slice(0, 1).toUpperCase();
+  }
+
+  function countWorkingDays(startIso, endIso) {
+    const s = new Date(startIso + "T00:00:00");
+    const e = new Date(endIso + "T00:00:00");
+    if (e < s) return 0;
+    let total = 0;
+    let weekdays = 0;
+    for (let d = new Date(s); d <= e; d.setDate(d.getDate() + 1)) {
+      total++;
+      const wd = d.getDay();
+      if (wd !== 0 && wd !== 6) weekdays++;
     }
-    return parts[0].slice(0, 2).toUpperCase();
-  }
-
-  function getOfficeNow() {
-    return new Date(Date.now() + state.serverOffsetMs);
-  }
-
-  function formatClockInTz(date, includeSeconds = false) {
-    const tz = state.data?.schedule?.timezone;
-    try {
-      return new Intl.DateTimeFormat("en-GB", {
-        timeZone: tz || undefined,
-        hour: "2-digit",
-        minute: "2-digit",
-        second: includeSeconds ? "2-digit" : undefined,
-        hour12: false,
-      }).format(date);
-    } catch (_) {
-      const hh = String(date.getHours()).padStart(2, "0");
-      const mm = String(date.getMinutes()).padStart(2, "0");
-      if (!includeSeconds) return `${hh}:${mm}`;
-      const ss = String(date.getSeconds()).padStart(2, "0");
-      return `${hh}:${mm}:${ss}`;
-    }
-  }
-
-  function getOfficeHour(date) {
-    const hm = formatClockInTz(date, false);
-    const h = parseInt(hm.split(":")[0], 10);
-    return Number.isFinite(h) ? h : date.getHours();
+    if (total === 1) return 1;
+    return weekdays > 0 ? weekdays : total;
   }
 
   let toastTimer = null;
-  function showToast(message, variant = "default") {
+  function showToast(msg, variant = "default") {
     const el = $("toast");
     if (!el) return;
-    el.textContent = message;
+    el.textContent = msg;
     el.className = "toast show" + (variant !== "default" ? ` ${variant}` : "");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      el.classList.remove("show");
-    }, 2800);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 2700);
   }
 
   let celebTimer = null;
-  function triggerCelebration(text, tone = "emerald") {
+  function triggerCelebration(text) {
     const overlay = $("celebrationOverlay");
     const textEl = $("celebrationText");
-    const burstLayer = $("burstLayer");
-    if (!overlay || !textEl || !burstLayer) return;
-
+    const burst = $("burstLayer");
+    if (!overlay || !textEl || !burst) return;
     clearTimeout(celebTimer);
     overlay.classList.remove("show", "hidden");
-    overlay.dataset.tone = tone;
     textEl.textContent = text;
-
-    // Reset SVG draw animations by cloning or forcing reflow
     void overlay.offsetWidth;
-
-    // Generate particle burst
-    burstLayer.textContent = "";
-    const palette =
-      tone === "ocean"
-        ? ["#0284c7", "#38bdf8", "#0e9f6e", "#f59e0b"]
-        : tone === "amber"
-        ? ["#d97706", "#f59e0b", "#fbbf24", "#0e9f6e"]
-        : ["#0e9f6e", "#10b981", "#38bdf8", "#f59e0b"];
-
-    for (let i = 0; i < 18; i++) {
+    burst.textContent = "";
+    const colors = ["#f59e0b", "#fbbf24", "#10b981", "#38bdf8", "#fb7185"];
+    for (let i = 0; i < 16; i++) {
       const dot = document.createElement("span");
       dot.className = "burst-dot";
-      const angle = (Math.PI * 2 * i) / 18 + (Math.random() - 0.5) * 0.25;
-      const dist = 70 + Math.random() * 85;
-      const tx = Math.cos(angle) * dist;
-      const ty = Math.sin(angle) * dist;
-      dot.style.setProperty("--tx", `${tx.toFixed(1)}px`);
-      dot.style.setProperty("--ty", `${ty.toFixed(1)}px`);
-      dot.style.setProperty("--rot", `${Math.round((Math.random() - 0.5) * 320)}deg`);
-      dot.style.setProperty("--color", palette[i % palette.length]);
-      dot.style.setProperty("--delay", `${(Math.random() * 0.1).toFixed(2)}s`);
-      burstLayer.appendChild(dot);
+      const ang = (Math.PI * 2 * i) / 16 + (Math.random() - 0.5) * 0.25;
+      const dist = 68 + Math.random() * 82;
+      dot.style.setProperty("--tx", `${(Math.cos(ang) * dist).toFixed(1)}px`);
+      dot.style.setProperty("--ty", `${(Math.sin(ang) * dist).toFixed(1)}px`);
+      dot.style.setProperty("--rot", `${Math.round((Math.random() - 0.5) * 300)}deg`);
+      dot.style.setProperty("--color", colors[i % colors.length]);
+      dot.style.setProperty("--delay", `${(Math.random() * 0.08).toFixed(2)}s`);
+      burst.appendChild(dot);
     }
-
     overlay.classList.add("show");
     haptic("notify", "success");
-
     celebTimer = setTimeout(() => {
       overlay.classList.remove("show");
       setTimeout(() => {
-        if (!overlay.classList.contains("show")) {
-          overlay.classList.add("hidden");
-        }
-      }, 280);
-    }, 1180);
-  }
-
-  function updateRangeFill(inputEl) {
-    if (!inputEl) return;
-    const min = Number(inputEl.min) || 0;
-    const max = Number(inputEl.max) || 100;
-    const val = Number(inputEl.value) || min;
-    const pct = Math.max(0, Math.min(100, ((val - min) / (max - min)) * 100));
-    inputEl.style.setProperty("--pct", `${pct}%`);
+        if (!overlay.classList.contains("show")) overlay.classList.add("hidden");
+      }, 260);
+    }, 1050);
   }
 
   // =========================================================================
-  // Theme Sync (Telegram + Manual Toggle)
+  // Theme (Default dark warm espresso matching reference screenshot)
   // =========================================================================
-  function applyTheme(themeName, persist = false) {
-    const resolved = themeName === "dark" ? "dark" : "light";
+  function applyTheme(theme, persist = false) {
+    const resolved = theme === "light" ? "light" : "dark";
     state.theme = resolved;
-    if (resolved === "dark") {
-      document.documentElement.setAttribute("data-theme", "dark");
-    } else {
-      document.documentElement.removeAttribute("data-theme");
-    }
+    if (resolved === "dark") document.documentElement.setAttribute("data-theme", "dark");
+    else document.documentElement.removeAttribute("data-theme");
+    $("headerThemeIcon").textContent = resolved === "dark" ? "☀️" : "🌙";
     if (persist) {
-      try {
-        localStorage.setItem("tt_theme", resolved);
-      } catch (_) {}
+      try { localStorage.setItem("tt_theme_v2", resolved); } catch (_) {}
     }
     if (tg) {
-      const bg = resolved === "dark" ? "#111317" : "#f5f4ef";
       try {
-        if (typeof tg.setHeaderColor === "function") tg.setHeaderColor(bg);
-        if (typeof tg.setBackgroundColor === "function") tg.setBackgroundColor(bg);
+        if (typeof tg.setHeaderColor === "function") tg.setHeaderColor("#f59e0b");
+        if (typeof tg.setBackgroundColor === "function") tg.setBackgroundColor(resolved === "dark" ? "#18130c" : "#f8f5ee");
       } catch (_) {}
     }
-    updateThemeButtonText();
-  }
-
-  function updateThemeButtonText() {
-    const el = $("btnToggleThemeText");
-    if (!el) return;
-    el.textContent = state.theme === "dark" ? tr("themeLight") : tr("themeDark");
   }
 
   function initTheme() {
     let saved = null;
-    try {
-      saved = localStorage.getItem("tt_theme");
-    } catch (_) {}
-    if (saved === "dark" || saved === "light") {
-      applyTheme(saved, false);
-    } else if (tg && tg.colorScheme) {
-      applyTheme(tg.colorScheme === "dark" ? "dark" : "light", false);
-    } else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
-      applyTheme("dark", false);
-    } else {
-      applyTheme("light", false);
-    }
-
-    if (tg && typeof tg.onEvent === "function") {
-      tg.onEvent("themeChanged", () => {
-        try {
-          if (!localStorage.getItem("tt_theme")) {
-            applyTheme(tg.colorScheme === "dark" ? "dark" : "light", false);
-          }
-        } catch (_) {}
-      });
-    }
+    try { saved = localStorage.getItem("tt_theme_v2"); } catch (_) {}
+    if (saved === "light" || saved === "dark") applyTheme(saved, false);
+    else applyTheme("dark", false);
   }
 
   // =========================================================================
-  // Demo Engine (when previewed outside Telegram)
+  // Demo Engine (when opened in regular browser)
   // =========================================================================
-  function buildDemoPayload() {
+  function buildDemoPayload(monthParam = null) {
     const now = new Date();
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Chisinau";
-    const todayStr = now.toISOString().slice(0, 10);
-    const todayRu = `${String(now.getDate()).padStart(2, "0")}.${String(now.getMonth() + 1).padStart(2, "0")}.${now.getFullYear()}`;
-    const startToday = new Date(now);
-    startToday.setHours(9, 0, 0, 0);
-    const endToday = new Date(now);
-    endToday.setHours(18, 0, 0, 0);
+    const todayIso = isoDate(now);
+    const y = monthParam ? Number(monthParam.slice(0, 4)) : state.calYear;
+    const m = monthParam ? Number(monthParam.slice(5, 7)) : state.calMonth;
+    const daysInMonth = new Date(y, m, 0).getDate();
 
-    const lang = demoStore.language;
-    const schedule = {
-      work_start: "09:00",
-      work_end: "18:00",
-      work_start_iso: startToday.toISOString(),
-      work_end_iso: endToday.toISOString(),
-      timezone: tz,
-      lunch_free_minutes: 30,
-      reminder_grace_minutes: 5,
-      now_iso: now.toISOString(),
-      now_hm: formatClockInTz(now, false),
-      today_date: todayStr,
-      today_ru: todayRu,
+    const resolve = (dIso) => {
+      const dt = new Date(dIso + "T00:00:00");
+      const isWknd = dt.getDay() === 0 || dt.getDay() === 6;
+      const ov = demoStore.timesheets[dIso];
+      const dayExits = demoStore.exits.filter((e) => e.work_date === dIso);
+      const ded = dayExits
+        .filter((e) => e.is_deductible && e.duration_minutes != null)
+        .reduce((a, b) => a + b.duration_minutes, 0);
+      const status = ov ? ov.status : isWknd ? "day_off" : "present";
+      const base = status === "present" || status === "remote" ? 480 : 0;
+      const worked = base > 0 ? Math.max(0, base - ded) : 0;
+      return {
+        date: dIso,
+        status,
+        status_label: { present: "Prezent", remote: "Distanță", concediu: "Concediu", medical: "Medical", absent: "Absent", day_off: "Liber" }[status],
+        code: { present: "P", remote: "D", concediu: "C", medical: "M", absent: "A", day_off: "L" }[status],
+        is_weekend: isWknd,
+        is_default: !ov && ded === 0,
+        is_manual_override: false,
+        worked_minutes: worked,
+        worked_hours: Math.round((worked / 60) * 100) / 100,
+        worked_hours_str: fmtHours(worked),
+        deducted_minutes: ded,
+        deducted_hours: Math.round((ded / 60) * 100) / 100,
+        note: ov?.note || "",
+        exits: dayExits,
+      };
     };
 
-    if (!demoStore.registered) {
-      return {
-        ok: true,
-        registered: false,
-        language: lang,
-        user: null,
-        telegram_user: { id: 0, first_name: "Demo", last_name: "User", full_name: "Demo User", language_code: lang },
-        schedule,
-        work_day: null,
-        open_absence: null,
-        metrics: null,
-        timeline: [],
-      };
+    const monthDays = [];
+    let totW = 0, cP = 0, cR = 0, cC = 0, cM = 0;
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dIso = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      const r = resolve(dIso);
+      totW += r.worked_minutes;
+      if (r.status === "present") cP++;
+      else if (r.status === "remote") cR++;
+      else if (r.status === "concediu") cC++;
+      else if (r.status === "medical") cM++;
+      monthDays.push(r);
     }
 
-    const wd = demoStore.work_day;
-    let officeMin = 0;
-    let remoteMin = 0;
-    let lunchMin = 0;
-    let absMin = 0;
-    const timeline = [];
-
-    for (const seg of demoStore.segments) {
-      const sDt = new Date(seg.start_time);
-      const eDt = seg.end_time ? new Date(seg.end_time) : now;
-      const dur = Math.max(0, Math.round((eDt - sDt) / 60000));
-      if (seg.mode === "office") officeMin += dur;
-      else remoteMin += dur;
-      timeline.push({
-        kind: "segment",
-        mode: seg.mode,
-        title: seg.mode === "office" ? I18N[lang].modeOffice : I18N[lang].modeRemote,
-        start_iso: seg.start_time,
-        start_hm: formatClockInTz(sDt, false),
-        end_hm: seg.end_time ? formatClockInTz(eDt, false) : I18N[lang].timelineLive,
-        duration_minutes: dur,
-        is_open: !seg.end_time,
-        detail: "",
-      });
-    }
-
-    let openAbs = null;
-    for (const ab of demoStore.absences) {
-      const sDt = new Date(ab.start_time);
-      const eDt = ab.end_time ? new Date(ab.end_time) : now;
-      const dur = Math.max(0, Math.round((eDt - sDt) / 60000));
-      if (ab.is_lunch) lunchMin += dur;
-      else absMin += dur;
-      if (!ab.end_time) {
-        openAbs = { ...ab, start_hm: formatClockInTz(sDt, false), elapsed_minutes: dur };
-      }
-      timeline.push({
-        kind: ab.is_lunch ? "lunch" : ab.absence_type === "late" ? "late" : "absence",
-        mode: ab.absence_type,
-        title: ab.is_lunch ? I18N[lang].lblLunch : ab.absence_type === "late" ? I18N[lang].timerLate : I18N[lang].lblAbsence,
-        start_iso: ab.start_time,
-        start_hm: formatClockInTz(sDt, false),
-        end_hm: ab.end_time ? formatClockInTz(eDt, false) : I18N[lang].timelineLive,
-        duration_minutes: dur,
-        is_open: !ab.end_time,
-        detail: ab.reason,
-      });
-    }
-    timeline.sort((a, b) => a.start_iso.localeCompare(b.start_iso));
-
-    const lunchExcess = Math.max(0, lunchMin - 30);
-    const totalAbsence = absMin + lunchExcess;
-    const totalWorked = officeMin + remoteMin;
-
-    let modeLabel = I18N[lang].statusIdle;
-    if (wd) {
-      if (wd.had_office && wd.had_remote) modeLabel = `${I18N[lang].modeOffice} + ${I18N[lang].modeRemote}`;
-      else if (wd.had_remote) modeLabel = I18N[lang].modeRemote;
-      else if (wd.had_office) modeLabel = I18N[lang].modeOffice;
-      else if (wd.current_status === "late_notice") modeLabel = I18N[lang].statusLate;
-    }
-
+    const openExit = demoStore.exits.find((e) => e.is_open) || null;
     return {
       ok: true,
       registered: true,
-      language: lang,
-      user: {
-        id: 1,
-        telegram_id: 100001,
-        full_name: demoStore.full_name,
-        role: demoStore.role,
-        is_admin: false,
-        language: lang,
+      language: demoStore.lang,
+      user: { id: 1, telegram_id: 1, full_name: demoStore.full_name, role: "admin", is_admin: demoStore.is_admin, language: demoStore.lang },
+      schedule: {
+        work_start: "09:00",
+        work_end: "18:00",
+        standard_work_hours: 8,
+        standard_work_minutes: 480,
+        timezone: "Europe/Chisinau",
+        now_iso: now.toISOString(),
+        now_hm: `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`,
+        today_date: todayIso,
+        today_dmy: dmy(todayIso),
+        weekday: (now.getDay() + 6) % 7,
       },
-      telegram_user: { id: 100001, first_name: "Demo", last_name: "", full_name: demoStore.full_name, language_code: lang },
-      schedule,
-      work_day: wd
-        ? {
-            ...wd,
-            first_start_hm: wd.first_start_time ? formatClockInTz(new Date(wd.first_start_time), false) : "—",
-            end_hm: wd.end_time ? formatClockInTz(new Date(wd.end_time), false) : "—",
-          }
-        : null,
-      open_absence: openAbs,
-      metrics: {
-        mode_label: modeLabel,
-        arrival_display: wd && wd.first_start_time ? formatClockInTz(new Date(wd.first_start_time), false) : "—",
-        departure_display: wd && wd.end_time ? formatClockInTz(new Date(wd.end_time), false) : "—",
-        lunch_display: lunchMin > 0 ? formatDuration(lunchMin) : "—",
-        lunch_total_minutes: lunchMin,
-        lunch_excess_minutes: lunchExcess,
-        late_minutes: wd ? wd.late_minutes || 0 : 0,
-        total_absence_minutes: totalAbsence,
-        office_presence_minutes: officeMin,
-        remote_worked_minutes: remoteMin,
-        office_total_display: officeMin > 0 ? formatDuration(officeMin) : remoteMin > 0 ? formatDuration(remoteMin) : "—",
-        total_worked_minutes: totalWorked,
+      today: resolve(todayIso),
+      open_exit: openExit,
+      month: {
+        ym: `${y}-${String(m).padStart(2, "0")}`,
+        year: y,
+        month: m,
+        days: monthDays,
+        summary: { worked_hours: Math.round((totW / 60) * 100) / 100, present_days: cP, remote_days: cR, concediu_days: cC, medical_days: cM },
       },
-      timeline,
+      leaves: demoStore.leaves,
+      admin_link: "/admin",
     };
   }
 
-  async function demoApiCall(endpoint, body = {}) {
-    const nowIso = new Date().toISOString();
-    const closeOpenSegments = () => {
-      for (const seg of demoStore.segments) {
-        if (!seg.end_time) seg.end_time = nowIso;
+  async function demoCall(endpoint, body = {}) {
+    const now = new Date();
+    const hm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    if (endpoint === "state") return buildDemoPayload(body.month || null);
+    if (endpoint === "language") { demoStore.lang = body.language || "ru"; return buildDemoPayload(); }
+    if (endpoint === "leave") {
+      const s = new Date(body.start_date + "T00:00:00");
+      const e = new Date(body.end_date + "T00:00:00");
+      const single = body.start_date === body.end_date;
+      for (let d = new Date(s); d <= e; d.setDate(d.getDate() + 1)) {
+        const isWk = d.getDay() === 0 || d.getDay() === 6;
+        if (single || !isWk) {
+          demoStore.timesheets[isoDate(d)] = { status: body.event_type, note: body.comment || "" };
+        }
       }
-    };
-    const closeOpenAbsences = () => {
-      for (const ab of demoStore.absences) {
-        if (!ab.end_time) ab.end_time = nowIso;
-      }
-    };
-
-    if (endpoint === "state") {
-      return buildDemoPayload();
-    }
-    if (endpoint === "language") {
-      demoStore.language = body.language || "ru";
-      return buildDemoPayload();
-    }
-    if (endpoint === "register") {
-      demoStore.registered = true;
-      demoStore.full_name = String(body.full_name || "Demo User").trim();
-      demoStore.language = body.language || demoStore.language;
-      return buildDemoPayload();
-    }
-    if (endpoint === "office") {
-      const wd = demoStore.work_day;
-      if (wd && wd.current_status === "office") {
-        const payload = buildDemoPayload();
-        payload.action_result = { already_in_office: true };
-        return payload;
-      }
-      const switched = Boolean(wd && wd.current_status === "remote");
-      const resumed = Boolean(wd && wd.current_status === "finished");
-      closeOpenSegments();
-      closeOpenAbsences();
-      if (!wd) {
-        demoStore.work_day = {
-          id: 1,
-          work_date: nowIso.slice(0, 10),
-          current_status: "office",
-          current_mode: "office",
-          first_start_time: nowIso,
-          office_first_arrival: nowIso,
-          end_time: null,
-          late_minutes: 0,
-          had_office: true,
-          had_remote: false,
-        };
-      } else {
-        wd.current_status = "office";
-        wd.current_mode = "office";
-        wd.end_time = null;
-        wd.had_office = true;
-        if (!wd.first_start_time) wd.first_start_time = nowIso;
-        if (!wd.office_first_arrival) wd.office_first_arrival = nowIso;
-      }
-      demoStore.segments.push({ mode: "office", start_time: nowIso, end_time: null });
-      const payload = buildDemoPayload();
-      payload.action_result = { already_in_office: false, switched_from_remote: switched, resumed };
-      return payload;
-    }
-    if (endpoint === "remote") {
-      const wd = demoStore.work_day;
-      if (wd && wd.current_status === "remote") {
-        const payload = buildDemoPayload();
-        payload.action_result = { already_remote: true };
-        return payload;
-      }
-      const switched = Boolean(wd && wd.current_status === "office");
-      const resumed = Boolean(wd && wd.current_status === "finished");
-      closeOpenSegments();
-      closeOpenAbsences();
-      if (!wd) {
-        demoStore.work_day = {
-          id: 1,
-          work_date: nowIso.slice(0, 10),
-          current_status: "remote",
-          current_mode: "remote",
-          first_start_time: nowIso,
-          office_first_arrival: null,
-          end_time: null,
-          late_minutes: 0,
-          had_office: false,
-          had_remote: true,
-        };
-      } else {
-        wd.current_status = "remote";
-        wd.current_mode = "remote";
-        wd.end_time = null;
-        wd.had_remote = true;
-        if (!wd.first_start_time) wd.first_start_time = nowIso;
-      }
-      demoStore.segments.push({ mode: "remote", start_time: nowIso, end_time: null });
-      const payload = buildDemoPayload();
-      payload.action_result = { already_remote: false, switched_from_office: switched, resumed };
-      return payload;
-    }
-    if (endpoint === "late") {
-      const mins = Number(body.minutes) || 15;
-      const reasonText = body.reason
-        ? `${body.reason} (+${mins} ${tr("unitMin")})`
-        : `+${mins} ${tr("unitMin")}`;
-      if (!demoStore.work_day) {
-        demoStore.work_day = {
-          id: 1,
-          work_date: nowIso.slice(0, 10),
-          current_status: "late_notice",
-          current_mode: "office",
-          first_start_time: null,
-          office_first_arrival: null,
-          end_time: null,
-          late_minutes: 0,
-          had_office: false,
-          had_remote: false,
-        };
-      }
-      const openLate = demoStore.absences.find((a) => !a.end_time && a.absence_type === "late");
-      if (openLate) {
-        openLate.expected_minutes = mins;
-        openLate.reason = reasonText;
-      } else {
-        demoStore.absences.push({
-          id: demoStore.absences.length + 1,
-          absence_type: "late",
-          reason: reasonText,
-          expected_minutes: mins,
-          during_mode: "office",
-          start_time: nowIso,
-          end_time: null,
-          is_lunch: false,
-        });
-      }
-      return buildDemoPayload();
-    }
-    if (endpoint === "absence") {
-      if (!demoStore.work_day || !["office", "remote"].includes(demoStore.work_day.current_status)) {
-        throw new Error(tr("toastReturnFirst"));
-      }
-      const duringMode = demoStore.work_day.current_mode || "office";
-      closeOpenSegments();
-      demoStore.work_day.current_status = "absent";
-      demoStore.absences.push({
-        id: demoStore.absences.length + 1,
-        absence_type: body.absence_type || "personal",
-        reason: body.reason || "Personal",
-        expected_minutes: body.expected_minutes ?? null,
-        during_mode: duringMode,
-        start_time: nowIso,
-        end_time: null,
-        is_lunch: Boolean(body.is_lunch),
+      const titles = { concediu: "🏖 Concediu", medical: "🏥 Concediu medical", remote: "🏠 Lucru la distanță" };
+      demoStore.leaves.unshift({
+        id: demoStore.nextId++,
+        event_type: body.event_type,
+        title: titles[body.event_type],
+        start_date: body.start_date,
+        end_date: body.end_date,
+        start_dmy: dmy(body.start_date),
+        end_dmy: dmy(body.end_date),
+        comment: body.comment || "",
       });
       return buildDemoPayload();
     }
-    if (endpoint === "return") {
-      const openAb = demoStore.absences.find((a) => !a.end_time);
-      if (!openAb || !demoStore.work_day) throw new Error("No active absence");
-      openAb.end_time = nowIso;
-      const mode = openAb.during_mode === "remote" ? "remote" : "office";
-      demoStore.work_day.current_status = mode;
-      demoStore.work_day.current_mode = mode;
-      demoStore.segments.push({ mode, start_time: nowIso, end_time: null });
+    if (endpoint === "leave/cancel") {
+      const idx = demoStore.leaves.findIndex((l) => l.id === body.event_id);
+      if (idx >= 0) {
+        const [lv] = demoStore.leaves.splice(idx, 1);
+        const s = new Date(lv.start_date + "T00:00:00");
+        const e = new Date(lv.end_date + "T00:00:00");
+        for (let d = new Date(s); d <= e; d.setDate(d.getDate() + 1)) {
+          delete demoStore.timesheets[isoDate(d)];
+        }
+      }
       return buildDemoPayload();
     }
-    if (endpoint === "finish") {
-      if (!demoStore.work_day) throw new Error("Not started");
-      closeOpenSegments();
-      closeOpenAbsences();
-      demoStore.work_day.current_status = "finished";
-      demoStore.work_day.end_time = nowIso;
+    if (endpoint === "exit") {
+      const isBus = body.reason_type === "business";
+      const isNow = !isBus && body.mode === "now";
+      const dur = isBus ? 0 : isNow ? null : Number(body.duration_minutes) || 60;
+      demoStore.exits.push({
+        id: demoStore.nextId++,
+        work_date: isoDate(now),
+        reason_type: body.reason_type,
+        is_deductible: !isBus,
+        start_hm: hm,
+        end_hm: isNow ? null : hm,
+        duration_minutes: dur,
+        elapsed_minutes: dur || 0,
+        is_open: isNow,
+        comment: body.comment || "",
+      });
+      return buildDemoPayload();
+    }
+    if (endpoint === "exit/return") {
+      const open = demoStore.exits.find((e) => e.is_open);
+      if (open) {
+        open.is_open = false;
+        open.end_hm = hm;
+        open.duration_minutes = Math.max(15, open.elapsed_minutes || 30);
+      }
+      return buildDemoPayload();
+    }
+    if (endpoint === "exit/delete") {
+      demoStore.exits = demoStore.exits.filter((e) => e.id !== body.exit_id);
       return buildDemoPayload();
     }
     return buildDemoPayload();
   }
 
-  // =========================================================================
-  // Backend API Transport
-  // =========================================================================
   async function apiCall(endpoint, body = {}) {
-    if (IS_DEMO) {
-      return await demoApiCall(endpoint, body);
-    }
-
+    if (IS_DEMO) return await demoCall(endpoint, body);
     const res = await fetch(`/api/webapp/${endpoint}`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Telegram-Init-Data": INIT_DATA,
-      },
+      headers: { "Content-Type": "application/json", "X-Telegram-Init-Data": INIT_DATA },
       body: JSON.stringify(body),
     });
-
     let data = null;
-    try {
-      data = await res.json();
-    } catch (_) {
-      throw new Error(tr("toastNetError"));
-    }
+    try { data = await res.json(); } catch (_) { throw new Error(tr("toastNetError")); }
     if (!res.ok || !data || data.ok === false) {
       throw new Error((data && data.error) || tr("toastNetError"));
     }
@@ -1125,393 +676,302 @@
   function ingestState(payload) {
     state.data = payload;
     state.fetchedAtMs = Date.now();
-    if (payload.schedule && payload.schedule.now_iso) {
-      const serverMs = Date.parse(payload.schedule.now_iso);
-      if (Number.isFinite(serverMs)) {
-        state.serverOffsetMs = serverMs - Date.now();
-      }
-    }
-    if (payload.language && I18N[payload.language]) {
-      state.lang = payload.language;
+    if (payload.language && I18N[payload.language]) state.lang = payload.language;
+    if (payload.month) {
+      state.calYear = payload.month.year;
+      state.calMonth = payload.month.month;
     }
     renderAll();
   }
 
   // =========================================================================
-  // UI Translations & Language Switchers
+  // Rendering
   // =========================================================================
-  function syncLanguageUI() {
-    const langIndex = { ru: 0, en: 1, ro: 2 }[state.lang] ?? 0;
+  function syncLangSwitchers() {
+    const idx = { ro: 0, ru: 1, en: 2 }[state.lang] ?? 1;
     const thumb = $("headerLangThumb");
-    if (thumb) {
-      thumb.style.transform = `translateX(${langIndex * 100}%)`;
-    }
-    document.querySelectorAll("#headerLangSwitch .lang-opt").forEach((btn) => {
-      const isAct = btn.dataset.lang === state.lang;
-      btn.classList.toggle("active", isAct);
-      btn.setAttribute("aria-selected", isAct ? "true" : "false");
+    if (thumb) thumb.style.transform = `translateX(${idx * 100}%)`;
+    document.querySelectorAll("#headerLangSwitch .lang-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.lang === state.lang);
     });
-    document.querySelectorAll(".lang-card").forEach((card) => {
-      card.classList.toggle("active", card.dataset.lang === state.lang);
+    document.querySelectorAll(".lang-card").forEach((c) => {
+      c.classList.toggle("active", c.dataset.lang === state.lang);
     });
     document.documentElement.lang = state.lang;
   }
 
+  function formatHeroDatePill() {
+    const todayIso = state.data?.schedule?.today_date || isoDate(new Date());
+    const d = new Date(todayIso + "T12:00:00");
+    const wdIdx = (d.getDay() + 6) % 7;
+    const dict = I18N[state.lang] || I18N.ru;
+    const wdName = dict.weekdaysFull[wdIdx];
+    const dayNum = d.getDate();
+    const monGen = dict.monthsGen[d.getMonth()];
+    return state.lang === "en" ? `${wdName}, ${monGen} ${dayNum}` : `${wdName}, ${dayNum} ${monGen}`;
+  }
+
   function applyStaticTranslations() {
-    const setText = (id, key, vars) => {
-      const el = $(id);
-      if (el) el.textContent = tr(key, vars);
-    };
+    const set = (id, key, vars) => { const el = $(id); if (el) el.textContent = tr(key, vars); };
+    set("heroBrandSub", "brandSub");
+    set("demoBannerText", "demoBanner");
+    set("greetingPrefix", "greetPrefix");
+    set("navHomeLabel", "navHome");
+    set("navCalLabel", "navCal");
+    set("navProfileLabel", "navProfile");
 
-    setText("demoBannerText", "demoBanner");
-    setText("navHomeLabel", "navHome");
-    setText("navStatusLabel", "navStatus");
-    setText("navProfileLabel", "navProfile");
-
-    setText("onbTitle", "onbTitle");
-    setText("onbSubtitle", "onbSubtitle");
-    setText("onbNameLabel", "onbNameLabel");
+    set("onbTitle", "onbTitle");
+    set("onbSubtitle", "onbSubtitle");
+    set("onbNameLabel", "onbNameLabel");
     if ($("onbFullNameInput")) $("onbFullNameInput").placeholder = tr("onbNamePlaceholder");
-    setText("onbContinueText", "onbContinue");
-    setText("onbVerifyLabel", "onbVerifyLabel");
-    setText("onbVerifyHint", "onbVerifyHint");
-    setText("onbEditText", "onbEdit");
-    setText("onbConfirmText", "onbConfirm");
+    set("onbContinueText", "onbContinue");
+    set("onbVerifyLabel", "onbVerifyLabel");
+    set("onbVerifyHint", "onbVerifyHint");
+    set("onbEditText", "onbEdit");
+    set("onbConfirmText", "onbConfirm");
 
-    setText("lblHeroArrival", "lblArrival");
-    setText("lblHeroAbsence", "lblAbsence");
-    setText("lblHeroLunch", "lblLunch");
+    set("todayStatusKicker", "todayKicker");
+    set("openExitKicker", "openExitKicker");
+    set("btnReturnOfficeText", "btnReturnOffice");
+    set("lblActionsKicker", "lblActionsKicker");
+    set("subConcediu", "subConcediu");
+    set("subMedical", "subMedical");
+    set("subRemote", "subRemote");
+    set("subExit", "subExit");
+    set("lblTodayExits", "lblTodayExits");
+    set("lblMyLeavesTitle", "lblMyLeavesTitle");
 
-    setText("lblModeTitle", "modeTitle");
-    setText("btnModeOfficeText", "modeOffice");
-    setText("btnModeRemoteText", "modeRemote");
+    set("kpiLblHours", "kpiHours");
+    set("profLangTitle", "profLangTitle");
+    set("profLangSub", "profLangSub");
+    set("profNormTitle", "profNormTitle");
+    set("profLblNorm", "profLblNorm");
+    set("profLblHours", "profLblHours");
+    set("profLblTz", "profLblTz");
+    set("adminPromoTitle", "adminPromoTitle");
+    set("adminPromoSub", "adminPromoSub");
+    set("btnOpenAdminPanelText", "btnOpenAdmin");
 
-    setText("lblActionsHeading", "actionsHeading");
-    setText("tileLeaveTitle", "tileLeaveTitle");
-    setText("tileLeaveDesc", "tileLeaveDesc");
-    setText("tileFinishTitle", "tileFinishTitle");
-    setText("tileFinishDesc", "tileFinishDesc");
+    set("leaveSheetSub", "leaveSheetSub");
+    set("btnScopeOne", "scopeOne");
+    set("btnScopePeriod", "scopePeriod");
+    set("lblLeaveComment", "lblLeaveComment");
+    if ($("leaveCommentInput")) $("leaveCommentInput").placeholder = tr("phLeaveComment");
+    set("btnSubmitLeaveText", "btnSaveEntry");
 
-    setText("statusPageTitle", "statusPageTitle");
-    setText("stLblMode", "stLblMode");
-    setText("stLblOffice", "stLblOffice");
-    setText("stLblArrival", "stLblArrival");
-    setText("stLblDeparture", "stLblDeparture");
-    setText("stLblLunch", "stLblLunch");
-    setText("stLblTimeline", "stLblTimeline");
+    set("exitSheetSub", "exitSheetSub");
+    set("badgeExitBusiness", "badgeExitBusiness");
+    set("titleExitBusiness", "titleExitBusiness");
+    set("descExitBusiness", "descExitBusiness");
+    set("badgeExitPersonal", "badgeExitPersonal");
+    set("titleExitPersonal", "titleExitPersonal");
+    set("descExitPersonal", "descExitPersonal");
+    set("btnPmodeHours", "pmodeHours");
+    set("btnPmodeNow", "pmodeNow");
+    set("personalNowHint", "personalNowHint");
+    set("lblExitComment", "lblExitComment");
+    if ($("exitCommentInput")) $("exitCommentInput").placeholder = tr("phExitComment");
+    set("btnSubmitExitText", "btnSubmitExit");
 
-    setText("profPageTitle", "profPageTitle");
-    setText("profLangTitle", "profLangTitle");
-    setText("profLangSub", "profLangSub");
-    setText("profScheduleTitle", "profScheduleTitle");
-    setText("profLblHours", "profLblHours");
-    setText("profLblTz", "profLblTz");
-    setText("profLblLunchLimit", "profLblLunchLimit");
-    setText("profThemeTitle", "profThemeTitle");
-    setText("profThemeSub", "profThemeSub");
-    updateThemeButtonText();
-
-    setText("lateSheetTitle", "lateSheetTitle");
-    setText("lateSheetSub", "lateSheetSub");
-    setText("lateSliderUnit", "lateUnitMin");
-    setText("lateReasonLabel", "lateReasonLabel");
-    if ($("lateCustomInput")) $("lateCustomInput").placeholder = tr("lateCustomPlaceholder");
-    setText("btnSubmitLateText", "btnSubmitLate");
-
-    setText("leaveSheetTitle", "leaveSheetTitle");
-    setText("leaveSheetSub", "leaveSheetSub");
-    setText("leaveDurLabel", "leaveDurLabel");
-    setText("leaveNoTimerLabel", "leaveNoTimer");
-    setText("leaveCommentLabel", "leaveCommentLabel");
-    if ($("leaveCommentInput")) $("leaveCommentInput").placeholder = tr("leaveCommentPlaceholder");
-
-    setText("finishSheetTitle", "finishSheetTitle");
-    setText("finishSheetSub", "finishSheetSub");
-    setText("finLblArrival", "finLblArrival");
-    setText("finLblWorked", "finLblWorked");
-    setText("finLblAbsence", "finLblAbsence");
-    setText("finCancelText", "finCancel");
-    setText("finConfirmText", "finConfirm");
-
-    syncLanguageUI();
-    renderLateReasonsGrid();
-    renderLeaveReasonsGrid();
-    updateLateSliderUI();
-    updateLeaveSliderUI();
+    $("heroDatePillText").textContent = formatHeroDatePill();
+    syncLangSwitchers();
   }
 
-  // =========================================================================
-  // Derived State & Main Rendering
-  // =========================================================================
-  function getVisualState() {
-    const wd = state.data?.work_day;
-    const openAbs = state.data?.open_absence;
-    if (!wd) return "idle";
-    if (wd.current_status === "office") return "office";
-    if (wd.current_status === "remote") return "remote";
-    if (wd.current_status === "late_notice") return "late_notice";
-    if (wd.current_status === "finished") return "finished";
-    if (wd.current_status === "absent") {
-      return openAbs && openAbs.is_lunch ? "lunch" : "absent";
+  function renderHome() {
+    const user = state.data.user;
+    const today = state.data.today;
+    const openExit = state.data.open_exit;
+    const stdH = state.data.schedule.standard_work_hours || 8;
+
+    $("userAvatar").textContent = initials(user.full_name);
+    $("userDisplayName").textContent = user.full_name.split(" ")[0] || user.full_name;
+
+    const card = $("todayStatusCard");
+    card.dataset.status = today.status;
+
+    const iconMap = { present: "✅", remote: "🏠", concediu: "🏖", medical: "🏥", absent: "⚠️", day_off: "📅" };
+    $("todayStatusIcon").textContent = iconMap[today.status] || "✅";
+
+    if (today.status === "present" || today.status === "remote") {
+      $("todayStatusTitle").textContent = `${today.status_label} — ${today.worked_hours_str} ${tr("unitH")}`;
+    } else {
+      $("todayStatusTitle").textContent = today.status_label;
     }
-    return "idle";
-  }
 
-  function renderHeader() {
-    const now = getOfficeNow();
-    const hour = getOfficeHour(now);
-    let greetKey = "greetDay";
-    if (hour >= 5 && hour < 12) greetKey = "greetMorning";
-    else if (hour >= 18 || hour < 5) greetKey = "greetEvening";
-    $("headerGreeting").textContent = tr(greetKey);
-
-    const user = state.data?.user;
-    const tgUser = state.data?.telegram_user;
-    const displayName = user?.full_name || tgUser?.full_name || "TimeTrack";
-    $("headerName").textContent = displayName;
-    $("headerAvatar").textContent = getInitials(displayName);
-  }
-
-  function renderHeroAndHome() {
-    const vState = getVisualState();
-    const wd = state.data?.work_day;
-    const openAbs = state.data?.open_absence;
-    const metrics = state.data?.metrics;
-    const schedule = state.data?.schedule;
-
-    const heroCard = $("heroCard");
-    heroCard.dataset.state = vState;
-
-    const statusKeyMap = {
-      idle: "statusIdle",
-      office: "statusOffice",
-      remote: "statusRemote",
-      lunch: "statusLunch",
-      absent: "statusAbsent",
-      late_notice: "statusLate",
-      finished: "statusFinished",
-    };
-    $("heroStatusText").textContent = tr(statusKeyMap[vState] || "statusIdle");
-
-    $("valHeroArrival").textContent = metrics?.arrival_display || "—";
-    $("valHeroAbsence").textContent = metrics ? formatDuration(metrics.total_absence_minutes) : "0 " + tr("unitMin");
-    $("valHeroLunch").textContent = metrics?.lunch_display || "—";
-
-    // Active absence / late banner
-    const absCard = $("activeAbsenceCard");
-    if (openAbs && (vState === "absent" || vState === "lunch" || vState === "late_notice")) {
-      absCard.classList.remove("hidden");
-      const iconEl = $("activeAbsenceIcon");
-      const kickerEl = $("activeAbsenceKicker");
-      const reasonEl = $("activeAbsenceReason");
-      const returnBtnText = $("btnReturnNowText");
-
-      if (vState === "late_notice") {
-        iconEl.textContent = "⏰";
-        kickerEl.textContent = tr("absKickerLate");
-        returnBtnText.textContent = tr("btnArrivedOffice");
-      } else if (vState === "lunch") {
-        iconEl.textContent = "🍽";
-        kickerEl.textContent = tr("absKickerLunch");
-        returnBtnText.textContent = tr("btnReturnWork");
+    if (today.status === "present") {
+      if (today.deducted_minutes > 0) {
+        $("todayStatusSub").textContent = tr("statusDeductedSub", { ded: fmtHours(today.deducted_minutes), h: stdH });
       } else {
-        iconEl.textContent = "🚪";
-        kickerEl.textContent = tr("absKickerOut");
-        returnBtnText.textContent = tr("btnReturnWork");
+        $("todayStatusSub").textContent = tr("statusDefaultSub", { h: stdH });
       }
-      reasonEl.textContent = openAbs.reason || tr("lblAbsence");
+    } else if (today.status === "remote") {
+      $("todayStatusSub").textContent = today.deducted_minutes > 0
+        ? tr("statusDeductedSub", { ded: fmtHours(today.deducted_minutes), h: stdH })
+        : tr("statusRemoteSub", { h: stdH });
+    } else if (today.status === "concediu") {
+      $("todayStatusSub").textContent = tr("statusConcediuSub");
+    } else if (today.status === "medical") {
+      $("todayStatusSub").textContent = tr("statusMedicalSub");
+    } else if (today.status === "day_off") {
+      $("todayStatusSub").textContent = tr("statusDayOffSub");
     } else {
-      absCard.classList.add("hidden");
+      $("todayStatusSub").textContent = tr("statusAbsentSub");
     }
 
-    // Office <-> Remote Mode Switcher
-    const modeSeg = $("modeSegmented");
-    const btnOff = $("btnModeOffice");
-    const btnRem = $("btnModeRemote");
-    const modeCaption = $("lblModeCaption");
-
-    if (vState === "office") {
-      modeSeg.dataset.active = "office";
-      btnOff.classList.add("active");
-      btnRem.classList.remove("active");
-      modeCaption.textContent = tr("modeCaptionActive");
-    } else if (vState === "remote") {
-      modeSeg.dataset.active = "remote";
-      btnOff.classList.remove("active");
-      btnRem.classList.add("active");
-      modeCaption.textContent = tr("modeCaptionActive");
-    } else if (vState === "absent" || vState === "lunch") {
-      modeSeg.dataset.active = wd?.current_mode === "remote" ? "remote" : "office";
-      btnOff.classList.toggle("active", wd?.current_mode !== "remote");
-      btnRem.classList.toggle("active", wd?.current_mode === "remote");
-      modeCaption.textContent = tr("modeCaptionAbsent");
+    // Open Exit Banner
+    const openCard = $("openExitCard");
+    if (openExit) {
+      openCard.classList.remove("hidden");
+      $("openExitIcon").textContent = openExit.reason_type === "business" ? "💼" : "👤";
+      $("openExitTitle").textContent = openExit.comment || (openExit.reason_type === "business" ? tr("openExitBusiness") : tr("openExitPersonal"));
+      const extraMin = Math.floor((Date.now() - state.fetchedAtMs) / 60000);
+      $("openExitSub").textContent = tr("openExitMeta", { hm: openExit.start_hm, dur: fmtDur((openExit.elapsed_minutes || 0) + extraMin) });
     } else {
-      modeSeg.dataset.active = "none";
-      btnOff.classList.remove("active");
-      btnRem.classList.remove("active");
-      modeCaption.textContent = tr("modeCaptionIdle");
+      openCard.classList.add("hidden");
     }
 
-    // Dynamic Action Tiles
-    const tileStartOffice = $("tileStartOffice");
-    const tileLate = $("tileLate");
-    const tileLeave = $("tileLeave");
-    const tileFinish = $("tileFinish");
+    // Today exits list
+    const exitsCard = $("todayExitsCard");
+    const exitsList = $("todayExitsList");
+    exitsList.textContent = "";
+    const exits = today.exits || [];
+    exitsCard.classList.toggle("hidden", exits.length === 0);
 
-    const showStart = vState === "idle" || vState === "late_notice" || vState === "finished";
-    const showLate = vState === "idle" || vState === "late_notice";
-    const showLeave = vState === "office" || vState === "remote";
-    const showFinish = vState === "office" || vState === "remote" || vState === "absent" || vState === "lunch" || vState === "late_notice";
+    for (const ex of exits) {
+      const row = document.createElement("div");
+      row.className = "record-item";
+      const left = document.createElement("div");
+      left.className = "record-left";
+      const em = document.createElement("span");
+      em.className = "record-emoji";
+      em.textContent = ex.reason_type === "business" ? "💼" : "👤";
+      const info = document.createElement("div");
+      const title = document.createElement("strong");
+      title.className = "record-title";
+      title.textContent = ex.reason_type === "business"
+        ? `${tr("titleExitBusiness")} (${tr("exitBusinessTag")})`
+        : `${tr("titleExitPersonal")} (−${fmtDur(ex.duration_minutes || ex.elapsed_minutes || 0)})`;
+      const sub = document.createElement("span");
+      sub.className = "record-sub";
+      sub.textContent = `${ex.start_hm}${ex.end_hm ? " – " + ex.end_hm : ""}${ex.comment ? " · " + ex.comment : ""}`;
+      info.appendChild(title);
+      info.appendChild(sub);
+      left.appendChild(em);
+      left.appendChild(info);
 
-    tileStartOffice.classList.toggle("hidden", !showStart);
-    tileLate.classList.toggle("hidden", !showLate);
-    tileLeave.classList.toggle("hidden", !showLeave);
-    tileFinish.classList.toggle("hidden", !showFinish);
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "record-del-btn";
+      delBtn.textContent = tr("deleteBtn");
+      delBtn.addEventListener("click", () => handleDeleteExit(ex.id));
 
-    if (vState === "late_notice") {
-      $("tileStartOfficeTitle").textContent = tr("tileArrivedOfficeTitle");
-      $("tileStartOfficeDesc").textContent = tr("tileArrivedOfficeDesc");
-      $("tileLateTitle").textContent = tr("tileLateUpdateTitle");
-      $("tileLateDesc").textContent = tr("tileLateUpdateDesc");
-    } else if (vState === "finished") {
-      $("tileStartOfficeTitle").textContent = tr("tileResumeOfficeTitle");
-      $("tileStartOfficeDesc").textContent = tr("tileResumeOfficeDesc");
-    } else {
-      $("tileStartOfficeTitle").textContent = tr("tileStartOfficeTitle");
-      $("tileStartOfficeDesc").textContent = tr("tileStartOfficeDesc");
-      $("tileLateTitle").textContent = tr("tileLateTitle");
-      $("tileLateDesc").textContent = tr("tileLateDesc");
+      row.appendChild(left);
+      row.appendChild(delBtn);
+      exitsList.appendChild(row);
     }
-
-    if (schedule) {
-      $("heroTimerSub").textContent = tr("scheduleFmt", {
-        start: schedule.work_start,
-        end: schedule.work_end,
-      });
-    }
-
-    updateLiveTick();
   }
 
-  function renderStatusTab() {
-    const schedule = state.data?.schedule;
-    const metrics = state.data?.metrics;
-    const timeline = state.data?.timeline || [];
+  function renderPersonalCalendar() {
+    const month = state.data.month;
+    if (!month) return;
+    const dict = I18N[state.lang] || I18N.ru;
+    $("calMonthTitle").textContent = `${dict.months[month.month - 1]} ${month.year}`;
+    $("calMonthSummary").textContent = `${month.summary.worked_hours} ${tr("unitH")}`;
 
-    $("statusPageDate").textContent = schedule?.today_ru || "—";
-    $("stValMode").textContent = metrics?.mode_label || tr("statusIdle");
-    $("stValOffice").textContent = metrics?.office_total_display || "—";
-    $("stValArrival").textContent = metrics?.arrival_display || "—";
-    $("stValDeparture").textContent = metrics?.departure_display || "—";
+    $("kpiValHours").textContent = `${month.summary.worked_hours}${tr("unitH")}`;
+    $("kpiValConcediu").textContent = String(month.summary.concediu_days);
+    $("kpiValMedical").textContent = String(month.summary.medical_days);
+    $("kpiValRemote").textContent = String(month.summary.remote_days);
 
-    const freeLunch = schedule?.lunch_free_minutes || 30;
-    const usedLunch = metrics?.lunch_total_minutes || 0;
-    const excessLunch = metrics?.lunch_excess_minutes || 0;
+    const wdRow = $("personalCalWeekdays");
+    wdRow.textContent = "";
+    for (const wd of dict.weekdaysShort) {
+      const s = document.createElement("span");
+      s.textContent = wd;
+      wdRow.appendChild(s);
+    }
 
-    $("stValLunchBadge").textContent = tr("stLunchBadge", { used: usedLunch, free: freeLunch });
-    const pct = Math.min(100, Math.round((usedLunch / Math.max(1, freeLunch)) * 100));
-    const meterFill = $("stLunchMeterFill");
-    meterFill.style.width = `${pct}%`;
-    meterFill.classList.toggle("over", excessLunch > 0);
-
-    $("stValLunchNote").textContent =
-      excessLunch > 0
-        ? tr("stLunchNoteOver", { excess: excessLunch })
-        : tr("stLunchNoteOk", { free: freeLunch });
-    $("stValTotalAbsence").textContent = tr("stTotalAbsence", {
-      dur: formatDuration(metrics?.total_absence_minutes || 0),
-    });
-
-    // Build Timeline safely via DOM
-    const container = $("timelineContainer");
-    container.textContent = "";
-    if (!timeline.length) {
+    const grid = $("personalCalGrid");
+    grid.textContent = "";
+    const firstDt = new Date(month.year, month.month - 1, 1);
+    const padStart = (firstDt.getDay() + 6) % 7;
+    for (let i = 0; i < padStart; i++) {
       const empty = document.createElement("div");
-      empty.className = "timeline-empty";
-      empty.textContent = tr("timelineEmpty");
-      container.appendChild(empty);
+      empty.className = "cal-cell empty";
+      grid.appendChild(empty);
+    }
+
+    const todayIso = state.data.schedule.today_date;
+    for (const d of month.days) {
+      const cell = document.createElement("div");
+      cell.className = `cal-cell ${d.status}` + (d.date === todayIso ? " today-ring" : "");
+      const num = document.createElement("span");
+      num.textContent = String(Number(d.date.slice(8, 10)));
+      const sub = document.createElement("span");
+      sub.className = "cal-cell-sub";
+      sub.textContent = d.status === "present" || d.status === "remote" ? `${d.worked_hours}h` : d.code;
+      cell.appendChild(num);
+      cell.appendChild(sub);
+      grid.appendChild(cell);
+    }
+
+    // My Leaves list
+    const list = $("myLeavesList");
+    list.textContent = "";
+    const leaves = state.data.leaves || [];
+    if (!leaves.length) {
+      const empty = document.createElement("p");
+      empty.className = "empty-note";
+      empty.textContent = tr("emptyLeaves");
+      list.appendChild(empty);
       return;
     }
 
-    for (const item of timeline) {
+    for (const lv of leaves) {
       const row = document.createElement("div");
-      row.className = "timeline-item";
+      row.className = "record-item";
+      const left = document.createElement("div");
+      left.className = "record-left";
+      const info = document.createElement("div");
+      const title = document.createElement("strong");
+      title.className = "record-title";
+      title.textContent = lv.title;
+      const sub = document.createElement("span");
+      sub.className = "record-sub";
+      const dLabel = lv.start_date === lv.end_date ? lv.start_dmy : `${lv.start_dmy} – ${lv.end_dmy}`;
+      sub.textContent = dLabel + (lv.comment ? ` · ${lv.comment}` : "");
+      info.appendChild(title);
+      info.appendChild(sub);
+      left.appendChild(info);
 
-      const rail = document.createElement("div");
-      rail.className = "timeline-rail";
-      const dot = document.createElement("span");
-      const dotKind =
-        item.kind === "segment"
-          ? item.mode === "remote"
-            ? "remote"
-            : "office"
-          : item.kind;
-      dot.className = `timeline-dot ${dotKind}`;
-      const line = document.createElement("span");
-      line.className = "timeline-line";
-      rail.appendChild(dot);
-      rail.appendChild(line);
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "record-del-btn";
+      delBtn.textContent = tr("deleteBtn");
+      delBtn.addEventListener("click", () => handleCancelLeave(lv.id));
 
-      const content = document.createElement("div");
-      content.className = "timeline-content";
-
-      const top = document.createElement("div");
-      top.className = "timeline-top";
-      const title = document.createElement("span");
-      title.className = "timeline-title";
-      title.textContent = item.title || "";
-      const dur = document.createElement("span");
-      dur.className = "timeline-dur";
-      dur.textContent = formatDuration(item.duration_minutes || 0);
-      top.appendChild(title);
-      top.appendChild(dur);
-
-      const timeRow = document.createElement("div");
-      timeRow.className = "timeline-time";
-      timeRow.textContent = `${item.start_hm || "—"} – ${item.end_hm || "—"}`;
-      if (item.is_open) {
-        const badge = document.createElement("span");
-        badge.className = "timeline-live-badge";
-        badge.textContent = tr("timelineLive");
-        timeRow.appendChild(badge);
-      }
-
-      content.appendChild(top);
-      content.appendChild(timeRow);
-
-      if (item.detail) {
-        const detail = document.createElement("div");
-        detail.className = "timeline-detail";
-        detail.textContent = item.detail;
-        content.appendChild(detail);
-      }
-
-      row.appendChild(rail);
-      row.appendChild(content);
-      container.appendChild(row);
+      row.appendChild(left);
+      row.appendChild(delBtn);
+      list.appendChild(row);
     }
   }
 
-  function renderProfileTab() {
-    const user = state.data?.user;
-    const schedule = state.data?.schedule;
-    if (!user) return;
-
-    $("profAvatar").textContent = getInitials(user.full_name);
+  function renderProfile() {
+    const user = state.data.user;
+    const sched = state.data.schedule;
+    $("profAvatar").textContent = initials(user.full_name);
     $("profName").textContent = user.full_name;
     $("profRole").textContent = user.is_admin ? tr("roleAdmin") : tr("roleEmployee");
+    $("profValNorm").textContent = tr("normDayFmt", { h: sched.standard_work_hours });
+    $("profValHours").textContent = `${sched.work_start} – ${sched.work_end}`;
+    $("profValTz").textContent = sched.timezone;
 
-    if (schedule) {
-      $("profValHours").textContent = `${schedule.work_start} – ${schedule.work_end}`;
-      $("profValTz").textContent = schedule.timezone;
-      $("profValLunchLimit").textContent = `${schedule.lunch_free_minutes} ${tr("unitMin")}`;
-    }
+    const adminCard = $("adminPromoCard");
+    adminCard.classList.toggle("hidden", !user.is_admin);
   }
 
   function renderAll() {
     applyStaticTranslations();
-    renderHeader();
-
     $("demoBanner").classList.toggle("hidden", !IS_DEMO);
     $("loadingView").classList.add("hidden");
 
@@ -1519,9 +979,9 @@
       $("onboardingView").classList.remove("hidden");
       $("mainView").classList.add("hidden");
       $("bottomNav").classList.add("hidden");
-      const input = $("onbFullNameInput");
-      if (input && !input.value && state.data?.telegram_user?.full_name) {
-        input.value = state.data.telegram_user.full_name;
+      const inp = $("onbFullNameInput");
+      if (inp && !inp.value && state.data?.telegram_user?.full_name) {
+        inp.value = state.data.telegram_user.full_name;
       }
       return;
     }
@@ -1530,349 +990,193 @@
     $("mainView").classList.remove("hidden");
     $("bottomNav").classList.remove("hidden");
 
-    renderHeroAndHome();
-    renderStatusTab();
-    renderProfileTab();
+    renderHome();
+    renderPersonalCalendar();
+    renderProfile();
+    updateClock();
   }
 
-  // =========================================================================
-  // Live 1-second Clock & Ring Ticker
-  // =========================================================================
-  function updateLiveTick() {
-    const now = getOfficeNow();
-    const clockEl = $("liveClock");
-    if (clockEl) {
-      clockEl.textContent = formatClockInTz(now, true);
-    }
-
-    if (!state.data || !state.data.registered) return;
-
-    const vState = getVisualState();
-    const metrics = state.data.metrics;
-    const openAbs = state.data.open_absence;
-    const schedule = state.data.schedule;
-    const extraSec = Math.max(0, Math.floor((Date.now() - state.fetchedAtMs) / 1000));
-
-    // Shift total length in seconds (default 9h)
-    let shiftTotalSec = 9 * 3600;
-    if (schedule?.work_start_iso && schedule?.work_end_iso) {
-      const diff = (Date.parse(schedule.work_end_iso) - Date.parse(schedule.work_start_iso)) / 1000;
-      if (Number.isFinite(diff) && diff > 1800) shiftTotalSec = diff;
-    }
-
-    const timerLabelEl = $("heroTimerLabel");
-    const timerValEl = $("heroTimerValue");
-    const ringEl = $("heroRingFill");
-    let ratio = 0;
-
-    if (vState === "office" || vState === "remote") {
-      const workedSec = (metrics?.total_worked_minutes || 0) * 60 + extraSec;
-      timerLabelEl.textContent = tr("timerWorked");
-      timerValEl.textContent = formatHMS(workedSec);
-      ratio = Math.max(0.03, Math.min(1, workedSec / shiftTotalSec));
-    } else if (vState === "lunch" || vState === "absent" || vState === "late_notice") {
-      const baseAbsSec = openAbs ? (openAbs.elapsed_minutes || 0) * 60 : 0;
-      const absSec = baseAbsSec + extraSec;
-      timerLabelEl.textContent =
-        vState === "lunch"
-          ? tr("timerLunch")
-          : vState === "late_notice"
-          ? tr("timerLate")
-          : tr("timerAbsent");
-      timerValEl.textContent = formatHMS(absSec);
-
-      const targetMin =
-        vState === "lunch"
-          ? schedule?.lunch_free_minutes || 30
-          : openAbs?.expected_minutes || 60;
-      ratio = Math.max(0.04, Math.min(1, absSec / (targetMin * 60)));
-
-      // Update active absence elapsed text
-      if (openAbs) {
-        const elapsedMin = Math.floor(absSec / 60);
-        const metaEl = $("activeAbsenceMeta");
-        if (metaEl) {
-          if (openAbs.expected_minutes) {
-            metaEl.textContent = tr("absMetaExpected", {
-              hm: openAbs.start_hm || "—",
-              dur: formatDuration(elapsedMin),
-              exp: formatDuration(openAbs.expected_minutes),
-            });
-          } else {
-            metaEl.textContent = tr("absMetaSince", {
-              hm: openAbs.start_hm || "—",
-              dur: formatDuration(elapsedMin),
-            });
-          }
-        }
-      }
-    } else if (vState === "finished") {
-      const workedSec = (metrics?.total_worked_minutes || 0) * 60;
-      timerLabelEl.textContent = tr("timerDone");
-      timerValEl.textContent = formatHMS(workedSec);
-      ratio = Math.max(0.05, Math.min(1, workedSec / shiftTotalSec));
-    } else {
-      timerLabelEl.textContent = tr("timerToday");
-      timerValEl.textContent = "00:00:00";
-      ratio = 0;
-    }
-
-    if (ringEl) {
-      ringEl.style.strokeDashoffset = String((RING_CIRCUMFERENCE * (1 - ratio)).toFixed(2));
-    }
-
-    // Also keep Late ETA badge fresh if Late sheet is currently open
-    if (state.openSheetId === "lateSheet") {
-      updateLateEtaBadge();
+  function updateClock() {
+    const now = new Date();
+    const el = $("liveClock");
+    if (el) {
+      el.textContent = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
     }
   }
 
   // =========================================================================
-  // Tab Navigation
+  // Bottom Sheets & Interactive Calendar Picker
   // =========================================================================
-  function switchTab(tabId, index) {
-    state.activeTab = tabId;
-    document.querySelectorAll(".tab-panel").forEach((panel) => {
-      panel.classList.toggle("active", panel.id === tabId);
-    });
-    document.querySelectorAll("#bottomNav .nav-item").forEach((btn) => {
-      btn.classList.toggle("active", btn.dataset.tab === tabId);
-    });
-    const ind = $("bottomNavIndicator");
-    if (ind) {
-      ind.style.transform = `translateX(${index * 100}%)`;
-    }
-    haptic("selection");
-  }
-
-  // =========================================================================
-  // Bottom Sheets Management
-  // =========================================================================
-  function openSheet(sheetId) {
+  function openSheet(id) {
     closeAllSheets(false);
-    const sheet = $(sheetId);
-    const backdrop = $("sheetBackdrop");
-    if (!sheet || !backdrop) return;
-    state.openSheetId = sheetId;
-    backdrop.classList.add("open");
-    sheet.classList.add("open");
+    state.openSheetId = id;
+    $("sheetBackdrop").classList.add("open");
+    $(id).classList.add("open");
     document.body.style.overflow = "hidden";
-    if (tg && tg.BackButton) {
-      try {
-        tg.BackButton.show();
-      } catch (_) {}
-    }
+    if (tg && tg.BackButton) { try { tg.BackButton.show(); } catch (_) {} }
     haptic("impact", "light");
   }
 
   function closeAllSheets(withHaptic = false) {
     state.openSheetId = null;
-    const backdrop = $("sheetBackdrop");
-    if (backdrop) backdrop.classList.remove("open");
-    document.querySelectorAll(".bottom-sheet.open").forEach((el) => {
-      el.classList.remove("open");
-    });
+    $("sheetBackdrop").classList.remove("open");
+    document.querySelectorAll(".bottom-sheet.open").forEach((s) => s.classList.remove("open"));
     document.body.style.overflow = "";
-    if (tg && tg.BackButton) {
-      try {
-        tg.BackButton.hide();
-      } catch (_) {}
-    }
+    if (tg && tg.BackButton) { try { tg.BackButton.hide(); } catch (_) {} }
     if (withHaptic) haptic("selection");
   }
 
-  // =========================================================================
-  // Late Arrival Sheet (Slider + Preset Chips + Reason Chips)
-  // =========================================================================
-  function updateLateEtaBadge() {
-    const now = getOfficeNow();
-    let baseMs = now.getTime();
-    const startIso = state.data?.schedule?.work_start_iso;
-    if (startIso) {
-      const startMs = Date.parse(startIso);
-      if (Number.isFinite(startMs) && startMs > baseMs) {
-        baseMs = startMs;
-      }
-    }
-    const etaDate = new Date(baseMs + state.lateMinutes * 60000);
-    const etaHm = formatClockInTz(etaDate, false);
-    const badge = $("lateEtaBadge");
-    if (badge) badge.textContent = tr("lateEta", { hm: etaHm });
+  function openLeaveSheet(eventType) {
+    state.leaveType = eventType;
+    state.leaveScope = "one";
+    const todayIso = state.data?.schedule?.today_date || isoDate(new Date());
+    const d = new Date(todayIso + "T12:00:00");
+    state.pickerYear = d.getFullYear();
+    state.pickerMonth = d.getMonth() + 1;
+    state.pickStart = todayIso;
+    state.pickEnd = todayIso;
+    if ($("leaveCommentInput")) $("leaveCommentInput").value = "";
+
+    const titles = { concediu: "🏖 Concediu", medical: "🏥 Concediu medical", remote: "🏠 Lucru la distanță" };
+    $("leaveSheetTitle").textContent = titles[eventType] || "Concediu";
+    $("leaveSheet").dataset.accent = eventType;
+    updateLeaveScopeUI();
+    renderSheetCalendar();
+    openSheet("leaveSheet");
   }
 
-  function updateLateSliderUI() {
-    const slider = $("lateSlider");
-    if (slider) {
-      slider.value = String(state.lateMinutes);
-      updateRangeFill(slider);
-    }
-    const valEl = $("lateSliderValue");
-    if (valEl) valEl.textContent = String(state.lateMinutes);
-
-    document.querySelectorAll("#latePresetChips .preset-chip").forEach((chip) => {
-      chip.classList.toggle("active", Number(chip.dataset.min) === state.lateMinutes);
-    });
-    updateLateEtaBadge();
+  function updateLeaveScopeUI() {
+    const toggle = $("leaveScopeToggle");
+    toggle.dataset.pos = state.leaveScope === "period" ? "1" : "0";
+    $("btnScopeOne").classList.toggle("active", state.leaveScope === "one");
+    $("btnScopePeriod").classList.toggle("active", state.leaveScope === "period");
+    updatePickerSummary();
   }
 
-  function renderLateReasonsGrid() {
-    const grid = $("lateReasonsGrid");
-    if (!grid) return;
-    const reasons = (I18N[state.lang] || I18N.ru).lateReasons;
+  function updatePickerSummary() {
+    const txt = $("leavePickerSummaryText");
+    if (state.leaveScope === "one") {
+      txt.textContent = state.pickStart ? tr("pickedSingle", { date: dmy(state.pickStart) }) : tr("pickSinglePrompt");
+    } else if (!state.pickStart) {
+      txt.textContent = tr("pickStartPrompt");
+    } else if (!state.pickEnd) {
+      txt.textContent = tr("pickEndPrompt", { start: dmy(state.pickStart) });
+    } else {
+      const cnt = countWorkingDays(state.pickStart, state.pickEnd);
+      txt.textContent = tr("pickedRange", { start: dmy(state.pickStart), end: dmy(state.pickEnd), days: cnt });
+    }
+  }
+
+  function renderSheetCalendar() {
+    const dict = I18N[state.lang] || I18N.ru;
+    $("sheetCalMonthLabel").textContent = `${dict.months[state.pickerMonth - 1]} ${state.pickerYear}`;
+
+    const wdRow = $("sheetCalWeekdays");
+    wdRow.textContent = "";
+    for (const wd of dict.weekdaysShort) {
+      const s = document.createElement("span");
+      s.textContent = wd;
+      wdRow.appendChild(s);
+    }
+
+    const grid = $("sheetCalGrid");
     grid.textContent = "";
+    const first = new Date(state.pickerYear, state.pickerMonth - 1, 1);
+    const pad = (first.getDay() + 6) % 7;
+    const daysInMonth = new Date(state.pickerYear, state.pickerMonth, 0).getDate();
+    const todayIso = state.data?.schedule?.today_date || isoDate(new Date());
 
-    for (const item of reasons) {
+    for (let i = 0; i < pad; i++) {
+      grid.appendChild(document.createElement("div"));
+    }
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      const dIso = `${state.pickerYear}-${String(state.pickerMonth).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      const dt = new Date(state.pickerYear, state.pickerMonth - 1, day);
+      const isWknd = dt.getDay() === 0 || dt.getDay() === 6;
+
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "reason-chip" + (state.lateReasonId === item.id ? " active" : "");
-      btn.dataset.reasonId = item.id;
+      btn.className = "picker-day";
+      btn.textContent = String(day);
+      btn.dataset.date = dIso;
+      if (isWknd) btn.classList.add("weekend");
+      if (dIso === todayIso) btn.classList.add("today");
 
-      const icon = document.createElement("span");
-      icon.className = "reason-chip-icon";
-      icon.textContent = item.icon;
-      const lbl = document.createElement("span");
-      lbl.className = "reason-chip-label";
-      lbl.textContent = item.label;
+      if (state.pickStart && state.pickEnd) {
+        if (dIso === state.pickStart || dIso === state.pickEnd) btn.classList.add("selected");
+        else if (dIso > state.pickStart && dIso < state.pickEnd) btn.classList.add("in-range");
+      } else if (state.pickStart && dIso === state.pickStart) {
+        btn.classList.add("selected");
+      }
 
-      btn.appendChild(icon);
-      btn.appendChild(lbl);
       btn.addEventListener("click", () => {
-        state.lateReasonId = item.id;
         haptic("selection");
-        renderLateReasonsGrid();
-        const customWrap = $("lateCustomWrap");
-        const isCustom = item.id === "custom";
-        customWrap.classList.toggle("hidden", !isCustom);
-        if (isCustom) {
-          setTimeout(() => $("lateCustomInput")?.focus(), 100);
+        if (state.leaveScope === "one") {
+          state.pickStart = dIso;
+          state.pickEnd = dIso;
+        } else {
+          if (!state.pickStart || (state.pickStart && state.pickEnd)) {
+            state.pickStart = dIso;
+            state.pickEnd = null;
+          } else if (dIso < state.pickStart) {
+            state.pickStart = dIso;
+            state.pickEnd = null;
+          } else {
+            state.pickEnd = dIso;
+          }
         }
+        renderSheetCalendar();
+        updatePickerSummary();
       });
       grid.appendChild(btn);
     }
+    updatePickerSummary();
+  }
 
-    $("lateCustomWrap").classList.toggle("hidden", state.lateReasonId !== "custom");
+  // Exit Sheet UI
+  function updateExitSheetUI() {
+    $("optExitBusiness").classList.toggle("active", state.exitReason === "business");
+    $("optExitPersonal").classList.toggle("active", state.exitReason === "personal");
+    $("personalExitOptions").classList.toggle("hidden", state.exitReason !== "personal");
+
+    const pmToggle = $("personalModeToggle");
+    pmToggle.dataset.pos = state.personalMode === "now" ? "1" : "0";
+    $("btnPmodeHours").classList.toggle("active", state.personalMode === "hours");
+    $("btnPmodeNow").classList.toggle("active", state.personalMode === "now");
+    $("personalSliderBlock").classList.toggle("hidden", state.personalMode !== "hours");
+    $("personalNowHint").classList.toggle("hidden", state.personalMode !== "now");
+
+    const slider = $("exitDurationSlider");
+    slider.value = String(state.exitDurationMin);
+    const pct = ((state.exitDurationMin - 15) / (360 - 15)) * 100;
+    slider.style.setProperty("--pct", `${Math.max(0, Math.min(100, pct))}%`);
+    $("exitSliderVal").textContent = fmtDur(state.exitDurationMin);
+
+    const stdMin = state.data?.schedule?.standard_work_minutes || 480;
+    const alreadyDed = state.data?.today?.deducted_minutes || 0;
+    const netMin = Math.max(0, stdMin - alreadyDed - state.exitDurationMin);
+    $("exitNetPreview").textContent = tr("netPreview", { net: fmtHours(netMin) });
+
+    document.querySelectorAll("#exitPresetRow .preset-btn").forEach((b) => {
+      b.classList.toggle("active", Number(b.dataset.min) === state.exitDurationMin);
+    });
   }
 
   // =========================================================================
-  // Leave / Absence / Lunch Sheet (Reason Cards + Duration Slider)
+  // Actions
   // =========================================================================
-  function getSelectedLeaveItem() {
-    const list = (I18N[state.lang] || I18N.ru).leaveReasons;
-    return list.find((r) => r.id === state.leaveReasonId) || list[0];
-  }
-
-  function updateLeaveSliderUI() {
-    const item = getSelectedLeaveItem();
-    const durSection = $("leaveDurationSection");
-    const sliderBox = $("leaveSliderBox");
-    const slider = $("leaveSlider");
-    const submitBtnText = $("btnSubmitLeaveText");
-
-    if (item.isLunch) {
-      durSection.classList.add("hidden");
-      if (submitBtnText) submitBtnText.textContent = tr("btnSubmitLunch");
-    } else {
-      durSection.classList.remove("hidden");
-      sliderBox.classList.toggle("disabled", state.leaveNoTimer);
-      if (slider) {
-        slider.value = String(state.leaveMinutes);
-        updateRangeFill(slider);
-      }
-      const valEl = $("leaveSliderValue");
-      if (valEl) valEl.textContent = formatDuration(state.leaveMinutes);
-      if (submitBtnText) submitBtnText.textContent = tr("btnSubmitLeave");
-    }
-  }
-
-  function renderLeaveReasonsGrid() {
-    const grid = $("leaveReasonsGrid");
-    if (!grid) return;
-    const list = (I18N[state.lang] || I18N.ru).leaveReasons;
-    const freeMin = state.data?.schedule?.lunch_free_minutes || 30;
-    grid.textContent = "";
-
-    for (const item of list) {
-      const card = document.createElement("button");
-      card.type = "button";
-      card.className = "leave-card" + (state.leaveReasonId === item.id ? " active" : "");
-      card.dataset.leaveId = item.id;
-
-      const top = document.createElement("div");
-      top.className = "leave-card-top";
-      const icon = document.createElement("span");
-      icon.className = "leave-card-icon";
-      icon.textContent = item.icon;
-      const badge = document.createElement("span");
-      badge.className = "leave-card-badge";
-      badge.textContent = item.isLunch ? `${freeMin}m ${tr("freeTag")}` : item.badge;
-      top.appendChild(icon);
-      top.appendChild(badge);
-
-      const title = document.createElement("span");
-      title.className = "leave-card-title";
-      title.textContent = item.title;
-      const sub = document.createElement("span");
-      sub.className = "leave-card-sub";
-      sub.textContent = item.sub;
-
-      card.appendChild(top);
-      card.appendChild(title);
-      card.appendChild(sub);
-
-      card.addEventListener("click", () => {
-        state.leaveReasonId = item.id;
-        state.leaveMinutes = item.defaultMin;
-        state.leaveNoTimer = false;
-        const noTimerEl = $("leaveNoTimerToggle");
-        if (noTimerEl) noTimerEl.checked = false;
-        haptic("selection");
-        renderLeaveReasonsGrid();
-        updateLeaveSliderUI();
-        if (item.id === "other") {
-          setTimeout(() => $("leaveCommentInput")?.focus(), 100);
-        }
-      });
-
-      grid.appendChild(card);
-    }
-  }
-
-  // =========================================================================
-  // Finish Shift Sheet Preview
-  // =========================================================================
-  function openFinishSheet() {
-    const metrics = state.data?.metrics;
-    const openAbs = state.data?.open_absence;
-
-    $("finValArrival").textContent = metrics?.arrival_display || "—";
-    $("finValWorked").textContent = metrics?.office_total_display || formatDuration(metrics?.total_worked_minutes || 0);
-    $("finValAbsence").textContent = formatDuration(metrics?.total_absence_minutes || 0);
-
-    const warn = $("finishOpenAbsWarn");
-    if (openAbs) {
-      warn.textContent = tr("finOpenAbsWarn");
-      warn.classList.remove("hidden");
-    } else {
-      warn.classList.add("hidden");
-    }
-    openSheet("finishSheet");
-  }
-
-  // =========================================================================
-  // Actions (API Mutations)
-  // =========================================================================
-  async function runAction(btnEl, fn) {
+  async function runBusy(btn, fn) {
     if (state.busy) return;
     state.busy = true;
-    if (btnEl) btnEl.classList.add("loading");
-    try {
-      await fn();
-    } catch (err) {
+    if (btn) btn.classList.add("loading");
+    try { await fn(); }
+    catch (err) {
       haptic("notify", "error");
-      showToast(err && err.message ? err.message : tr("toastNetError"), "error");
+      showToast((err && err.message) || tr("toastNetError"), "error");
     } finally {
       state.busy = false;
-      if (btnEl) btnEl.classList.remove("loading");
+      if (btn) btn.classList.remove("loading");
     }
   }
 
@@ -1881,11 +1185,10 @@
     state.lang = newLang;
     haptic("selection");
     applyStaticTranslations();
-    renderHeader();
     if (state.data?.registered) {
-      renderHeroAndHome();
-      renderStatusTab();
-      renderProfileTab();
+      renderHome();
+      renderPersonalCalendar();
+      renderProfile();
     }
     try {
       const updated = await apiCall("language", { language: newLang });
@@ -1896,326 +1199,264 @@
     }
   }
 
-  async function handleModeSelect(mode) {
-    const vState = getVisualState();
-    if (mode === "office" && vState === "office") {
-      haptic("impact", "light");
-      showToast(tr("toastAlreadyOffice"));
-      return;
-    }
-    if (mode === "remote" && vState === "remote") {
-      haptic("impact", "light");
-      showToast(tr("toastAlreadyRemote"));
-      return;
-    }
-
-    await runAction(null, async () => {
-      haptic("impact", "medium");
-      const res = await apiCall(mode);
-      ingestState(res);
-      const ar = res.action_result || {};
-      if (mode === "office") {
-        if (ar.switched_from_remote) triggerCelebration(tr("celebOfficeSwitch"), "emerald");
-        else if (ar.resumed) triggerCelebration(tr("celebOfficeResume"), "emerald");
-        else triggerCelebration(tr("celebOfficeStart"), "emerald");
-      } else {
-        if (ar.switched_from_office) triggerCelebration(tr("celebRemoteSwitch"), "ocean");
-        else triggerCelebration(tr("celebRemoteStart"), "ocean");
-      }
-    });
-  }
-
-  async function handleSubmitLate() {
-    const reasons = (I18N[state.lang] || I18N.ru).lateReasons;
-    const picked = reasons.find((r) => r.id === state.lateReasonId) || reasons[0];
-    let reasonText = picked.label;
-
-    if (picked.id === "custom") {
-      const customVal = ($("lateCustomInput")?.value || "").trim();
-      if (!customVal) {
-        haptic("notify", "warning");
-        showToast(tr("toastNeedCustomReason"), "error");
-        $("lateCustomInput")?.focus();
-        return;
-      }
-      reasonText = customVal;
-    }
-
-    await runAction($("btnSubmitLate"), async () => {
-      const res = await apiCall("late", {
-        minutes: state.lateMinutes,
-        reason: reasonText,
-      });
-      closeAllSheets(false);
-      ingestState(res);
-      triggerCelebration(tr("celebLate"), "amber");
-    });
-  }
-
   async function handleSubmitLeave() {
-    const item = getSelectedLeaveItem();
+    if (!state.pickStart) {
+      showToast(tr("toastSelectDate"), "error");
+      return;
+    }
+    const endDate = state.leaveScope === "one" ? state.pickStart : (state.pickEnd || state.pickStart);
     const comment = ($("leaveCommentInput")?.value || "").trim();
 
-    if (item.id === "other" && !comment) {
-      haptic("notify", "warning");
-      showToast(tr("toastNeedCustomReason"), "error");
-      $("leaveCommentInput")?.focus();
-      return;
-    }
-
-    let reason = item.title;
-    if (comment) {
-      reason = item.id === "other" ? comment : `${item.title}: ${comment}`;
-    }
-
-    const expectedMinutes = item.isLunch
-      ? state.data?.schedule?.lunch_free_minutes || 30
-      : state.leaveNoTimer
-      ? null
-      : state.leaveMinutes;
-
-    await runAction($("btnSubmitLeave"), async () => {
-      const res = await apiCall("absence", {
-        absence_type: item.type,
-        is_lunch: item.isLunch,
-        expected_minutes: expectedMinutes,
-        reason,
+    await runBusy($("btnSubmitLeave"), async () => {
+      const res = await apiCall("leave", {
+        event_type: state.leaveType,
+        start_date: state.pickStart,
+        end_date: endDate,
+        comment,
       });
-      if ($("leaveCommentInput")) $("leaveCommentInput").value = "";
       closeAllSheets(false);
       ingestState(res);
-      triggerCelebration(item.isLunch ? tr("celebLunch") : tr("celebLeave"), "amber");
+      triggerCelebration(tr("celebSaved"));
     });
   }
 
-  async function handleReturnAction() {
-    const vState = getVisualState();
-    if (vState === "late_notice") {
-      await handleModeSelect("office");
-      return;
-    }
-    await runAction($("btnReturnNow"), async () => {
-      const res = await apiCall("return");
+  async function handleCancelLeave(eventId) {
+    await runBusy(null, async () => {
+      const res = await apiCall("leave/cancel", { event_id: eventId });
       ingestState(res);
-      triggerCelebration(tr("celebReturn"), "emerald");
+      showToast(tr("toastDeleted"), "success");
     });
   }
 
-  async function handleConfirmFinish() {
-    await runAction($("btnConfirmFinish"), async () => {
-      const res = await apiCall("finish");
+  async function handleSubmitExit() {
+    const comment = ($("exitCommentInput")?.value || "").trim();
+    await runBusy($("btnSubmitExit"), async () => {
+      const payload = {
+        reason_type: state.exitReason,
+        mode: state.exitReason === "business" ? "log" : state.personalMode,
+        duration_minutes: state.exitDurationMin,
+        comment,
+      };
+      const res = await apiCall("exit", payload);
+      if ($("exitCommentInput")) $("exitCommentInput").value = "";
       closeAllSheets(false);
       ingestState(res);
-      triggerCelebration(tr("celebFinish"), "emerald");
+      triggerCelebration(tr("celebExit"));
     });
   }
 
-  // =========================================================================
-  // Onboarding Handlers
-  // =========================================================================
-  function isValidFullName(val) {
-    const cleaned = val.trim().replace(/\s+/g, " ");
-    if (cleaned.length < 3 || cleaned.length > 100 || cleaned.startsWith("/")) return false;
-    const parts = cleaned.split(" ");
-    if (parts.length < 2) return false;
-    const alphaParts = parts.filter((p) => /\p{L}/u.test(p));
-    return alphaParts.length >= 2;
-  }
-
-  function handleOnbContinue() {
-    const raw = ($("onbFullNameInput")?.value || "").trim().replace(/\s+/g, " ");
-    const errEl = $("onbNameError");
-    if (!isValidFullName(raw)) {
-      errEl.textContent = tr("onbNameError");
-      errEl.classList.remove("hidden");
-      haptic("notify", "warning");
-      return;
-    }
-    errEl.classList.add("hidden");
-    state.pendingName = raw;
-    $("onbVerifyValue").textContent = raw;
-    $("onbInputStep").classList.add("hidden");
-    $("onbConfirmStep").classList.remove("hidden");
-    haptic("selection");
-  }
-
-  function handleOnbEdit() {
-    $("onbConfirmStep").classList.add("hidden");
-    $("onbInputStep").classList.remove("hidden");
-    $("onbFullNameInput")?.focus();
-    haptic("selection");
-  }
-
-  async function handleOnbConfirm() {
-    await runAction($("onbConfirmBtn"), async () => {
-      const res = await apiCall("register", {
-        full_name: state.pendingName,
-        language: state.lang,
-      });
+  async function handleReturnOffice() {
+    await runBusy($("btnReturnOffice"), async () => {
+      const res = await apiCall("exit/return");
       ingestState(res);
-      triggerCelebration(tr("celebRegistered"), "emerald");
+      triggerCelebration(tr("celebReturn"));
     });
   }
 
-  // =========================================================================
-  // Event Binding & Bootstrap
-  // =========================================================================
+  async function handleDeleteExit(exitId) {
+    await runBusy(null, async () => {
+      const res = await apiCall("exit/delete", { exit_id: exitId });
+      ingestState(res);
+      showToast(tr("toastDeleted"), "success");
+    });
+  }
+
+  async function loadMonth(year, month) {
+    const ym = `${year}-${String(month).padStart(2, "0")}`;
+    state.calYear = year;
+    state.calMonth = month;
+    try {
+      const res = await apiCall("state", { month: ym });
+      ingestState(res);
+    } catch (err) {
+      showToast(err.message || tr("toastNetError"), "error");
+    }
+  }
+
+  // Onboarding
+  function isValidName(val) {
+    const c = val.trim().replace(/\s+/g, " ");
+    if (c.length < 3 || c.length > 100 || c.startsWith("/")) return false;
+    const parts = c.split(" ");
+    return parts.length >= 2 && parts.filter((p) => /\p{L}/u.test(p)).length >= 2;
+  }
+
   function bindEvents() {
-    // Header + Onboarding + Profile language buttons
-    document.querySelectorAll("#headerLangSwitch .lang-opt, #onbLangGrid .lang-card, #profLangGrid .lang-card").forEach((btn) => {
-      btn.addEventListener("click", () => handleLanguageChange(btn.dataset.lang));
+    document.querySelectorAll("#headerLangSwitch .lang-btn, #onbLangGrid .lang-card, #profLangGrid .lang-card").forEach((el) => {
+      el.addEventListener("click", () => handleLanguageChange(el.dataset.lang));
     });
 
-    // Onboarding
-    $("onbContinueBtn")?.addEventListener("click", handleOnbContinue);
-    $("onbEditBtn")?.addEventListener("click", handleOnbEdit);
-    $("onbConfirmBtn")?.addEventListener("click", handleOnbConfirm);
-    $("onbFullNameInput")?.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        handleOnbContinue();
-      }
-    });
-
-    // Bottom Navigation
-    document.querySelectorAll("#bottomNav .nav-item").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        switchTab(btn.dataset.tab, Number(btn.dataset.index) || 0);
-      });
-    });
-
-    // Mode Toggle (Office <-> Remote)
-    $("btnModeOffice")?.addEventListener("click", () => handleModeSelect("office"));
-    $("btnModeRemote")?.addEventListener("click", () => handleModeSelect("remote"));
-
-    // Active absence return / arrived
-    $("btnReturnNow")?.addEventListener("click", handleReturnAction);
-
-    // Home action tiles
-    $("tileStartOffice")?.addEventListener("click", () => handleModeSelect("office"));
-    $("tileLate")?.addEventListener("click", () => {
-      const openAbs = state.data?.open_absence;
-      if (openAbs && openAbs.absence_type === "late" && openAbs.expected_minutes) {
-        state.lateMinutes = Math.max(5, Math.min(120, Math.round(openAbs.expected_minutes / 5) * 5));
-      }
-      updateLateSliderUI();
-      renderLateReasonsGrid();
-      openSheet("lateSheet");
-    });
-    $("tileLeave")?.addEventListener("click", () => {
-      renderLeaveReasonsGrid();
-      updateLeaveSliderUI();
-      openSheet("leaveSheet");
-    });
-    $("tileFinish")?.addEventListener("click", openFinishSheet);
-
-    // Late slider + presets + submit
-    $("lateSlider")?.addEventListener("input", (e) => {
-      const next = Number(e.target.value) || 15;
-      if (next !== state.lateMinutes) {
-        state.lateMinutes = next;
-        haptic("selection");
-        updateLateSliderUI();
-      }
-    });
-    document.querySelectorAll("#latePresetChips .preset-chip").forEach((chip) => {
-      chip.addEventListener("click", () => {
-        state.lateMinutes = Number(chip.dataset.min) || 15;
-        haptic("selection");
-        updateLateSliderUI();
-      });
-    });
-    $("btnSubmitLate")?.addEventListener("click", handleSubmitLate);
-
-    // Leave slider + no-timer toggle + submit
-    $("leaveSlider")?.addEventListener("input", (e) => {
-      const next = Number(e.target.value) || 30;
-      if (next !== state.leaveMinutes) {
-        state.leaveMinutes = next;
-        haptic("selection");
-        updateLeaveSliderUI();
-      }
-    });
-    $("leaveNoTimerToggle")?.addEventListener("change", (e) => {
-      state.leaveNoTimer = Boolean(e.target.checked);
-      haptic("selection");
-      updateLeaveSliderUI();
-    });
-    $("btnSubmitLeave")?.addEventListener("click", handleSubmitLeave);
-
-    // Finish confirm
-    $("btnConfirmFinish")?.addEventListener("click", handleConfirmFinish);
-
-    // Sheet backdrop & close buttons
-    $("sheetBackdrop")?.addEventListener("click", () => closeAllSheets(true));
-    document.querySelectorAll("[data-close-sheet]").forEach((btn) => {
-      btn.addEventListener("click", () => closeAllSheets(true));
-    });
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && state.openSheetId) {
-        closeAllSheets(false);
-      }
-    });
-
-    if (tg && tg.BackButton && typeof tg.BackButton.onClick === "function") {
-      tg.BackButton.onClick(() => {
-        if (state.openSheetId) closeAllSheets(true);
-      });
-    }
-
-    // Refresh button in Status tab
-    $("btnRefreshStatus")?.addEventListener("click", async () => {
-      const btn = $("btnRefreshStatus");
-      btn.classList.add("spinning");
-      haptic("impact", "light");
-      try {
-        const fresh = await apiCall("state");
-        ingestState(fresh);
-        showToast(tr("toastRefreshed"), "success");
-      } catch (err) {
-        showToast(err.message || tr("toastNetError"), "error");
-      } finally {
-        setTimeout(() => btn.classList.remove("spinning"), 350);
-      }
-    });
-
-    // Theme toggle button in Profile tab
-    $("btnToggleTheme")?.addEventListener("click", () => {
+    $("btnHeaderTheme")?.addEventListener("click", () => {
       haptic("selection");
       applyTheme(state.theme === "dark" ? "light" : "dark", true);
     });
+
+    // Bottom nav
+    document.querySelectorAll("#bottomNav .nav-item").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const tab = btn.dataset.tab;
+        const idx = Number(btn.dataset.index) || 0;
+        state.activeTab = tab;
+        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === tab));
+        document.querySelectorAll("#bottomNav .nav-item").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+        $("bottomNavIndicator").style.transform = `translateX(${idx * 100}%)`;
+        haptic("selection");
+      });
+    });
+
+    // 4 main employee buttons
+    $("btnOpenConcediu")?.addEventListener("click", () => openLeaveSheet("concediu"));
+    $("btnOpenMedical")?.addEventListener("click", () => openLeaveSheet("medical"));
+    $("btnOpenRemote")?.addEventListener("click", () => openLeaveSheet("remote"));
+    $("btnOpenExit")?.addEventListener("click", () => {
+      state.exitReason = "business";
+      state.personalMode = "hours";
+      state.exitDurationMin = 60;
+      updateExitSheetUI();
+      openSheet("exitSheet");
+    });
+    $("btnReturnOffice")?.addEventListener("click", handleReturnOffice);
+
+    // Leave sheet controls
+    $("btnScopeOne")?.addEventListener("click", () => {
+      state.leaveScope = "one";
+      if (state.pickStart) state.pickEnd = state.pickStart;
+      haptic("selection");
+      updateLeaveScopeUI();
+      renderSheetCalendar();
+    });
+    $("btnScopePeriod")?.addEventListener("click", () => {
+      state.leaveScope = "period";
+      state.pickStart = null;
+      state.pickEnd = null;
+      haptic("selection");
+      updateLeaveScopeUI();
+      renderSheetCalendar();
+    });
+    $("btnSheetCalPrev")?.addEventListener("click", () => {
+      if (state.pickerMonth === 1) { state.pickerYear--; state.pickerMonth = 12; }
+      else state.pickerMonth--;
+      haptic("selection");
+      renderSheetCalendar();
+    });
+    $("btnSheetCalNext")?.addEventListener("click", () => {
+      if (state.pickerMonth === 12) { state.pickerYear++; state.pickerMonth = 1; }
+      else state.pickerMonth++;
+      haptic("selection");
+      renderSheetCalendar();
+    });
+    $("btnSubmitLeave")?.addEventListener("click", handleSubmitLeave);
+
+    // Exit sheet controls
+    $("optExitBusiness")?.addEventListener("click", () => {
+      state.exitReason = "business";
+      haptic("selection");
+      updateExitSheetUI();
+    });
+    $("optExitPersonal")?.addEventListener("click", () => {
+      state.exitReason = "personal";
+      haptic("selection");
+      updateExitSheetUI();
+    });
+    $("btnPmodeHours")?.addEventListener("click", () => {
+      state.personalMode = "hours";
+      haptic("selection");
+      updateExitSheetUI();
+    });
+    $("btnPmodeNow")?.addEventListener("click", () => {
+      state.personalMode = "now";
+      haptic("selection");
+      updateExitSheetUI();
+    });
+    $("exitDurationSlider")?.addEventListener("input", (e) => {
+      const next = Number(e.target.value) || 60;
+      if (next !== state.exitDurationMin) {
+        state.exitDurationMin = next;
+        haptic("selection");
+        updateExitSheetUI();
+      }
+    });
+    document.querySelectorAll("#exitPresetRow .preset-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        state.exitDurationMin = Number(b.dataset.min) || 60;
+        haptic("selection");
+        updateExitSheetUI();
+      });
+    });
+    $("btnSubmitExit")?.addEventListener("click", handleSubmitExit);
+
+    // Personal calendar month nav
+    $("btnPrevMonth")?.addEventListener("click", () => {
+      const y = state.calMonth === 1 ? state.calYear - 1 : state.calYear;
+      const m = state.calMonth === 1 ? 12 : state.calMonth - 1;
+      loadMonth(y, m);
+    });
+    $("btnNextMonth")?.addEventListener("click", () => {
+      const y = state.calMonth === 12 ? state.calYear + 1 : state.calYear;
+      const m = state.calMonth === 12 ? 1 : state.calMonth + 1;
+      loadMonth(y, m);
+    });
+
+    // Open Web Admin Panel
+    $("btnOpenAdminPanel")?.addEventListener("click", () => {
+      const url = state.data?.admin_link || "/admin";
+      if (tg && typeof tg.openLink === "function" && url.startsWith("https://")) {
+        tg.openLink(url);
+      } else {
+        window.location.href = url;
+      }
+    });
+
+    // Onboarding
+    $("onbContinueBtn")?.addEventListener("click", () => {
+      const raw = ($("onbFullNameInput")?.value || "").trim().replace(/\s+/g, " ");
+      const err = $("onbNameError");
+      if (!isValidName(raw)) {
+        err.textContent = tr("onbNameError");
+        err.classList.remove("hidden");
+        return;
+      }
+      err.classList.add("hidden");
+      state.pendingName = raw;
+      $("onbVerifyValue").textContent = raw;
+      $("onbInputStep").classList.add("hidden");
+      $("onbConfirmStep").classList.remove("hidden");
+    });
+    $("onbEditBtn")?.addEventListener("click", () => {
+      $("onbConfirmStep").classList.add("hidden");
+      $("onbInputStep").classList.remove("hidden");
+      $("onbFullNameInput")?.focus();
+    });
+    $("onbConfirmBtn")?.addEventListener("click", () => {
+      runBusy($("onbConfirmBtn"), async () => {
+        const res = await apiCall("register", { full_name: state.pendingName, language: state.lang });
+        ingestState(res);
+        triggerCelebration(tr("celebReg"));
+      });
+    });
+
+    // Sheet close
+    $("sheetBackdrop")?.addEventListener("click", () => closeAllSheets(true));
+    document.querySelectorAll("[data-close-sheet]").forEach((b) => b.addEventListener("click", () => closeAllSheets(true)));
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && state.openSheetId) closeAllSheets(false); });
+    if (tg && tg.BackButton && typeof tg.BackButton.onClick === "function") {
+      tg.BackButton.onClick(() => { if (state.openSheetId) closeAllSheets(true); });
+    }
   }
 
   async function bootstrap() {
-    if (tg) {
-      try {
-        tg.ready();
-        tg.expand();
-      } catch (_) {}
-    }
-
-    // Auto-detect browser language in Demo mode
-    if (IS_DEMO) {
-      const navLang = (navigator.language || "ru").slice(0, 2).toLowerCase();
-      if (I18N[navLang]) {
-        state.lang = navLang;
-        demoStore.language = navLang;
-      }
-    }
-
+    if (tg) { try { tg.ready(); tg.expand(); } catch (_) {} }
     initTheme();
     bindEvents();
     applyStaticTranslations();
-
     try {
       const initial = await apiCall("state");
       ingestState(initial);
     } catch (err) {
       $("loadingView").classList.add("hidden");
-      showToast(err.message || tr("toastNetError"), "error");
+      showToast((err && err.message) || tr("toastNetError"), "error");
     }
-
-    setInterval(updateLiveTick, 1000);
+    setInterval(updateClock, 15000);
   }
 
   document.addEventListener("DOMContentLoaded", bootstrap);

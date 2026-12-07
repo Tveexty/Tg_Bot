@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import calendar
+from datetime import date, timedelta
+
 from aiogram.types import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
@@ -19,9 +22,16 @@ from i18n import (
 )
 
 # ----------------------------------------------------------------------
-# Константы текстов Reply-кнопок по умолчанию (RU) — для обратной совместимости
+# Константы текстов Reply-кнопок
 # ----------------------------------------------------------------------
 
+BTN_CONCEDIU = t("btn_concediu", "ru")
+BTN_MEDICAL = t("btn_medical", "ru")
+BTN_REMOTE_MODE = t("btn_remote_mode", "ru")
+BTN_EXIT_OFFICE = t("btn_exit_office", "ru")
+BTN_EXIT_RETURN = t("btn_exit_return", "ru")
+
+# Обратная совместимость для старых тестов / импортов
 BTN_OFFICE_START = t("btn_office_start", "ru")
 BTN_OFFICE_SWITCH = t("btn_office_switch", "ru")
 BTN_REMOTE_START = t("btn_remote_start", "ru")
@@ -40,6 +50,60 @@ BTN_OPEN_WEBAPP = t("btn_open_webapp", "ru")
 
 _DEFAULT_WEBAPP_URL: str | None = None
 
+_MONTH_NAMES: dict[str, tuple[str, ...]] = {
+    "ru": (
+        "",
+        "Январь",
+        "Февраль",
+        "Март",
+        "Апрель",
+        "Май",
+        "Июнь",
+        "Июль",
+        "Август",
+        "Сентябрь",
+        "Октябрь",
+        "Ноябрь",
+        "Декабрь",
+    ),
+    "ro": (
+        "",
+        "Ianuarie",
+        "Februarie",
+        "Martie",
+        "Aprilie",
+        "Mai",
+        "Iunie",
+        "Iulie",
+        "August",
+        "Septembrie",
+        "Octombrie",
+        "Noiembrie",
+        "Decembrie",
+    ),
+    "en": (
+        "",
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
+    ),
+}
+
+_WEEKDAY_HEADERS: dict[str, tuple[str, ...]] = {
+    "ru": ("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"),
+    "ro": ("Lu", "Ma", "Mi", "Jo", "Vi", "Sâ", "Du"),
+    "en": ("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"),
+}
+
 
 def set_default_webapp_url(url: str | None) -> None:
     """Сохраняет HTTPS-адрес Mini App для автоматического отображения кнопки в главном меню."""
@@ -48,13 +112,18 @@ def set_default_webapp_url(url: str | None) -> None:
 
 
 def main_menu_keyboard(
-    work_day: WorkDay | None,
+    work_day: WorkDay | None = None,
     *,
     is_admin: bool,
     lang: str = DEFAULT_LANGUAGE,
     webapp_url: str | None = None,
+    has_open_exit: bool = False,
 ) -> ReplyKeyboardMarkup:
-    """Динамическая главная клавиатура в зависимости от текущего состояния сотрудника и языка."""
+    """
+    Главная клавиатура сотрудника (модель презумпции присутствия).
+    Кнопки «Я пришел на работу / В офисе» нет — полный день засчитывается по умолчанию.
+    """
+    del work_day  # Параметр оставлен для обратной совместимости сигнатуры
     builder = ReplyKeyboardBuilder()
 
     resolved_webapp_url = webapp_url if webapp_url is not None else _DEFAULT_WEBAPP_URL
@@ -66,75 +135,26 @@ def main_menu_keyboard(
             )
         )
 
-    if work_day is None:
-        builder.row(
-            KeyboardButton(text=t("btn_office_start", lang)),
-            KeyboardButton(text=t("btn_remote_start", lang)),
-        )
-        builder.row(
-            KeyboardButton(text=t("btn_late_15", lang)),
-            KeyboardButton(text=t("btn_my_status", lang)),
-        )
-    elif work_day.current_status == "late_notice":
-        builder.row(
-            KeyboardButton(text=t("btn_office_start", lang)),
-            KeyboardButton(text=t("btn_remote_start", lang)),
-        )
-        builder.row(
-            KeyboardButton(text=t("btn_my_status", lang)),
-            KeyboardButton(text=t("btn_finish_day", lang)),
-        )
-    elif work_day.current_status == "office":
-        builder.row(KeyboardButton(text=t("btn_leave", lang)))
-        builder.row(
-            KeyboardButton(text=t("btn_remote_switch", lang)),
-            KeyboardButton(text=t("btn_finish_day", lang)),
-        )
-        builder.row(
-            KeyboardButton(text=t("btn_my_status", lang)),
-            KeyboardButton(text=t("btn_language", lang)),
-        )
-    elif work_day.current_status == "remote":
-        builder.row(KeyboardButton(text=t("btn_office_switch", lang)))
-        builder.row(
-            KeyboardButton(text=t("btn_leave", lang)),
-            KeyboardButton(text=t("btn_finish_day", lang)),
-        )
-        builder.row(
-            KeyboardButton(text=t("btn_my_status", lang)),
-            KeyboardButton(text=t("btn_language", lang)),
-        )
-    elif work_day.current_status == "absent":
-        return_key = (
-            "btn_return_remote" if work_day.current_mode == "remote" else "btn_return_office"
-        )
-        builder.row(KeyboardButton(text=t(return_key, lang)))
-        builder.row(
-            KeyboardButton(text=t("btn_finish_day", lang)),
-            KeyboardButton(text=t("btn_my_status", lang)),
-        )
-    else:
-        # finished
-        builder.row(
-            KeyboardButton(text=t("btn_resume_office", lang)),
-            KeyboardButton(text=t("btn_resume_remote", lang)),
-        )
-        builder.row(
-            KeyboardButton(text=t("btn_my_status", lang)),
-            KeyboardButton(text=t("btn_language", lang)),
-        )
+    if has_open_exit:
+        builder.row(KeyboardButton(text=t("btn_exit_return", lang)))
 
-    # Для состояний, где кнопка языка ещё не добавлена в нижнюю строку
-    needs_lang_row = work_day is None or work_day.current_status in ("late_notice", "absent")
-    if is_admin and needs_lang_row:
-        builder.row(
-            KeyboardButton(text=t("btn_admin_panel", lang)),
-            KeyboardButton(text=t("btn_language", lang)),
-        )
-    elif is_admin:
+    # 4 основные кнопки сотрудника
+    builder.row(
+        KeyboardButton(text=t("btn_concediu", lang)),
+        KeyboardButton(text=t("btn_medical", lang)),
+    )
+    builder.row(
+        KeyboardButton(text=t("btn_remote_mode", lang)),
+        KeyboardButton(text=t("btn_exit_office", lang)),
+    )
+
+    builder.row(
+        KeyboardButton(text=t("btn_my_status", lang)),
+        KeyboardButton(text=t("btn_language", lang)),
+    )
+
+    if is_admin:
         builder.row(KeyboardButton(text=t("btn_admin_panel", lang)))
-    elif needs_lang_row:
-        builder.row(KeyboardButton(text=t("btn_language", lang)))
 
     return builder.as_markup(resize_keyboard=True, is_persistent=True)
 
@@ -319,12 +339,231 @@ def confirm_finish_day_keyboard(lang: str = DEFAULT_LANGUAGE) -> InlineKeyboardM
 
 
 # ----------------------------------------------------------------------
+# Inline-календарь и меню новой логики (Concediu / Medical / Remote / Exit)
+# ----------------------------------------------------------------------
+
+
+def leave_scope_keyboard(
+    event_type: str,
+    *,
+    lang: str = DEFAULT_LANGUAGE,
+) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.row(
+        InlineKeyboardButton(
+            text=t("ibtn_scope_one_day", lang),
+            callback_data=f"lv_scope:{event_type}:one",
+        )
+    )
+    builder.row(
+        InlineKeyboardButton(
+            text=t("ibtn_scope_period", lang),
+            callback_data=f"lv_scope:{event_type}:period",
+        )
+    )
+    builder.row(
+        InlineKeyboardButton(
+            text=t("ibtn_cancel", lang),
+            callback_data="lv:cancel",
+        )
+    )
+    return builder.as_markup()
+
+
+def inline_calendar_keyboard(
+    year: int,
+    month: int,
+    *,
+    prefix: str = "cal",
+    lang: str = DEFAULT_LANGUAGE,
+    min_date: date | None = None,
+    selected_start: date | None = None,
+    today_date: date | None = None,
+) -> InlineKeyboardMarkup:
+    lc = normalize_lang(lang)
+    today = today_date or date.today()
+    month_label = f"{_MONTH_NAMES[lc][month]} {year}"
+
+    prev_year, prev_month = (year - 1, 12) if month == 1 else (year, month - 1)
+    next_year, next_month = (year + 1, 1) if month == 12 else (year, month + 1)
+
+    builder = InlineKeyboardBuilder()
+    builder.row(
+        InlineKeyboardButton(
+            text="◀️",
+            callback_data=f"{prefix}:nav:{prev_year:04d}-{prev_month:02d}",
+        ),
+        InlineKeyboardButton(text=f"📅 {month_label}", callback_data=f"{prefix}:noop"),
+        InlineKeyboardButton(
+            text="▶️",
+            callback_data=f"{prefix}:nav:{next_year:04d}-{next_month:02d}",
+        ),
+    )
+
+    builder.row(
+        *[
+            InlineKeyboardButton(text=wd, callback_data=f"{prefix}:noop")
+            for wd in _WEEKDAY_HEADERS[lc]
+        ]
+    )
+
+    cal = calendar.Calendar(firstweekday=0)
+    for week in cal.monthdayscalendar(year, month):
+        row_btns: list[InlineKeyboardButton] = []
+        for day_num in week:
+            if day_num == 0:
+                row_btns.append(InlineKeyboardButton(text=" ", callback_data=f"{prefix}:noop"))
+                continue
+            d_obj = date(year, month, day_num)
+            if min_date is not None and d_obj < min_date:
+                row_btns.append(
+                    InlineKeyboardButton(text=f"·{day_num}·", callback_data=f"{prefix}:blocked")
+                )
+                continue
+            if selected_start is not None and d_obj == selected_start:
+                label = f"[{day_num}]"
+            elif d_obj == today:
+                label = f"•{day_num}•"
+            else:
+                label = str(day_num)
+            row_btns.append(
+                InlineKeyboardButton(
+                    text=label,
+                    callback_data=f"{prefix}:pick:{d_obj.isoformat()}",
+                )
+            )
+        builder.row(*row_btns)
+
+    quick_row: list[InlineKeyboardButton] = []
+    if min_date is None or today >= min_date:
+        quick_row.append(
+            InlineKeyboardButton(
+                text=t("ibtn_cal_today", lang),
+                callback_data=f"{prefix}:pick:{today.isoformat()}",
+            )
+        )
+    tomorrow = today + timedelta(days=1)
+    if min_date is None or tomorrow >= min_date:
+        quick_row.append(
+            InlineKeyboardButton(
+                text=t("ibtn_cal_tomorrow", lang),
+                callback_data=f"{prefix}:pick:{tomorrow.isoformat()}",
+            )
+        )
+    if quick_row:
+        builder.row(*quick_row)
+
+    builder.row(InlineKeyboardButton(text=t("ibtn_cancel", lang), callback_data="lv:cancel"))
+    return builder.as_markup()
+
+
+def leave_confirm_keyboard(lang: str = DEFAULT_LANGUAGE) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.row(
+        InlineKeyboardButton(text=t("ibtn_confirm_save", lang), callback_data="lv:save"),
+        InlineKeyboardButton(text=t("ibtn_cancel", lang), callback_data="lv:cancel"),
+    )
+    return builder.as_markup()
+
+
+def exit_reason_keyboard(lang: str = DEFAULT_LANGUAGE) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.row(
+        InlineKeyboardButton(
+            text=t("ibtn_exit_business", lang),
+            callback_data="ex_reason:business",
+        )
+    )
+    builder.row(
+        InlineKeyboardButton(
+            text=t("ibtn_exit_personal", lang),
+            callback_data="ex_reason:personal",
+        )
+    )
+    builder.row(InlineKeyboardButton(text=t("ibtn_cancel", lang), callback_data="ex:cancel"))
+    return builder.as_markup()
+
+
+def exit_personal_mode_keyboard(lang: str = DEFAULT_LANGUAGE) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.row(
+        InlineKeyboardButton(
+            text=t("ibtn_exit_personal_now", lang),
+            callback_data="ex_pmode:now",
+        )
+    )
+    builder.row(
+        InlineKeyboardButton(
+            text=t("ibtn_exit_personal_hours", lang),
+            callback_data="ex_pmode:hours",
+        )
+    )
+    builder.row(
+        InlineKeyboardButton(text=t("ibtn_back", lang), callback_data="ex:back_reason"),
+        InlineKeyboardButton(text=t("ibtn_cancel", lang), callback_data="ex:cancel"),
+    )
+    return builder.as_markup()
+
+
+def exit_personal_duration_keyboard(lang: str = DEFAULT_LANGUAGE) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.row(
+        InlineKeyboardButton(text=t("ibtn_exit_dur_30", lang), callback_data="ex_dur:30"),
+        InlineKeyboardButton(text=t("ibtn_exit_dur_60", lang), callback_data="ex_dur:60"),
+        InlineKeyboardButton(text=t("ibtn_exit_dur_90", lang), callback_data="ex_dur:90"),
+    )
+    builder.row(
+        InlineKeyboardButton(text=t("ibtn_exit_dur_120", lang), callback_data="ex_dur:120"),
+        InlineKeyboardButton(text=t("ibtn_exit_dur_180", lang), callback_data="ex_dur:180"),
+    )
+    builder.row(
+        InlineKeyboardButton(
+            text=t("ibtn_exit_dur_custom", lang),
+            callback_data="ex_dur:custom",
+        )
+    )
+    builder.row(
+        InlineKeyboardButton(text=t("ibtn_back", lang), callback_data="ex:back_pmode"),
+        InlineKeyboardButton(text=t("ibtn_cancel", lang), callback_data="ex:cancel"),
+    )
+    return builder.as_markup()
+
+
+def exit_comment_skip_keyboard(lang: str = DEFAULT_LANGUAGE) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.row(
+        InlineKeyboardButton(text=t("ibtn_skip_comment", lang), callback_data="ex_comment:skip"),
+        InlineKeyboardButton(text=t("ibtn_cancel", lang), callback_data="ex:cancel"),
+    )
+    return builder.as_markup()
+
+
+# ----------------------------------------------------------------------
 # Inline-клавиатуры администратора
 # ----------------------------------------------------------------------
 
 
-def admin_panel_keyboard(lang: str = DEFAULT_LANGUAGE) -> InlineKeyboardMarkup:
+def admin_panel_keyboard(
+    lang: str = DEFAULT_LANGUAGE,
+    *,
+    admin_web_url: str | None = None,
+    telegram_admin_url: str | None = None,
+) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
+    if admin_web_url and admin_web_url.startswith("https://"):
+        builder.row(
+            InlineKeyboardButton(
+                text=t("ibtn_web_admin_link", lang),
+                url=admin_web_url,
+            )
+        )
+    elif telegram_admin_url and telegram_admin_url.startswith("https://"):
+        builder.row(
+            InlineKeyboardButton(
+                text=t("ibtn_web_admin_link", lang),
+                web_app=WebAppInfo(url=telegram_admin_url),
+            )
+        )
     builder.row(
         InlineKeyboardButton(
             text=t("ibtn_adm_live", lang),
@@ -333,14 +572,14 @@ def admin_panel_keyboard(lang: str = DEFAULT_LANGUAGE) -> InlineKeyboardMarkup:
     )
     builder.row(
         InlineKeyboardButton(
-            text=t("ibtn_adm_report_today", lang),
-            callback_data="adm:report_today",
+            text=t("ibtn_adm_export_brief", lang),
+            callback_data="adm:exp_fmt:brief",
         )
     )
     builder.row(
         InlineKeyboardButton(
-            text=t("ibtn_adm_report_period", lang),
-            callback_data="adm:report_period_menu",
+            text=t("ibtn_adm_export_detailed", lang),
+            callback_data="adm:exp_fmt:detailed",
         )
     )
     builder.row(
@@ -349,11 +588,34 @@ def admin_panel_keyboard(lang: str = DEFAULT_LANGUAGE) -> InlineKeyboardMarkup:
             callback_data="adm:users:0",
         )
     )
+    return builder.as_markup()
+
+
+def admin_export_period_keyboard(
+    report_format: str,
+    lang: str = DEFAULT_LANGUAGE,
+) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
     builder.row(
         InlineKeyboardButton(
-            text=t("ibtn_adm_hanging", lang),
-            callback_data="adm:hanging",
+            text=t("ibtn_adm_period_day", lang),
+            callback_data=f"adm:exp_per:{report_format}:today",
         )
+    )
+    builder.row(
+        InlineKeyboardButton(
+            text=t("ibtn_adm_period_month", lang),
+            callback_data=f"adm:exp_per:{report_format}:month",
+        )
+    )
+    builder.row(
+        InlineKeyboardButton(
+            text=t("ibtn_adm_period_range", lang),
+            callback_data=f"adm:exp_per:{report_format}:custom",
+        )
+    )
+    builder.row(
+        InlineKeyboardButton(text=t("ibtn_back", lang), callback_data="adm:menu"),
     )
     return builder.as_markup()
 

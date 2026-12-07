@@ -156,6 +156,8 @@ class Settings:
     http_port_explicit: bool = False
     health_server_enabled: bool | None = None
     webapp_url_override: str | None = None
+    standard_work_hours: float = 8.0
+    admin_web_password: str = ""
 
     def now(self) -> datetime:
         return datetime.now(self.tz)
@@ -176,6 +178,10 @@ class Settings:
 
     def is_admin_id(self, telegram_id: int) -> bool:
         return telegram_id in self.admin_ids
+
+    @property
+    def standard_work_minutes(self) -> int:
+        return max(60, int(round(self.standard_work_hours * 60)))
 
     @property
     def work_start_str(self) -> str:
@@ -211,6 +217,64 @@ class Settings:
         if url and url.startswith("https://"):
             return url
         return None
+
+    @property
+    def admin_panel_url(self) -> str | None:
+        if self.webhook_base_url:
+            return f"{self.webhook_base_url}/admin"
+        if self.webapp_url_override:
+            base = self.webapp_url_override.rstrip("/")
+            if base.endswith("/app"):
+                base = base[:-4]
+            return f"{base}/admin"
+        return None
+
+    @property
+    def telegram_admin_panel_url(self) -> str | None:
+        url = self.admin_panel_url
+        if url and url.startswith("https://"):
+            return url
+        return None
+
+    def make_admin_web_token(self, telegram_id: int, ttl_seconds: int = 86400) -> str:
+        expires_at = int(datetime.now(self.tz).timestamp()) + max(300, int(ttl_seconds))
+        payload = f"{telegram_id}.{expires_at}"
+        sig = hmac.new(
+            self.bot_token.encode("utf-8"),
+            f"admin-panel:{payload}".encode("utf-8"),
+            hashlib.sha256,
+        ).hexdigest()[:32]
+        return f"{payload}.{sig}"
+
+    def verify_admin_web_token(self, token: str | None) -> int | None:
+        if not token:
+            return None
+        parts = token.strip().split(".")
+        if len(parts) != 3:
+            return None
+        raw_tg_id, raw_exp, provided_sig = parts
+        try:
+            tg_id = int(raw_tg_id)
+            expires_at = int(raw_exp)
+        except ValueError:
+            return None
+        if expires_at < int(datetime.now(self.tz).timestamp()):
+            return None
+        expected_sig = hmac.new(
+            self.bot_token.encode("utf-8"),
+            f"admin-panel:{raw_tg_id}.{raw_exp}".encode("utf-8"),
+            hashlib.sha256,
+        ).hexdigest()[:32]
+        if not hmac.compare_digest(expected_sig, provided_sig):
+            return None
+        return tg_id
+
+    def build_admin_magic_link(self, telegram_id: int, ttl_seconds: int = 86400) -> str | None:
+        base = self.telegram_admin_panel_url or self.admin_panel_url
+        if not base:
+            return None
+        token = self.make_admin_web_token(telegram_id, ttl_seconds=ttl_seconds)
+        return f"{base}?token={token}"
 
     @property
     def should_run_http_server(self) -> bool:
@@ -282,6 +346,15 @@ def load_settings(*, require_token: bool = True) -> Settings:
     webhook_path = _normalize_webhook_path(os.getenv("WEBHOOK_PATH", "/webhook"))
     webhook_secret = _resolve_webhook_secret(os.getenv("WEBHOOK_SECRET"), bot_token)
 
+    raw_hours = (os.getenv("WORK_DAY_HOURS") or "8").strip().replace(",", ".")
+    try:
+        standard_work_hours = float(raw_hours)
+    except ValueError as exc:
+        raise ValueError(f"WORK_DAY_HOURS должно быть числом (например, 8), получено: '{raw_hours}'") from exc
+    if not (1.0 <= standard_work_hours <= 24.0):
+        raise ValueError("WORK_DAY_HOURS должно быть в диапазоне от 1 до 24.")
+    admin_web_password = (os.getenv("ADMIN_WEB_PASSWORD") or "").strip()
+
     if bot_mode == "webhook" and not webhook_base_url:
         raise ValueError(
             "Для BOT_MODE=webhook требуется WEBHOOK_BASE_URL, BASE_URL или RENDER_EXTERNAL_URL."
@@ -307,6 +380,8 @@ def load_settings(*, require_token: bool = True) -> Settings:
         http_port_explicit=http_port_explicit,
         health_server_enabled=health_server_enabled,
         webapp_url_override=webapp_url_override,
+        standard_work_hours=standard_work_hours,
+        admin_web_password=admin_web_password,
     )
 
 

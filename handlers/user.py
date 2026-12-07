@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+from datetime import date, datetime
 import html
+import re
 
 from aiogram import F, Router
 from aiogram.exceptions import TelegramBadRequest
@@ -9,7 +11,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
 
-from config import Settings, format_hm
+from config import Settings, calc_minutes, format_hm
 from database import Database, DomainError, User
 from i18n import (
     DEFAULT_LANGUAGE,
@@ -21,29 +23,43 @@ from i18n import (
     t,
 )
 from keyboards import (
-    absence_note_keyboard,
-    absence_reasons_keyboard,
     cancel_input_keyboard,
-    confirm_finish_day_keyboard,
-    custom_personal_duration_keyboard,
+    exit_comment_skip_keyboard,
+    exit_personal_duration_keyboard,
+    exit_personal_mode_keyboard,
+    exit_reason_keyboard,
+    inline_calendar_keyboard,
     language_selection_keyboard,
+    leave_confirm_keyboard,
+    leave_scope_keyboard,
     main_menu_keyboard,
     open_webapp_inline_keyboard,
     registration_confirm_name_keyboard,
     registration_enter_name_keyboard,
-    skip_comment_keyboard,
 )
 from services.reports import ReportService
+from services.timesheet_service import format_date_dmy, format_hours_str
 
 router = Router(name="user")
 
 
 class UserStates(StatesGroup):
+    # Регистрация с перепроверкой ФИО
     choosing_language = State()
     waiting_full_name = State()
     confirming_full_name = State()
-    waiting_personal_comment = State()
-    waiting_absence_note = State()
+
+    # Concediu / Concediu medical / Lucru la distanță (календарь)
+    choosing_leave_scope = State()
+    choosing_single_date = State()
+    choosing_period_start = State()
+    choosing_period_end = State()
+    confirming_leave = State()
+
+    # Ies din oficiu (По рабочим делам / По личным делам)
+    waiting_business_exit_comment = State()
+    waiting_personal_now_comment = State()
+    waiting_personal_custom_duration = State()
 
 
 def _is_valid_full_name(text: str) -> bool:
@@ -55,7 +71,6 @@ def _is_valid_full_name(text: str) -> bool:
     parts = cleaned.split(" ")
     if len(parts) < 2:
         return False
-    # Проверяем, что минимум в двух словах есть буквы (кириллица, латиница, румынские диакритики и др.)
     alpha_parts = sum(1 for part in parts if any(ch.isalpha() for ch in part))
     return alpha_parts >= 2
 
@@ -74,28 +89,20 @@ async def _safe_edit(message: Message, text: str, reply_markup=None) -> None:
             raise
 
 
-async def _get_registered_user(
-    telegram_id: int,
-    db: Database,
-) -> User | None:
+async def _get_registered_user(telegram_id: int, db: Database) -> User | None:
     user = await db.get_user_by_telegram_id(telegram_id)
     if user is None:
         return None
     return await db.sync_user_role(user)
 
 
-async def _get_callback_lang(
-    callback: CallbackQuery,
-    state: FSMContext,
-    db: Database,
-) -> str:
-    user = await db.get_user_by_telegram_id(callback.from_user.id)
-    if user is not None:
-        return user.language
-    data = await state.get_data()
-    if data.get("language"):
-        return normalize_lang(str(data["language"]))
-    return detect_lang(callback.from_user.language_code)
+async def _build_user_menu(user: User, db: Database):
+    open_exit = await db.get_open_office_exit(user.id)
+    return main_menu_keyboard(
+        is_admin=user.is_admin,
+        lang=user.language,
+        has_open_exit=(open_exit is not None),
+    )
 
 
 async def _send_unregistered_prompt(message: Message, state: FSMContext) -> None:
@@ -126,8 +133,60 @@ async def _show_name_confirmation(
     )
 
 
+def _parse_personal_duration_input(
+    raw: str,
+    settings: Settings,
+) -> tuple[int, str | None, str | None]:
+    """
+    Парсит ручной ввод длительности личного выхода:
+    - Интервал времени: '14:00-15:30' / '14:00 - 15:30'
+    - Минуты: '45м', '45m', '45 мин', '45 min'
+    - Часы (дробные или целые): '1.5', '1,5', '2', '2ч', '2h'
+    Возвращает (duration_minutes, optional start_iso, optional end_iso).
+    """
+    cleaned = raw.strip().lower()
+    today_d = settings.today()
+
+    # 1. Интервал HH:MM - HH:MM
+    m_range = re.match(
+        r"^(\d{1,2}):(\d{2})\s*(?:-|–|—)\s*(\d{1,2}):(\d{2})$",
+        cleaned,
+    )
+    if m_range:
+        h1, min1, h2, min2 = map(int, m_range.groups())
+        if not (0 <= h1 <= 23 and 0 <= min1 <= 59 and 0 <= h2 <= 23 and 0 <= min2 <= 59):
+            raise ValueError("invalid_time")
+        dt1 = datetime(today_d.year, today_d.month, today_d.day, h1, min1, tzinfo=settings.tz)
+        dt2 = datetime(today_d.year, today_d.month, today_d.day, h2, min2, tzinfo=settings.tz)
+        if dt2 <= dt1:
+            raise ValueError("end_before_start")
+        mins = calc_minutes(dt1, dt2)
+        if mins < 5 or mins > 16 * 60:
+            raise ValueError("out_of_range")
+        return mins, dt1.isoformat(), dt2.isoformat()
+
+    # 2. Минуты
+    m_mins = re.match(r"^(\d{1,3})\s*(?:м|мин|m|min)\.?$", cleaned)
+    if m_mins:
+        mins = int(m_mins.group(1))
+        if mins < 5 or mins > 16 * 60:
+            raise ValueError("out_of_range")
+        return mins, None, None
+
+    # 3. Часы (например, 1.5, 2, 1,5 ч, 2h)
+    m_hours = re.match(r"^(\d{1,2}(?:[.,]\d{1,2})?)\s*(?:ч|час|часа|часов|h|hr|hrs|ore|oră)?\.?$", cleaned)
+    if m_hours:
+        hours_val = float(m_hours.group(1).replace(",", "."))
+        mins = int(round(hours_val * 60))
+        if mins < 5 or mins > 16 * 60:
+            raise ValueError("out_of_range")
+        return mins, None, None
+
+    raise ValueError("unrecognized")
+
+
 # ----------------------------------------------------------------------
-# Старт, выбор языка, регистрация с перепроверкой ФИО и отмена ввода
+# Старт, регистрация с перепроверкой ФИО, /app, /help, /language, /cancel
 # ----------------------------------------------------------------------
 
 
@@ -151,12 +210,9 @@ async def cmd_start(
         )
         return
 
-    wd = await db.get_today_work_day(user.id)
-    summary = await report_service.build_user_today_summary(user)
-    await message.answer(
-        summary,
-        reply_markup=main_menu_keyboard(wd, is_admin=user.is_admin, lang=user.language),
-    )
+    summary = await report_service.timesheet.build_user_today_summary(user)
+    kb = await _build_user_menu(user, db)
+    await message.answer(summary, reply_markup=kb)
 
 
 @router.message(UserStates.choosing_language, F.text, ~F.text.startswith("/"))
@@ -176,20 +232,19 @@ async def cb_registration_choose_language(
 ) -> None:
     lang = normalize_lang((callback.data or "").split(":", maxsplit=1)[1])
 
-    # Если пользователь уже зарегистрирован — просто обновим язык
     existing = await _get_registered_user(callback.from_user.id, db)
     if existing is not None:
         updated = await db.update_user_language(existing.id, lang)
         await state.clear()
         if updated is not None and callback.message is not None:
-            wd = await db.get_today_work_day(updated.id)
+            kb = await _build_user_menu(updated, db)
             await _safe_edit(
                 callback.message,
                 t("lang_updated", lang, language_label=language_label(lang)),
             )
             await callback.message.answer(
                 t("lang_updated", lang, language_label=language_label(lang)),
-                reply_markup=main_menu_keyboard(wd, is_admin=updated.is_admin, lang=lang),
+                reply_markup=kb,
             )
         await callback.answer(t("lang_updated_toast", lang))
         return
@@ -258,19 +313,16 @@ async def process_registration_name(
 ) -> None:
     if message.from_user is None or not message.text:
         return
-
     data = await state.get_data()
-    lang = normalize_lang(data.get("language") or detect_lang(message.from_user.language_code))
-
-    cleaned = " ".join(message.text.split())
-    if not _is_valid_full_name(cleaned):
+    lang = normalize_lang(str(data.get("language") or detect_lang(message.from_user.language_code)))
+    full_name = " ".join(message.text.split())
+    if not _is_valid_full_name(full_name):
         await message.answer(
             t("reg_invalid_name", lang),
             reply_markup=registration_enter_name_keyboard(lang),
         )
         return
-
-    await _show_name_confirmation(message, state, cleaned, lang)
+    await _show_name_confirmation(message, state, full_name, lang)
 
 
 @router.callback_query(F.data == "reg:edit_name")
@@ -279,10 +331,8 @@ async def cb_registration_edit_name(
     state: FSMContext,
 ) -> None:
     data = await state.get_data()
-    lang = normalize_lang(data.get("language") or detect_lang(callback.from_user.language_code))
-    await state.update_data(language=lang, pending_full_name=None)
+    lang = normalize_lang(str(data.get("language") or detect_lang(callback.from_user.language_code)))
     await state.set_state(UserStates.waiting_full_name)
-
     if callback.message is not None:
         await _safe_edit(
             callback.message,
@@ -300,19 +350,22 @@ async def cb_registration_confirm(
     settings: Settings,
 ) -> None:
     data = await state.get_data()
-    lang = normalize_lang(data.get("language") or detect_lang(callback.from_user.language_code))
-    pending_name = data.get("pending_full_name")
+    lang = normalize_lang(str(data.get("language") or detect_lang(callback.from_user.language_code)))
+    full_name = str(data.get("pending_full_name") or "").strip()
 
-    if not isinstance(pending_name, str) or not _is_valid_full_name(pending_name):
-        await state.clear()
+    if not _is_valid_full_name(full_name):
+        await state.set_state(UserStates.waiting_full_name)
         if callback.message is not None:
-            await _safe_edit(callback.message, t("reg_session_expired", lang))
+            await _safe_edit(
+                callback.message,
+                t("reg_session_expired", lang),
+                reply_markup=registration_enter_name_keyboard(lang),
+            )
         await callback.answer()
         return
 
-    user = await db.register_user(callback.from_user.id, pending_name, language=lang)
+    user = await db.register_user(callback.from_user.id, full_name, language=lang)
     await state.clear()
-    wd = await db.get_today_work_day(user.id)
 
     role_line = (
         t("reg_admin_role_line", user.language, admin_btn=t("btn_admin_panel", user.language))
@@ -324,6 +377,7 @@ async def cb_registration_confirm(
             callback.message,
             t("reg_name_confirmed_short", user.language, full_name=html.escape(user.full_name)),
         )
+        kb = await _build_user_menu(user, db)
         await callback.message.answer(
             t(
                 "reg_completed",
@@ -333,26 +387,45 @@ async def cb_registration_confirm(
                 work_start=settings.work_start_str,
                 work_end=settings.work_end_str,
             ),
-            reply_markup=main_menu_keyboard(wd, is_admin=user.is_admin, lang=user.language),
+            reply_markup=kb,
         )
     await callback.answer()
 
 
+@router.message(Command("app", "webapp"))
+async def cmd_open_app(
+    message: Message,
+    db: Database,
+    settings: Settings,
+) -> None:
+    if message.from_user is None:
+        return
+    user = await _get_registered_user(message.from_user.id, db)
+    lang = user.language if user is not None else detect_lang(message.from_user.language_code)
+    webapp_url = settings.telegram_webapp_url
+    if not webapp_url:
+        await message.answer(t("webapp_not_configured", lang))
+        return
+    await message.answer(
+        t("webapp_open_prompt", lang),
+        reply_markup=open_webapp_inline_keyboard(webapp_url, lang=lang),
+    )
+
+
 @router.message(Command("language", "lang"))
 @router.message(F.text.in_(btn_texts("btn_language")))
-async def handle_language_menu(
+async def cmd_language(
     message: Message,
     state: FSMContext,
     db: Database,
 ) -> None:
+    await state.clear()
     if message.from_user is None:
         return
-    await state.clear()
     user = await _get_registered_user(message.from_user.id, db)
     if user is None:
         await _send_unregistered_prompt(message, state)
         return
-
     await message.answer(
         t("lang_choose_prompt", user.language),
         reply_markup=language_selection_keyboard(
@@ -374,19 +447,19 @@ async def cb_set_language(
     if user is None:
         await callback.answer(t("register_first_alert", new_lang), show_alert=True)
         return
-
     updated = await db.update_user_language(user.id, new_lang)
-    assert updated is not None
-    wd = await db.get_today_work_day(updated.id)
-
+    if updated is None:
+        await callback.answer()
+        return
     if callback.message is not None:
+        kb = await _build_user_menu(updated, db)
         await _safe_edit(
             callback.message,
             t("lang_updated", new_lang, language_label=language_label(new_lang)),
         )
         await callback.message.answer(
             t("lang_updated", new_lang, language_label=language_label(new_lang)),
-            reply_markup=main_menu_keyboard(wd, is_admin=updated.is_admin, lang=new_lang),
+            reply_markup=kb,
         )
     await callback.answer(t("lang_updated_toast", new_lang))
 
@@ -397,23 +470,16 @@ async def cmd_cancel(
     state: FSMContext,
     db: Database,
 ) -> None:
-    data = await state.get_data()
-    fallback_lang = normalize_lang(
-        data.get("language")
-        or (detect_lang(message.from_user.language_code) if message.from_user else DEFAULT_LANGUAGE)
-    )
     await state.clear()
     if message.from_user is None:
         return
     user = await _get_registered_user(message.from_user.id, db)
     if user is None:
-        await message.answer(t("cancel_unregistered", fallback_lang))
+        lang = detect_lang(message.from_user.language_code)
+        await message.answer(t("cancel_unregistered", lang))
         return
-    wd = await db.get_today_work_day(user.id)
-    await message.answer(
-        t("cancel_done", user.language),
-        reply_markup=main_menu_keyboard(wd, is_admin=user.is_admin, lang=user.language),
-    )
+    kb = await _build_user_menu(user, db)
+    await message.answer(t("cancel_done", user.language), reply_markup=kb)
 
 
 @router.callback_query(F.data == "cancel_fsm")
@@ -422,15 +488,865 @@ async def cb_cancel_fsm(
     state: FSMContext,
     db: Database,
 ) -> None:
-    lang = await _get_callback_lang(callback, state, db)
     await state.clear()
+    user = await _get_registered_user(callback.from_user.id, db)
+    lang = user.language if user is not None else detect_lang(callback.from_user.language_code)
     if callback.message is not None:
         await _safe_edit(callback.message, t("cancel_action", lang))
     await callback.answer()
 
 
+@router.message(Command("help", "commands"))
+async def cmd_help(
+    message: Message,
+    state: FSMContext,
+    db: Database,
+) -> None:
+    await state.clear()
+    if message.from_user is None:
+        return
+    user = await _get_registered_user(message.from_user.id, db)
+    if user is None:
+        lang = detect_lang(message.from_user.language_code)
+        await message.answer(t("help_text", lang))
+        await _send_unregistered_prompt(message, state)
+        return
+    kb = await _build_user_menu(user, db)
+    await message.answer(t("help_text", user.language), reply_markup=kb)
+
+
 # ----------------------------------------------------------------------
-# Статус за сегодня
+# Кнопки 1–3: Concediu / Concediu medical / Lucru la distanță (Календарь)
+# ----------------------------------------------------------------------
+
+
+async def _start_leave_flow(
+    message: Message,
+    state: FSMContext,
+    db: Database,
+    event_type: str,
+) -> None:
+    await state.clear()
+    if message.from_user is None:
+        return
+    user = await _get_registered_user(message.from_user.id, db)
+    if user is None:
+        await _send_unregistered_prompt(message, state)
+        return
+    lang = user.language
+    title = t(f"leave_title_{event_type}", lang)
+    await state.set_state(UserStates.choosing_leave_scope)
+    await state.update_data(leave_type=event_type)
+    await message.answer(
+        t("leave_choose_scope", lang, title=title),
+        reply_markup=leave_scope_keyboard(event_type, lang=lang),
+    )
+
+
+@router.message(F.text.in_(btn_texts("btn_concediu")))
+async def handle_btn_concediu(message: Message, state: FSMContext, db: Database) -> None:
+    await _start_leave_flow(message, state, db, "concediu")
+
+
+@router.message(F.text.in_(btn_texts("btn_medical")))
+async def handle_btn_medical(message: Message, state: FSMContext, db: Database) -> None:
+    await _start_leave_flow(message, state, db, "medical")
+
+
+@router.message(F.text.in_(btn_texts("btn_remote_mode", "btn_remote_start", "btn_remote_switch")))
+async def handle_btn_remote(message: Message, state: FSMContext, db: Database) -> None:
+    await _start_leave_flow(message, state, db, "remote")
+
+
+@router.callback_query(F.data == "lv:cancel")
+async def cb_leave_cancel(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+) -> None:
+    await state.clear()
+    user = await _get_registered_user(callback.from_user.id, db)
+    lang = user.language if user else detect_lang(callback.from_user.language_code)
+    if callback.message is not None:
+        await _safe_edit(callback.message, t("cancel_action", lang))
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("lv_scope:"))
+async def cb_leave_scope(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    user = await _get_registered_user(callback.from_user.id, db)
+    if user is None:
+        await callback.answer(t("register_first_alert", DEFAULT_LANGUAGE), show_alert=True)
+        return
+    parts = (callback.data or "").split(":")
+    if len(parts) != 3:
+        await callback.answer()
+        return
+    _, event_type, scope = parts
+    lang = user.language
+    today = settings.today()
+    title = t(f"leave_title_{event_type}", lang)
+
+    await state.update_data(leave_type=event_type, leave_scope=scope, start_date=None, end_date=None)
+
+    if scope == "one":
+        await state.set_state(UserStates.choosing_single_date)
+        prompt = t("leave_pick_single_date", lang, title=title)
+    else:
+        await state.set_state(UserStates.choosing_period_start)
+        prompt = t("leave_pick_start_date", lang, title=title)
+
+    if callback.message is not None:
+        await _safe_edit(
+            callback.message,
+            prompt,
+            reply_markup=inline_calendar_keyboard(
+                today.year,
+                today.month,
+                prefix="lvcal",
+                lang=lang,
+                today_date=today,
+            ),
+        )
+    await callback.answer()
+
+
+@router.callback_query(F.data == "lvcal:noop")
+async def cb_cal_noop(callback: CallbackQuery) -> None:
+    await callback.answer()
+
+
+@router.callback_query(F.data == "lvcal:blocked")
+async def cb_cal_blocked(callback: CallbackQuery, state: FSMContext, db: Database) -> None:
+    user = await _get_registered_user(callback.from_user.id, db)
+    lang = user.language if user else DEFAULT_LANGUAGE
+    data = await state.get_data()
+    start_iso = data.get("start_date")
+    msg = (
+        t("cal_end_before_start", lang, start=format_date_dmy(str(start_iso)))
+        if start_iso
+        else t("err_invalid_date_range", lang)
+    )
+    await callback.answer(msg, show_alert=True)
+
+
+@router.callback_query(F.data.startswith("lvcal:nav:"))
+async def cb_cal_nav(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    user = await _get_registered_user(callback.from_user.id, db)
+    if user is None:
+        await callback.answer()
+        return
+    raw_ym = (callback.data or "").split(":", maxsplit=2)[2]
+    try:
+        year_str, month_str = raw_ym.split("-")
+        year, month = int(year_str), int(month_str)
+    except ValueError:
+        await callback.answer()
+        return
+
+    cur_state = await state.get_state()
+    data = await state.get_data()
+    start_iso = data.get("start_date")
+    min_d = (
+        date.fromisoformat(str(start_iso))
+        if cur_state == UserStates.choosing_period_end.state and start_iso
+        else None
+    )
+    sel_start = min_d
+    today = settings.today()
+
+    if callback.message is not None:
+        await callback.message.edit_reply_markup(
+            reply_markup=inline_calendar_keyboard(
+                year,
+                month,
+                prefix="lvcal",
+                lang=user.language,
+                min_date=min_d,
+                selected_start=sel_start,
+                today_date=today,
+            )
+        )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("lvcal:pick:"))
+async def cb_cal_pick(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    user = await _get_registered_user(callback.from_user.id, db)
+    if user is None:
+        await callback.answer(t("register_first_alert", DEFAULT_LANGUAGE), show_alert=True)
+        return
+
+    picked_iso = (callback.data or "").split(":", maxsplit=2)[2]
+    try:
+        picked_d = date.fromisoformat(picked_iso)
+    except ValueError:
+        await callback.answer()
+        return
+
+    lang = user.language
+    cur_state = await state.get_state()
+    data = await state.get_data()
+    event_type = str(data.get("leave_type") or "concediu")
+    title = t(f"leave_title_{event_type}", lang)
+
+    if cur_state == UserStates.choosing_period_start.state:
+        await state.update_data(start_date=picked_iso)
+        await state.set_state(UserStates.choosing_period_end)
+        if callback.message is not None:
+            await _safe_edit(
+                callback.message,
+                t("leave_pick_end_date", lang, title=title, start=format_date_dmy(picked_iso)),
+                reply_markup=inline_calendar_keyboard(
+                    picked_d.year,
+                    picked_d.month,
+                    prefix="lvcal",
+                    lang=lang,
+                    min_date=picked_d,
+                    selected_start=picked_d,
+                    today_date=settings.today(),
+                ),
+            )
+        await callback.answer()
+        return
+
+    if cur_state == UserStates.choosing_period_end.state:
+        start_iso = str(data.get("start_date") or picked_iso)
+        start_d = date.fromisoformat(start_iso)
+        if picked_d < start_d:
+            await callback.answer(
+                t("cal_end_before_start", lang, start=format_date_dmy(start_iso)),
+                show_alert=True,
+            )
+            return
+        end_iso = picked_iso
+    else:
+        start_iso = picked_iso
+        end_iso = picked_iso
+
+    try:
+        target_dates = db._expand_dates(start_iso, end_iso)
+    except ValueError as exc:
+        await callback.answer(_err_text(exc, lang), show_alert=True)
+        return
+
+    dates_label = (
+        format_date_dmy(start_iso)
+        if start_iso == end_iso
+        else f"{format_date_dmy(start_iso)} – {format_date_dmy(end_iso)}"
+    )
+    await state.update_data(start_date=start_iso, end_date=end_iso)
+    await state.set_state(UserStates.confirming_leave)
+
+    if callback.message is not None:
+        await _safe_edit(
+            callback.message,
+            t(
+                "leave_confirm_prompt",
+                lang,
+                title=title,
+                dates_label=dates_label,
+                days_count=len(target_dates),
+            ),
+            reply_markup=leave_confirm_keyboard(lang),
+        )
+    await callback.answer()
+
+
+async def _finalize_leave_entry(
+    target_message: Message,
+    user: User,
+    state: FSMContext,
+    db: Database,
+    *,
+    comment: str = "",
+    edit_message: bool = False,
+) -> None:
+    data = await state.get_data()
+    event_type = str(data.get("leave_type") or "concediu")
+    start_iso = str(data.get("start_date") or "")
+    end_iso = str(data.get("end_date") or start_iso)
+    lang = user.language
+
+    if not start_iso:
+        await state.clear()
+        return
+
+    try:
+        ev, target_dates = await db.record_leave_or_remote(
+            user.id,
+            event_type=event_type,
+            start_date=start_iso,
+            end_date=end_iso,
+            comment=comment,
+            actor_telegram_id=user.telegram_id,
+        )
+    except ValueError as exc:
+        await state.clear()
+        await target_message.answer(f"⚠️ {_err_text(exc, lang)}")
+        return
+
+    await state.clear()
+    title = t(f"leave_title_{ev.event_type}", lang)
+    dates_label = (
+        format_date_dmy(ev.start_date)
+        if ev.start_date == ev.end_date
+        else f"{format_date_dmy(ev.start_date)} – {format_date_dmy(ev.end_date)}"
+    )
+    comment_line = f"\n💬 {html.escape(ev.comment)}" if ev.comment else ""
+    text = t(
+        "leave_saved",
+        lang,
+        title=title,
+        dates_label=dates_label,
+        days_count=len(target_dates),
+        comment_line=comment_line,
+    )
+    kb = await _build_user_menu(user, db)
+    if edit_message:
+        await _safe_edit(target_message, text)
+        await target_message.answer("👍", reply_markup=kb)
+    else:
+        await target_message.answer(text, reply_markup=kb)
+
+
+@router.callback_query(F.data == "lv:save")
+async def cb_leave_save(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+) -> None:
+    user = await _get_registered_user(callback.from_user.id, db)
+    if user is None:
+        await callback.answer(t("register_first_alert", DEFAULT_LANGUAGE), show_alert=True)
+        return
+    if callback.message is not None:
+        await _finalize_leave_entry(
+            callback.message, user, state, db, comment="", edit_message=True
+        )
+    await callback.answer()
+
+
+@router.message(UserStates.confirming_leave, F.text, ~F.text.startswith("/"))
+async def msg_leave_comment_and_save(
+    message: Message,
+    state: FSMContext,
+    db: Database,
+) -> None:
+    if message.from_user is None or not message.text:
+        return
+    user = await _get_registered_user(message.from_user.id, db)
+    if user is None:
+        await _send_unregistered_prompt(message, state)
+        return
+    await _finalize_leave_entry(
+        message, user, state, db, comment=message.text.strip(), edit_message=False
+    )
+
+
+# ----------------------------------------------------------------------
+# Кнопка 4: Ies din oficiu (По рабочим делам / По личным делам) + Возврат
+# ----------------------------------------------------------------------
+
+
+@router.message(F.text.in_(btn_texts("btn_exit_office", "btn_leave")))
+async def handle_btn_exit_office(
+    message: Message,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    await state.clear()
+    if message.from_user is None:
+        return
+    user = await _get_registered_user(message.from_user.id, db)
+    if user is None:
+        await _send_unregistered_prompt(message, state)
+        return
+    std_hours = format_hours_str(settings.standard_work_minutes)
+    await message.answer(
+        t("exit_choose_reason", user.language, hours=std_hours),
+        reply_markup=exit_reason_keyboard(user.language),
+    )
+
+
+@router.callback_query(F.data == "ex:cancel")
+async def cb_exit_cancel(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+) -> None:
+    await state.clear()
+    user = await _get_registered_user(callback.from_user.id, db)
+    lang = user.language if user else detect_lang(callback.from_user.language_code)
+    if callback.message is not None:
+        await _safe_edit(callback.message, t("cancel_action", lang))
+    await callback.answer()
+
+
+@router.callback_query(F.data == "ex:back_reason")
+async def cb_exit_back_reason(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    await state.clear()
+    user = await _get_registered_user(callback.from_user.id, db)
+    if user is None:
+        await callback.answer()
+        return
+    if callback.message is not None:
+        await _safe_edit(
+            callback.message,
+            t("exit_choose_reason", user.language, hours=format_hours_str(settings.standard_work_minutes)),
+            reply_markup=exit_reason_keyboard(user.language),
+        )
+    await callback.answer()
+
+
+@router.callback_query(F.data == "ex:back_pmode")
+async def cb_exit_back_pmode(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    await state.clear()
+    user = await _get_registered_user(callback.from_user.id, db)
+    if user is None:
+        await callback.answer()
+        return
+    if callback.message is not None:
+        await _safe_edit(
+            callback.message,
+            t("exit_personal_mode_prompt", user.language, hours=format_hours_str(settings.standard_work_minutes)),
+            reply_markup=exit_personal_mode_keyboard(user.language),
+        )
+    await callback.answer()
+
+
+@router.callback_query(F.data == "ex_reason:business")
+async def cb_exit_reason_business(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+) -> None:
+    user = await _get_registered_user(callback.from_user.id, db)
+    if user is None:
+        await callback.answer(t("register_first_alert", DEFAULT_LANGUAGE), show_alert=True)
+        return
+    await state.set_state(UserStates.waiting_business_exit_comment)
+    if callback.message is not None:
+        await _safe_edit(
+            callback.message,
+            t("exit_business_prompt", user.language),
+            reply_markup=exit_comment_skip_keyboard(user.language),
+        )
+    await callback.answer()
+
+
+@router.callback_query(F.data == "ex_reason:personal")
+async def cb_exit_reason_personal(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    user = await _get_registered_user(callback.from_user.id, db)
+    if user is None:
+        await callback.answer(t("register_first_alert", DEFAULT_LANGUAGE), show_alert=True)
+        return
+    await state.clear()
+    if callback.message is not None:
+        await _safe_edit(
+            callback.message,
+            t(
+                "exit_personal_mode_prompt",
+                user.language,
+                hours=format_hours_str(settings.standard_work_minutes),
+            ),
+            reply_markup=exit_personal_mode_keyboard(user.language),
+        )
+    await callback.answer()
+
+
+@router.callback_query(F.data == "ex_pmode:now")
+async def cb_exit_personal_now(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+) -> None:
+    user = await _get_registered_user(callback.from_user.id, db)
+    if user is None:
+        await callback.answer(t("register_first_alert", DEFAULT_LANGUAGE), show_alert=True)
+        return
+    await state.set_state(UserStates.waiting_personal_now_comment)
+    if callback.message is not None:
+        await _safe_edit(
+            callback.message,
+            t("exit_business_prompt", user.language).replace(
+                t("exit_business_prompt", user.language).splitlines()[0],
+                "👤 <b>Ies din oficiu — По личным делам</b>",
+            ),
+            reply_markup=exit_comment_skip_keyboard(user.language),
+        )
+    await callback.answer()
+
+
+@router.callback_query(F.data == "ex_pmode:hours")
+async def cb_exit_personal_hours(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+) -> None:
+    user = await _get_registered_user(callback.from_user.id, db)
+    if user is None:
+        await callback.answer(t("register_first_alert", DEFAULT_LANGUAGE), show_alert=True)
+        return
+    await state.clear()
+    if callback.message is not None:
+        await _safe_edit(
+            callback.message,
+            t("exit_personal_duration_prompt", user.language),
+            reply_markup=exit_personal_duration_keyboard(user.language),
+        )
+    await callback.answer()
+
+
+async def _save_business_exit(
+    target_message: Message,
+    user: User,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+    comment: str,
+    *,
+    edit_message: bool = False,
+) -> None:
+    await state.clear()
+    now = settings.now()
+    ex = await db.create_office_exit(
+        user.id,
+        work_date=now.date().isoformat(),
+        reason_type="business",
+        start_time=now.isoformat(),
+        end_time=now.isoformat(),
+        duration_minutes=0,
+        comment=comment,
+        now=now,
+    )
+    comment_line = f"\n💬 {html.escape(ex.comment)}" if ex.comment else ""
+    text = t(
+        "exit_business_saved",
+        user.language,
+        hm=format_hm(now, settings.tz),
+        comment_line=comment_line,
+        hours=format_hours_str(settings.standard_work_minutes),
+    )
+    kb = await _build_user_menu(user, db)
+    if edit_message:
+        await _safe_edit(target_message, text)
+    else:
+        await target_message.answer(text, reply_markup=kb)
+
+
+async def _save_personal_now_exit(
+    target_message: Message,
+    user: User,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+    comment: str,
+    *,
+    edit_message: bool = False,
+) -> None:
+    await state.clear()
+    now = settings.now()
+    try:
+        ex = await db.create_office_exit(
+            user.id,
+            work_date=now.date().isoformat(),
+            reason_type="personal",
+            start_time=now.isoformat(),
+            end_time=None,
+            duration_minutes=None,
+            expected_minutes=60,
+            comment=comment,
+            now=now,
+        )
+    except ValueError as exc:
+        err = f"⚠️ {_err_text(exc, user.language)}"
+        if edit_message:
+            await _safe_edit(target_message, err)
+        else:
+            await target_message.answer(err)
+        return
+
+    comment_line = f"\n💬 {html.escape(ex.comment)}" if ex.comment else ""
+    text = t(
+        "exit_personal_now_saved",
+        user.language,
+        hm=format_hm(now, settings.tz),
+        comment_line=comment_line,
+    )
+    kb = await _build_user_menu(user, db)
+    if edit_message:
+        await _safe_edit(target_message, text)
+        await target_message.answer(text, reply_markup=kb)
+    else:
+        await target_message.answer(text, reply_markup=kb)
+
+
+@router.callback_query(F.data == "ex_comment:skip")
+async def cb_exit_comment_skip(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    user = await _get_registered_user(callback.from_user.id, db)
+    if user is None:
+        await callback.answer()
+        return
+    cur_state = await state.get_state()
+    if callback.message is not None:
+        if cur_state == UserStates.waiting_business_exit_comment.state:
+            await _save_business_exit(
+                callback.message, user, state, db, settings, "", edit_message=True
+            )
+        elif cur_state == UserStates.waiting_personal_now_comment.state:
+            await _save_personal_now_exit(
+                callback.message, user, state, db, settings, "", edit_message=True
+            )
+        else:
+            await state.clear()
+    await callback.answer()
+
+
+@router.message(UserStates.waiting_business_exit_comment, F.text, ~F.text.startswith("/"))
+async def msg_business_exit_comment(
+    message: Message,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    if message.from_user is None or not message.text:
+        return
+    user = await _get_registered_user(message.from_user.id, db)
+    if user is None:
+        await _send_unregistered_prompt(message, state)
+        return
+    await _save_business_exit(message, user, state, db, settings, message.text.strip())
+
+
+@router.message(UserStates.waiting_personal_now_comment, F.text, ~F.text.startswith("/"))
+async def msg_personal_now_comment(
+    message: Message,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    if message.from_user is None or not message.text:
+        return
+    user = await _get_registered_user(message.from_user.id, db)
+    if user is None:
+        await _send_unregistered_prompt(message, state)
+        return
+    await _save_personal_now_exit(message, user, state, db, settings, message.text.strip())
+
+
+async def _log_personal_duration_exit(
+    target_message: Message,
+    user: User,
+    db: Database,
+    settings: Settings,
+    report_service: ReportService,
+    *,
+    duration_minutes: int,
+    start_iso: str | None = None,
+    end_iso: str | None = None,
+    comment: str = "",
+    edit_message: bool = False,
+) -> None:
+    now = settings.now()
+    today_str = now.date().isoformat()
+    ex = await db.create_office_exit(
+        user.id,
+        work_date=today_str,
+        reason_type="personal",
+        start_time=start_iso or now.isoformat(),
+        end_time=end_iso,
+        duration_minutes=duration_minutes,
+        comment=comment,
+        now=now,
+    )
+    resolved = await report_service.timesheet.resolve_user_day(user.id, today_str)
+    comment_line = f"\n💬 {html.escape(ex.comment)}" if ex.comment else ""
+    text = t(
+        "exit_personal_logged",
+        user.language,
+        date=format_date_dmy(today_str),
+        deducted=format_duration_loc(duration_minutes, user.language),
+        comment_line=comment_line,
+        net_hours=format_hours_str(resolved.worked_minutes),
+        std_hours=format_hours_str(settings.standard_work_minutes),
+    )
+    kb = await _build_user_menu(user, db)
+    if edit_message:
+        await _safe_edit(target_message, text)
+    else:
+        await target_message.answer(text, reply_markup=kb)
+
+
+@router.callback_query(F.data.startswith("ex_dur:"))
+async def cb_exit_personal_duration(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+    report_service: ReportService,
+) -> None:
+    user = await _get_registered_user(callback.from_user.id, db)
+    if user is None:
+        await callback.answer(t("register_first_alert", DEFAULT_LANGUAGE), show_alert=True)
+        return
+    raw_val = (callback.data or "").split(":", maxsplit=1)[1]
+    if raw_val == "custom":
+        await state.set_state(UserStates.waiting_personal_custom_duration)
+        if callback.message is not None:
+            await _safe_edit(
+                callback.message,
+                t("exit_personal_custom_prompt", user.language),
+                reply_markup=cancel_input_keyboard(user.language),
+            )
+        await callback.answer()
+        return
+
+    try:
+        minutes = int(raw_val)
+    except ValueError:
+        await callback.answer()
+        return
+
+    await state.clear()
+    if callback.message is not None:
+        await _log_personal_duration_exit(
+            callback.message,
+            user,
+            db,
+            settings,
+            report_service,
+            duration_minutes=minutes,
+            edit_message=True,
+        )
+    await callback.answer()
+
+
+@router.message(UserStates.waiting_personal_custom_duration, F.text, ~F.text.startswith("/"))
+async def msg_personal_custom_duration(
+    message: Message,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+    report_service: ReportService,
+) -> None:
+    if message.from_user is None or not message.text:
+        return
+    user = await _get_registered_user(message.from_user.id, db)
+    if user is None:
+        await _send_unregistered_prompt(message, state)
+        return
+    try:
+        mins, start_iso, end_iso = _parse_personal_duration_input(message.text, settings)
+    except ValueError:
+        await message.answer(
+            t("exit_personal_invalid_input", user.language),
+            reply_markup=cancel_input_keyboard(user.language),
+        )
+        return
+    await state.clear()
+    await _log_personal_duration_exit(
+        message,
+        user,
+        db,
+        settings,
+        report_service,
+        duration_minutes=mins,
+        start_iso=start_iso,
+        end_iso=end_iso,
+    )
+
+
+@router.message(F.text.in_(btn_texts("btn_exit_return", "btn_return_office", "btn_return_remote")))
+async def handle_return_to_office(
+    message: Message,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+    report_service: ReportService,
+) -> None:
+    await state.clear()
+    if message.from_user is None:
+        return
+    user = await _get_registered_user(message.from_user.id, db)
+    if user is None:
+        await _send_unregistered_prompt(message, state)
+        return
+
+    try:
+        ex = await db.close_open_office_exit(user.id)
+    except ValueError as exc:
+        kb = await _build_user_menu(user, db)
+        await message.answer(f"ℹ️ {_err_text(exc, user.language)}", reply_markup=kb)
+        return
+
+    resolved = await report_service.timesheet.resolve_user_day(user.id, ex.work_date)
+    dur_str = format_duration_loc(ex.duration_minutes or 0, user.language)
+    if ex.is_deductible:
+        deduction_note = t(
+            "exit_return_deducted",
+            user.language,
+            net_hours=format_hours_str(resolved.worked_minutes),
+        )
+    else:
+        deduction_note = t(
+            "exit_return_not_deducted",
+            user.language,
+            std_hours=format_hours_str(settings.standard_work_minutes),
+        )
+
+    kb = await _build_user_menu(user, db)
+    await message.answer(
+        t(
+            "exit_returned_msg",
+            user.language,
+            start_hm=format_hm(ex.start_time, settings.tz),
+            end_hm=format_hm(ex.end_time, settings.tz),
+            duration=dur_str,
+            deduction_note=deduction_note,
+        ),
+        reply_markup=kb,
+    )
+
+
+# ----------------------------------------------------------------------
+# Статус за сегодня + Fallback для произвольного текста
 # ----------------------------------------------------------------------
 
 
@@ -442,832 +1358,20 @@ async def handle_my_status(
     db: Database,
     report_service: ReportService,
 ) -> None:
+    await state.clear()
     if message.from_user is None:
         return
-    await state.clear()
     user = await _get_registered_user(message.from_user.id, db)
     if user is None:
         await _send_unregistered_prompt(message, state)
         return
+    summary = await report_service.timesheet.build_user_today_summary(user)
+    kb = await _build_user_menu(user, db)
+    await message.answer(summary, reply_markup=kb)
 
-    wd = await db.get_today_work_day(user.id)
-    summary = await report_service.build_user_today_summary(user)
-    await message.answer(
-        summary,
-        reply_markup=main_menu_keyboard(wd, is_admin=user.is_admin, lang=user.language),
-    )
 
-
-# ----------------------------------------------------------------------
-# Режимы дня: Офис / Удалёнка / Смена режима / Опоздание
-# ----------------------------------------------------------------------
-
-
-@router.message(
-    F.text.in_(btn_texts("btn_office_start", "btn_office_switch", "btn_resume_office"))
-)
-async def handle_start_office(
-    message: Message,
-    state: FSMContext,
-    db: Database,
-    settings: Settings,
-) -> None:
-    if message.from_user is None:
-        return
-    await state.clear()
-    user = await _get_registered_user(message.from_user.id, db)
-    if user is None:
-        await _send_unregistered_prompt(message, state)
-        return
-
-    lang = user.language
-    now = settings.now()
-    result = await db.start_office(user.id, now=now, lang=lang)
-    hm = format_hm(now, settings.tz)
-    kb = main_menu_keyboard(result.work_day, is_admin=user.is_admin, lang=lang)
-
-    if result.already_in_office:
-        await message.answer(t("office_already", lang), reply_markup=kb)
-        return
-
-    if result.switched_from_remote:
-        await message.answer(t("office_switched", lang, hm=hm), reply_markup=kb)
-        return
-
-    if result.resumed:
-        await message.answer(t("office_resumed", lang, hm=hm), reply_markup=kb)
-        return
-
-    if result.closed_late_absence is not None:
-        late_dur = result.closed_late_absence.duration_minutes or 0
-        await message.answer(
-            t(
-                "office_after_late",
-                lang,
-                hm=hm,
-                start_hm=format_hm(result.closed_late_absence.start_time, settings.tz),
-                late_dur=late_dur,
-            ),
-            reply_markup=kb,
-        )
-        return
-
-    if result.late_minutes > 0:
-        await message.answer(
-            t(
-                "office_late",
-                lang,
-                full_name=html.escape(user.full_name),
-                hm=hm,
-                late_minutes=result.late_minutes,
-                work_start=settings.work_start_str,
-            ),
-            reply_markup=kb,
-        )
-        return
-
-    await message.answer(
-        t("office_on_time", lang, full_name=html.escape(user.full_name), hm=hm),
-        reply_markup=kb,
-    )
-
-
-@router.message(
-    F.text.in_(btn_texts("btn_remote_start", "btn_remote_switch", "btn_resume_remote"))
-)
-async def handle_start_remote(
-    message: Message,
-    state: FSMContext,
-    db: Database,
-    settings: Settings,
-) -> None:
-    if message.from_user is None:
-        return
-    await state.clear()
-    user = await _get_registered_user(message.from_user.id, db)
-    if user is None:
-        await _send_unregistered_prompt(message, state)
-        return
-
-    lang = user.language
-    now = settings.now()
-    result = await db.start_remote(user.id, now=now)
-    hm = format_hm(now, settings.tz)
-    kb = main_menu_keyboard(result.work_day, is_admin=user.is_admin, lang=lang)
-
-    if result.already_remote:
-        await message.answer(t("remote_already", lang), reply_markup=kb)
-        return
-
-    if result.switched_from_office:
-        await message.answer(t("remote_switched", lang, hm=hm), reply_markup=kb)
-        return
-
-    if result.resumed:
-        await message.answer(t("remote_resumed", lang, hm=hm), reply_markup=kb)
-        return
-
-    extra = ""
-    if result.closed_late_absence is not None:
-        late_dur = result.closed_late_absence.duration_minutes or 0
-        extra = t("remote_late_closed", lang, late_dur=late_dur)
-
-    await message.answer(
-        t(
-            "remote_started",
-            lang,
-            hm=hm,
-            extra=extra,
-            office_switch_btn=t("btn_office_switch", lang),
-        ),
-        reply_markup=kb,
-    )
-
-
-@router.message(F.text.in_(btn_texts("btn_late_15")))
-async def handle_late_notice(
-    message: Message,
-    state: FSMContext,
-    db: Database,
-    settings: Settings,
-) -> None:
-    if message.from_user is None:
-        return
-    await state.clear()
-    user = await _get_registered_user(message.from_user.id, db)
-    if user is None:
-        await _send_unregistered_prompt(message, state)
-        return
-
-    lang = user.language
-    now = settings.now()
-    try:
-        result = await db.register_late_notice(user.id, expected_minutes=15, now=now, lang=lang)
-    except ValueError as exc:
-        wd = await db.get_today_work_day(user.id)
-        await message.answer(
-            f"ℹ️ {_err_text(exc, lang)}",
-            reply_markup=main_menu_keyboard(wd, is_admin=user.is_admin, lang=lang),
-        )
-        return
-
-    kb = main_menu_keyboard(result.work_day, is_admin=user.is_admin, lang=lang)
-    await message.answer(
-        t(
-            "late_accepted",
-            lang,
-            hm=format_hm(now, settings.tz),
-            work_start=settings.work_start_str,
-            office_start_btn=t("btn_office_start", lang),
-        ),
-        reply_markup=kb,
-    )
-
-
-# ----------------------------------------------------------------------
-# Отлучки / Выход из офиса / Обед / Возврат
-# ----------------------------------------------------------------------
-
-
-@router.message(F.text.in_(btn_texts("btn_leave")))
-async def handle_leave_menu(
-    message: Message,
-    state: FSMContext,
-    db: Database,
-    settings: Settings,
-) -> None:
-    if message.from_user is None:
-        return
-    await state.clear()
-    user = await _get_registered_user(message.from_user.id, db)
-    if user is None:
-        await _send_unregistered_prompt(message, state)
-        return
-
-    lang = user.language
-    wd = await db.get_today_work_day(user.id)
-    if wd is None or wd.current_status not in ("office", "remote"):
-        await message.answer(
-            t("leave_only_active", lang),
-            reply_markup=main_menu_keyboard(wd, is_admin=user.is_admin, lang=lang),
-        )
-        return
-
-    await message.answer(
-        t("leave_choose_reason", lang),
-        reply_markup=absence_reasons_keyboard(settings.lunch_free_minutes, lang=lang),
-    )
-
-
-async def _activate_absence_and_notify(
-    callback: CallbackQuery,
-    db: Database,
-    settings: Settings,
-    user: User,
-    *,
-    absence_type: str,
-    reason: str,
-    expected_minutes: int | None,
-    is_lunch: bool = False,
-    offer_note_button: bool = False,
-) -> None:
-    lang = user.language
-    now = settings.now()
-    try:
-        res = await db.start_absence(
-            user.id,
-            absence_type=absence_type,
-            reason=reason,
-            expected_minutes=expected_minutes,
-            is_lunch=is_lunch,
-            now=now,
-        )
-    except ValueError as exc:
-        if callback.message is not None:
-            await _safe_edit(callback.message, f"⚠️ {_err_text(exc, lang)}")
-        await callback.answer()
-        return
-
-    hm = format_hm(now, settings.tz)
-    kb = main_menu_keyboard(res.work_day, is_admin=user.is_admin, lang=lang)
-
-    if is_lunch:
-        info_line = t(
-            "lunch_started",
-            lang,
-            hm=hm,
-            free_minutes=settings.lunch_free_minutes,
-        )
-    else:
-        timer_hint = ""
-        if expected_minutes is not None:
-            remind_at = expected_minutes + settings.reminder_grace_minutes
-            timer_hint = t(
-                "absence_timer_hint",
-                lang,
-                expected_minutes=expected_minutes,
-                remind_at=remind_at,
-            )
-        info_line = t(
-            "absence_started",
-            lang,
-            hm=hm,
-            reason=html.escape(reason),
-            timer_hint=timer_hint,
-        )
-
-    if callback.message is not None:
-        if offer_note_button:
-            await _safe_edit(
-                callback.message,
-                info_line,
-                reply_markup=absence_note_keyboard(res.absence.id, lang=lang),
-            )
-        else:
-            await _safe_edit(callback.message, info_line)
-
-        return_btn = (
-            t("btn_return_remote", lang)
-            if res.work_day.current_mode == "remote"
-            else t("btn_return_office", lang)
-        )
-        await callback.message.answer(
-            t("absence_return_hint", lang, return_btn=return_btn),
-            reply_markup=kb,
-        )
-    await callback.answer(t("absence_recorded_toast", lang))
-
-
-@router.callback_query(F.data == "abs:cancel")
-async def cb_absence_cancel(
-    callback: CallbackQuery,
-    state: FSMContext,
-    db: Database,
-) -> None:
-    lang = await _get_callback_lang(callback, state, db)
-    await state.clear()
-    if callback.message is not None:
-        await _safe_edit(callback.message, t("leave_cancelled", lang))
-    await callback.answer()
-
-
-@router.callback_query(F.data == "abs:short_15")
-async def cb_abs_short_15(
-    callback: CallbackQuery,
-    state: FSMContext,
-    db: Database,
-    settings: Settings,
-) -> None:
-    await state.clear()
-    user = await _get_registered_user(callback.from_user.id, db)
-    if user is None:
-        lang = detect_lang(callback.from_user.language_code)
-        await callback.answer(t("register_first_alert", lang), show_alert=True)
-        return
-    await _activate_absence_and_notify(
-        callback,
-        db,
-        settings,
-        user,
-        absence_type="short_break",
-        reason=t("absence_reason_short_15", user.language),
-        expected_minutes=15,
-    )
-
-
-@router.callback_query(F.data == "abs:lunch")
-async def cb_abs_lunch(
-    callback: CallbackQuery,
-    state: FSMContext,
-    db: Database,
-    settings: Settings,
-) -> None:
-    await state.clear()
-    user = await _get_registered_user(callback.from_user.id, db)
-    if user is None:
-        lang = detect_lang(callback.from_user.language_code)
-        await callback.answer(t("register_first_alert", lang), show_alert=True)
-        return
-    await _activate_absence_and_notify(
-        callback,
-        db,
-        settings,
-        user,
-        absence_type="lunch",
-        reason=t("absence_reason_lunch", user.language),
-        expected_minutes=settings.lunch_free_minutes,
-        is_lunch=True,
-    )
-
-
-@router.callback_query(F.data == "abs:personal_60")
-async def cb_abs_personal_60(
-    callback: CallbackQuery,
-    state: FSMContext,
-    db: Database,
-    settings: Settings,
-) -> None:
-    await state.clear()
-    user = await _get_registered_user(callback.from_user.id, db)
-    if user is None:
-        lang = detect_lang(callback.from_user.language_code)
-        await callback.answer(t("register_first_alert", lang), show_alert=True)
-        return
-    await _activate_absence_and_notify(
-        callback,
-        db,
-        settings,
-        user,
-        absence_type="personal",
-        reason=t("absence_reason_personal_60", user.language),
-        expected_minutes=60,
-        offer_note_button=True,
-    )
-
-
-@router.callback_query(F.data == "abs:work_trip")
-async def cb_abs_work_trip(
-    callback: CallbackQuery,
-    state: FSMContext,
-    db: Database,
-    settings: Settings,
-) -> None:
-    await state.clear()
-    user = await _get_registered_user(callback.from_user.id, db)
-    if user is None:
-        lang = detect_lang(callback.from_user.language_code)
-        await callback.answer(t("register_first_alert", lang), show_alert=True)
-        return
-    await _activate_absence_and_notify(
-        callback,
-        db,
-        settings,
-        user,
-        absence_type="work_trip",
-        reason=t("absence_reason_work_trip", user.language),
-        expected_minutes=None,
-        offer_note_button=True,
-    )
-
-
-@router.callback_query(F.data == "abs:personal_custom")
-async def cb_abs_personal_custom(
-    callback: CallbackQuery,
-    state: FSMContext,
-    db: Database,
-) -> None:
-    await state.clear()
-    user = await _get_registered_user(callback.from_user.id, db)
-    if user is None:
-        lang = detect_lang(callback.from_user.language_code)
-        await callback.answer(t("register_first_alert", lang), show_alert=True)
-        return
-    if callback.message is not None:
-        await _safe_edit(
-            callback.message,
-            t("personal_duration_prompt", user.language),
-            reply_markup=custom_personal_duration_keyboard(user.language),
-        )
-    await callback.answer()
-
-
-@router.callback_query(F.data.startswith("abs_dur:"))
-async def cb_abs_custom_duration(
-    callback: CallbackQuery,
-    state: FSMContext,
-    db: Database,
-) -> None:
-    lang = await _get_callback_lang(callback, state, db)
-    raw = (callback.data or "").split(":", maxsplit=1)[1]
-    minutes = int(raw)
-    expected = minutes if minutes > 0 else None
-    await state.set_state(UserStates.waiting_personal_comment)
-    await state.update_data(expected_minutes=expected)
-
-    dur_text = format_duration_loc(minutes, lang) if expected else t("no_timer", lang)
-    if callback.message is not None:
-        await _safe_edit(
-            callback.message,
-            t(
-                "personal_comment_prompt",
-                lang,
-                dur_text=dur_text,
-                skip_btn=t("ibtn_skip_comment", lang),
-            ),
-            reply_markup=skip_comment_keyboard(lang),
-        )
-    await callback.answer()
-
-
-@router.callback_query(F.data == "abs_comment:skip", UserStates.waiting_personal_comment)
-async def cb_abs_comment_skip(
-    callback: CallbackQuery,
-    state: FSMContext,
-    db: Database,
-    settings: Settings,
-) -> None:
-    data = await state.get_data()
-    expected = data.get("expected_minutes")
-    await state.clear()
-
-    user = await _get_registered_user(callback.from_user.id, db)
-    if user is None:
-        lang = detect_lang(callback.from_user.language_code)
-        await callback.answer(t("register_first_alert", lang), show_alert=True)
-        return
-
-    reason = (
-        t(
-            "absence_reason_personal_dur",
-            user.language,
-            duration=format_duration_loc(expected, user.language),
-        )
-        if isinstance(expected, int) and expected > 0
-        else t("absence_reason_personal", user.language)
-    )
-    await _activate_absence_and_notify(
-        callback,
-        db,
-        settings,
-        user,
-        absence_type="personal",
-        reason=reason,
-        expected_minutes=expected if isinstance(expected, int) else None,
-    )
-
-
-@router.message(UserStates.waiting_personal_comment, F.text, ~F.text.startswith("/"))
-async def msg_personal_comment(
-    message: Message,
-    state: FSMContext,
-    db: Database,
-    settings: Settings,
-) -> None:
-    if message.from_user is None or not message.text:
-        return
-    data = await state.get_data()
-    expected = data.get("expected_minutes")
-    await state.clear()
-
-    user = await _get_registered_user(message.from_user.id, db)
-    if user is None:
-        await _send_unregistered_prompt(message, state)
-        return
-
-    lang = user.language
-    comment = " ".join(message.text.split())[:120]
-    reason = f"{t('absence_prefix_personal', lang)}: {comment}"
-    now = settings.now()
-    try:
-        res = await db.start_absence(
-            user.id,
-            absence_type="personal",
-            reason=reason,
-            expected_minutes=expected if isinstance(expected, int) else None,
-            is_lunch=False,
-            now=now,
-        )
-    except ValueError as exc:
-        wd = await db.get_today_work_day(user.id)
-        await message.answer(
-            f"⚠️ {_err_text(exc, lang)}",
-            reply_markup=main_menu_keyboard(wd, is_admin=user.is_admin, lang=lang),
-        )
-        return
-
-    hm = format_hm(now, settings.tz)
-    kb = main_menu_keyboard(res.work_day, is_admin=user.is_admin, lang=lang)
-    await message.answer(
-        t("absence_started_with_comment", lang, hm=hm, reason=html.escape(reason)),
-        reply_markup=kb,
-    )
-
-
-@router.callback_query(F.data.startswith("abs_note:"))
-async def cb_abs_add_note(
-    callback: CallbackQuery,
-    state: FSMContext,
-    db: Database,
-) -> None:
-    user = await _get_registered_user(callback.from_user.id, db)
-    if user is None:
-        lang = detect_lang(callback.from_user.language_code)
-        await callback.answer(t("register_first_alert", lang), show_alert=True)
-        return
-
-    absence_id = int((callback.data or "").split(":", maxsplit=1)[1])
-    absence = await db.get_absence_by_id(absence_id)
-    if absence is None or absence.user_id != user.id:
-        await callback.answer(t("absence_not_found", user.language), show_alert=True)
-        return
-
-    await state.set_state(UserStates.waiting_absence_note)
-    await state.update_data(absence_id=absence_id)
-    if callback.message is not None:
-        await callback.message.answer(
-            t("absence_note_prompt", user.language),
-            reply_markup=cancel_input_keyboard(user.language),
-        )
-    await callback.answer()
-
-
-@router.message(UserStates.waiting_absence_note, F.text, ~F.text.startswith("/"))
-async def msg_absence_note(
-    message: Message,
-    state: FSMContext,
-    db: Database,
-) -> None:
-    if message.from_user is None or not message.text:
-        return
-    data = await state.get_data()
-    absence_id = data.get("absence_id")
-    await state.clear()
-
-    user = await _get_registered_user(message.from_user.id, db)
-    if user is None:
-        await _send_unregistered_prompt(message, state)
-        return
-
-    lang = user.language
-    wd = await db.get_today_work_day(user.id)
-    kb = main_menu_keyboard(wd, is_admin=user.is_admin, lang=lang)
-
-    if not isinstance(absence_id, int):
-        await message.answer(t("record_not_found", lang), reply_markup=kb)
-        return
-
-    absence = await db.get_absence_by_id(absence_id)
-    if absence is None or absence.user_id != user.id:
-        await message.answer(t("absence_not_found_warn", lang), reply_markup=kb)
-        return
-
-    note = " ".join(message.text.split())[:120]
-    prefix = (
-        t("absence_prefix_work_trip", lang)
-        if absence.absence_type == "work_trip"
-        else t("absence_prefix_personal", lang)
-    )
-    new_reason = f"{prefix}: {note}"
-    await db.update_absence_reason(absence_id, new_reason)
-    await message.answer(
-        t("absence_note_saved", lang, reason=html.escape(new_reason)),
-        reply_markup=kb,
-    )
-
-
-@router.message(F.text.in_(btn_texts("btn_return_office", "btn_return_remote")))
-async def handle_return(
-    message: Message,
-    state: FSMContext,
-    db: Database,
-    settings: Settings,
-) -> None:
-    if message.from_user is None:
-        return
-    await state.clear()
-    user = await _get_registered_user(message.from_user.id, db)
-    if user is None:
-        await _send_unregistered_prompt(message, state)
-        return
-
-    lang = user.language
-    now = settings.now()
-    try:
-        res = await db.return_from_absence(user.id, now=now)
-    except ValueError as exc:
-        wd = await db.get_today_work_day(user.id)
-        await message.answer(
-            f"ℹ️ {_err_text(exc, lang)}",
-            reply_markup=main_menu_keyboard(wd, is_admin=user.is_admin, lang=lang),
-        )
-        return
-
-    ab = res.absence
-    start_hm = format_hm(ab.start_time, settings.tz)
-    end_hm = format_hm(ab.end_time, settings.tz)
-    dur = ab.duration_minutes or 0
-    kb = main_menu_keyboard(res.work_day, is_admin=user.is_admin, lang=lang)
-
-    place = (
-        t("return_place_office", lang)
-        if res.returned_mode == "office"
-        else t("return_place_remote", lang)
-    )
-    if ab.is_lunch:
-        free = settings.lunch_free_minutes
-        if dur <= free:
-            lunch_note = t("return_lunch_within", lang, free=free)
-        else:
-            excess = dur - free
-            lunch_note = t("return_lunch_excess", lang, free=free, excess=excess)
-        await message.answer(
-            t(
-                "return_lunch_msg",
-                lang,
-                place=place,
-                start_hm=start_hm,
-                end_hm=end_hm,
-                duration=format_duration_loc(dur, lang),
-                lunch_note=lunch_note,
-            ),
-            reply_markup=kb,
-        )
-        return
-
-    await message.answer(
-        t(
-            "return_absence_msg",
-            lang,
-            place=place,
-            start_hm=start_hm,
-            end_hm=end_hm,
-            duration=format_duration_loc(dur, lang),
-            reason=html.escape(ab.reason),
-        ),
-        reply_markup=kb,
-    )
-
-
-# ----------------------------------------------------------------------
-# Завершение рабочего дня
-# ----------------------------------------------------------------------
-
-
-@router.message(F.text.in_(btn_texts("btn_finish_day")))
-async def handle_finish_day_prompt(
-    message: Message,
-    state: FSMContext,
-    db: Database,
-) -> None:
-    if message.from_user is None:
-        return
-    await state.clear()
-    user = await _get_registered_user(message.from_user.id, db)
-    if user is None:
-        await _send_unregistered_prompt(message, state)
-        return
-
-    lang = user.language
-    wd = await db.get_today_work_day(user.id)
-    if wd is None:
-        await message.answer(
-            t("finish_not_started", lang),
-            reply_markup=main_menu_keyboard(wd, is_admin=user.is_admin, lang=lang),
-        )
-        return
-    if wd.current_status == "finished":
-        await message.answer(
-            t("finish_already", lang),
-            reply_markup=main_menu_keyboard(wd, is_admin=user.is_admin, lang=lang),
-        )
-        return
-
-    extra = t("finish_open_absence_warn", lang) if wd.current_status == "absent" else ""
-    await message.answer(
-        t("finish_confirm_prompt", lang, extra=extra),
-        reply_markup=confirm_finish_day_keyboard(lang),
-    )
-
-
-@router.callback_query(F.data == "finish:cancel")
-async def cb_finish_cancel(
-    callback: CallbackQuery,
-    state: FSMContext,
-    db: Database,
-) -> None:
-    lang = await _get_callback_lang(callback, state, db)
-    if callback.message is not None:
-        await _safe_edit(callback.message, t("finish_cancelled", lang))
-    await callback.answer()
-
-
-@router.callback_query(F.data == "finish:confirm")
-async def cb_finish_confirm(
-    callback: CallbackQuery,
-    state: FSMContext,
-    db: Database,
-    settings: Settings,
-    report_service: ReportService,
-) -> None:
-    await state.clear()
-    user = await _get_registered_user(callback.from_user.id, db)
-    if user is None:
-        lang = detect_lang(callback.from_user.language_code)
-        await callback.answer(t("register_first_alert", lang), show_alert=True)
-        return
-
-    lang = user.language
-    now = settings.now()
-    try:
-        res = await db.finish_work_day(user.id, now=now)
-    except ValueError as exc:
-        if callback.message is not None:
-            await _safe_edit(callback.message, f"ℹ️ {_err_text(exc, lang)}")
-        await callback.answer()
-        return
-
-    hm = format_hm(now, settings.tz)
-    summary = await report_service.build_user_today_summary(user)
-    kb = main_menu_keyboard(res.work_day, is_admin=user.is_admin, lang=lang)
-
-    if callback.message is not None:
-        await _safe_edit(callback.message, t("finish_completed", lang, hm=hm))
-        await callback.message.answer(summary, reply_markup=kb)
-    await callback.answer(t("finish_completed_toast", lang))
-
-
-# ----------------------------------------------------------------------
-# Справка (/help, /commands) и обработка произвольных сообщений
-# ----------------------------------------------------------------------
-
-
-@router.message(Command("app", "webapp"))
-async def cmd_open_app(
-    message: Message,
-    state: FSMContext,
-    db: Database,
-    settings: Settings,
-) -> None:
-    if message.from_user is None:
-        return
-    await state.clear()
-    user = await _get_registered_user(message.from_user.id, db)
-    lang = user.language if user is not None else detect_lang(message.from_user.language_code)
-
-    webapp_url = settings.telegram_webapp_url
-    if not webapp_url:
-        await message.answer(t("webapp_not_configured", lang))
-        return
-
-    await message.answer(
-        t("webapp_open_prompt", lang),
-        reply_markup=open_webapp_inline_keyboard(webapp_url, lang=lang),
-    )
-
-
-@router.message(Command("help", "commands"))
-async def cmd_help(
-    message: Message,
-    state: FSMContext,
-    db: Database,
-) -> None:
-    if message.from_user is None:
-        return
-    await state.clear()
-    user = await _get_registered_user(message.from_user.id, db)
-    if user is None:
-        await _send_unregistered_prompt(message, state)
-        return
-
-    wd = await db.get_today_work_day(user.id)
-    await message.answer(
-        t("help_text", user.language),
-        reply_markup=main_menu_keyboard(wd, is_admin=user.is_admin, lang=user.language),
-    )
-
-
-@router.message(StateFilter(None))
-async def handle_fallback_message(
+@router.message(StateFilter(None), F.text)
+async def fallback_unmatched_text(
     message: Message,
     state: FSMContext,
     db: Database,
@@ -1278,13 +1382,12 @@ async def handle_fallback_message(
     if user is None:
         await _send_unregistered_prompt(message, state)
         return
-
-    wd = await db.get_today_work_day(user.id)
+    kb = await _build_user_menu(user, db)
     await message.answer(
         t(
             "fallback_use_buttons",
             user.language,
-            leave_btn=t("btn_leave", user.language),
+            leave_btn=t("btn_exit_office", user.language),
         ),
-        reply_markup=main_menu_keyboard(wd, is_admin=user.is_admin, lang=user.language),
+        reply_markup=kb,
     )

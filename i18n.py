@@ -552,6 +552,157 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "xls_col_lunch_min": "Суммарный обед (мин)",
         "xls_col_abs_min": "Общее отсутствие (мин)",
         "xls_col_remote_total": "Итого на дистанционке",
+
+        # --- Новая логика: Презумпция присутствия, 4 кнопки, календарь, выходы, Веб-Админка ---
+        "btn_concediu": "🏖 Concediu (Отпуск)",
+        "btn_medical": "🏥 Concediu medical (Больничный)",
+        "btn_remote_mode": "🏠 Lucru la distanță (Удалёнка)",
+        "btn_exit_office": "🚪 Ies din oficiu (Выход)",
+        "btn_exit_return": "✅ Вернулся в офис",
+
+        "ibtn_scope_one_day": "📅 Один день",
+        "ibtn_scope_period": "🗓 Период (С / По)",
+        "ibtn_exit_business": "💼 По рабочим делам (часы не вычитаются)",
+        "ibtn_exit_personal": "👤 По личным делам (вычет часов)",
+        "ibtn_exit_personal_now": "⏱ Выхожу сейчас (отмечу возврат)",
+        "ibtn_exit_personal_hours": "🕒 Указать длительность / часы",
+        "ibtn_exit_dur_30": "30 мин",
+        "ibtn_exit_dur_60": "1 час",
+        "ibtn_exit_dur_90": "1.5 часа",
+        "ibtn_exit_dur_120": "2 часа",
+        "ibtn_exit_dur_180": "3 часа",
+        "ibtn_exit_dur_custom": "✍️ Ввести вручную",
+        "ibtn_cal_today": "Сегодня",
+        "ibtn_cal_tomorrow": "Завтра",
+        "ibtn_confirm_save": "✅ Сохранить",
+        "ibtn_web_admin_link": "🌐 Открыть Веб-Админку (редактирование и Excel)",
+        "ibtn_adm_export_brief": "📄 Краткий отчет (Табель для подписи)",
+        "ibtn_adm_export_detailed": "📊 Расширенный отчет (Почасовой)",
+        "ibtn_adm_period_day": "📆 За 1 день (сегодня / дата)",
+        "ibtn_adm_period_range": "🗓 За диапазон дат",
+        "ibtn_adm_period_month": "📅 За весь месяц",
+
+        "leave_title_concediu": "🏖 Concediu (Отпуск)",
+        "leave_title_medical": "🏥 Concediu medical (Больничный)",
+        "leave_title_remote": "🏠 Lucru la distanță (Удалёнка)",
+        "leave_choose_scope": "<b>{title}</b>\n\nВыберите формат — один день или период:",
+        "leave_pick_single_date": "<b>{title}</b>\n\n📅 Выберите дату в календаре:",
+        "leave_pick_start_date": "<b>{title}</b>\n\n📅 Выберите <b>дату начала («С»)</b>:",
+        "leave_pick_end_date": (
+            "<b>{title}</b>\n\n"
+            "Дата начала («С»): <b>{start}</b>\n"
+            "📅 Теперь выберите <b>дату окончания («По»)</b>:"
+        ),
+        "leave_confirm_prompt": (
+            "🔎 <b>Подтвердите запись:</b>\n\n"
+            "📌 Тип: <b>{title}</b>\n"
+            "📅 Даты: <b>{dates_label}</b> ({days_count} дн.)\n\n"
+            "Нажмите «✅ Сохранить» или отправьте комментарий сообщением."
+        ),
+        "leave_saved": (
+            "✅ <b>Запись сохранена!</b>\n\n"
+            "📌 {title}\n"
+            "📅 Период: <b>{dates_label}</b> ({days_count} дн.){comment_line}"
+        ),
+        "cal_end_before_start": "⚠️ Дата окончания не может быть раньше даты начала ({start}).",
+        "err_invalid_date_range": "Дата окончания не может быть раньше даты начала.",
+        "err_date_range_too_long": "Слишком большой диапазон дат (максимум 95 дней).",
+        "err_already_exit_open": "У вас уже есть открытый выход из офиса. Сначала нажмите «✅ Вернулся в офис».",
+        "err_no_open_exit": "Сейчас у вас нет открытого выхода из офиса.",
+
+        "exit_choose_reason": (
+            "🚪 <b>Ies din oficiu (Выход из офиса)</b>\n\n"
+            "Выберите причину:\n"
+            "• <b>По рабочим делам</b> — фиксируется в журнале, полный рабочий день ({hours} ч) сохраняется.\n"
+            "• <b>По личным делам</b> — время отсутствия вычитается из рабочего дня."
+        ),
+        "exit_business_prompt": (
+            "💼 <b>Выход по рабочим делам</b>\n\n"
+            "Напишите короткий комментарий (куда/к кому) или нажмите «➡️ Без комментария».\n"
+            "<i>Часы рабочего дня не вычитаются.</i>"
+        ),
+        "exit_business_saved": (
+            "💼 <b>Выход по рабочим делам зафиксирован ({hm}).</b>{comment_line}\n"
+            "✅ Рабочий день остаётся полным ({hours} ч)."
+        ),
+        "exit_personal_mode_prompt": (
+            "👤 <b>Выход по личным делам</b>\n\n"
+            "Выберите, как зафиксировать время (эти часы будут вычтены из {hours} ч):"
+        ),
+        "exit_personal_duration_prompt": (
+            "🕒 <b>На сколько вы выходите / отсутствуете по личным делам?</b>\n"
+            "Выберите вариант или введите часы вручную (например: <code>1.5</code>, <code>2</code> или <code>14:00-15:30</code>):"
+        ),
+        "exit_personal_custom_prompt": (
+            "✍️ Введите длительность в часах (например: <code>1.5</code> или <code>2</code>), "
+            "в минутах (например: <code>45м</code>) или интервал (<code>14:00-15:30</code>):"
+        ),
+        "exit_personal_invalid_input": (
+            "⚠️ Не понял формат. Введите, например: <code>1.5</code> (часа), <code>45м</code> или <code>14:00-15:30</code>:"
+        ),
+        "exit_personal_now_saved": (
+            "👤 <b>Личный выход начат в {hm}.</b>{comment_line}\n"
+            "Когда вернётесь — нажмите <b>«✅ Вернулся в офис»</b>, чтобы зафиксировать точный вычет."
+        ),
+        "exit_personal_logged": (
+            "👤 <b>Личный выход зафиксирован ({date}).</b>\n"
+            "⏱ Вычет: <b>{deducted}</b>{comment_line}\n"
+            "📊 Итого за день: <b>{net_hours} ч</b> (из {std_hours} ч)."
+        ),
+        "exit_returned_msg": (
+            "✅ <b>Возврат в офис зафиксирован ({start_hm} – {end_hm}).</b>\n"
+            "⏱ Длительность: <b>{duration}</b>\n"
+            "{deduction_note}"
+        ),
+        "exit_return_deducted": "➖ Вычтено из рабочего дня. Итого сегодня: <b>{net_hours} ч</b>.",
+        "exit_return_not_deducted": "💼 По рабочим делам — часы не вычитаются (полный день {std_hours} ч).",
+        "exit_reminder_text": (
+            "⏰ <b>Напоминание:</b> вы отметили выход из офиса ({reason}) в {start_hm} "
+            "(прошло ~{elapsed} мин). Если вы уже вернулись — нажмите «✅ Вернулся в офис»."
+        ),
+
+        "ts_status_present": "Prezent",
+        "ts_status_remote": "Distanță",
+        "ts_status_concediu": "Concediu",
+        "ts_status_medical": "Medical",
+        "ts_status_absent": "Absent",
+        "ts_status_day_off": "Liber",
+        "ts_code_present": "P",
+        "ts_code_remote": "D",
+        "ts_code_concediu": "C",
+        "ts_code_medical": "M",
+        "ts_code_absent": "A",
+        "ts_code_day_off": "L",
+
+        "summary_presumption_header": "📋 <b>Мой статус за {date}</b>",
+        "summary_presumption_body": (
+            "👤 <b>{full_name}</b>\n"
+            "📌 Статус: <b>{status_label}</b>{default_hint}\n"
+            "⏱ Засчитано часов: <b>{worked_hours} ч</b> (норма {std_hours} ч){deducted_line}"
+        ),
+        "summary_default_hint": " <i>(автоматически по умолчанию)</i>",
+        "summary_deducted_line": "\n➖ Вычет (личные выходы): <b>{deducted}</b>",
+        "summary_exits_heading": "\n\n<b>Выходы из офиса сегодня:</b>",
+        "summary_upcoming_leaves": "\n\n<b>Запланированные / недавние записи:</b>",
+
+        "adm_web_link_msg": (
+            "🌐 <b>Веб-Админка табеля и отчётов</b>\n\n"
+            "Откройте панель по кнопке ниже (в Telegram или в браузере на ПК) — "
+            "там можно вручную редактировать статусы и часы любого сотрудника за любой день "
+            "и скачивать Краткий (Табель) и Расширенный (Почасовой) отчёты в Excel.\n\n"
+            "🔒 <i>Персональная ссылка действительна 24 часа.</i>"
+        ),
+        "adm_web_not_configured": (
+            "⚠️ Веб-Админка требует публичный HTTPS-адрес (`BASE_URL` на Bot-Hosting.net или `RENDER_EXTERNAL_URL` на Render)."
+        ),
+        "adm_choose_report_format": "📥 <b>Выберите формат Excel-отчёта:</b>\n\n• <b>Краткий (Табель)</b> — матрица по дням со статусами и колонкой подписи для печати.\n• <b>Расширенный (Почасовой)</b> — точные отработанные часы за каждый день с вычетами личных выходов и журналом событий.",
+        "adm_choose_report_period": "📅 <b>{format_title}</b>\n\nВыберите период выгрузки:",
+        "adm_enter_custom_period": (
+            "✍️ Введите дату или период:\n"
+            "• Один день: <code>2026-12-07</code> или <code>07.12.2026</code>\n"
+            "• Диапазон: <code>01.12.2026 - 15.12.2026</code>\n"
+            "• Весь месяц: <code>2026-12</code> или <code>12.2026</code>"
+        ),
     },
     "en": {
         # --- Reply buttons ---
@@ -1059,6 +1210,156 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "xls_col_lunch_min": "Total Lunch (min)",
         "xls_col_abs_min": "Total Absence (min)",
         "xls_col_remote_total": "Total Remote",
+
+        # --- Presumption of presence, 4-button menu, calendar, exits, Web Admin ---
+        "btn_concediu": "🏖 Concediu (Vacation)",
+        "btn_medical": "🏥 Concediu medical (Sick Leave)",
+        "btn_remote_mode": "🏠 Lucru la distanță (Remote)",
+        "btn_exit_office": "🚪 Ies din oficiu (Step Out)",
+        "btn_exit_return": "✅ Returned to Office",
+
+        "ibtn_scope_one_day": "📅 One Day",
+        "ibtn_scope_period": "🗓 Period (From / To)",
+        "ibtn_exit_business": "💼 Work Business (hours not deducted)",
+        "ibtn_exit_personal": "👤 Personal Reasons (hours deducted)",
+        "ibtn_exit_personal_now": "⏱ Leaving Now (log return later)",
+        "ibtn_exit_personal_hours": "🕒 Enter Duration / Hours",
+        "ibtn_exit_dur_30": "30 min",
+        "ibtn_exit_dur_60": "1 hour",
+        "ibtn_exit_dur_90": "1.5 hours",
+        "ibtn_exit_dur_120": "2 hours",
+        "ibtn_exit_dur_180": "3 hours",
+        "ibtn_exit_dur_custom": "✍️ Enter manually",
+        "ibtn_cal_today": "Today",
+        "ibtn_cal_tomorrow": "Tomorrow",
+        "ibtn_confirm_save": "✅ Save",
+        "ibtn_web_admin_link": "🌐 Open Web Admin (Edit & Excel)",
+        "ibtn_adm_export_brief": "📄 Brief Report (Printable Timesheet)",
+        "ibtn_adm_export_detailed": "📊 Detailed Report (Hourly)",
+        "ibtn_adm_period_day": "📆 1 Day (Today / Date)",
+        "ibtn_adm_period_range": "🗓 Date Range",
+        "ibtn_adm_period_month": "📅 Full Month",
+
+        "leave_title_concediu": "🏖 Concediu (Vacation)",
+        "leave_title_medical": "🏥 Concediu medical (Sick Leave)",
+        "leave_title_remote": "🏠 Lucru la distanță (Remote Work)",
+        "leave_choose_scope": "<b>{title}</b>\n\nChoose format — single day or date period:",
+        "leave_pick_single_date": "<b>{title}</b>\n\n📅 Pick a date from the calendar:",
+        "leave_pick_start_date": "<b>{title}</b>\n\n📅 Pick the <b>start date («From»)</b>:",
+        "leave_pick_end_date": (
+            "<b>{title}</b>\n\n"
+            "Start date («From»): <b>{start}</b>\n"
+            "📅 Now pick the <b>end date («To»)</b>:"
+        ),
+        "leave_confirm_prompt": (
+            "🔎 <b>Confirm your entry:</b>\n\n"
+            "📌 Type: <b>{title}</b>\n"
+            "📅 Dates: <b>{dates_label}</b> ({days_count} d.)\n\n"
+            "Tap «✅ Save» or reply with an optional comment."
+        ),
+        "leave_saved": (
+            "✅ <b>Entry saved!</b>\n\n"
+            "📌 {title}\n"
+            "📅 Period: <b>{dates_label}</b> ({days_count} d.){comment_line}"
+        ),
+        "cal_end_before_start": "⚠️ End date cannot be earlier than start date ({start}).",
+        "err_invalid_date_range": "End date cannot be earlier than start date.",
+        "err_date_range_too_long": "Date range is too long (maximum 95 days).",
+        "err_already_exit_open": "You already have an active office exit. Tap «✅ Returned to Office» first.",
+        "err_no_open_exit": "You do not have an active office exit right now.",
+
+        "exit_choose_reason": (
+            "🚪 <b>Ies din oficiu (Step Out of Office)</b>\n\n"
+            "Choose reason:\n"
+            "• <b>Work Business</b> — logged for visibility; full workday ({hours} h) is preserved.\n"
+            "• <b>Personal Reasons</b> — absence hours are deducted from today's workday."
+        ),
+        "exit_business_prompt": (
+            "💼 <b>Work Business Exit</b>\n\n"
+            "Enter a brief note (client / location) or tap «➡️ No comment».\n"
+            "<i>No hours are deducted.</i>"
+        ),
+        "exit_business_saved": (
+            "💼 <b>Work business exit logged ({hm}).</b>{comment_line}\n"
+            "✅ Full workday ({hours} h) remains credited."
+        ),
+        "exit_personal_mode_prompt": (
+            "👤 <b>Personal Exit</b>\n\n"
+            "Choose how to record your time (deducted from {hours} h):"
+        ),
+        "exit_personal_duration_prompt": (
+            "🕒 <b>How long will you be out for personal reasons?</b>\n"
+            "Choose a preset or enter manually (e.g. <code>1.5</code>, <code>2</code> or <code>14:00-15:30</code>):"
+        ),
+        "exit_personal_custom_prompt": (
+            "✍️ Enter duration in hours (e.g. <code>1.5</code> or <code>2</code>), "
+            "minutes (e.g. <code>45m</code>), or time interval (<code>14:00-15:30</code>):"
+        ),
+        "exit_personal_invalid_input": (
+            "⚠️ Could not parse format. Try <code>1.5</code> (hours), <code>45m</code>, or <code>14:00-15:30</code>:"
+        ),
+        "exit_personal_now_saved": (
+            "👤 <b>Personal exit started at {hm}.</b>{comment_line}\n"
+            "Tap <b>«✅ Returned to Office»</b> when you're back to log the exact deduction."
+        ),
+        "exit_personal_logged": (
+            "👤 <b>Personal exit recorded ({date}).</b>\n"
+            "⏱ Deducted: <b>{deducted}</b>{comment_line}\n"
+            "📊 Net day total: <b>{net_hours} h</b> (out of {std_hours} h)."
+        ),
+        "exit_returned_msg": (
+            "✅ <b>Return to office logged ({start_hm} – {end_hm}).</b>\n"
+            "⏱ Duration: <b>{duration}</b>\n"
+            "{deduction_note}"
+        ),
+        "exit_return_deducted": "➖ Deducted from workday. Today's net total: <b>{net_hours} h</b>.",
+        "exit_return_not_deducted": "💼 Work business — no hours deducted (full {std_hours} h).",
+        "exit_reminder_text": (
+            "⏰ <b>Reminder:</b> you logged an office exit ({reason}) at {start_hm} "
+            "(~{elapsed} min ago). If you're back, tap «✅ Returned to Office»."
+        ),
+
+        "ts_status_present": "Prezent",
+        "ts_status_remote": "Distanță",
+        "ts_status_concediu": "Concediu",
+        "ts_status_medical": "Medical",
+        "ts_status_absent": "Absent",
+        "ts_status_day_off": "Liber",
+        "ts_code_present": "P",
+        "ts_code_remote": "D",
+        "ts_code_concediu": "C",
+        "ts_code_medical": "M",
+        "ts_code_absent": "A",
+        "ts_code_day_off": "L",
+
+        "summary_presumption_header": "📋 <b>My Status for {date}</b>",
+        "summary_presumption_body": (
+            "👤 <b>{full_name}</b>\n"
+            "📌 Status: <b>{status_label}</b>{default_hint}\n"
+            "⏱ Credited hours: <b>{worked_hours} h</b> (norm {std_hours} h){deducted_line}"
+        ),
+        "summary_default_hint": " <i>(automatic by default)</i>",
+        "summary_deducted_line": "\n➖ Deducted (personal exits): <b>{deducted}</b>",
+        "summary_exits_heading": "\n\n<b>Office exits today:</b>",
+        "summary_upcoming_leaves": "\n\n<b>Scheduled / recent entries:</b>",
+
+        "adm_web_link_msg": (
+            "🌐 <b>Web Admin Panel — Timesheets & Excel Reports</b>\n\n"
+            "Open the dashboard below (in Telegram or desktop browser) to edit any employee's "
+            "daily status or hours manually and download Brief (Printable) or Detailed (Hourly) Excel reports.\n\n"
+            "🔒 <i>Personal signed link valid for 24 hours.</i>"
+        ),
+        "adm_web_not_configured": (
+            "⚠️ Web Admin requires a public HTTPS URL (`BASE_URL` on Bot-Hosting.net or `RENDER_EXTERNAL_URL` on Render)."
+        ),
+        "adm_choose_report_format": "📥 <b>Choose Excel Report Format:</b>\n\n• <b>Brief (Timesheet)</b> — daily status matrix with signature column ready for print.\n• <b>Detailed (Hourly)</b> — exact net worked hours per day with personal deductions & full event log.",
+        "adm_choose_report_period": "📅 <b>{format_title}</b>\n\nChoose export period:",
+        "adm_enter_custom_period": (
+            "✍️ Enter a date or range:\n"
+            "• Single day: <code>2026-12-07</code> or <code>07.12.2026</code>\n"
+            "• Range: <code>01.12.2026 - 15.12.2026</code>\n"
+            "• Full month: <code>2026-12</code> or <code>12.2026</code>"
+        ),
     },
     "ro": {
         # --- Butoane Reply ---
@@ -1567,6 +1868,156 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "xls_col_lunch_min": "Total prânz (min)",
         "xls_col_abs_min": "Total absență (min)",
         "xls_col_remote_total": "Total la distanță",
+
+        # --- Prezumția prezenței, meniu cu 4 butoane, calendar, ieșiri, Web Admin ---
+        "btn_concediu": "🏖 Concediu",
+        "btn_medical": "🏥 Concediu medical",
+        "btn_remote_mode": "🏠 Lucru la distanță",
+        "btn_exit_office": "🚪 Ies din oficiu",
+        "btn_exit_return": "✅ Am revenit la oficiu",
+
+        "ibtn_scope_one_day": "📅 O zi",
+        "ibtn_scope_period": "🗓 Perioadă (De la / Până la)",
+        "ibtn_exit_business": "💼 În interes de serviciu (orele nu se scad)",
+        "ibtn_exit_personal": "👤 Motive personale (se scad orele)",
+        "ibtn_exit_personal_now": "⏱ Ies acum (marchez revenirea)",
+        "ibtn_exit_personal_hours": "🕒 Indică durata / orele",
+        "ibtn_exit_dur_30": "30 min",
+        "ibtn_exit_dur_60": "1 oră",
+        "ibtn_exit_dur_90": "1.5 ore",
+        "ibtn_exit_dur_120": "2 ore",
+        "ibtn_exit_dur_180": "3 ore",
+        "ibtn_exit_dur_custom": "✍️ Introdu manual",
+        "ibtn_cal_today": "Azi",
+        "ibtn_cal_tomorrow": "Mâine",
+        "ibtn_confirm_save": "✅ Salvează",
+        "ibtn_web_admin_link": "🌐 Deschide Web Admin (editare și Excel)",
+        "ibtn_adm_export_brief": "📄 Raport scurt (Tabel pontaj pt. semnătură)",
+        "ibtn_adm_export_detailed": "📊 Raport extins (Pe ore)",
+        "ibtn_adm_period_day": "📆 Pentru 1 zi (azi / dată)",
+        "ibtn_adm_period_range": "🗓 Pentru un interval de date",
+        "ibtn_adm_period_month": "📅 Pentru toată luna",
+
+        "leave_title_concediu": "🏖 Concediu",
+        "leave_title_medical": "🏥 Concediu medical",
+        "leave_title_remote": "🏠 Lucru la distanță",
+        "leave_choose_scope": "<b>{title}</b>\n\nAlegeți formatul — o zi sau o perioadă:",
+        "leave_pick_single_date": "<b>{title}</b>\n\n📅 Alegeți data din calendar:",
+        "leave_pick_start_date": "<b>{title}</b>\n\n📅 Alegeți <b>data de început («De la»)</b>:",
+        "leave_pick_end_date": (
+            "<b>{title}</b>\n\n"
+            "Data de început («De la»): <b>{start}</b>\n"
+            "📅 Acum alegeți <b>data de sfârșit («Până la»)</b>:"
+        ),
+        "leave_confirm_prompt": (
+            "🔎 <b>Confirmați înregistrarea:</b>\n\n"
+            "📌 Tip: <b>{title}</b>\n"
+            "📅 Date: <b>{dates_label}</b> ({days_count} zile)\n\n"
+            "Apăsați «✅ Salvează» sau trimiteți un comentariu opțional."
+        ),
+        "leave_saved": (
+            "✅ <b>Înregistrare salvată!</b>\n\n"
+            "📌 {title}\n"
+            "📅 Perioadă: <b>{dates_label}</b> ({days_count} zile){comment_line}"
+        ),
+        "cal_end_before_start": "⚠️ Data de sfârșit nu poate fi anterioară datei de început ({start}).",
+        "err_invalid_date_range": "Data de sfârșit nu poate fi anterioară datei de început.",
+        "err_date_range_too_long": "Intervalul de date este prea mare (maxim 95 de zile).",
+        "err_already_exit_open": "Aveți deja o ieșire activă din oficiu. Apăsați mai întâi «✅ Am revenit la oficiu».",
+        "err_no_open_exit": "Nu aveți nicio ieșire activă din oficiu în acest moment.",
+
+        "exit_choose_reason": (
+            "🚪 <b>Ies din oficiu</b>\n\n"
+            "Alegeți motivul:\n"
+            "• <b>În interes de serviciu</b> — se înregistrează informativ; ziua de lucru rămâne completă ({hours} h).\n"
+            "• <b>Motive personale</b> — orele de absență se scad din ziua de lucru."
+        ),
+        "exit_business_prompt": (
+            "💼 <b>Ieșire în interes de serviciu</b>\n\n"
+            "Scrieți un scurt comentariu (destinație/client) sau apăsați «➡️ Fără comentariu».\n"
+            "<i>Orele de lucru nu se scad.</i>"
+        ),
+        "exit_business_saved": (
+            "💼 <b>Ieșirea în interes de serviciu a fost înregistrată ({hm}).</b>{comment_line}\n"
+            "✅ Ziua de lucru rămâne completă ({hours} h)."
+        ),
+        "exit_personal_mode_prompt": (
+            "👤 <b>Ieșire din motive personale</b>\n\n"
+            "Alegeți cum doriți să înregistrați timpul (se va scădea din {hours} h):"
+        ),
+        "exit_personal_duration_prompt": (
+            "🕒 <b>Cât timp lipsiți din motive personale?</b>\n"
+            "Alegeți o opțiune sau introduceți manual (ex.: <code>1.5</code>, <code>2</code> sau <code>14:00-15:30</code>):"
+        ),
+        "exit_personal_custom_prompt": (
+            "✍️ Introduceți durata în ore (ex.: <code>1.5</code> sau <code>2</code>), "
+            "minute (ex.: <code>45m</code>) sau interval (<code>14:00-15:30</code>):"
+        ),
+        "exit_personal_invalid_input": (
+            "⚠️ Format nerecunoscut. Încercați <code>1.5</code> (ore), <code>45m</code> sau <code>14:00-15:30</code>:"
+        ),
+        "exit_personal_now_saved": (
+            "👤 <b>Ieșire personală începută la {hm}.</b>{comment_line}\n"
+            "Când reveniți — apăsați <b>«✅ Am revenit la oficiu»</b> pentru a calcula exact deducerea."
+        ),
+        "exit_personal_logged": (
+            "👤 <b>Ieșire personală înregistrată ({date}).</b>\n"
+            "⏱ Deducere: <b>{deducted}</b>{comment_line}\n"
+            "📊 Total net pentru azi: <b>{net_hours} h</b> (din {std_hours} h)."
+        ),
+        "exit_returned_msg": (
+            "✅ <b>Revenirea la oficiu a fost înregistrată ({start_hm} – {end_hm}).</b>\n"
+            "⏱ Durată: <b>{duration}</b>\n"
+            "{deduction_note}"
+        ),
+        "exit_return_deducted": "➖ Scăzut din ziua de lucru. Total azi: <b>{net_hours} h</b>.",
+        "exit_return_not_deducted": "💼 În interes de serviciu — orele nu se scad ({std_hours} h).",
+        "exit_reminder_text": (
+            "⏰ <b>Memento:</b> ați marcat o ieșire din oficiu ({reason}) la {start_hm} "
+            "(~{elapsed} min în urmă). Dacă ați revenit, apăsați «✅ Am revenit la oficiu»."
+        ),
+
+        "ts_status_present": "Prezent",
+        "ts_status_remote": "Distanță",
+        "ts_status_concediu": "Concediu",
+        "ts_status_medical": "Medical",
+        "ts_status_absent": "Absent",
+        "ts_status_day_off": "Liber",
+        "ts_code_present": "P",
+        "ts_code_remote": "D",
+        "ts_code_concediu": "C",
+        "ts_code_medical": "M",
+        "ts_code_absent": "A",
+        "ts_code_day_off": "L",
+
+        "summary_presumption_header": "📋 <b>Statusul meu pentru {date}</b>",
+        "summary_presumption_body": (
+            "👤 <b>{full_name}</b>\n"
+            "📌 Status: <b>{status_label}</b>{default_hint}\n"
+            "⏱ Ore calculate: <b>{worked_hours} h</b> (normă {std_hours} h){deducted_line}"
+        ),
+        "summary_default_hint": " <i>(automat implicit)</i>",
+        "summary_deducted_line": "\n➖ Deducere (ieșiri personale): <b>{deducted}</b>",
+        "summary_exits_heading": "\n\n<b>Ieșiri din oficiu azi:</b>",
+        "summary_upcoming_leaves": "\n\n<b>Înregistrări planificate / recente:</b>",
+
+        "adm_web_link_msg": (
+            "🌐 <b>Web Admin — Tabel pontaj și Rapoarte Excel</b>\n\n"
+            "Deschideți panoul de mai jos (în Telegram sau browser pe PC) pentru a edita manual "
+            "statusul sau orele oricărui angajat și a descărca rapoartele Excel (Scurt și Extins pe ore).\n\n"
+            "🔒 <i>Link personal semnat, valabil 24 de ore.</i>"
+        ),
+        "adm_web_not_configured": (
+            "⚠️ Web Admin necesită o adresă publică HTTPS (`BASE_URL` pe Bot-Hosting.net sau `RENDER_EXTERNAL_URL` pe Render)."
+        ),
+        "adm_choose_report_format": "📥 <b>Alegeți formatul raportului Excel:</b>\n\n• <b>Scurt (Tabel pontaj)</b> — matrice pe zile cu statusuri și coloană de semnătură pentru tipărire.\n• <b>Extins (Pe ore)</b> — ore exacte lucrate pe fiecare zi cu deduceri personale și jurnal de evenimente.",
+        "adm_choose_report_period": "📅 <b>{format_title}</b>\n\nAlegeți perioada de export:",
+        "adm_enter_custom_period": (
+            "✍️ Introduceți data sau intervalul:\n"
+            "• O zi: <code>2026-12-07</code> sau <code>07.12.2026</code>\n"
+            "• Interval: <code>01.12.2026 - 15.12.2026</code>\n"
+            "• Toată luna: <code>2026-12</code> sau <code>12.2026</code>"
+        ),
     },
 }
 
@@ -1606,3 +2057,20 @@ def status_label(status: str, lang: str = DEFAULT_LANGUAGE) -> str:
     if key in TRANSLATIONS[code]:
         return TRANSLATIONS[code][key]
     return status
+
+
+def ts_status_label(status: str, lang: str = DEFAULT_LANGUAGE) -> str:
+    key = f"ts_status_{status}"
+    code = normalize_lang(lang)
+    if key in TRANSLATIONS[code]:
+        return TRANSLATIONS[code][key]
+    return status
+
+
+def ts_status_code(status: str, lang: str = DEFAULT_LANGUAGE) -> str:
+    key = f"ts_code_{status}"
+    code = normalize_lang(lang)
+    if key in TRANSLATIONS[code]:
+        return TRANSLATIONS[code][key]
+    return status[:1].upper()
+
