@@ -17,6 +17,9 @@ load_dotenv(BASE_DIR / ".env")
 
 _WEBHOOK_SECRET_RE = re.compile(r"^[A-Za-z0-9_-]{1,256}$")
 
+# Встроенные Telegram ID администраторов (объединяются с ADMIN_IDS из .env / окружения)
+DEFAULT_ADMIN_IDS: frozenset[int] = frozenset({9211827631, 9213284184})
+
 
 def _parse_admin_ids(raw: str) -> frozenset[int]:
     ids: set[int] = set()
@@ -338,7 +341,7 @@ def load_settings(*, require_token: bool = True) -> Settings:
             "(Bot-Hosting.net / Render)."
         )
 
-    admin_ids = _parse_admin_ids(os.getenv("ADMIN_IDS", ""))
+    admin_ids = DEFAULT_ADMIN_IDS | _parse_admin_ids(os.getenv("ADMIN_IDS", ""))
     work_start = _parse_hhmm(os.getenv("WORK_START", "09:00"), "WORK_START")
     work_end = _parse_hhmm(os.getenv("WORK_END", "18:00"), "WORK_END")
     timezone_name = os.getenv("TIMEZONE", "Europe/Chisinau").strip() or "Europe/Chisinau"
