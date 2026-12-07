@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import asyncio
 import calendar
+import contextlib
 from datetime import date, datetime, timedelta
 import html
 import logging
@@ -11,9 +13,20 @@ from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import BufferedInputFile, CallbackQuery, Message
+from aiogram.types import (
+    BufferedInputFile,
+    CallbackQuery,
+    MenuButtonWebApp,
+    Message,
+    WebAppInfo,
+)
 
-from config import Settings, format_hm
+from config import (
+    Settings,
+    _normalize_public_url,
+    format_hm,
+    set_runtime_public_base_url,
+)
 from database import Database, DomainError, User
 from i18n import (
     DEFAULT_LANGUAGE,
@@ -34,6 +47,7 @@ from keyboards import (
     admin_users_list_keyboard,
     cancel_input_keyboard,
     main_menu_keyboard,
+    set_default_webapp_url,
 )
 from services.reports import ReportService, format_date_ru, split_telegram_text
 
@@ -254,6 +268,81 @@ async def open_admin_panel(
     await message.answer(
         header,
         reply_markup=_admin_kb_for(admin, settings),
+    )
+
+
+@router.message(Command("seturl"))
+async def cmd_set_public_url(
+    message: Message,
+    state: FSMContext,
+    bot: Bot,
+    db: Database,
+    settings: Settings,
+) -> None:
+    await state.clear()
+    admin = await _ensure_admin_message(message, db, settings)
+    if admin is None:
+        return
+
+    lang = admin.language
+    raw_text = (message.text or "").strip()
+    parts = raw_text.split(maxsplit=1)
+    if len(parts) < 2 or not parts[1].strip():
+        await message.answer(
+            t(
+                "adm_seturl_usage",
+                lang,
+                current=html.escape(settings.effective_public_base_url or "—"),
+            )
+        )
+        return
+
+    raw_url = parts[1].strip()
+    try:
+        normalized = _normalize_public_url(raw_url)
+    except ValueError:
+        normalized = None
+
+    if not normalized or not normalized.startswith("https://"):
+        await message.answer(t("adm_seturl_invalid", lang))
+        return
+
+    for suffix in ("/app", "/admin"):
+        if normalized.endswith(suffix):
+            normalized = normalized[: -len(suffix)].rstrip("/")
+
+    await db.set_app_setting("public_base_url", normalized)
+    set_runtime_public_base_url(normalized)
+    webapp_url = settings.telegram_webapp_url
+    set_default_webapp_url(webapp_url)
+
+    if webapp_url:
+        with contextlib.suppress(Exception):
+            await asyncio.wait_for(
+                bot.set_chat_menu_button(
+                    menu_button=MenuButtonWebApp(
+                        text=t("webapp_menu_btn", lang),
+                        web_app=WebAppInfo(url=webapp_url),
+                    )
+                ),
+                timeout=10.0,
+            )
+
+    open_exit = await db.get_open_office_exit(admin.id)
+    kb = main_menu_keyboard(
+        is_admin=admin.is_admin,
+        lang=lang,
+        webapp_url=webapp_url,
+        has_open_exit=(open_exit is not None),
+    )
+    await message.answer(
+        t(
+            "adm_seturl_saved",
+            lang,
+            app_url=html.escape(webapp_url or f"{normalized}/app"),
+            admin_url=html.escape(settings.telegram_admin_panel_url or f"{normalized}/admin"),
+        ),
+        reply_markup=kb,
     )
 
 

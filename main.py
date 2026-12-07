@@ -3,7 +3,9 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import html
+import ipaddress
 import logging
+import re
 import signal
 import sys
 
@@ -20,7 +22,13 @@ from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import BotCommand, ErrorEvent, MenuButtonWebApp, WebAppInfo
 from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_application
 
-from config import Settings, format_hm, load_settings
+from config import (
+    Settings,
+    format_hm,
+    get_runtime_public_base_url,
+    load_settings,
+    set_runtime_public_base_url,
+)
 from database import Database, OverdueAbsence
 from handlers import admin_router, user_router
 from i18n import t
@@ -29,6 +37,51 @@ from services.reports import ReportService
 from services.webapp_api import register_webapp_routes
 
 logger = logging.getLogger(__name__)
+
+_PUBLIC_HOST_RE = re.compile(
+    r"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$"
+)
+_KNOWN_HTTPS_PAAS_SUFFIXES = (
+    ".apps.bot-hosting.cloud",
+    ".bot-hosting.cloud",
+    ".onrender.com",
+    ".up.railway.app",
+    ".koyeb.app",
+    ".fly.dev",
+)
+
+
+def _extract_public_https_base_url(request: web.Request) -> str | None:
+    """Извлекает публичный HTTPS-домен из заголовков прокси (Bot-Hosting.net, Render и др.)."""
+    raw_host = (
+        request.headers.get("X-Forwarded-Host")
+        or request.headers.get("Host")
+        or ""
+    )
+    host = raw_host.split(",", 1)[0].strip().lower()
+    if not host:
+        return None
+    if host.endswith(":443"):
+        host = host[:-4]
+    if ":" in host or not _PUBLIC_HOST_RE.match(host):
+        return None
+    if host in ("localhost", "localhost.localdomain") or host.endswith(".local"):
+        return None
+    try:
+        ipaddress.ip_address(host)
+        return None
+    except ValueError:
+        pass
+
+    xf_proto = (request.headers.get("X-Forwarded-Proto") or "").split(",", 1)[0].strip().lower()
+    is_https = (
+        xf_proto == "https"
+        or request.scheme == "https"
+        or host.endswith(_KNOWN_HTTPS_PAAS_SUFFIXES)
+    )
+    if not is_https:
+        return None
+    return f"https://{host}"
 
 
 def build_reminder_text(item: OverdueAbsence, settings: Settings) -> str:
@@ -316,7 +369,32 @@ def create_web_app(
     webhook_mode: bool,
     report_service: ReportService | None = None,
 ) -> tuple[web.Application, SimpleRequestHandler | None]:
-    app = web.Application()
+    @web.middleware
+    async def auto_discover_public_url(
+        request: web.Request,
+        handler,
+    ) -> web.StreamResponse:
+        if settings.webhook_base_url is None and settings.webapp_url_override is None:
+            candidate = _extract_public_https_base_url(request)
+            if candidate and candidate != get_runtime_public_base_url():
+                set_runtime_public_base_url(candidate)
+                set_default_webapp_url(settings.telegram_webapp_url)
+                logger.info(
+                    "Автоматически определён публичный HTTPS-адрес: %s "
+                    "(Mini App: %s, Веб-Админка: %s)",
+                    candidate,
+                    settings.telegram_webapp_url,
+                    settings.telegram_admin_panel_url,
+                )
+                with contextlib.suppress(Exception):
+                    await db.set_app_setting("public_base_url", candidate)
+                try:
+                    asyncio.create_task(setup_menu_button(bot, settings))
+                except RuntimeError:
+                    pass
+        return await handler(request)
+
+    app = web.Application(middlewares=[auto_discover_public_url])
 
     async def health_check(_request: web.Request) -> web.Response:
         db_ok = await db.ping()
@@ -325,10 +403,17 @@ def create_web_app(
             "service": "tg-attendance-bot",
             "mode": settings.resolved_mode,
             "webapp": bool(settings.webapp_url),
+            "public_url": settings.effective_public_base_url,
         }
         return web.json_response(payload, status=200 if db_ok else 503)
 
-    app.router.add_get("/", health_check)
+    async def root_entry(request: web.Request) -> web.Response:
+        accept = request.headers.get("Accept", "")
+        if request.method == "GET" and "text/html" in accept:
+            raise web.HTTPFound("/app")
+        return await health_check(request)
+
+    app.router.add_get("/", root_entry)
     app.router.add_get("/health", health_check)
     app.router.add_get("/healthz", health_check)
 
@@ -554,9 +639,17 @@ async def main() -> None:
     )
 
     settings = load_settings(require_token=True)
-    set_default_webapp_url(settings.telegram_webapp_url)
     db = Database(settings)
     await db.connect()
+
+    if settings.webhook_base_url is None and settings.webapp_url_override is None:
+        saved_public_url = await db.get_app_setting("public_base_url")
+        if saved_public_url:
+            with contextlib.suppress(ValueError):
+                set_runtime_public_base_url(saved_public_url)
+                logger.info("Загружен сохранённый публичный URL из БД: %s", saved_public_url)
+
+    set_default_webapp_url(settings.telegram_webapp_url)
     report_service = ReportService(db, settings)
 
     bot = Bot(

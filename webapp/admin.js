@@ -4,10 +4,327 @@
   const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
   const $ = (id) => document.getElementById(id);
 
-  const WEEKDAYS = {
-    ru: ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"],
-    ro: ["Lu", "Ma", "Mi", "Jo", "Vi", "Sâ", "Du"],
-    en: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],
+  const ADMIN_I18N = {
+    ru: {
+      pageTitle: "TimeTrack Admin — Управление табелем и отчётами",
+      headerSub: "Презумпция присутствия · ручное редактирование табеля и экспорт Excel",
+      authTitle: "Требуется авторизация администратора",
+      authDesc: "Откройте эту страницу по персональной ссылке из команды /admin в Telegram-боте или введите пароль панели.",
+      authPlaceholder: "Пароль администратора...",
+      authBtn: "Войти",
+      authRequired: "Требуется авторизация администратора",
+      serverErr: "Ошибка сервера",
+
+      modeDay: "1 день",
+      modeRange: "Диапазон дат",
+      modeMonth: "Весь месяц",
+      btnRefresh: "Обновить",
+      searchPlaceholder: "Поиск сотрудника по ФИО...",
+      exportBrief: "Краткий табель (.xlsx)",
+      exportDetailed: "Расширенный почасовой (.xlsx)",
+
+      kpiEmp: "Сотрудников",
+      kpiPresent: "Присутствуют (сегодня)",
+      kpiRemote: "Удалёнка (сегодня)",
+      kpiLeave: "Отпуск / Больничный",
+      kpiDed: "Личные вычеты (период)",
+      kpiEdits: "Ручных правок",
+
+      tabMatrix: "Табель (Редактирование)",
+      tabLogs: "Журнал выходов и заявок",
+      tabUsers: "Сотрудники",
+
+      tableHint: "Нажмите на любую ячейку, чтобы изменить статус сотрудника или скорректировать часы вручную перед выгрузкой Excel.",
+      pillEdited: "✎ — Правка админа",
+      colEmployee: "Сотрудник",
+      colTotalH: "Итого ч",
+      noEmployees: "Сотрудники не найдены.",
+
+      exitsLogTitle: "Выходы из офиса",
+      leavesLogTitle: "Заявки (Отпуск / Больничный / Удалёнка)",
+      usersTitle: "Зарегистрированные сотрудники",
+      thDate: "Дата",
+      thEmp: "Сотрудник",
+      thType: "Тип",
+      thTime: "Время",
+      thDed: "Вычет",
+      thComment: "Комментарий",
+      thPeriod: "Период",
+      thName: "ФИО",
+      thTg: "Telegram ID",
+      thRole: "Роль",
+      thLang: "Язык",
+      thActions: "Действия",
+
+      emptyExits: "Выходов из офиса за период нет.",
+      emptyLeaves: "Заявок за период нет.",
+      exitBusiness: "По рабочим делам (0 ч)",
+      exitPersonal: "По личным делам",
+      exitOutTag: " (вышел)",
+      roleAdmin: "Администратор",
+      roleEmployee: "Сотрудник",
+      btnRename: "Изменить ФИО",
+      btnDelete: "Удалить",
+      promptRename: "Новые Имя и Фамилия:",
+      confirmDeleteUser: "Удалить сотрудника {name} и все его записи?",
+
+      modalDateSub: "Дата: {dmy} ({iso})",
+      lblModalStatus: "Статус дня",
+      lblModalDeducted: "Личные вычеты (минуты)",
+      lblModalWorkedOverride: "Точные часы вручную (опц.)",
+      phWorkedOverride: "Авто ({h} − вычет)",
+      modalNetPreview: "Итого к учёту: {net} ч",
+      lblModalNote: "Комментарий администратора",
+      phModalNote: "Причина правки или примечание...",
+      lblModalExits: "Логи выходов за этот день",
+      btnModalReset: "Сбросить к авто",
+      btnModalCancel: "Отмена",
+      btnModalSave: "Сохранить",
+
+      toastSaved: "Изменения сохранены!",
+      toastReset: "Сброшено к авто-расчёту",
+      toastExitDeleted: "Запись выхода удалена",
+      toastLeaveDeleted: "Заявка удалена",
+      toastRenamed: "ФИО обновлено",
+      toastUserDeleted: "Сотрудник удалён",
+      toastExcelReady: "Excel-файл скачан!",
+      toastExcelErr: "Не удалось сформировать Excel",
+
+      unitH: "ч",
+      statusLabels: {
+        present: "Присутствует",
+        remote: "Удалёнка",
+        concediu: "Отпуск",
+        medical: "Больничный",
+        absent: "Отсутствие",
+        day_off: "Выходной",
+      },
+      statusCodes: {
+        present: "Я",
+        remote: "У",
+        concediu: "О",
+        medical: "Б",
+        absent: "Н",
+        day_off: "В",
+      },
+      weekdays: ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"],
+      briefPrefix: "tabel_ucheta",
+      detailedPrefix: "otchet_pochasovoi",
+    },
+
+    ro: {
+      pageTitle: "TimeTrack Admin — Pontaj și Rapoarte",
+      headerSub: "Prezumția prezenței · editare manuală pontaj și export Excel",
+      authTitle: "Autentificare administrator necesară",
+      authDesc: "Deschideți această pagină din linkul personal primit prin comanda /admin în Telegram sau introduceți parola panoului.",
+      authPlaceholder: "Parolă administrator...",
+      authBtn: "Autentificare",
+      authRequired: "Autentificare administrator necesară",
+      serverErr: "Eroare de server",
+
+      modeDay: "1 zi",
+      modeRange: "Interval de date",
+      modeMonth: "Toată luna",
+      btnRefresh: "Actualizează",
+      searchPlaceholder: "Caută angajat după nume...",
+      exportBrief: "Tabel pontaj scurt (.xlsx)",
+      exportDetailed: "Raport extins pe ore (.xlsx)",
+
+      kpiEmp: "Angajați",
+      kpiPresent: "Prezent (azi)",
+      kpiRemote: "La distanță (azi)",
+      kpiLeave: "Concediu / Medical",
+      kpiDed: "Deduceri pers. (perioadă)",
+      kpiEdits: "Editări manuale",
+
+      tabMatrix: "Tabel pontaj (Editare)",
+      tabLogs: "Jurnal ieșiri și cereri",
+      tabUsers: "Angajați",
+
+      tableHint: "Apăsați pe orice celulă pentru a modifica statusul sau orele angajatului înainte de exportul Excel.",
+      pillEdited: "✎ — Editare admin",
+      colEmployee: "Angajat",
+      colTotalH: "Total h",
+      noEmployees: "Nu au fost găsiți angajați.",
+
+      exitsLogTitle: "Ieșiri din oficiu",
+      leavesLogTitle: "Cereri (Concediu / Medical / La distanță)",
+      usersTitle: "Angajați înregistrați",
+      thDate: "Dată",
+      thEmp: "Angajat",
+      thType: "Tip",
+      thTime: "Interval",
+      thDed: "Deducere",
+      thComment: "Comentariu",
+      thPeriod: "Perioadă",
+      thName: "Nume și Prenume",
+      thTg: "Telegram ID",
+      thRole: "Rol",
+      thLang: "Limbă",
+      thActions: "Acțiuni",
+
+      emptyExits: "Nu există ieșiri din oficiu în această perioadă.",
+      emptyLeaves: "Nu există cereri în această perioadă.",
+      exitBusiness: "În interes de serviciu (0 h)",
+      exitPersonal: "Motive personale",
+      exitOutTag: " (plecat)",
+      roleAdmin: "Administrator",
+      roleEmployee: "Angajat",
+      btnRename: "Editează nume",
+      btnDelete: "Șterge",
+      promptRename: "Introduceți noul Nume și Prenume:",
+      confirmDeleteUser: "Ștergeți angajatul {name} și toate înregistrările sale?",
+
+      modalDateSub: "Data: {dmy} ({iso})",
+      lblModalStatus: "Status zi",
+      lblModalDeducted: "Deduceri personale (minute)",
+      lblModalWorkedOverride: "Ore exacte manual (opț.)",
+      phWorkedOverride: "Auto ({h} − deducere)",
+      modalNetPreview: "Total calculat: {net} h",
+      lblModalNote: "Comentariu administrator",
+      phModalNote: "Motivul editării sau notă...",
+      lblModalExits: "Ieșiri înregistrate în această zi",
+      btnModalReset: "Resetează la auto",
+      btnModalCancel: "Anulează",
+      btnModalSave: "Salvează",
+
+      toastSaved: "Modificările au fost salvate!",
+      toastReset: "Resetat la calcul automat",
+      toastExitDeleted: "Ieșirea a fost ștearsă",
+      toastLeaveDeleted: "Cererea a fost ștearsă",
+      toastRenamed: "Numele a fost actualizat",
+      toastUserDeleted: "Angajatul a fost șters",
+      toastExcelReady: "Fișierul Excel a fost descărcat!",
+      toastExcelErr: "Nu s-a putut genera fișierul Excel",
+
+      unitH: "h",
+      statusLabels: {
+        present: "Prezent",
+        remote: "La distanță",
+        concediu: "Concediu",
+        medical: "Medical",
+        absent: "Absent",
+        day_off: "Liber",
+      },
+      statusCodes: {
+        present: "P",
+        remote: "D",
+        concediu: "C",
+        medical: "M",
+        absent: "A",
+        day_off: "L",
+      },
+      weekdays: ["Lu", "Ma", "Mi", "Jo", "Vi", "Sâ", "Du"],
+      briefPrefix: "tabel_pontaj",
+      detailedPrefix: "raport_ore_detaliat",
+    },
+
+    en: {
+      pageTitle: "TimeTrack Admin — Timesheets & Excel Reports",
+      headerSub: "Presumption of presence · manual timesheet edits & Excel exports",
+      authTitle: "Administrator Authorization Required",
+      authDesc: "Open this page via your personal /admin link from the Telegram bot, or sign in with the admin password.",
+      authPlaceholder: "Admin password...",
+      authBtn: "Sign In",
+      authRequired: "Administrator authorization required",
+      serverErr: "Server error",
+
+      modeDay: "1 Day",
+      modeRange: "Date Range",
+      modeMonth: "Full Month",
+      btnRefresh: "Refresh",
+      searchPlaceholder: "Search employee by name...",
+      exportBrief: "Brief Timesheet (.xlsx)",
+      exportDetailed: "Detailed Hourly (.xlsx)",
+
+      kpiEmp: "Employees",
+      kpiPresent: "Present (today)",
+      kpiRemote: "Remote (today)",
+      kpiLeave: "Vacation / Sick",
+      kpiDed: "Personal Ded. (period)",
+      kpiEdits: "Manual Edits",
+
+      tabMatrix: "Timesheet (Edit)",
+      tabLogs: "Exits & Requests Log",
+      tabUsers: "Employees",
+
+      tableHint: "Click any cell to adjust an employee's status or hours manually before exporting to Excel.",
+      pillEdited: "✎ — Admin edit",
+      colEmployee: "Employee",
+      colTotalH: "Total h",
+      noEmployees: "No employees found.",
+
+      exitsLogTitle: "Office Exits",
+      leavesLogTitle: "Requests (Vacation / Sick Leave / Remote)",
+      usersTitle: "Registered Employees",
+      thDate: "Date",
+      thEmp: "Employee",
+      thType: "Type",
+      thTime: "Time",
+      thDed: "Deducted",
+      thComment: "Comment",
+      thPeriod: "Period",
+      thName: "Full Name",
+      thTg: "Telegram ID",
+      thRole: "Role",
+      thLang: "Language",
+      thActions: "Actions",
+
+      emptyExits: "No office exits in this period.",
+      emptyLeaves: "No leave requests in this period.",
+      exitBusiness: "Work Business (0 h)",
+      exitPersonal: "Personal Reasons",
+      exitOutTag: " (out now)",
+      roleAdmin: "Administrator",
+      roleEmployee: "Employee",
+      btnRename: "Rename",
+      btnDelete: "Delete",
+      promptRename: "Enter new Full Name:",
+      confirmDeleteUser: "Delete employee {name} and all their records?",
+
+      modalDateSub: "Date: {dmy} ({iso})",
+      lblModalStatus: "Day Status",
+      lblModalDeducted: "Personal Deductions (minutes)",
+      lblModalWorkedOverride: "Exact Manual Hours (opt.)",
+      phWorkedOverride: "Auto ({h} − ded.)",
+      modalNetPreview: "Credited total: {net} h",
+      lblModalNote: "Admin Note",
+      phModalNote: "Reason for override or note...",
+      lblModalExits: "Exits logged on this day",
+      btnModalReset: "Reset to Auto",
+      btnModalCancel: "Cancel",
+      btnModalSave: "Save",
+
+      toastSaved: "Changes saved!",
+      toastReset: "Reset to automatic calculation",
+      toastExitDeleted: "Exit record deleted",
+      toastLeaveDeleted: "Request deleted",
+      toastRenamed: "Full name updated",
+      toastUserDeleted: "Employee deleted",
+      toastExcelReady: "Excel file downloaded!",
+      toastExcelErr: "Failed to generate Excel",
+
+      unitH: "h",
+      statusLabels: {
+        present: "Present",
+        remote: "Remote",
+        concediu: "Vacation",
+        medical: "Sick Leave",
+        absent: "Absent",
+        day_off: "Day Off",
+      },
+      statusCodes: {
+        present: "P",
+        remote: "R",
+        concediu: "V",
+        medical: "S",
+        absent: "A",
+        day_off: "L",
+      },
+      weekdays: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],
+      briefPrefix: "timesheet_brief",
+      detailedPrefix: "hourly_report",
+    },
   };
 
   const state = {
@@ -16,13 +333,35 @@
     initData: tg && typeof tg.initData === "string" ? tg.initData : "",
     lang: "ru",
     theme: "light",
-    periodMode: "month", // day | range | month
+    periodMode: "month",
     startDate: "",
     endDate: "",
     search: "",
     data: null,
-    editing: null, // { userId, fullName, dateIso, status, cell }
+    editing: null,
   };
+
+  function dict() {
+    return ADMIN_I18N[state.lang] || ADMIN_I18N.ru;
+  }
+
+  function tr(key, vars = {}) {
+    const d = dict();
+    let s = d[key];
+    if (typeof s !== "string") s = ADMIN_I18N.ru[key] || key;
+    for (const [k, v] of Object.entries(vars)) {
+      s = s.replace(new RegExp(`\\{${k}\\}`, "g"), String(v));
+    }
+    return s;
+  }
+
+  function stLabel(status) {
+    return dict().statusLabels[status] || status;
+  }
+
+  function stCode(status) {
+    return dict().statusCodes[status] || status.slice(0, 1).toUpperCase();
+  }
 
   function isoDate(d) {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -47,6 +386,87 @@
     toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
   }
 
+  function applyStaticTranslations() {
+    const set = (id, key, vars) => { const el = $(id); if (el) el.textContent = tr(key, vars); };
+    const stdH = state.data?.period?.standard_work_hours || 8;
+
+    document.documentElement.lang = state.lang;
+    document.title = tr("pageTitle");
+
+    document.querySelectorAll("#adminLangSwitch .lang-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.lang === state.lang);
+    });
+
+    set("lblHeaderSub", "headerSub");
+    set("authTitle", "authTitle");
+    set("authDesc", "authDesc");
+    if ($("adminPasswordInput")) $("adminPasswordInput").placeholder = tr("authPlaceholder");
+    set("btnPasswordLogin", "authBtn");
+
+    set("btnModeDay", "modeDay");
+    set("btnModeRange", "modeRange");
+    set("btnModeMonth", "modeMonth");
+    set("btnApplyPeriod", "btnRefresh");
+    if ($("inpSearchEmployee")) $("inpSearchEmployee").placeholder = tr("searchPlaceholder");
+    set("lblExportBrief", "exportBrief");
+    set("lblExportDetailed", "exportDetailed");
+
+    set("kpiLblEmp", "kpiEmp");
+    set("kpiLblPresent", "kpiPresent");
+    set("kpiLblRemote", "kpiRemote");
+    set("kpiLblLeave", "kpiLeave");
+    set("kpiLblDed", "kpiDed");
+    set("kpiLblEdits", "kpiEdits");
+
+    set("tabBtnMatrix", "tabMatrix");
+    set("tabBtnLogs", "tabLogs");
+    set("tabBtnUsers", "tabUsers");
+
+    set("lblTableHint", "tableHint");
+    $("pillPresent").textContent = `${stCode("present")} — ${stLabel("present")}`;
+    $("pillRemote").textContent = `${stCode("remote")} — ${stLabel("remote")}`;
+    $("pillConcediu").textContent = `${stCode("concediu")} — ${stLabel("concediu")}`;
+    $("pillMedical").textContent = `${stCode("medical")} — ${stLabel("medical")}`;
+    set("pillEdited", "pillEdited");
+
+    set("lblExitsLogTitle", "exitsLogTitle");
+    set("lblLeavesLogTitle", "leavesLogTitle");
+    set("lblUsersTitle", "usersTitle");
+    set("thExitDate", "thDate");
+    set("thExitEmp", "thEmp");
+    set("thExitType", "thType");
+    set("thExitTime", "thTime");
+    set("thExitDed", "thDed");
+    set("thExitComment", "thComment");
+    set("thLeavePeriod", "thPeriod");
+    set("thLeaveEmp", "thEmp");
+    set("thLeaveType", "thType");
+    set("thLeaveComment", "thComment");
+    set("thUserName", "thName");
+    set("thUserTg", "thTg");
+    set("thUserRole", "thRole");
+    set("thUserLang", "thLang");
+    set("thUserActions", "thActions");
+
+    set("lblModalStatus", "lblModalStatus");
+    $("stChoicePresent").textContent = stLabel("present");
+    $("stChoiceRemote").textContent = stLabel("remote");
+    $("stChoiceConcediu").textContent = stLabel("concediu");
+    $("stChoiceMedical").textContent = stLabel("medical");
+    $("stChoiceAbsent").textContent = stLabel("absent");
+    $("stChoiceDayOff").textContent = stLabel("day_off");
+
+    set("lblModalDeducted", "lblModalDeducted");
+    set("lblModalWorkedOverride", "lblModalWorkedOverride");
+    if ($("modalWorkedOverride")) $("modalWorkedOverride").placeholder = tr("phWorkedOverride", { h: stdH });
+    set("lblModalNote", "lblModalNote");
+    if ($("modalNote")) $("modalNote").placeholder = tr("phModalNote");
+    set("lblModalExits", "lblModalExits");
+    set("btnModalReset", "btnModalReset");
+    set("btnModalCancel", "btnModalCancel");
+    set("btnModalSave", "btnModalSave");
+  }
+
   function authHeaders() {
     const h = { "Content-Type": "application/json" };
     if (state.token) h["X-Admin-Token"] = state.token;
@@ -63,11 +483,11 @@
     let payload = null;
     try { payload = await res.json(); } catch (_) {}
     if (res.status === 401 || res.status === 403) {
-      showAuthGate(payload?.error || "Требуется авторизация администратора");
+      showAuthGate(payload?.error || tr("authRequired"));
       throw new Error(payload?.error || "Unauthorized");
     }
     if (!res.ok || !payload || payload.ok === false) {
-      throw new Error(payload?.error || "Ошибка сервера");
+      throw new Error(payload?.error || tr("serverErr"));
     }
     return payload;
   }
@@ -132,24 +552,25 @@
 
   async function loadTimesheet() {
     computeSelectedPeriod();
-    const url = `/api/admin/timesheet?start=${encodeURIComponent(state.startDate)}&end=${encodeURIComponent(state.endDate)}`;
+    const url = `/api/admin/timesheet?start=${encodeURIComponent(state.startDate)}&end=${encodeURIComponent(state.endDate)}&lang=${encodeURIComponent(state.lang)}`;
     const data = await adminFetch(url);
     state.data = data;
     $("authGate").classList.add("hidden");
     $("dashboardMain").classList.remove("hidden");
+    applyStaticTranslations();
     renderDashboard();
   }
 
   function renderDashboard() {
     const data = state.data;
     if (!data) return;
+    const unitH = tr("unitH");
 
-    // KPIs
     $("kpiValEmp").textContent = String(data.kpi.employees);
     $("kpiValPresent").textContent = String(data.kpi.present_today);
     $("kpiValRemote").textContent = String(data.kpi.remote_today);
     $("kpiValLeave").textContent = `${data.kpi.concediu_today} / ${data.kpi.medical_today}`;
-    $("kpiValDed").textContent = `${data.kpi.deducted_hours_period} ч`;
+    $("kpiValDed").textContent = `${data.kpi.deducted_hours_period} ${unitH}`;
     $("kpiValEdits").textContent = String(data.kpi.manual_edits);
 
     renderMatrix();
@@ -159,7 +580,8 @@
 
   function renderMatrix() {
     const data = state.data;
-    const wdNames = WEEKDAYS[state.lang] || WEEKDAYS.ru;
+    const wdNames = dict().weekdays;
+    const unitH = tr("unitH");
     const head = $("matrixHead");
     const body = $("matrixBody");
     head.textContent = "";
@@ -168,7 +590,7 @@
     const trHead = document.createElement("tr");
     const thName = document.createElement("th");
     thName.className = "col-sticky";
-    thName.textContent = "Сотрудник";
+    thName.textContent = tr("colEmployee");
     trHead.appendChild(thName);
 
     for (const d of data.dates) {
@@ -179,7 +601,7 @@
     }
 
     const thTotal = document.createElement("th");
-    thTotal.textContent = "Итого ч";
+    thTotal.textContent = tr("colTotalH");
     trHead.appendChild(thTotal);
     head.appendChild(trHead);
 
@@ -191,19 +613,19 @@
       const td = document.createElement("td");
       td.colSpan = data.dates.length + 2;
       td.style.padding = "26px";
-      td.textContent = "Сотрудники не найдены.";
+      td.textContent = tr("noEmployees");
       trEmpty.appendChild(td);
       body.appendChild(trEmpty);
       return;
     }
 
     for (const r of rows) {
-      const tr = document.createElement("tr");
+      const trRow = document.createElement("tr");
 
       const tdName = document.createElement("td");
       tdName.className = "col-sticky";
       tdName.textContent = r.user.full_name;
-      tr.appendChild(tdName);
+      trRow.appendChild(tdName);
 
       for (const d of data.dates) {
         const cell = r.cells[d.iso];
@@ -216,13 +638,13 @@
 
         const codeSpan = document.createElement("span");
         codeSpan.className = "cell-code";
-        codeSpan.textContent = cell.code;
+        codeSpan.textContent = stCode(cell.status);
 
         const hrsSpan = document.createElement("span");
         hrsSpan.className = "cell-hrs";
         hrsSpan.textContent =
           cell.status === "present" || cell.status === "remote" || cell.worked_minutes > 0
-            ? `${cell.worked_hours_str}h`
+            ? `${cell.worked_hours_str}${unitH}`
             : "—";
 
         btn.appendChild(codeSpan);
@@ -237,18 +659,19 @@
 
         btn.addEventListener("click", () => openEditModal(r.user, d.iso, cell));
         td.appendChild(btn);
-        tr.appendChild(td);
+        trRow.appendChild(td);
       }
 
       const tdTot = document.createElement("td");
       tdTot.className = "total-col";
-      tdTot.textContent = `${r.total_worked_hours}h`;
-      tr.appendChild(tdTot);
-      body.appendChild(tr);
+      tdTot.textContent = `${r.total_worked_hours}${unitH}`;
+      trRow.appendChild(tdTot);
+      body.appendChild(trRow);
     }
   }
 
   function renderLogs() {
+    const unitH = tr("unitH");
     const exitsBody = $("exitsLogBody");
     const leavesBody = $("leavesLogBody");
     exitsBody.textContent = "";
@@ -256,81 +679,81 @@
 
     const exits = state.data.exits || [];
     if (!exits.length) {
-      const tr = document.createElement("tr");
+      const trRow = document.createElement("tr");
       const td = document.createElement("td");
       td.colSpan = 7;
-      td.textContent = "Выходов из офиса за период нет.";
-      tr.appendChild(td);
-      exitsBody.appendChild(tr);
+      td.textContent = tr("emptyExits");
+      trRow.appendChild(td);
+      exitsBody.appendChild(trRow);
     } else {
       for (const ex of exits) {
-        const tr = document.createElement("tr");
+        const trRow = document.createElement("tr");
         const cols = [
           dmy(ex.work_date),
           ex.full_name,
-          ex.reason_type === "business" ? "💼 По работе (0h)" : "👤 Личные дела",
-          `${ex.start_hm}${ex.end_hm ? " – " + ex.end_hm : " (вышел)"}`,
-          ex.is_deductible ? `−${fmtHours(ex.duration_minutes || 0)}h` : "0h",
+          ex.reason_type === "business" ? tr("exitBusiness") : tr("exitPersonal"),
+          `${ex.start_hm}${ex.end_hm ? " – " + ex.end_hm : tr("exitOutTag")}`,
+          ex.is_deductible ? `−${fmtHours(ex.duration_minutes || 0)} ${unitH}` : `0 ${unitH}`,
           ex.comment || "—",
         ];
         for (const val of cols) {
           const td = document.createElement("td");
           td.textContent = val;
-          tr.appendChild(td);
+          trRow.appendChild(td);
         }
         const tdAct = document.createElement("td");
         const del = document.createElement("button");
         del.type = "button";
         del.className = "btn btn-ghost-danger btn-sm";
-        del.textContent = "Удалить";
+        del.textContent = tr("btnDelete");
         del.addEventListener("click", async () => {
           await adminFetch("/api/admin/exit/delete", {
             method: "POST",
             body: JSON.stringify({ exit_id: ex.id }),
           });
-          showToast("Запись выхода удалена", "success");
+          showToast(tr("toastExitDeleted"), "success");
           await loadTimesheet();
         });
         tdAct.appendChild(del);
-        tr.appendChild(tdAct);
-        exitsBody.appendChild(tr);
+        trRow.appendChild(tdAct);
+        exitsBody.appendChild(trRow);
       }
     }
 
     const leaves = state.data.leaves || [];
     if (!leaves.length) {
-      const tr = document.createElement("tr");
+      const trRow = document.createElement("tr");
       const td = document.createElement("td");
       td.colSpan = 5;
-      td.textContent = "Заявок за период нет.";
-      tr.appendChild(td);
-      leavesBody.appendChild(tr);
+      td.textContent = tr("emptyLeaves");
+      trRow.appendChild(td);
+      leavesBody.appendChild(trRow);
     } else {
       for (const lv of leaves) {
-        const tr = document.createElement("tr");
+        const trRow = document.createElement("tr");
         const per = lv.start_date === lv.end_date ? dmy(lv.start_date) : `${dmy(lv.start_date)} – ${dmy(lv.end_date)}`;
-        const cols = [per, lv.full_name, lv.event_type.toUpperCase(), lv.comment || "—"];
+        const cols = [per, lv.full_name, stLabel(lv.event_type), lv.comment || "—"];
         for (const val of cols) {
           const td = document.createElement("td");
           td.textContent = val;
-          tr.appendChild(td);
+          trRow.appendChild(td);
         }
         const tdAct = document.createElement("td");
         const del = document.createElement("button");
         del.type = "button";
         del.className = "btn btn-ghost-danger btn-sm";
-        del.textContent = "Удалить";
+        del.textContent = tr("btnDelete");
         del.addEventListener("click", async () => {
           await adminFetch("/api/admin/leave/delete", {
             method: "POST",
             body: JSON.stringify({ leave_id: lv.id }),
           });
-          showToast("Заявка удалена", "success");
+          showToast(tr("toastLeaveDeleted"), "success");
           await loadTimesheet();
         });
         tdAct.appendChild(del);
-        tr.appendChild(tdAct);
-        leavesBody.appendChild(tr);
+        trRow.appendChild(tdAct);
+        leavesBody.appendChild(trRow);
       }
     }
   }
@@ -340,12 +763,12 @@
     tbody.textContent = "";
     for (const r of state.data.rows) {
       const u = r.user;
-      const tr = document.createElement("tr");
-      const vals = [u.full_name, String(u.telegram_id), u.is_admin ? "👑 Admin" : "Сотрудник", u.language.toUpperCase()];
+      const trRow = document.createElement("tr");
+      const vals = [u.full_name, String(u.telegram_id), u.is_admin ? tr("roleAdmin") : tr("roleEmployee"), u.language.toUpperCase()];
       for (const v of vals) {
         const td = document.createElement("td");
         td.textContent = v;
-        tr.appendChild(td);
+        trRow.appendChild(td);
       }
       const tdAct = document.createElement("td");
       tdAct.style.display = "flex";
@@ -354,16 +777,16 @@
       const btnRename = document.createElement("button");
       btnRename.type = "button";
       btnRename.className = "btn btn-secondary btn-sm";
-      btnRename.textContent = "✏️ ФИО";
+      btnRename.textContent = tr("btnRename");
       btnRename.addEventListener("click", async () => {
-        const nextName = window.prompt("Новые Имя и Фамилия:", u.full_name);
+        const nextName = window.prompt(tr("promptRename"), u.full_name);
         if (!nextName || nextName.trim() === u.full_name) return;
         try {
           await adminFetch("/api/admin/user/rename", {
             method: "POST",
             body: JSON.stringify({ user_id: u.id, full_name: nextName.trim() }),
           });
-          showToast("ФИО обновлено", "success");
+          showToast(tr("toastRenamed"), "success");
           await loadTimesheet();
         } catch (err) {
           showToast(err.message, "error");
@@ -373,21 +796,21 @@
       const btnDel = document.createElement("button");
       btnDel.type = "button";
       btnDel.className = "btn btn-ghost-danger btn-sm";
-      btnDel.textContent = "🗑 Удалить";
+      btnDel.textContent = tr("btnDelete");
       btnDel.addEventListener("click", async () => {
-        if (!window.confirm(`Удалить сотрудника ${u.full_name} и все его записи?`)) return;
+        if (!window.confirm(tr("confirmDeleteUser", { name: u.full_name }))) return;
         await adminFetch("/api/admin/user/delete", {
           method: "POST",
           body: JSON.stringify({ user_id: u.id }),
         });
-        showToast("Сотрудник удалён", "success");
+        showToast(tr("toastUserDeleted"), "success");
         await loadTimesheet();
       });
 
       tdAct.appendChild(btnRename);
       tdAct.appendChild(btnDel);
-      tr.appendChild(tdAct);
-      tbody.appendChild(tr);
+      trRow.appendChild(tdAct);
+      tbody.appendChild(trRow);
     }
   }
 
@@ -407,13 +830,14 @@
     } else if (st === "present" || st === "remote") {
       netMin = Math.max(0, stdMin - ded);
     }
-    $("modalNetPreview").textContent = `Итого к учёту: ${fmtHours(netMin)} ч`;
+    $("modalNetPreview").textContent = tr("modalNetPreview", { net: fmtHours(netMin) });
   }
 
   function openEditModal(user, dateIso, cell) {
+    const unitH = tr("unitH");
     state.editing = { userId: user.id, fullName: user.full_name, dateIso, status: cell.status, cell };
     $("modalTitle").textContent = user.full_name;
-    $("modalSubtitle").textContent = `Дата: ${dmy(dateIso)} (${dateIso})`;
+    $("modalSubtitle").textContent = tr("modalDateSub", { dmy: dmy(dateIso), iso: dateIso });
 
     document.querySelectorAll("#modalStatusGrid .st-choice").forEach((b) => {
       b.classList.toggle("active", b.dataset.status === cell.status);
@@ -433,18 +857,18 @@
       const row = document.createElement("div");
       row.className = "modal-exit-row";
       const txt = document.createElement("span");
-      txt.textContent = `${ex.reason_type === "business" ? "💼 По работе (0h)" : "👤 Личный (−" + fmtHours(ex.duration_minutes || 0) + "h)"} · ${ex.start_hm}${ex.comment ? " · " + ex.comment : ""}`;
+      txt.textContent = `${ex.reason_type === "business" ? tr("exitBusiness") : tr("exitPersonal") + " (−" + fmtHours(ex.duration_minutes || 0) + " " + unitH + ")"} · ${ex.start_hm}${ex.comment ? " · " + ex.comment : ""}`;
       const del = document.createElement("button");
       del.type = "button";
       del.className = "btn btn-ghost-danger btn-sm";
-      del.textContent = "Удалить";
+      del.textContent = tr("btnDelete");
       del.addEventListener("click", async () => {
         await adminFetch("/api/admin/exit/delete", {
           method: "POST",
           body: JSON.stringify({ exit_id: ex.id }),
         });
         closeModal();
-        showToast("Выход удалён", "success");
+        showToast(tr("toastExitDeleted"), "success");
         await loadTimesheet();
       });
       row.appendChild(txt);
@@ -481,7 +905,7 @@
         }),
       });
       closeModal();
-      showToast("Изменения сохранены!", "success");
+      showToast(tr("toastSaved"), "success");
       await loadTimesheet();
     } catch (err) {
       showToast(err.message, "error");
@@ -499,7 +923,7 @@
         }),
       });
       closeModal();
-      showToast("Сброшено к авто-расчёту", "success");
+      showToast(tr("toastReset"), "success");
       await loadTimesheet();
     } catch (err) {
       showToast(err.message, "error");
@@ -523,11 +947,11 @@
 
     try {
       const res = await fetch(url, { headers: authHeaders() });
-      if (!res.ok) throw new Error("Не удалось сформировать Excel");
+      if (!res.ok) throw new Error(tr("toastExcelErr"));
       const blob = await res.blob();
       const dlUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      const prefix = format === "brief" ? "tabel_pontaj" : "raport_ore_detaliat";
+      const prefix = format === "brief" ? tr("briefPrefix") : tr("detailedPrefix");
       const suf = state.startDate === state.endDate ? state.startDate : `${state.startDate}_${state.endDate}`;
       a.href = dlUrl;
       a.download = `${prefix}_${suf}.xlsx`;
@@ -535,7 +959,7 @@
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(dlUrl), 3000);
-      showToast("Excel-файл скачан!", "success");
+      showToast(tr("toastExcelReady"), "success");
     } catch (err) {
       showToast(err.message, "error");
     }
@@ -552,9 +976,16 @@
   function bindEvents() {
     document.querySelectorAll("#adminLangSwitch .lang-btn").forEach((b) => {
       b.addEventListener("click", () => {
-        state.lang = b.dataset.lang;
-        document.querySelectorAll("#adminLangSwitch .lang-btn").forEach((x) => x.classList.toggle("active", x === b));
-        if (state.data) renderMatrix();
+        const nextLang = b.dataset.lang;
+        if (!ADMIN_I18N[nextLang] || nextLang === state.lang) return;
+        state.lang = nextLang;
+        try { localStorage.setItem("tt_admin_lang", nextLang); } catch (_) {}
+        applyStaticTranslations();
+        if (state.data) renderDashboard();
+        if (state.editing) {
+          $("modalSubtitle").textContent = tr("modalDateSub", { dmy: dmy(state.editing.dateIso), iso: state.editing.dateIso });
+          updateModalPreview();
+        }
       });
     });
 
@@ -627,6 +1058,8 @@
     try {
       const savedTheme = localStorage.getItem("tt_admin_theme");
       if (savedTheme === "dark") applyTheme("dark");
+      const savedLang = localStorage.getItem("tt_admin_lang");
+      if (savedLang && ADMIN_I18N[savedLang]) state.lang = savedLang;
     } catch (_) {}
 
     const params = new URLSearchParams(window.location.search);
@@ -640,6 +1073,7 @@
 
     initPeriodInputs();
     bindEvents();
+    applyStaticTranslations();
 
     try {
       await loadTimesheet();

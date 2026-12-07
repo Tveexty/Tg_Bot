@@ -3,6 +3,7 @@
 
   const I18N = {
     ru: {
+      pageTitle: "TimeTrack — Учёт рабочего времени",
       brandSub: "Учёт рабочего времени",
       demoBanner: "Демо-режим предпросмотра · откройте через Telegram для синхронизации",
       greetPrefix: "Привет,",
@@ -13,9 +14,9 @@
       navProfile: "Профиль",
 
       onbTitle: "Добро пожаловать!",
-      onbSubtitle: "Выберите язык и представьтесь, чтобы отмечать отпуска, дистанционку и выходы.",
+      onbSubtitle: "Выберите язык и представьтесь, чтобы отмечать отпуск, больничный, удалёнку и выходы.",
       onbNameLabel: "Имя и Фамилия",
-      onbNamePlaceholder: "Вадим Попеску",
+      onbNamePlaceholder: "Максим Кистол",
       onbNameError: "Введите Имя и Фамилию через пробел (минимум 2 слова).",
       onbContinue: "Продолжить",
       onbVerifyLabel: "Проверьте введённое ФИО",
@@ -32,23 +33,54 @@
       statusDayOffSub: "Выходной день",
       statusAbsentSub: "Отсутствие",
 
+      statusLabels: {
+        present: "Присутствует",
+        remote: "Удалёнка",
+        concediu: "Отпуск",
+        medical: "Больничный",
+        absent: "Отсутствие",
+        day_off: "Выходной",
+      },
+      statusCodes: {
+        present: "Я",
+        remote: "У",
+        concediu: "О",
+        medical: "Б",
+        absent: "Н",
+        day_off: "В",
+      },
+
       openExitKicker: "Вы сейчас вне офиса",
       openExitPersonal: "По личным делам",
       openExitBusiness: "По рабочим делам",
       openExitMeta: "С {hm} · прошло {dur}",
-      btnReturnOffice: "✅ Вернулся в офис",
+      btnReturnOffice: "Вернулся в офис",
 
       lblActionsKicker: "Отметить отсутствие или режим",
-      subConcediu: "Отпуск · 1 день / период",
-      subMedical: "Больничный · 1 день / период",
-      subRemote: "Удалёнка · 1 день / период",
-      subExit: "По работе / личные дела",
+      titleConcediu: "Отпуск",
+      subConcediu: "1 день или период",
+      titleMedical: "Больничный",
+      subMedical: "1 день или период",
+      titleRemote: "Удалёнка",
+      subRemote: "Работа из дома",
+      titleExit: "Выход из офиса",
+      subExit: "По работе или личный",
       lblTodayExits: "Выходы из офиса сегодня",
       lblMyLeavesTitle: "Мои записи и отпуска",
       emptyLeaves: "Запланированных записей пока нет.",
       deleteBtn: "Удалить",
 
       kpiHours: "Часы",
+      kpiConcediu: "Отпуск",
+      kpiMedical: "Больн.",
+      kpiRemote: "Удалёнка",
+      legPresent: "Офис",
+      legRemote: "Удалёнка",
+      legConcediu: "Отпуск",
+      legMedical: "Больничный",
+      dayDetailHoursFmt: "Засчитано: {worked} ч из {std} ч",
+      dayDetailDedFmt: " · вычет −{ded} ч",
+
       profLangTitle: "Язык интерфейса",
       profLangSub: "Мгновенно синхронизируется с Telegram-ботом",
       profNormTitle: "Правила учёта",
@@ -57,7 +89,7 @@
       profLblTz: "Часовой пояс",
       adminPromoTitle: "Веб-Админка табеля",
       adminPromoSub: "Ручное редактирование дней/часов и выгрузка 2 форматов Excel",
-      btnOpenAdmin: "🌐 Открыть Веб-Админку",
+      btnOpenAdmin: "Открыть Веб-Админку",
 
       leaveSheetSub: "Выберите один день или период дат",
       scopeOne: "Один день",
@@ -71,15 +103,20 @@
       phLeaveComment: "Например: плановый отпуск, работа из дома...",
       btnSaveEntry: "Сохранить запись",
 
+      exitSheetTitle: "Выход из офиса",
       exitSheetSub: "Выберите причину выхода из офиса",
-      badgeExitBusiness: "8ч сохраняется",
+      badgeExitBusiness: "{h}ч сохраняется",
       titleExitBusiness: "По рабочим делам",
       descExitBusiness: "Фиксируется в логах, часы не вычитаются",
       badgeExitPersonal: "Вычет часов",
       titleExitPersonal: "По личным делам",
       descExitPersonal: "Время отсутствия вычитается из дня",
-      pmodeHours: "Указать часы",
-      pmodeNow: "Выхожу сейчас",
+      pmodeHours: "Часы",
+      pmodeInterval: "Интервал",
+      pmodeNow: "Сейчас",
+      lblExitFrom: "Выход",
+      lblExitTo: "Возврат",
+      invalidInterval: "Время возврата должно быть позже выхода",
       netPreview: "Итого за день: {net} ч",
       personalNowHint: "Зафиксируем время выхода сейчас. Когда вернётесь — нажмите «Вернулся в офис», и время вычтется автоматически.",
       lblExitComment: "Комментарий (необязательно)",
@@ -91,6 +128,7 @@
 
       unitH: "ч",
       unitMin: "мин",
+      presets: ["30м", "1ч", "1.5ч", "2ч", "3ч"],
       normDayFmt: "{h} ч / день",
 
       celebSaved: "Запись сохранена!",
@@ -109,6 +147,7 @@
     },
 
     ro: {
+      pageTitle: "TimeTrack — Evidența timpului de lucru",
       brandSub: "Evidența timpului de lucru",
       demoBanner: "Mod demo · deschideți din Telegram pentru sincronizare",
       greetPrefix: "Salut,",
@@ -121,7 +160,7 @@
       onbTitle: "Bine ați venit!",
       onbSubtitle: "Alegeți limba și introduceți numele pentru a marca concedii, distanță și ieșiri.",
       onbNameLabel: "Nume și Prenume",
-      onbNamePlaceholder: "Vadim Popescu",
+      onbNamePlaceholder: "Ion Popescu",
       onbNameError: "Introduceți Numele și Prenumele separate prin spațiu.",
       onbContinue: "Continuă",
       onbVerifyLabel: "Verificați numele introdus",
@@ -138,23 +177,54 @@
       statusDayOffSub: "Zi liberă (weekend)",
       statusAbsentSub: "Absență",
 
+      statusLabels: {
+        present: "Prezent",
+        remote: "La distanță",
+        concediu: "Concediu",
+        medical: "Medical",
+        absent: "Absent",
+        day_off: "Liber",
+      },
+      statusCodes: {
+        present: "P",
+        remote: "D",
+        concediu: "C",
+        medical: "M",
+        absent: "A",
+        day_off: "L",
+      },
+
       openExitKicker: "Sunteți plecat din oficiu",
       openExitPersonal: "Motive personale",
       openExitBusiness: "În interes de serviciu",
       openExitMeta: "De la {hm} · au trecut {dur}",
-      btnReturnOffice: "✅ Am revenit la oficiu",
+      btnReturnOffice: "Am revenit la oficiu",
 
       lblActionsKicker: "Marchează absență sau regim",
-      subConcediu: "Concediu · 1 zi / perioadă",
-      subMedical: "Medical · 1 zi / perioadă",
-      subRemote: "De acasă · 1 zi / perioadă",
-      subExit: "Serviciu / motive personale",
+      titleConcediu: "Concediu",
+      subConcediu: "O zi sau perioadă",
+      titleMedical: "Concediu medical",
+      subMedical: "O zi sau perioadă",
+      titleRemote: "Lucru la distanță",
+      subRemote: "De acasă · zi / perioadă",
+      titleExit: "Ies din oficiu",
+      subExit: "Serviciu sau personal",
       lblTodayExits: "Ieșiri din oficiu azi",
       lblMyLeavesTitle: "Înregistrările mele",
       emptyLeaves: "Nu aveți înregistrări planificate.",
       deleteBtn: "Șterge",
 
       kpiHours: "Ore",
+      kpiConcediu: "Concediu",
+      kpiMedical: "Medical",
+      kpiRemote: "Distanță",
+      legPresent: "Prezent",
+      legRemote: "La distanță",
+      legConcediu: "Concediu",
+      legMedical: "Medical",
+      dayDetailHoursFmt: "Calculat: {worked} h din {std} h",
+      dayDetailDedFmt: " · deducere −{ded} h",
+
       profLangTitle: "Limba interfeței",
       profLangSub: "Se sincronizează instant cu botul Telegram",
       profNormTitle: "Reguli de evidență",
@@ -163,7 +233,7 @@
       profLblTz: "Fus orar",
       adminPromoTitle: "Web Admin Pontaj",
       adminPromoSub: "Editare manuală zile/ore și descărcare 2 rapoarte Excel",
-      btnOpenAdmin: "🌐 Deschide Web Admin",
+      btnOpenAdmin: "Deschide Web Admin",
 
       leaveSheetSub: "Alegeți o singură zi sau o perioadă",
       scopeOne: "O zi",
@@ -177,15 +247,20 @@
       phLeaveComment: "De ex.: concediu planificat...",
       btnSaveEntry: "Salvează",
 
+      exitSheetTitle: "Ies din oficiu",
       exitSheetSub: "Alegeți motivul ieșirii din oficiu",
-      badgeExitBusiness: "8h se păstrează",
+      badgeExitBusiness: "{h}h se păstrează",
       titleExitBusiness: "În interes de serviciu",
       descExitBusiness: "Informativ în jurnal, orele nu se scad",
       badgeExitPersonal: "Se scad orele",
       titleExitPersonal: "Motive personale",
       descExitPersonal: "Orele lipsă se scad din ziua de lucru",
-      pmodeHours: "Indică orele",
-      pmodeNow: "Ies acum",
+      pmodeHours: "Ore",
+      pmodeInterval: "Interval",
+      pmodeNow: "Acum",
+      lblExitFrom: "Plecare",
+      lblExitTo: "Revenire",
+      invalidInterval: "Ora revenirii trebuie să fie după plecare",
       netPreview: "Total azi: {net} h",
       personalNowHint: "Înregistrăm ora ieșirii acum. Când reveniți, apăsați «Am revenit la oficiu» și orele se vor calcula automat.",
       lblExitComment: "Comentariu (opțional)",
@@ -197,6 +272,7 @@
 
       unitH: "h",
       unitMin: "min",
+      presets: ["30m", "1h", "1.5h", "2h", "3h"],
       normDayFmt: "{h} h / zi",
 
       celebSaved: "Salvat!",
@@ -215,6 +291,7 @@
     },
 
     en: {
+      pageTitle: "TimeTrack — Work Time Tracking",
       brandSub: "Work Time Tracking",
       demoBanner: "Preview demo mode · open from Telegram bot to sync",
       greetPrefix: "Hi,",
@@ -225,7 +302,7 @@
       navProfile: "Profile",
 
       onbTitle: "Welcome!",
-      onbSubtitle: "Pick your language and enter your name to log leaves, remote days, and office exits.",
+      onbSubtitle: "Pick your language and enter your name to log vacation, sick leave, remote days, and exits.",
       onbNameLabel: "First and Last Name",
       onbNamePlaceholder: "John Smith",
       onbNameError: "Enter First and Last Name separated by a space.",
@@ -244,23 +321,54 @@
       statusDayOffSub: "Weekend / Day off",
       statusAbsentSub: "Absent",
 
+      statusLabels: {
+        present: "Present",
+        remote: "Remote",
+        concediu: "Vacation",
+        medical: "Sick Leave",
+        absent: "Absent",
+        day_off: "Day Off",
+      },
+      statusCodes: {
+        present: "P",
+        remote: "R",
+        concediu: "V",
+        medical: "S",
+        absent: "A",
+        day_off: "L",
+      },
+
       openExitKicker: "Currently out of office",
       openExitPersonal: "Personal reasons",
       openExitBusiness: "Work business",
       openExitMeta: "Since {hm} · {dur} elapsed",
-      btnReturnOffice: "✅ Returned to Office",
+      btnReturnOffice: "Back in Office",
 
       lblActionsKicker: "Log leave, remote or exit",
-      subConcediu: "Vacation · 1 day / period",
-      subMedical: "Sick leave · 1 day / period",
-      subRemote: "Remote · 1 day / period",
-      subExit: "Business / personal exit",
+      titleConcediu: "Vacation",
+      subConcediu: "1 day or date range",
+      titleMedical: "Sick Leave",
+      subMedical: "1 day or date range",
+      titleRemote: "Remote Work",
+      subRemote: "Work from home",
+      titleExit: "Step Out",
+      subExit: "Business or personal",
       lblTodayExits: "Office exits today",
       lblMyLeavesTitle: "My leaves & remote entries",
       emptyLeaves: "No entries scheduled yet.",
       deleteBtn: "Remove",
 
       kpiHours: "Hours",
+      kpiConcediu: "Vacation",
+      kpiMedical: "Sick",
+      kpiRemote: "Remote",
+      legPresent: "Present",
+      legRemote: "Remote",
+      legConcediu: "Vacation",
+      legMedical: "Sick Leave",
+      dayDetailHoursFmt: "Credited: {worked} h of {std} h",
+      dayDetailDedFmt: " · deducted −{ded} h",
+
       profLangTitle: "Interface language",
       profLangSub: "Synced immediately with Telegram bot",
       profNormTitle: "Tracking rules",
@@ -269,7 +377,7 @@
       profLblTz: "Time zone",
       adminPromoTitle: "Web Admin Panel",
       adminPromoSub: "Manual day/hour overrides & 2 Excel report formats",
-      btnOpenAdmin: "🌐 Open Web Admin",
+      btnOpenAdmin: "Open Web Admin",
 
       leaveSheetSub: "Select a single day or date range",
       scopeOne: "One Day",
@@ -283,17 +391,22 @@
       phLeaveComment: "e.g., annual vacation...",
       btnSaveEntry: "Save Entry",
 
+      exitSheetTitle: "Step Out of Office",
       exitSheetSub: "Choose reason for stepping out",
-      badgeExitBusiness: "8h kept",
+      badgeExitBusiness: "{h}h kept",
       titleExitBusiness: "Work Business",
       descExitBusiness: "Logged for visibility, 0h deducted",
       badgeExitPersonal: "Hours deducted",
       titleExitPersonal: "Personal Reasons",
       descExitPersonal: "Absence time deducted from workday",
-      pmodeHours: "Set Hours",
-      pmodeNow: "Leaving Now",
+      pmodeHours: "Hours",
+      pmodeInterval: "Interval",
+      pmodeNow: "Now",
+      lblExitFrom: "From",
+      lblExitTo: "Until",
+      invalidInterval: "Return time must be after exit time",
       netPreview: "Net day total: {net} h",
-      personalNowHint: "We'll record exit time now. Tap «Returned to Office» when back to auto-deduct.",
+      personalNowHint: "We'll record exit time now. Tap «Back in Office» when you return to auto-deduct.",
       lblExitComment: "Comment (optional)",
       phExitComment: "Client visit, bank, clinic...",
       btnSubmitExit: "Log Office Exit",
@@ -303,6 +416,7 @@
 
       unitH: "h",
       unitMin: "min",
+      presets: ["30m", "1h", "1.5h", "2h", "3h"],
       normDayFmt: "{h} h / day",
 
       celebSaved: "Entry saved!",
@@ -321,6 +435,15 @@
     },
   };
 
+  const STATUS_SVGS = {
+    present: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M8.2 12.4l2.5 2.6 5.2-5.4"/></svg>',
+    remote: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19V9.5"/></svg>',
+    concediu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 0 1 9 9H3a9 9 0 0 1 9-9z"/><path d="M12 12v8a2 2 0 0 1-4 0"/></svg>',
+    medical: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 8v8M8 12h8"/></svg>',
+    absent: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>',
+    day_off: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
+  };
+
   const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
   const INIT_DATA = tg && typeof tg.initData === "string" ? tg.initData : "";
   const IS_DEMO = !INIT_DATA;
@@ -329,7 +452,7 @@
   const nowInit = new Date();
   const state = {
     lang: "ru",
-    theme: "dark", // Warm espresso dark default (matches reference screenshot!)
+    theme: "dark",
     activeTab: "tabHome",
     openSheetId: null,
     data: null,
@@ -337,43 +460,64 @@
     busy: false,
     pendingName: "",
 
-    // Personal calendar month
+    // Personal calendar month & selected day
     calYear: nowInit.getFullYear(),
     calMonth: nowInit.getMonth() + 1,
+    selectedCalDate: null,
 
     // Leave/Remote sheet picker
     leaveType: "concediu",
-    leaveScope: "one", // one | period
+    leaveScope: "one",
     pickerYear: nowInit.getFullYear(),
     pickerMonth: nowInit.getMonth() + 1,
-    pickStart: null, // YYYY-MM-DD
+    pickStart: null,
     pickEnd: null,
 
     // Exit sheet
     exitReason: "business", // business | personal
-    personalMode: "hours", // hours | now
+    personalMode: "hours",  // hours | interval | now
     exitDurationMin: 60,
+    exitStartHm: "14:00",
+    exitEndHm: "15:30",
   };
 
-  // Interactive demo store (used when opened outside Telegram)
   const demoStore = {
-    full_name: "Вадим Попеску",
+    full_name: "Максим Кистол",
     is_admin: true,
     lang: "ru",
-    timesheets: {}, // YYYY-MM-DD -> { status, deducted_minutes, note }
+    timesheets: {},
     leaves: [],
     exits: [],
     nextId: 1,
   };
 
+  function dict() {
+    return I18N[state.lang] || I18N.ru;
+  }
+
   function tr(key, vars = {}) {
-    const dict = I18N[state.lang] || I18N.ru;
-    let s = dict[key];
+    const d = dict();
+    let s = d[key];
     if (typeof s !== "string") s = I18N.ru[key] || key;
     for (const [k, v] of Object.entries(vars)) {
       s = s.replace(new RegExp(`\\{${k}\\}`, "g"), String(v));
     }
     return s;
+  }
+
+  function statusLabel(st) {
+    return dict().statusLabels[st] || st;
+  }
+
+  function statusCode(st) {
+    return dict().statusCodes[st] || st.slice(0, 1).toUpperCase();
+  }
+
+  function leaveTitle(eventType) {
+    if (eventType === "concediu") return tr("titleConcediu");
+    if (eventType === "medical") return tr("titleMedical");
+    if (eventType === "remote") return tr("titleRemote");
+    return statusLabel(eventType);
   }
 
   function haptic(type, style = "light") {
@@ -406,6 +550,13 @@
     if (h > 0 && rem > 0) return `${h} ${tr("unitH")} ${rem} ${tr("unitMin")}`;
     if (h > 0) return `${h} ${tr("unitH")} 00 ${tr("unitMin")}`;
     return `${rem} ${tr("unitMin")}`;
+  }
+
+  function parseHmMinutes(hm) {
+    if (!hm || !/^\d{2}:\d{2}$/.test(hm)) return null;
+    const [h, m] = hm.split(":").map(Number);
+    if (h < 0 || h > 23 || m < 0 || m > 59) return null;
+    return h * 60 + m;
   }
 
   function initials(name) {
@@ -474,14 +625,15 @@
   }
 
   // =========================================================================
-  // Theme (Default dark warm espresso matching reference screenshot)
+  // Theme
   // =========================================================================
   function applyTheme(theme, persist = false) {
     const resolved = theme === "light" ? "light" : "dark";
     state.theme = resolved;
     if (resolved === "dark") document.documentElement.setAttribute("data-theme", "dark");
     else document.documentElement.removeAttribute("data-theme");
-    $("headerThemeIcon").textContent = resolved === "dark" ? "☀️" : "🌙";
+    $("themeIconSun")?.classList.toggle("hidden", resolved !== "dark");
+    $("themeIconMoon")?.classList.toggle("hidden", resolved === "dark");
     if (persist) {
       try { localStorage.setItem("tt_theme_v2", resolved); } catch (_) {}
     }
@@ -501,7 +653,7 @@
   }
 
   // =========================================================================
-  // Demo Engine (when opened in regular browser)
+  // Demo Engine (browser preview outside Telegram)
   // =========================================================================
   function buildDemoPayload(monthParam = null) {
     const now = new Date();
@@ -524,8 +676,8 @@
       return {
         date: dIso,
         status,
-        status_label: { present: "Prezent", remote: "Distanță", concediu: "Concediu", medical: "Medical", absent: "Absent", day_off: "Liber" }[status],
-        code: { present: "P", remote: "D", concediu: "C", medical: "M", absent: "A", day_off: "L" }[status],
+        status_label: statusLabel(status),
+        code: statusCode(status),
         is_weekend: isWknd,
         is_default: !ov && ded === 0,
         is_manual_override: false,
@@ -599,11 +751,10 @@
           demoStore.timesheets[isoDate(d)] = { status: body.event_type, note: body.comment || "" };
         }
       }
-      const titles = { concediu: "🏖 Concediu", medical: "🏥 Concediu medical", remote: "🏠 Lucru la distanță" };
       demoStore.leaves.unshift({
         id: demoStore.nextId++,
         event_type: body.event_type,
-        title: titles[body.event_type],
+        title: leaveTitle(body.event_type),
         start_date: body.start_date,
         end_date: body.end_date,
         start_dmy: dmy(body.start_date),
@@ -627,14 +778,25 @@
     if (endpoint === "exit") {
       const isBus = body.reason_type === "business";
       const isNow = !isBus && body.mode === "now";
-      const dur = isBus ? 0 : isNow ? null : Number(body.duration_minutes) || 60;
+      let dur = isBus ? 0 : isNow ? null : Number(body.duration_minutes) || 60;
+      let startHm = hm;
+      let endHm = isNow ? null : hm;
+      if (!isBus && !isNow && body.start_hm && body.end_hm) {
+        const sM = parseHmMinutes(body.start_hm);
+        const eM = parseHmMinutes(body.end_hm);
+        if (sM != null && eM != null && eM > sM) {
+          startHm = body.start_hm;
+          endHm = body.end_hm;
+          dur = eM - sM;
+        }
+      }
       demoStore.exits.push({
         id: demoStore.nextId++,
         work_date: isoDate(now),
         reason_type: body.reason_type,
         is_deductible: !isBus,
-        start_hm: hm,
-        end_hm: isNow ? null : hm,
+        start_hm: startHm,
+        end_hm: endHm,
         duration_minutes: dur,
         elapsed_minutes: dur || 0,
         is_open: isNow,
@@ -698,21 +860,24 @@
       c.classList.toggle("active", c.dataset.lang === state.lang);
     });
     document.documentElement.lang = state.lang;
+    document.title = tr("pageTitle");
   }
 
-  function formatHeroDatePill() {
-    const todayIso = state.data?.schedule?.today_date || isoDate(new Date());
-    const d = new Date(todayIso + "T12:00:00");
+  function formatHeroDatePill(isoStr = null) {
+    const targetIso = isoStr || state.data?.schedule?.today_date || isoDate(new Date());
+    const d = new Date(targetIso + "T12:00:00");
     const wdIdx = (d.getDay() + 6) % 7;
-    const dict = I18N[state.lang] || I18N.ru;
-    const wdName = dict.weekdaysFull[wdIdx];
+    const dObj = dict();
+    const wdName = dObj.weekdaysFull[wdIdx];
     const dayNum = d.getDate();
-    const monGen = dict.monthsGen[d.getMonth()];
+    const monGen = dObj.monthsGen[d.getMonth()];
     return state.lang === "en" ? `${wdName}, ${monGen} ${dayNum}` : `${wdName}, ${dayNum} ${monGen}`;
   }
 
   function applyStaticTranslations() {
+    const stdH = state.data?.schedule?.standard_work_hours || 8;
     const set = (id, key, vars) => { const el = $(id); if (el) el.textContent = tr(key, vars); };
+
     set("heroBrandSub", "brandSub");
     set("demoBannerText", "demoBanner");
     set("greetingPrefix", "greetPrefix");
@@ -734,14 +899,29 @@
     set("openExitKicker", "openExitKicker");
     set("btnReturnOfficeText", "btnReturnOffice");
     set("lblActionsKicker", "lblActionsKicker");
+    set("titleConcediu", "titleConcediu");
     set("subConcediu", "subConcediu");
+    set("titleMedical", "titleMedical");
     set("subMedical", "subMedical");
+    set("titleRemote", "titleRemote");
     set("subRemote", "subRemote");
+    set("titleExit", "titleExit");
     set("subExit", "subExit");
     set("lblTodayExits", "lblTodayExits");
     set("lblMyLeavesTitle", "lblMyLeavesTitle");
 
     set("kpiLblHours", "kpiHours");
+    set("kpiLblConcediu", "kpiConcediu");
+    set("kpiLblMedical", "kpiMedical");
+    set("kpiLblRemote", "kpiRemote");
+    set("legPresent", "legPresent");
+    set("legRemote", "legRemote");
+    set("legConcediu", "legConcediu");
+    set("legMedical", "legMedical");
+    set("btnDayQuickConcediu", "titleConcediu");
+    set("btnDayQuickMedical", "titleMedical");
+    set("btnDayQuickRemote", "titleRemote");
+
     set("profLangTitle", "profLangTitle");
     set("profLangSub", "profLangSub");
     set("profNormTitle", "profNormTitle");
@@ -759,19 +939,28 @@
     if ($("leaveCommentInput")) $("leaveCommentInput").placeholder = tr("phLeaveComment");
     set("btnSubmitLeaveText", "btnSaveEntry");
 
+    set("exitSheetTitle", "exitSheetTitle");
     set("exitSheetSub", "exitSheetSub");
-    set("badgeExitBusiness", "badgeExitBusiness");
+    set("badgeExitBusiness", "badgeExitBusiness", { h: stdH });
     set("titleExitBusiness", "titleExitBusiness");
     set("descExitBusiness", "descExitBusiness");
     set("badgeExitPersonal", "badgeExitPersonal");
     set("titleExitPersonal", "titleExitPersonal");
     set("descExitPersonal", "descExitPersonal");
     set("btnPmodeHours", "pmodeHours");
+    set("btnPmodeInterval", "pmodeInterval");
     set("btnPmodeNow", "pmodeNow");
+    set("lblExitFrom", "lblExitFrom");
+    set("lblExitTo", "lblExitTo");
     set("personalNowHint", "personalNowHint");
     set("lblExitComment", "lblExitComment");
     if ($("exitCommentInput")) $("exitCommentInput").placeholder = tr("phExitComment");
     set("btnSubmitExitText", "btnSubmitExit");
+
+    const presets = dict().presets || ["30m", "1h", "1.5h", "2h", "3h"];
+    document.querySelectorAll("#exitPresetRow .preset-btn").forEach((b, i) => {
+      if (presets[i]) b.textContent = presets[i];
+    });
 
     $("heroDatePillText").textContent = formatHeroDatePill();
     syncLangSwitchers();
@@ -789,21 +978,20 @@
     const card = $("todayStatusCard");
     card.dataset.status = today.status;
 
-    const iconMap = { present: "✅", remote: "🏠", concediu: "🏖", medical: "🏥", absent: "⚠️", day_off: "📅" };
-    $("todayStatusIcon").textContent = iconMap[today.status] || "✅";
+    const iconEl = $("todayStatusIcon");
+    if (iconEl) iconEl.innerHTML = STATUS_SVGS[today.status] || STATUS_SVGS.present;
 
+    const stLabel = statusLabel(today.status);
     if (today.status === "present" || today.status === "remote") {
-      $("todayStatusTitle").textContent = `${today.status_label} — ${today.worked_hours_str} ${tr("unitH")}`;
+      $("todayStatusTitle").textContent = `${stLabel} — ${today.worked_hours_str} ${tr("unitH")}`;
     } else {
-      $("todayStatusTitle").textContent = today.status_label;
+      $("todayStatusTitle").textContent = stLabel;
     }
 
     if (today.status === "present") {
-      if (today.deducted_minutes > 0) {
-        $("todayStatusSub").textContent = tr("statusDeductedSub", { ded: fmtHours(today.deducted_minutes), h: stdH });
-      } else {
-        $("todayStatusSub").textContent = tr("statusDefaultSub", { h: stdH });
-      }
+      $("todayStatusSub").textContent = today.deducted_minutes > 0
+        ? tr("statusDeductedSub", { ded: fmtHours(today.deducted_minutes), h: stdH })
+        : tr("statusDefaultSub", { h: stdH });
     } else if (today.status === "remote") {
       $("todayStatusSub").textContent = today.deducted_minutes > 0
         ? tr("statusDeductedSub", { ded: fmtHours(today.deducted_minutes), h: stdH })
@@ -822,7 +1010,6 @@
     const openCard = $("openExitCard");
     if (openExit) {
       openCard.classList.remove("hidden");
-      $("openExitIcon").textContent = openExit.reason_type === "business" ? "💼" : "👤";
       $("openExitTitle").textContent = openExit.comment || (openExit.reason_type === "business" ? tr("openExitBusiness") : tr("openExitPersonal"));
       const extraMin = Math.floor((Date.now() - state.fetchedAtMs) / 60000);
       $("openExitSub").textContent = tr("openExitMeta", { hm: openExit.start_hm, dur: fmtDur((openExit.elapsed_minutes || 0) + extraMin) });
@@ -842,9 +1029,12 @@
       row.className = "record-item";
       const left = document.createElement("div");
       left.className = "record-left";
-      const em = document.createElement("span");
-      em.className = "record-emoji";
-      em.textContent = ex.reason_type === "business" ? "💼" : "👤";
+      const badge = document.createElement("span");
+      badge.className = `reason-opt-icon ${ex.reason_type === "business" ? "ok" : "warn"}`;
+      badge.innerHTML = ex.reason_type === "business"
+        ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>'
+        : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>';
+
       const info = document.createElement("div");
       const title = document.createElement("strong");
       title.className = "record-title";
@@ -856,7 +1046,7 @@
       sub.textContent = `${ex.start_hm}${ex.end_hm ? " – " + ex.end_hm : ""}${ex.comment ? " · " + ex.comment : ""}`;
       info.appendChild(title);
       info.appendChild(sub);
-      left.appendChild(em);
+      left.appendChild(badge);
       left.appendChild(info);
 
       const delBtn = document.createElement("button");
@@ -871,11 +1061,47 @@
     }
   }
 
+  function renderSelectedDayDetail() {
+    const card = $("calDayDetailCard");
+    const month = state.data?.month;
+    if (!card || !month || !state.selectedCalDate) {
+      card?.classList.add("hidden");
+      return;
+    }
+    const dayObj = (month.days || []).find((x) => x.date === state.selectedCalDate);
+    if (!dayObj) {
+      card.classList.add("hidden");
+      return;
+    }
+
+    const stdH = state.data?.schedule?.standard_work_hours || 8;
+    $("dayDetailDate").textContent = formatHeroDatePill(dayObj.date);
+    let hrsText = tr("dayDetailHoursFmt", { worked: dayObj.worked_hours_str, std: stdH });
+    if (dayObj.deducted_minutes > 0) {
+      hrsText += tr("dayDetailDedFmt", { ded: fmtHours(dayObj.deducted_minutes) });
+    }
+    $("dayDetailHours").textContent = hrsText;
+
+    const badge = $("dayDetailBadge");
+    badge.textContent = statusLabel(dayObj.status);
+    badge.dataset.status = dayObj.status;
+
+    const noteEl = $("dayDetailNote");
+    if (dayObj.note) {
+      noteEl.textContent = dayObj.note;
+      noteEl.classList.remove("hidden");
+    } else {
+      noteEl.classList.add("hidden");
+    }
+
+    card.classList.remove("hidden");
+  }
+
   function renderPersonalCalendar() {
     const month = state.data.month;
     if (!month) return;
-    const dict = I18N[state.lang] || I18N.ru;
-    $("calMonthTitle").textContent = `${dict.months[month.month - 1]} ${month.year}`;
+    const dObj = dict();
+    $("calMonthTitle").textContent = `${dObj.months[month.month - 1]} ${month.year}`;
     $("calMonthSummary").textContent = `${month.summary.worked_hours} ${tr("unitH")}`;
 
     $("kpiValHours").textContent = `${month.summary.worked_hours}${tr("unitH")}`;
@@ -885,7 +1111,7 @@
 
     const wdRow = $("personalCalWeekdays");
     wdRow.textContent = "";
-    for (const wd of dict.weekdaysShort) {
+    for (const wd of dObj.weekdaysShort) {
       const s = document.createElement("span");
       s.textContent = wd;
       wdRow.appendChild(s);
@@ -902,18 +1128,42 @@
     }
 
     const todayIso = state.data.schedule.today_date;
+    const unitH = tr("unitH");
+    if (!state.selectedCalDate && month.days.some((d) => d.date === todayIso)) {
+      state.selectedCalDate = todayIso;
+    }
+
     for (const d of month.days) {
-      const cell = document.createElement("div");
-      cell.className = `cal-cell ${d.status}` + (d.date === todayIso ? " today-ring" : "");
+      const cell = document.createElement("button");
+      cell.type = "button";
+      cell.className =
+        `cal-cell interactive ${d.status}` +
+        (d.date === todayIso ? " today-ring" : "") +
+        (d.date === state.selectedCalDate ? " selected-day" : "");
+      cell.dataset.date = d.date;
+
       const num = document.createElement("span");
       num.textContent = String(Number(d.date.slice(8, 10)));
       const sub = document.createElement("span");
       sub.className = "cal-cell-sub";
-      sub.textContent = d.status === "present" || d.status === "remote" ? `${d.worked_hours}h` : d.code;
+      sub.textContent = d.status === "present" || d.status === "remote"
+        ? `${d.worked_hours_str}${unitH}`
+        : statusCode(d.status);
       cell.appendChild(num);
       cell.appendChild(sub);
+
+      cell.addEventListener("click", () => {
+        state.selectedCalDate = d.date;
+        haptic("selection");
+        grid.querySelectorAll(".cal-cell.selected-day").forEach((x) => x.classList.remove("selected-day"));
+        cell.classList.add("selected-day");
+        renderSelectedDayDetail();
+      });
+
       grid.appendChild(cell);
     }
+
+    renderSelectedDayDetail();
 
     // My Leaves list
     const list = $("myLeavesList");
@@ -935,7 +1185,7 @@
       const info = document.createElement("div");
       const title = document.createElement("strong");
       title.className = "record-title";
-      title.textContent = lv.title;
+      title.textContent = leaveTitle(lv.event_type);
       const sub = document.createElement("span");
       sub.className = "record-sub";
       const dLabel = lv.start_date === lv.end_date ? lv.start_dmy : `${lv.start_dmy} – ${lv.end_dmy}`;
@@ -965,9 +1215,7 @@
     $("profValNorm").textContent = tr("normDayFmt", { h: sched.standard_work_hours });
     $("profValHours").textContent = `${sched.work_start} – ${sched.work_end}`;
     $("profValTz").textContent = sched.timezone;
-
-    const adminCard = $("adminPromoCard");
-    adminCard.classList.toggle("hidden", !user.is_admin);
+    $("adminPromoCard").classList.toggle("hidden", !user.is_admin);
   }
 
   function renderAll() {
@@ -1026,19 +1274,18 @@
     if (withHaptic) haptic("selection");
   }
 
-  function openLeaveSheet(eventType) {
+  function openLeaveSheet(eventType, preselectDate = null) {
     state.leaveType = eventType;
     state.leaveScope = "one";
-    const todayIso = state.data?.schedule?.today_date || isoDate(new Date());
-    const d = new Date(todayIso + "T12:00:00");
+    const targetIso = preselectDate || state.data?.schedule?.today_date || isoDate(new Date());
+    const d = new Date(targetIso + "T12:00:00");
     state.pickerYear = d.getFullYear();
     state.pickerMonth = d.getMonth() + 1;
-    state.pickStart = todayIso;
-    state.pickEnd = todayIso;
+    state.pickStart = targetIso;
+    state.pickEnd = targetIso;
     if ($("leaveCommentInput")) $("leaveCommentInput").value = "";
 
-    const titles = { concediu: "🏖 Concediu", medical: "🏥 Concediu medical", remote: "🏠 Lucru la distanță" };
-    $("leaveSheetTitle").textContent = titles[eventType] || "Concediu";
+    $("leaveSheetTitle").textContent = leaveTitle(eventType);
     $("leaveSheet").dataset.accent = eventType;
     updateLeaveScopeUI();
     renderSheetCalendar();
@@ -1068,12 +1315,12 @@
   }
 
   function renderSheetCalendar() {
-    const dict = I18N[state.lang] || I18N.ru;
-    $("sheetCalMonthLabel").textContent = `${dict.months[state.pickerMonth - 1]} ${state.pickerYear}`;
+    const dObj = dict();
+    $("sheetCalMonthLabel").textContent = `${dObj.months[state.pickerMonth - 1]} ${state.pickerYear}`;
 
     const wdRow = $("sheetCalWeekdays");
     wdRow.textContent = "";
-    for (const wd of dict.weekdaysShort) {
+    for (const wd of dObj.weekdaysShort) {
       const s = document.createElement("span");
       s.textContent = wd;
       wdRow.appendChild(s);
@@ -1134,33 +1381,50 @@
     updatePickerSummary();
   }
 
-  // Exit Sheet UI
+  // Exit Sheet UI (3 modes: hours | interval | now)
   function updateExitSheetUI() {
     $("optExitBusiness").classList.toggle("active", state.exitReason === "business");
     $("optExitPersonal").classList.toggle("active", state.exitReason === "personal");
     $("personalExitOptions").classList.toggle("hidden", state.exitReason !== "personal");
 
+    const posMap = { hours: "0", interval: "1", now: "2" };
     const pmToggle = $("personalModeToggle");
-    pmToggle.dataset.pos = state.personalMode === "now" ? "1" : "0";
+    pmToggle.dataset.pos = posMap[state.personalMode] || "0";
     $("btnPmodeHours").classList.toggle("active", state.personalMode === "hours");
+    $("btnPmodeInterval").classList.toggle("active", state.personalMode === "interval");
     $("btnPmodeNow").classList.toggle("active", state.personalMode === "now");
     $("personalSliderBlock").classList.toggle("hidden", state.personalMode !== "hours");
+    $("personalIntervalBlock").classList.toggle("hidden", state.personalMode !== "interval");
     $("personalNowHint").classList.toggle("hidden", state.personalMode !== "now");
 
+    const stdMin = state.data?.schedule?.standard_work_minutes || 480;
+    const alreadyDed = state.data?.today?.deducted_minutes || 0;
+
+    // Slider preview
     const slider = $("exitDurationSlider");
     slider.value = String(state.exitDurationMin);
     const pct = ((state.exitDurationMin - 15) / (360 - 15)) * 100;
     slider.style.setProperty("--pct", `${Math.max(0, Math.min(100, pct))}%`);
     $("exitSliderVal").textContent = fmtDur(state.exitDurationMin);
-
-    const stdMin = state.data?.schedule?.standard_work_minutes || 480;
-    const alreadyDed = state.data?.today?.deducted_minutes || 0;
     const netMin = Math.max(0, stdMin - alreadyDed - state.exitDurationMin);
     $("exitNetPreview").textContent = tr("netPreview", { net: fmtHours(netMin) });
 
     document.querySelectorAll("#exitPresetRow .preset-btn").forEach((b) => {
       b.classList.toggle("active", Number(b.dataset.min) === state.exitDurationMin);
     });
+
+    // Interval preview
+    const sMin = parseHmMinutes(state.exitStartHm);
+    const eMin = parseHmMinutes(state.exitEndHm);
+    if (sMin != null && eMin != null && eMin > sMin) {
+      const diff = eMin - sMin;
+      $("exitIntervalDur").textContent = fmtDur(diff);
+      const netInt = Math.max(0, stdMin - alreadyDed - diff);
+      $("exitIntervalNetPreview").textContent = tr("netPreview", { net: fmtHours(netInt) });
+    } else {
+      $("exitIntervalDur").textContent = "—";
+      $("exitIntervalNetPreview").textContent = tr("invalidInterval");
+    }
   }
 
   // =========================================================================
@@ -1189,6 +1453,12 @@
       renderHome();
       renderPersonalCalendar();
       renderProfile();
+    }
+    if (state.openSheetId === "leaveSheet") {
+      $("leaveSheetTitle").textContent = leaveTitle(state.leaveType);
+      renderSheetCalendar();
+    } else if (state.openSheetId === "exitSheet") {
+      updateExitSheetUI();
     }
     try {
       const updated = await apiCall("language", { language: newLang });
@@ -1230,13 +1500,32 @@
 
   async function handleSubmitExit() {
     const comment = ($("exitCommentInput")?.value || "").trim();
+    const payload = {
+      reason_type: state.exitReason,
+      comment,
+    };
+
+    if (state.exitReason === "business") {
+      payload.mode = "log";
+    } else if (state.personalMode === "now") {
+      payload.mode = "now";
+    } else if (state.personalMode === "interval") {
+      const sMin = parseHmMinutes(state.exitStartHm);
+      const eMin = parseHmMinutes(state.exitEndHm);
+      if (sMin == null || eMin == null || eMin <= sMin) {
+        showToast(tr("invalidInterval"), "error");
+        return;
+      }
+      payload.mode = "hours";
+      payload.start_hm = state.exitStartHm;
+      payload.end_hm = state.exitEndHm;
+      payload.duration_minutes = eMin - sMin;
+    } else {
+      payload.mode = "hours";
+      payload.duration_minutes = state.exitDurationMin;
+    }
+
     await runBusy($("btnSubmitExit"), async () => {
-      const payload = {
-        reason_type: state.exitReason,
-        mode: state.exitReason === "business" ? "log" : state.personalMode,
-        duration_minutes: state.exitDurationMin,
-        comment,
-      };
       const res = await apiCall("exit", payload);
       if ($("exitCommentInput")) $("exitCommentInput").value = "";
       closeAllSheets(false);
@@ -1265,6 +1554,7 @@
     const ym = `${year}-${String(month).padStart(2, "0")}`;
     state.calYear = year;
     state.calMonth = month;
+    state.selectedCalDate = null;
     try {
       const res = await apiCall("state", { month: ym });
       ingestState(res);
@@ -1273,7 +1563,6 @@
     }
   }
 
-  // Onboarding
   function isValidName(val) {
     const c = val.trim().replace(/\s+/g, " ");
     if (c.length < 3 || c.length > 100 || c.startsWith("/")) return false;
@@ -1312,10 +1601,17 @@
       state.exitReason = "business";
       state.personalMode = "hours";
       state.exitDurationMin = 60;
+      $("exitStartTime").value = state.exitStartHm;
+      $("exitEndTime").value = state.exitEndHm;
       updateExitSheetUI();
       openSheet("exitSheet");
     });
     $("btnReturnOffice")?.addEventListener("click", handleReturnOffice);
+
+    // Quick actions from interactive Calendar Day Detail card
+    $("btnDayQuickConcediu")?.addEventListener("click", () => openLeaveSheet("concediu", state.selectedCalDate));
+    $("btnDayQuickMedical")?.addEventListener("click", () => openLeaveSheet("medical", state.selectedCalDate));
+    $("btnDayQuickRemote")?.addEventListener("click", () => openLeaveSheet("remote", state.selectedCalDate));
 
     // Leave sheet controls
     $("btnScopeOne")?.addEventListener("click", () => {
@@ -1363,9 +1659,22 @@
       haptic("selection");
       updateExitSheetUI();
     });
+    $("btnPmodeInterval")?.addEventListener("click", () => {
+      state.personalMode = "interval";
+      haptic("selection");
+      updateExitSheetUI();
+    });
     $("btnPmodeNow")?.addEventListener("click", () => {
       state.personalMode = "now";
       haptic("selection");
+      updateExitSheetUI();
+    });
+    $("exitStartTime")?.addEventListener("input", (e) => {
+      state.exitStartHm = e.target.value;
+      updateExitSheetUI();
+    });
+    $("exitEndTime")?.addEventListener("input", (e) => {
+      state.exitEndHm = e.target.value;
       updateExitSheetUI();
     });
     $("exitDurationSlider")?.addEventListener("input", (e) => {

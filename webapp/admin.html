@@ -15,7 +15,12 @@
     <!-- Top Header -->
     <header class="admin-topbar">
       <div class="topbar-brand">
-        <div class="brand-badge">🕒</div>
+        <div class="brand-badge" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9.5" />
+            <polyline points="12 6.5 12 12 15.8 14.2" />
+          </svg>
+        </div>
         <div>
           <h1 class="brand-title">TimeTrack <span class="brand-tag">Admin</span></h1>
           <p class="brand-sub" id="lblHeaderSub">Презумпция присутствия · ручное редактирование табеля и экспорт Excel</p>
@@ -24,19 +29,19 @@
 
       <div class="topbar-right">
         <div class="lang-switch" id="adminLangSwitch">
-          <button type="button" class="lang-btn active" data-lang="ro">RO</button>
-          <button type="button" class="lang-btn" data-lang="ru">RU</button>
+          <button type="button" class="lang-btn" data-lang="ro">RO</button>
+          <button type="button" class="lang-btn active" data-lang="ru">RU</button>
           <button type="button" class="lang-btn" data-lang="en">EN</button>
         </div>
         <button type="button" class="icon-chip" id="btnToggleTheme" title="Toggle theme">🌙</button>
       </div>
     </header>
 
-    <!-- Auth Gate (показывается, если нет валидного токена / Telegram initData) -->
+    <!-- Auth Gate -->
     <section id="authGate" class="card auth-card hidden">
       <div class="auth-icon">🔐</div>
       <h2 id="authTitle">Требуется авторизация администратора</h2>
-      <p id="authDesc">Откройте эту страницу по персональной ссылке из команды <code>/admin</code> в Telegram-боте или введите пароль панели (если задан <code>ADMIN_WEB_PASSWORD</code>).</p>
+      <p id="authDesc">Откройте эту страницу по персональной ссылке из команды /admin в Telegram-боте или введите пароль панели.</p>
       <div class="auth-form">
         <input type="password" id="adminPasswordInput" class="input" placeholder="Пароль администратора..." />
         <button type="button" class="btn btn-gold" id="btnPasswordLogin">Войти</button>
@@ -63,7 +68,7 @@
               <input type="date" id="inpRangeEnd" class="input" />
             </div>
             <input type="month" id="inpMonth" class="input" />
-            <button type="button" class="btn btn-secondary" id="btnApplyPeriod">🔄 Обновить</button>
+            <button type="button" class="btn btn-secondary" id="btnApplyPeriod">Обновить</button>
           </div>
         </div>
 
@@ -74,10 +79,10 @@
 
           <div class="export-actions">
             <button type="button" class="btn btn-outline" id="btnExportBrief">
-              📄 <span id="lblExportBrief">Краткий табель (.xlsx)</span>
+              <span id="lblExportBrief">Краткий табель (.xlsx)</span>
             </button>
             <button type="button" class="btn btn-gold" id="btnExportDetailed">
-              📊 <span id="lblExportDetailed">Расширенный почасовой (.xlsx)</span>
+              <span id="lblExportDetailed">Расширенный почасовой (.xlsx)</span>
             </button>
           </div>
         </div>
@@ -90,15 +95,15 @@
           <strong class="kpi-value mono" id="kpiValEmp">0</strong>
         </div>
         <div class="card kpi-item">
-          <span class="kpi-label">Prezent (сегодня)</span>
+          <span class="kpi-label" id="kpiLblPresent">Присутствуют (сегодня)</span>
           <strong class="kpi-value mono emerald" id="kpiValPresent">0</strong>
         </div>
         <div class="card kpi-item">
-          <span class="kpi-label">Distanță (сегодня)</span>
+          <span class="kpi-label" id="kpiLblRemote">Удалёнка (сегодня)</span>
           <strong class="kpi-value mono sky" id="kpiValRemote">0</strong>
         </div>
         <div class="card kpi-item">
-          <span class="kpi-label">Concediu / Medical</span>
+          <span class="kpi-label" id="kpiLblLeave">Отпуск / Больничный</span>
           <strong class="kpi-value mono amber" id="kpiValLeave">0</strong>
         </div>
         <div class="card kpi-item">
@@ -113,9 +118,9 @@
 
       <!-- Workspace Tabs -->
       <div class="view-tabs" id="adminTabs">
-        <button type="button" class="view-tab active" data-view="viewMatrix" id="tabBtnMatrix">📋 Табель (Редактирование)</button>
-        <button type="button" class="view-tab" data-view="viewLogs" id="tabBtnLogs">📜 Журнал выходов и заявок</button>
-        <button type="button" class="view-tab" data-view="viewUsers" id="tabBtnUsers">👥 Сотрудники</button>
+        <button type="button" class="view-tab active" data-view="viewMatrix" id="tabBtnMatrix">Табель (Редактирование)</button>
+        <button type="button" class="view-tab" data-view="viewLogs" id="tabBtnLogs">Журнал выходов и заявок</button>
+        <button type="button" class="view-tab" data-view="viewUsers" id="tabBtnUsers">Сотрудники</button>
       </div>
 
       <!-- View 1: Editable Timesheet Matrix -->
@@ -124,11 +129,11 @@
           <div class="table-hint-bar">
             <span id="lblTableHint">Нажмите на любую ячейку, чтобы изменить статус сотрудника или скорректировать часы вручную перед выгрузкой Excel.</span>
             <div class="legend-pills">
-              <span class="pill present">P — Prezent</span>
-              <span class="pill remote">D — Distanță</span>
-              <span class="pill concediu">C — Concediu</span>
-              <span class="pill medical">M — Medical</span>
-              <span class="pill edited">✎ — Правка админа</span>
+              <span class="pill present" id="pillPresent">Я — Присутствует</span>
+              <span class="pill remote" id="pillRemote">У — Удалёнка</span>
+              <span class="pill concediu" id="pillConcediu">О — Отпуск</span>
+              <span class="pill medical" id="pillMedical">Б — Больничный</span>
+              <span class="pill edited" id="pillEdited">✎ — Правка админа</span>
             </div>
           </div>
           <div class="matrix-scroll">
@@ -144,17 +149,17 @@
       <section id="viewLogs" class="view-section">
         <div class="logs-grid">
           <div class="card">
-            <h3 class="section-heading" id="lblExitsLogTitle">🚪 Выходы из офиса (Ies din oficiu)</h3>
+            <h3 class="section-heading" id="lblExitsLogTitle">Выходы из офиса</h3>
             <div class="simple-table-wrap">
               <table class="simple-table">
                 <thead>
                   <tr>
-                    <th>Дата</th>
-                    <th>Сотрудник</th>
-                    <th>Тип</th>
-                    <th>Время</th>
-                    <th>Вычет</th>
-                    <th>Комментарий</th>
+                    <th id="thExitDate">Дата</th>
+                    <th id="thExitEmp">Сотрудник</th>
+                    <th id="thExitType">Тип</th>
+                    <th id="thExitTime">Время</th>
+                    <th id="thExitDed">Вычет</th>
+                    <th id="thExitComment">Комментарий</th>
                     <th></th>
                   </tr>
                 </thead>
@@ -164,15 +169,15 @@
           </div>
 
           <div class="card">
-            <h3 class="section-heading" id="lblLeavesLogTitle">🗓 Заявки (Concediu / Medical / Distanță)</h3>
+            <h3 class="section-heading" id="lblLeavesLogTitle">Заявки (Отпуск / Больничный / Удалёнка)</h3>
             <div class="simple-table-wrap">
               <table class="simple-table">
                 <thead>
                   <tr>
-                    <th>Период</th>
-                    <th>Сотрудник</th>
-                    <th>Тип</th>
-                    <th>Комментарий</th>
+                    <th id="thLeavePeriod">Период</th>
+                    <th id="thLeaveEmp">Сотрудник</th>
+                    <th id="thLeaveType">Тип</th>
+                    <th id="thLeaveComment">Комментарий</th>
                     <th></th>
                   </tr>
                 </thead>
@@ -186,16 +191,16 @@
       <!-- View 3: Employees Management -->
       <section id="viewUsers" class="view-section">
         <div class="card">
-          <h3 class="section-heading" id="lblUsersTitle">👥 Зарегистрированные сотрудники</h3>
+          <h3 class="section-heading" id="lblUsersTitle">Зарегистрированные сотрудники</h3>
           <div class="simple-table-wrap">
             <table class="simple-table">
               <thead>
                 <tr>
-                  <th>ФИО</th>
-                  <th>Telegram ID</th>
-                  <th>Роль</th>
-                  <th>Язык</th>
-                  <th>Действия</th>
+                  <th id="thUserName">ФИО</th>
+                  <th id="thUserTg">Telegram ID</th>
+                  <th id="thUserRole">Роль</th>
+                  <th id="thUserLang">Язык</th>
+                  <th id="thUserActions">Действия</th>
                 </tr>
               </thead>
               <tbody id="usersTableBody"></tbody>
@@ -219,20 +224,20 @@
 
       <div class="modal-body">
         <div class="form-group">
-          <label class="form-label">Статус дня</label>
+          <label class="form-label" id="lblModalStatus">Статус дня</label>
           <div class="status-picker-grid" id="modalStatusGrid">
-            <button type="button" class="st-choice" data-status="present">✅ Prezent</button>
-            <button type="button" class="st-choice" data-status="remote">🏠 Distanță</button>
-            <button type="button" class="st-choice" data-status="concediu">🏖 Concediu</button>
-            <button type="button" class="st-choice" data-status="medical">🏥 Medical</button>
-            <button type="button" class="st-choice" data-status="absent">❌ Absent</button>
-            <button type="button" class="st-choice" data-status="day_off">📅 Liber</button>
+            <button type="button" class="st-choice" data-status="present" id="stChoicePresent">Присутствует</button>
+            <button type="button" class="st-choice" data-status="remote" id="stChoiceRemote">Удалёнка</button>
+            <button type="button" class="st-choice" data-status="concediu" id="stChoiceConcediu">Отпуск</button>
+            <button type="button" class="st-choice" data-status="medical" id="stChoiceMedical">Больничный</button>
+            <button type="button" class="st-choice" data-status="absent" id="stChoiceAbsent">Отсутствие</button>
+            <button type="button" class="st-choice" data-status="day_off" id="stChoiceDayOff">Выходной</button>
           </div>
         </div>
 
         <div class="form-grid-2">
           <div class="form-group">
-            <label for="modalDeductedMin" class="form-label">Личные вычеты (минуты)</label>
+            <label for="modalDeductedMin" class="form-label" id="lblModalDeducted">Личные вычеты (минуты)</label>
             <input type="number" id="modalDeductedMin" class="input mono" min="0" max="960" step="15" value="0" />
             <div class="quick-mins">
               <button type="button" class="q-min" data-min="0">0</button>
@@ -245,28 +250,28 @@
           </div>
 
           <div class="form-group">
-            <label for="modalWorkedOverride" class="form-label">Точные часы вручную (опц.)</label>
+            <label for="modalWorkedOverride" class="form-label" id="lblModalWorkedOverride">Точные часы вручную (опц.)</label>
             <input type="number" id="modalWorkedOverride" class="input mono" min="0" max="24" step="0.25" placeholder="Авто (8 − вычет)" />
             <span class="net-preview-line" id="modalNetPreview">Итого: 8 ч</span>
           </div>
         </div>
 
         <div class="form-group">
-          <label for="modalNote" class="form-label">Комментарий администратора</label>
+          <label for="modalNote" class="form-label" id="lblModalNote">Комментарий администратора</label>
           <input type="text" id="modalNote" class="input" maxlength="250" placeholder="Причина правки или примечание..." />
         </div>
 
         <div id="modalExitsSection" class="form-group hidden">
-          <label class="form-label">Логи выходов за этот день</label>
+          <label class="form-label" id="lblModalExits">Логи выходов за этот день</label>
           <div id="modalExitsList" class="modal-exits-list"></div>
         </div>
       </div>
 
       <div class="modal-footer">
-        <button type="button" class="btn btn-ghost-danger" id="btnModalReset">↩ Сбросить к авто</button>
+        <button type="button" class="btn btn-ghost-danger" id="btnModalReset">Сбросить к авто</button>
         <div class="modal-footer-right">
           <button type="button" class="btn btn-secondary" id="btnModalCancel">Отмена</button>
-          <button type="button" class="btn btn-gold" id="btnModalSave">💾 Сохранить</button>
+          <button type="button" class="btn btn-gold" id="btnModalSave">Сохранить</button>
         </div>
       </div>
     </div>

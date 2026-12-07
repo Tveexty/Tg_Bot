@@ -756,7 +756,8 @@ def register_webapp_routes(
     # ------------------------------------------------------------------
 
     async def api_admin_timesheet(request: web.Request) -> web.Response:
-        _, admin_lang = await _authenticate_admin(request, db, settings)
+        _, auth_lang = await _authenticate_admin(request, db, settings)
+        admin_lang = normalize_lang(request.query.get("lang") or auth_lang)
         now = settings.now()
         today = now.date()
 

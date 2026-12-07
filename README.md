@@ -88,19 +88,12 @@ python main.py
 
 На **Bot-Hosting.net** контейнер работает **24/7 без засыпания**, а диск **постоянный** — файл SQLite (`attendance.db`) сохраняется между перезапусками и попадает в бэкапы.
 
-### Вариант 1: С Telegram Mini App + Webhook (рекомендуется)
+### Быстрая активация Mini App (`/app`) и Веб-Админки (`/admin`)
 1. В панели **Bot-Hosting.net** создайте/откройте Deployment (`Application` → `Python 3.12`), подключите GitHub-репозиторий и укажите `BOT_TOKEN` и `ADMIN_IDS` во вкладке **Environment**.
-2. Во вкладке **Domains** активируйте бесплатный HTTPS-поддомен вида `https://<имя>.apps.bot-hosting.cloud`.
-3. Во вкладке **Environment** добавьте переменную:
-   - `BASE_URL` = `https://<имя>.apps.bot-hosting.cloud`
-4. Перезапустите контейнер — бот сам привяжется к системному порту `SERVER_PORT` на `0.0.0.0`, поднимет Mini App по адресу `/app`, добавит кнопку **«📱 Приложение»** в меню бота и кнопку **«✨ Открыть мини-приложение»** в клавиатуре, а также включит защищённый Webhook (`/webhook`).
-
-### Вариант 2: Только Long Polling (без домена и без Mini App)
-1. Во вкладке **Startup** проверьте:
-   - **Entry file (`STARTUP_FILE`):** `main.py`
-   - **Start command:** оставьте `Default`
-2. Во вкладке **Environment** добавьте `BOT_TOKEN` и `ADMIN_IDS` (без `BASE_URL`).
-3. Нажмите **Save / Start** — бот запустится в лёгком режиме `polling`.
+2. Бот **автоматически запускает HTTP-сервер** на `0.0.0.0:$SERVER_PORT` — во вкладке **Domains** сразу отобразится `App responding`.
+3. Во вкладке **Domains** нажмите **Activate** (бесплатный HTTPS-поддомен `https://<имя>.apps.bot-hosting.cloud`) и выберите любой из двух способов:
+   - **Способ А (1 клик):** просто нажмите **Open** рядом с доменом один раз — откроется Mini App, а бот **автоматически запомнит ваш HTTPS-домен в SQLite** и активирует `/app`, `/admin` и синюю кнопку меню Telegram.
+   - **Способ Б (из Telegram):** отправьте боту команду `/seturl https://<имя>.apps.bot-hosting.cloud` (доступно администраторам) — либо укажите `BASE_URL` во вкладке **Environment**.
 
 > **Важно:** если раньше бот был запущен на Render или на вашем ПК с тем же `BOT_TOKEN`, остановите старый инстанс, чтобы избежать `TelegramConflictError`.
 

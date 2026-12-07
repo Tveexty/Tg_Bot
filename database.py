@@ -346,6 +346,11 @@ class Database:
                     created_at TEXT NOT NULL
                 );
 
+                CREATE TABLE IF NOT EXISTS app_settings (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
+                );
+
                 CREATE INDEX IF NOT EXISTS idx_work_days_date
                     ON work_days(work_date);
                 CREATE INDEX IF NOT EXISTS idx_work_days_user_status
@@ -2294,4 +2299,25 @@ class Database:
                 (exit_id,),
             )
             await self.conn.commit()
+
+    async def get_app_setting(self, key: str) -> str | None:
+        cur = await self.conn.execute(
+            "SELECT value FROM app_settings WHERE key = ?",
+            (key,),
+        )
+        row = await cur.fetchone()
+        return str(row["value"]) if row else None
+
+    async def set_app_setting(self, key: str, value: str) -> None:
+        async with self._lock:
+            await self.conn.execute(
+                """
+                INSERT INTO app_settings (key, value)
+                VALUES (?, ?)
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value
+                """,
+                (key, value),
+            )
+            await self.conn.commit()
+
 

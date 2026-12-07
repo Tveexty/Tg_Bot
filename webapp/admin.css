@@ -3,6 +3,7 @@
    ========================================================================== */
 
 :root {
+  color-scheme: light;
   --bg-canvas: #f6f4ee;
   --bg-surface: #ffffff;
   --bg-recessed: #efece3;
@@ -36,6 +37,7 @@
 }
 
 [data-theme="dark"] {
+  color-scheme: dark;
   --bg-canvas: #14110c;
   --bg-surface: #1e1911;
   --bg-recessed: #292217;

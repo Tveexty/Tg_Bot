@@ -88,17 +88,46 @@ def _parse_bot_mode(raw: str) -> Literal["auto", "webhook", "polling"]:
     return normalized  # type: ignore[return-value]
 
 
-def _normalize_webhook_base_url(raw: str | None) -> str | None:
+_RUNTIME_PUBLIC_BASE_URL: str | None = None
+
+
+def set_runtime_public_base_url(url: str | None) -> None:
+    """Устанавливает публичный HTTPS базовый URL в рантайме (из SQLite, /seturl или заголовка Host)."""
+    global _RUNTIME_PUBLIC_BASE_URL
+    normalized = _normalize_public_url(url)
+    _RUNTIME_PUBLIC_BASE_URL = (
+        normalized if (normalized and normalized.startswith("https://")) else None
+    )
+
+
+def get_runtime_public_base_url() -> str | None:
+    return _RUNTIME_PUBLIC_BASE_URL
+
+
+_BARE_DOMAIN_RE = re.compile(
+    r"^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$"
+)
+
+
+def _normalize_public_url(raw: str | None) -> str | None:
     if not raw:
         return None
     cleaned = raw.strip().strip('"').strip("'").rstrip("/")
     if not cleaned:
         return None
-    if not cleaned.startswith(("https://", "http://")):
-        raise ValueError(
-            f"Некорректный URL вебхука '{cleaned}'. URL должен начинаться с https://."
-        )
-    return cleaned
+    if cleaned.startswith(("https://", "http://")):
+        return cleaned
+    # Если пользователь указал голый домен (например mybot.apps.bot-hosting.cloud),
+    # автоматически добавляем https://
+    if _BARE_DOMAIN_RE.match(cleaned):
+        return f"https://{cleaned}"
+    raise ValueError(
+        f"Некорректный URL '{cleaned}'. Укажите адрес вида https://your-bot.apps.bot-hosting.cloud."
+    )
+
+
+def _normalize_webhook_base_url(raw: str | None) -> str | None:
+    return _normalize_public_url(raw)
 
 
 def _normalize_webhook_path(raw: str) -> str:
@@ -198,6 +227,10 @@ class Settings:
         return self.bot_mode
 
     @property
+    def effective_public_base_url(self) -> str | None:
+        return self.webhook_base_url or _RUNTIME_PUBLIC_BASE_URL
+
+    @property
     def webhook_url(self) -> str | None:
         if not self.webhook_base_url:
             return None
@@ -207,8 +240,9 @@ class Settings:
     def webapp_url(self) -> str | None:
         if self.webapp_url_override:
             return self.webapp_url_override
-        if self.webhook_base_url:
-            return f"{self.webhook_base_url}/app"
+        base = self.effective_public_base_url
+        if base:
+            return f"{base}/app"
         return None
 
     @property
@@ -220,13 +254,14 @@ class Settings:
 
     @property
     def admin_panel_url(self) -> str | None:
-        if self.webhook_base_url:
-            return f"{self.webhook_base_url}/admin"
-        if self.webapp_url_override:
-            base = self.webapp_url_override.rstrip("/")
-            if base.endswith("/app"):
-                base = base[:-4]
+        base = self.effective_public_base_url
+        if base:
             return f"{base}/admin"
+        if self.webapp_url_override:
+            ov = self.webapp_url_override.rstrip("/")
+            if ov.endswith("/app"):
+                ov = ov[:-4]
+            return f"{ov}/admin"
         return None
 
     @property
@@ -280,11 +315,13 @@ class Settings:
     def should_run_http_server(self) -> bool:
         if self.resolved_mode == "webhook":
             return True
-        if self.webapp_url is not None:
-            return True
         if self.health_server_enabled is not None:
             return self.health_server_enabled
-        return self.http_port_explicit
+        if self.webapp_url is not None:
+            return True
+        # На Bot-Hosting.net (SERVER_PORT) и Render (PORT) всегда поднимаем HTTP-сервер,
+        # чтобы Mini App (/app) и Веб-Админка (/admin) отвечали сразу после активации домена.
+        return self.port is not None or self.http_port_explicit
 
     @property
     def effective_port(self) -> int:
@@ -341,8 +378,15 @@ def load_settings(*, require_token: bool = True) -> Settings:
         os.getenv("WEBHOOK_BASE_URL")
         or os.getenv("BASE_URL")
         or os.getenv("RENDER_EXTERNAL_URL")
+        or os.getenv("RENDER_EXTERNAL_HOSTNAME")
+        or os.getenv("APP_URL")
+        or os.getenv("PUBLIC_URL")
+        or os.getenv("SITE_URL")
+        or os.getenv("DOMAIN")
+        or os.getenv("RAILWAY_PUBLIC_DOMAIN")
+        or os.getenv("KOYEB_PUBLIC_DOMAIN")
     )
-    webapp_url_override = _normalize_webhook_base_url(os.getenv("WEBAPP_URL"))
+    webapp_url_override = _normalize_public_url(os.getenv("WEBAPP_URL"))
     webhook_path = _normalize_webhook_path(os.getenv("WEBHOOK_PATH", "/webhook"))
     webhook_secret = _resolve_webhook_secret(os.getenv("WEBHOOK_SECRET"), bot_token)
 

@@ -543,17 +543,26 @@ async def _start_leave_flow(
     )
 
 
-@router.message(F.text.in_(btn_texts("btn_concediu")))
+_LEGACY_CONCEDIU_BTNS = frozenset({"🏖 Concediu (Отпуск)", "🏖 Concediu (Vacation)"})
+_LEGACY_MEDICAL_BTNS = frozenset({"🏥 Concediu medical (Больничный)", "🏥 Concediu medical (Sick Leave)"})
+_LEGACY_REMOTE_BTNS = frozenset({"🏠 Lucru la distanță (Удалёнка)", "🏠 Lucru la distanță (Remote)"})
+_LEGACY_EXIT_BTNS = frozenset({"🚪 Ies din oficiu (Выход)", "🚪 Ies din oficiu (Step Out)"})
+_LEGACY_STATUS_BTNS = frozenset({"📋 Мой статус за сегодня", "📋 My Status Today", "📋 Statusul meu azi"})
+
+
+@router.message(F.text.in_(btn_texts("btn_concediu") | _LEGACY_CONCEDIU_BTNS))
 async def handle_btn_concediu(message: Message, state: FSMContext, db: Database) -> None:
     await _start_leave_flow(message, state, db, "concediu")
 
 
-@router.message(F.text.in_(btn_texts("btn_medical")))
+@router.message(F.text.in_(btn_texts("btn_medical") | _LEGACY_MEDICAL_BTNS))
 async def handle_btn_medical(message: Message, state: FSMContext, db: Database) -> None:
     await _start_leave_flow(message, state, db, "medical")
 
 
-@router.message(F.text.in_(btn_texts("btn_remote_mode", "btn_remote_start", "btn_remote_switch")))
+@router.message(
+    F.text.in_(btn_texts("btn_remote_mode", "btn_remote_start", "btn_remote_switch") | _LEGACY_REMOTE_BTNS)
+)
 async def handle_btn_remote(message: Message, state: FSMContext, db: Database) -> None:
     await _start_leave_flow(message, state, db, "remote")
 
@@ -864,7 +873,7 @@ async def msg_leave_comment_and_save(
 # ----------------------------------------------------------------------
 
 
-@router.message(F.text.in_(btn_texts("btn_exit_office", "btn_leave")))
+@router.message(F.text.in_(btn_texts("btn_exit_office", "btn_leave") | _LEGACY_EXIT_BTNS))
 async def handle_btn_exit_office(
     message: Message,
     state: FSMContext,
@@ -1000,10 +1009,7 @@ async def cb_exit_personal_now(
     if callback.message is not None:
         await _safe_edit(
             callback.message,
-            t("exit_business_prompt", user.language).replace(
-                t("exit_business_prompt", user.language).splitlines()[0],
-                "👤 <b>Ies din oficiu — По личным делам</b>",
-            ),
+            t("exit_personal_now_prompt", user.language),
             reply_markup=exit_comment_skip_keyboard(user.language),
         )
     await callback.answer()
@@ -1351,7 +1357,7 @@ async def handle_return_to_office(
 
 
 @router.message(Command("status"))
-@router.message(F.text.in_(btn_texts("btn_my_status")))
+@router.message(F.text.in_(btn_texts("btn_my_status") | _LEGACY_STATUS_BTNS))
 async def handle_my_status(
     message: Message,
     state: FSMContext,

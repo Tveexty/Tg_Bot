@@ -58,22 +58,24 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "btn_finish_day": "🏁 Завершить рабочий день",
         "btn_resume_office": "🏢 Возобновить (Офис)",
         "btn_resume_remote": "🏠 Возобновить (Дистанционка)",
-        "btn_my_status": "📋 Мой статус за сегодня",
+        "btn_my_status": "📋 Мой статус",
         "btn_language": "🌐 Язык",
         "btn_admin_panel": "📊 Админ-панель",
-        "btn_open_webapp": "✨ Открыть мини-приложение",
-        "ibtn_open_webapp": "✨ Открыть мини-приложение",
+        "btn_open_webapp": "✨ Открыть приложение",
+        "ibtn_open_webapp": "✨ Открыть приложение",
         "webapp_menu_btn": "📱 Приложение",
         "webapp_open_prompt": (
-            "✨ <b>Мини-приложение учёта рабочего времени</b>\n\n"
-            "Нажмите кнопку ниже, чтобы открыть интерактивную панель с таймером, "
-            "ползунком опоздания, выбором причин, переключением на дистанционку и вашим статусом."
+            "✨ <b>Приложение учёта рабочего времени</b>\n\n"
+            "Нажмите кнопку ниже, чтобы открыть интерактивный календарь, отметить "
+            "отпуск, больничный, удалённую работу или выход из офиса."
         ),
         "webapp_not_configured": (
-            "⚠️ Мини-приложение ещё не подключено к публичному HTTPS-адресу.\n\n"
-            "На <b>Bot-Hosting.net</b> откройте вкладку <b>Domains</b>, активируйте бесплатный поддомен "
-            "<code>https://ваш-бот.apps.bot-hosting.cloud</code> и добавьте переменную "
-            "<code>BASE_URL</code> во вкладке <b>Environment</b> (на Render URL подставляется автоматически)."
+            "⚠️ <b>Приложение ещё не привязано к HTTPS-адресу.</b>\n\n"
+            "Как подключить за 10 секунд:\n"
+            "1️⃣ На <b>Bot-Hosting.net</b> откройте <b>Domains → Activate → Open</b> "
+            "(достаточно открыть ссылку один раз — бот сам запомнит домен!).\n"
+            "2️⃣ Или администратор может отправить сюда команду:\n"
+            "<code>/seturl https://ваш-бот.apps.bot-hosting.cloud</code>"
         ),
 
         # --- Inline-кнопки: регистрация / язык / общие ---
@@ -154,7 +156,8 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "reg_completed": (
             "✅ Регистрация завершена, <b>{full_name}</b>!{role_line}\n\n"
             "🕘 Рабочий график: <b>{work_start} – {work_end}</b>.\n"
-            "Используйте кнопки меню ниже, чтобы отмечать приход, отлучки и завершение дня."
+            "По умолчанию рабочий день засчитывается автоматически. Используйте кнопки меню ниже, "
+            "чтобы отметить отпуск, больничный, удалёнку или выход из офиса."
         ),
         "lang_choose_prompt": "🌐 <b>Выберите язык интерфейса:</b>",
         "lang_updated": "✅ Язык изменён на <b>{language_label}</b>.",
@@ -167,23 +170,26 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "register_first_alert": "Сначала зарегистрируйтесь через /start.",
         "help_text": (
             "ℹ️ <b>Справка по боту учёта рабочего времени</b>\n\n"
-            "Для всех действий используйте <b>кнопки меню внизу экрана</b>:\n"
-            "• Начать день в офисе или удалённо\n"
-            "• Отметить выход / отлучку / обед и возврат\n"
-            "• Посмотреть свой статус за сегодня или завершить день\n\n"
+            "В системе действует <b>презумпция присутствия</b>: каждый рабочий день засчитывается "
+            "автоматически. Отмечать нужно только отклонения кнопками меню:\n"
+            "• 🏖 <b>Отпуск</b> — 1 день или период дат\n"
+            "• 🏥 <b>Больничный</b> — 1 день или период дат\n"
+            "• 🏠 <b>Удалёнка</b> — работа из дома на день или период\n"
+            "• 🚪 <b>Выйти из офиса</b> — по рабочим делам (без вычета) или по личным делам (с вычетом часов)\n\n"
             "<b>Доступные команды:</b>\n"
-            "/app — открыть мини-приложение\n"
+            "/app — открыть приложение\n"
             "/start — главное меню / регистрация\n"
             "/status — мой статус за сегодня\n"
             "/language — сменить язык (RU / EN / RO)\n"
             "/help — эта справка\n"
             "/cancel — отменить текущий ввод\n"
-            "/admin — админ-панель (для администраторов)"
+            "/admin — админ-панель и Excel-отчёты\n"
+            "/seturl — привязать HTTPS-домен (для администраторов)"
         ),
         "fallback_use_buttons": (
             "ℹ️ Я понимаю команды и нажатия кнопок.\n"
             "Пожалуйста, используйте <b>кнопки меню внизу экрана</b> "
-            "(например, «{leave_btn}» для отлучки) или команду /help."
+            "(например, «{leave_btn}») или команду /help."
         ),
 
         # --- Ошибки домена (Database) ---
@@ -554,10 +560,10 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "xls_col_remote_total": "Итого на дистанционке",
 
         # --- Новая логика: Презумпция присутствия, 4 кнопки, календарь, выходы, Веб-Админка ---
-        "btn_concediu": "🏖 Concediu (Отпуск)",
-        "btn_medical": "🏥 Concediu medical (Больничный)",
-        "btn_remote_mode": "🏠 Lucru la distanță (Удалёнка)",
-        "btn_exit_office": "🚪 Ies din oficiu (Выход)",
+        "btn_concediu": "🏖 Отпуск",
+        "btn_medical": "🏥 Больничный",
+        "btn_remote_mode": "🏠 Удалёнка",
+        "btn_exit_office": "🚪 Выйти из офиса",
         "btn_exit_return": "✅ Вернулся в офис",
 
         "ibtn_scope_one_day": "📅 Один день",
@@ -576,15 +582,15 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "ibtn_cal_tomorrow": "Завтра",
         "ibtn_confirm_save": "✅ Сохранить",
         "ibtn_web_admin_link": "🌐 Открыть Веб-Админку (редактирование и Excel)",
-        "ibtn_adm_export_brief": "📄 Краткий отчет (Табель для подписи)",
-        "ibtn_adm_export_detailed": "📊 Расширенный отчет (Почасовой)",
+        "ibtn_adm_export_brief": "📄 Краткий отчёт (Табель для подписи)",
+        "ibtn_adm_export_detailed": "📊 Расширенный отчёт (Почасовой)",
         "ibtn_adm_period_day": "📆 За 1 день (сегодня / дата)",
         "ibtn_adm_period_range": "🗓 За диапазон дат",
         "ibtn_adm_period_month": "📅 За весь месяц",
 
-        "leave_title_concediu": "🏖 Concediu (Отпуск)",
-        "leave_title_medical": "🏥 Concediu medical (Больничный)",
-        "leave_title_remote": "🏠 Lucru la distanță (Удалёнка)",
+        "leave_title_concediu": "🏖 Отпуск",
+        "leave_title_medical": "🏥 Больничный",
+        "leave_title_remote": "🏠 Удалённая работа",
         "leave_choose_scope": "<b>{title}</b>\n\nВыберите формат — один день или период:",
         "leave_pick_single_date": "<b>{title}</b>\n\n📅 Выберите дату в календаре:",
         "leave_pick_start_date": "<b>{title}</b>\n\n📅 Выберите <b>дату начала («С»)</b>:",
@@ -611,7 +617,7 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "err_no_open_exit": "Сейчас у вас нет открытого выхода из офиса.",
 
         "exit_choose_reason": (
-            "🚪 <b>Ies din oficiu (Выход из офиса)</b>\n\n"
+            "🚪 <b>Выход из офиса</b>\n\n"
             "Выберите причину:\n"
             "• <b>По рабочим делам</b> — фиксируется в журнале, полный рабочий день ({hours} ч) сохраняется.\n"
             "• <b>По личным делам</b> — время отсутствия вычитается из рабочего дня."
@@ -620,6 +626,11 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
             "💼 <b>Выход по рабочим делам</b>\n\n"
             "Напишите короткий комментарий (куда/к кому) или нажмите «➡️ Без комментария».\n"
             "<i>Часы рабочего дня не вычитаются.</i>"
+        ),
+        "exit_personal_now_prompt": (
+            "👤 <b>Выход по личным делам</b>\n\n"
+            "Напишите краткий комментарий (например: <i>банк</i>, <i>врач</i>) или нажмите «➡️ Без комментария».\n"
+            "<i>Время отсутствия будет вычтено из рабочего дня после возврата.</i>"
         ),
         "exit_business_saved": (
             "💼 <b>Выход по рабочим делам зафиксирован ({hm}).</b>{comment_line}\n"
@@ -661,18 +672,18 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
             "(прошло ~{elapsed} мин). Если вы уже вернулись — нажмите «✅ Вернулся в офис»."
         ),
 
-        "ts_status_present": "Prezent",
-        "ts_status_remote": "Distanță",
-        "ts_status_concediu": "Concediu",
-        "ts_status_medical": "Medical",
-        "ts_status_absent": "Absent",
-        "ts_status_day_off": "Liber",
-        "ts_code_present": "P",
-        "ts_code_remote": "D",
-        "ts_code_concediu": "C",
-        "ts_code_medical": "M",
-        "ts_code_absent": "A",
-        "ts_code_day_off": "L",
+        "ts_status_present": "Присутствует",
+        "ts_status_remote": "Удалёнка",
+        "ts_status_concediu": "Отпуск",
+        "ts_status_medical": "Больничный",
+        "ts_status_absent": "Отсутствие",
+        "ts_status_day_off": "Выходной",
+        "ts_code_present": "Я",
+        "ts_code_remote": "У",
+        "ts_code_concediu": "О",
+        "ts_code_medical": "Б",
+        "ts_code_absent": "Н",
+        "ts_code_day_off": "В",
 
         "summary_presumption_header": "📋 <b>Мой статус за {date}</b>",
         "summary_presumption_body": (
@@ -693,7 +704,26 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
             "🔒 <i>Персональная ссылка действительна 24 часа.</i>"
         ),
         "adm_web_not_configured": (
-            "⚠️ Веб-Админка требует публичный HTTPS-адрес (`BASE_URL` на Bot-Hosting.net или `RENDER_EXTERNAL_URL` на Render)."
+            "⚠️ <b>Веб-Админка ещё не привязана к HTTPS-адресу.</b>\n\n"
+            "На <b>Bot-Hosting.net</b> откройте <b>Domains → Activate → Open</b> (бот сам определит адрес) "
+            "или отправьте команду:\n"
+            "<code>/seturl https://ваш-бот.apps.bot-hosting.cloud</code>"
+        ),
+        "adm_seturl_usage": (
+            "🌐 <b>Привязка публичного HTTPS-адреса</b>\n\n"
+            "Текущий адрес: <code>{current}</code>\n\n"
+            "Чтобы подключить Приложение (/app) и Веб-Админку (/admin), отправьте:\n"
+            "<code>/seturl https://ваш-бот.apps.bot-hosting.cloud</code>"
+        ),
+        "adm_seturl_invalid": (
+            "⚠️ Укажите корректный HTTPS-адрес, например:\n"
+            "<code>/seturl https://ваш-бот.apps.bot-hosting.cloud</code>"
+        ),
+        "adm_seturl_saved": (
+            "✅ <b>Публичный адрес сохранён!</b>\n\n"
+            "📱 Приложение: <code>{app_url}</code>\n"
+            "📊 Веб-Админка: <code>{admin_url}</code>\n\n"
+            "Кнопка «✨ Открыть приложение», синяя кнопка меню и /admin теперь активны!"
         ),
         "adm_choose_report_format": "📥 <b>Выберите формат Excel-отчёта:</b>\n\n• <b>Краткий (Табель)</b> — матрица по дням со статусами и колонкой подписи для печати.\n• <b>Расширенный (Почасовой)</b> — точные отработанные часы за каждый день с вычетами личных выходов и журналом событий.",
         "adm_choose_report_period": "📅 <b>{format_title}</b>\n\nВыберите период выгрузки:",
@@ -717,22 +747,24 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "btn_finish_day": "🏁 Finish Workday",
         "btn_resume_office": "🏢 Resume (Office)",
         "btn_resume_remote": "🏠 Resume (Remote)",
-        "btn_my_status": "📋 My Status Today",
+        "btn_my_status": "📋 My Status",
         "btn_language": "🌐 Language",
         "btn_admin_panel": "📊 Admin Panel",
-        "btn_open_webapp": "✨ Open Mini App",
-        "ibtn_open_webapp": "✨ Open Mini App",
+        "btn_open_webapp": "✨ Open App",
+        "ibtn_open_webapp": "✨ Open App",
         "webapp_menu_btn": "📱 App",
         "webapp_open_prompt": (
-            "✨ <b>Attendance Mini App</b>\n\n"
-            "Tap the button below to open the interactive app with live timer, "
-            "late arrival slider, absence reasons, remote work switch, and your daily status."
+            "✨ <b>Work Time Tracking App</b>\n\n"
+            "Tap the button below to open your interactive calendar and log vacation, "
+            "sick leave, remote work, or office exits."
         ),
         "webapp_not_configured": (
-            "⚠️ The Mini App does not have a public HTTPS URL configured yet.\n\n"
-            "On <b>Bot-Hosting.net</b>, open the <b>Domains</b> tab, activate a free subdomain "
-            "<code>https://your-bot.apps.bot-hosting.cloud</code>, and add <code>BASE_URL</code> "
-            "in the <b>Environment</b> tab (on Render the URL is set automatically)."
+            "⚠️ <b>The App is not linked to an HTTPS URL yet.</b>\n\n"
+            "Enable it in 10 seconds:\n"
+            "1️⃣ On <b>Bot-Hosting.net</b>, go to <b>Domains → Activate → Open</b> "
+            "(opening it once lets the bot auto-detect your domain!).\n"
+            "2️⃣ Or an admin can send right here in chat:\n"
+            "<code>/seturl https://your-bot.apps.bot-hosting.cloud</code>"
         ),
 
         # --- Inline buttons: registration / language / common ---
@@ -813,7 +845,8 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "reg_completed": (
             "✅ Registration completed, <b>{full_name}</b>!{role_line}\n\n"
             "🕘 Work schedule: <b>{work_start} – {work_end}</b>.\n"
-            "Use the menu buttons below to log arrivals, breaks, and the end of your workday."
+            "Full workdays are credited automatically by default. Use the buttons below "
+            "to log vacation, sick leave, remote work, or office exits."
         ),
         "lang_choose_prompt": "🌐 <b>Choose your interface language:</b>",
         "lang_updated": "✅ Language changed to <b>{language_label}</b>.",
@@ -825,24 +858,27 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "cancel_action": "❌ Action cancelled.",
         "register_first_alert": "Please register first using /start.",
         "help_text": (
-            "ℹ️ <b>Attendance Bot Help</b>\n\n"
-            "Use the <b>menu buttons at the bottom</b> for all actions:\n"
-            "• Start your workday in the office or remotely\n"
-            "• Log breaks / absences / lunch and your return\n"
-            "• View today's status or finish your workday\n\n"
+            "ℹ️ <b>Work Time Tracking Bot Help</b>\n\n"
+            "This system uses <b>presumption of presence</b>: every workday is credited "
+            "automatically. Only log exceptions via the menu buttons:\n"
+            "• 🏖 <b>Vacation</b> — 1 day or date range\n"
+            "• 🏥 <b>Sick Leave</b> — 1 day or date range\n"
+            "• 🏠 <b>Remote Work</b> — work from home for a day or period\n"
+            "• 🚪 <b>Step Out</b> — work business (0h deducted) or personal reasons (hours deducted)\n\n"
             "<b>Available commands:</b>\n"
-            "/app — open Mini App\n"
+            "/app — open App\n"
             "/start — main menu / registration\n"
             "/status — my status today\n"
             "/language — change language (RU / EN / RO)\n"
             "/help — show this help\n"
             "/cancel — cancel current input\n"
-            "/admin — admin panel (for administrators)"
+            "/admin — admin panel & Excel reports\n"
+            "/seturl — link HTTPS domain (administrators)"
         ),
         "fallback_use_buttons": (
             "ℹ️ I respond to commands and menu buttons.\n"
             "Please use the <b>menu buttons at the bottom</b> "
-            "(for example, «{leave_btn}» to step out) or send /help."
+            "(for example, «{leave_btn}») or send /help."
         ),
 
         # --- Domain errors (Database) ---
@@ -1212,11 +1248,11 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "xls_col_remote_total": "Total Remote",
 
         # --- Presumption of presence, 4-button menu, calendar, exits, Web Admin ---
-        "btn_concediu": "🏖 Concediu (Vacation)",
-        "btn_medical": "🏥 Concediu medical (Sick Leave)",
-        "btn_remote_mode": "🏠 Lucru la distanță (Remote)",
-        "btn_exit_office": "🚪 Ies din oficiu (Step Out)",
-        "btn_exit_return": "✅ Returned to Office",
+        "btn_concediu": "🏖 Vacation",
+        "btn_medical": "🏥 Sick Leave",
+        "btn_remote_mode": "🏠 Remote Work",
+        "btn_exit_office": "🚪 Step Out",
+        "btn_exit_return": "✅ Back in Office",
 
         "ibtn_scope_one_day": "📅 One Day",
         "ibtn_scope_period": "🗓 Period (From / To)",
@@ -1240,9 +1276,9 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "ibtn_adm_period_range": "🗓 Date Range",
         "ibtn_adm_period_month": "📅 Full Month",
 
-        "leave_title_concediu": "🏖 Concediu (Vacation)",
-        "leave_title_medical": "🏥 Concediu medical (Sick Leave)",
-        "leave_title_remote": "🏠 Lucru la distanță (Remote Work)",
+        "leave_title_concediu": "🏖 Vacation",
+        "leave_title_medical": "🏥 Sick Leave",
+        "leave_title_remote": "🏠 Remote Work",
         "leave_choose_scope": "<b>{title}</b>\n\nChoose format — single day or date period:",
         "leave_pick_single_date": "<b>{title}</b>\n\n📅 Pick a date from the calendar:",
         "leave_pick_start_date": "<b>{title}</b>\n\n📅 Pick the <b>start date («From»)</b>:",
@@ -1265,19 +1301,24 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "cal_end_before_start": "⚠️ End date cannot be earlier than start date ({start}).",
         "err_invalid_date_range": "End date cannot be earlier than start date.",
         "err_date_range_too_long": "Date range is too long (maximum 95 days).",
-        "err_already_exit_open": "You already have an active office exit. Tap «✅ Returned to Office» first.",
+        "err_already_exit_open": "You already have an active office exit. Tap «✅ Back in Office» first.",
         "err_no_open_exit": "You do not have an active office exit right now.",
 
         "exit_choose_reason": (
-            "🚪 <b>Ies din oficiu (Step Out of Office)</b>\n\n"
-            "Choose reason:\n"
+            "🚪 <b>Step Out of Office</b>\n\n"
+            "Choose a reason:\n"
             "• <b>Work Business</b> — logged for visibility; full workday ({hours} h) is preserved.\n"
             "• <b>Personal Reasons</b> — absence hours are deducted from today's workday."
         ),
         "exit_business_prompt": (
             "💼 <b>Work Business Exit</b>\n\n"
-            "Enter a brief note (client / location) or tap «➡️ No comment».\n"
+            "Enter a brief note (client / location) or tap «➡️ Skip comment».\n"
             "<i>No hours are deducted.</i>"
+        ),
+        "exit_personal_now_prompt": (
+            "👤 <b>Personal Exit</b>\n\n"
+            "Enter a brief note (e.g. <i>bank</i>, <i>doctor</i>) or tap «➡️ Skip comment».\n"
+            "<i>Absence time will be deducted once you return.</i>"
         ),
         "exit_business_saved": (
             "💼 <b>Work business exit logged ({hm}).</b>{comment_line}\n"
@@ -1300,7 +1341,7 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         ),
         "exit_personal_now_saved": (
             "👤 <b>Personal exit started at {hm}.</b>{comment_line}\n"
-            "Tap <b>«✅ Returned to Office»</b> when you're back to log the exact deduction."
+            "Tap <b>«✅ Back in Office»</b> when you're back to log the exact deduction."
         ),
         "exit_personal_logged": (
             "👤 <b>Personal exit recorded ({date}).</b>\n"
@@ -1316,19 +1357,19 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "exit_return_not_deducted": "💼 Work business — no hours deducted (full {std_hours} h).",
         "exit_reminder_text": (
             "⏰ <b>Reminder:</b> you logged an office exit ({reason}) at {start_hm} "
-            "(~{elapsed} min ago). If you're back, tap «✅ Returned to Office»."
+            "(~{elapsed} min ago). If you're back, tap «✅ Back in Office»."
         ),
 
-        "ts_status_present": "Prezent",
-        "ts_status_remote": "Distanță",
-        "ts_status_concediu": "Concediu",
-        "ts_status_medical": "Medical",
+        "ts_status_present": "Present",
+        "ts_status_remote": "Remote",
+        "ts_status_concediu": "Vacation",
+        "ts_status_medical": "Sick Leave",
         "ts_status_absent": "Absent",
-        "ts_status_day_off": "Liber",
+        "ts_status_day_off": "Day Off",
         "ts_code_present": "P",
-        "ts_code_remote": "D",
-        "ts_code_concediu": "C",
-        "ts_code_medical": "M",
+        "ts_code_remote": "R",
+        "ts_code_concediu": "V",
+        "ts_code_medical": "S",
         "ts_code_absent": "A",
         "ts_code_day_off": "L",
 
@@ -1350,7 +1391,26 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
             "🔒 <i>Personal signed link valid for 24 hours.</i>"
         ),
         "adm_web_not_configured": (
-            "⚠️ Web Admin requires a public HTTPS URL (`BASE_URL` on Bot-Hosting.net or `RENDER_EXTERNAL_URL` on Render)."
+            "⚠️ <b>Web Admin is not linked to an HTTPS URL yet.</b>\n\n"
+            "On <b>Bot-Hosting.net</b>, open <b>Domains → Activate → Open</b> (auto-detected) "
+            "or send:\n"
+            "<code>/seturl https://your-bot.apps.bot-hosting.cloud</code>"
+        ),
+        "adm_seturl_usage": (
+            "🌐 <b>Link Public HTTPS Domain</b>\n\n"
+            "Current URL: <code>{current}</code>\n\n"
+            "To enable the App (/app) and Web Admin (/admin), send:\n"
+            "<code>/seturl https://your-bot.apps.bot-hosting.cloud</code>"
+        ),
+        "adm_seturl_invalid": (
+            "⚠️ Please provide a valid HTTPS URL, for example:\n"
+            "<code>/seturl https://your-bot.apps.bot-hosting.cloud</code>"
+        ),
+        "adm_seturl_saved": (
+            "✅ <b>Public URL saved!</b>\n\n"
+            "📱 App: <code>{app_url}</code>\n"
+            "📊 Web Admin: <code>{admin_url}</code>\n\n"
+            "The «✨ Open App» button, Telegram Menu button, and /admin are now active!"
         ),
         "adm_choose_report_format": "📥 <b>Choose Excel Report Format:</b>\n\n• <b>Brief (Timesheet)</b> — daily status matrix with signature column ready for print.\n• <b>Detailed (Hourly)</b> — exact net worked hours per day with personal deductions & full event log.",
         "adm_choose_report_period": "📅 <b>{format_title}</b>\n\nChoose export period:",
@@ -1374,22 +1434,24 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "btn_finish_day": "🏁 Încheie ziua de lucru",
         "btn_resume_office": "🏢 Reia (Birou)",
         "btn_resume_remote": "🏠 Reia (La distanță)",
-        "btn_my_status": "📋 Statusul meu azi",
+        "btn_my_status": "📋 Statusul meu",
         "btn_language": "🌐 Limbă",
         "btn_admin_panel": "📊 Panou admin",
-        "btn_open_webapp": "✨ Deschide Mini App",
-        "ibtn_open_webapp": "✨ Deschide Mini App",
+        "btn_open_webapp": "✨ Deschide aplicația",
+        "ibtn_open_webapp": "✨ Deschide aplicația",
         "webapp_menu_btn": "📱 Aplicație",
         "webapp_open_prompt": (
-            "✨ <b>Mini-aplicație evidență timp de lucru</b>\n\n"
-            "Apăsați butonul de mai jos pentru a deschide panoul interactiv cu cronometru live, "
-            "cursor pentru întârziere, motive de absență, trecere la distanță și statusul zilnic."
+            "✨ <b>Aplicația de evidență a timpului</b>\n\n"
+            "Apăsați butonul de mai jos pentru a deschide calendarul interactiv și a marca "
+            "concediul, concediul medical, lucrul la distanță sau ieșirile din oficiu."
         ),
         "webapp_not_configured": (
-            "⚠️ Mini-aplicația nu are încă configurată o adresă HTTPS publică.\n\n"
-            "Pe <b>Bot-Hosting.net</b>, deschideți fila <b>Domains</b>, activați un subdomeniu gratuit "
-            "<code>https://botul-dvs.apps.bot-hosting.cloud</code> și adăugați variabila "
-            "<code>BASE_URL</code> în fila <b>Environment</b> (pe Render URL-ul este setat automat)."
+            "⚠️ <b>Aplicația nu este încă conectată la o adresă HTTPS.</b>\n\n"
+            "Cum o activați în 10 secunde:\n"
+            "1️⃣ Pe <b>Bot-Hosting.net</b>, deschideți <b>Domains → Activate → Open</b> "
+            "(deschideți o singură dată — botul va detecta automat domeniul!).\n"
+            "2️⃣ Sau administratorul poate trimite direct aici comanda:\n"
+            "<code>/seturl https://botul-dvs.apps.bot-hosting.cloud</code>"
         ),
 
         # --- Butoane Inline: înregistrare / limbă / generale ---
@@ -1470,7 +1532,8 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "reg_completed": (
             "✅ Înregistrare finalizată, <b>{full_name}</b>!{role_line}\n\n"
             "🕘 Program de lucru: <b>{work_start} – {work_end}</b>.\n"
-            "Folosiți butoanele de mai jos pentru a marca sosirea, absențele și încheierea zilei."
+            "Implicit, fiecare zi lucrătoare se calculează automat ca zi completă. "
+            "Folosiți butoanele de mai jos pentru concediu, concediu medical, lucru la distanță sau ieșiri din oficiu."
         ),
         "lang_choose_prompt": "🌐 <b>Alegeți limba interfeței:</b>",
         "lang_updated": "✅ Limba a fost schimbată în <b>{language_label}</b>.",
@@ -1483,23 +1546,26 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "register_first_alert": "Mai întâi înregistrați-vă prin /start.",
         "help_text": (
             "ℹ️ <b>Ajutor — Bot evidență timp de lucru</b>\n\n"
-            "Pentru toate acțiunile folosiți <b>butoanele din meniul de jos</b>:\n"
-            "• Începeți ziua la birou sau la distanță\n"
-            "• Marcați ieșirile / absențele / prânzul și revenirea\n"
-            "• Verificați statusul de azi sau încheiați ziua de lucru\n\n"
+            "Sistemul folosește <b>prezumția prezenței</b>: fiecare zi lucrătoare este calculată automat. "
+            "Marcați doar excepțiile cu butoanele meniului:\n"
+            "• 🏖 <b>Concediu</b> — o zi sau o perioadă\n"
+            "• 🏥 <b>Concediu medical</b> — o zi sau o perioadă\n"
+            "• 🏠 <b>Lucru la distanță</b> — lucru de acasă pe o zi sau perioadă\n"
+            "• 🚪 <b>Ies din oficiu</b> — în interes de serviciu (fără deducere) sau motive personale (cu deducere)\n\n"
             "<b>Comenzi disponibile:</b>\n"
-            "/app — deschide Mini App\n"
+            "/app — deschide aplicația\n"
             "/start — meniu principal / înregistrare\n"
             "/status — statusul meu azi\n"
             "/language — schimbă limba (RU / EN / RO)\n"
             "/help — acest ajutor\n"
             "/cancel — anulează introducerea curentă\n"
-            "/admin — panou admin (pentru administratori)"
+            "/admin — panou admin și rapoarte Excel\n"
+            "/seturl — conectare domeniu HTTPS (administratori)"
         ),
         "fallback_use_buttons": (
             "ℹ️ Răspund la comenzi și la apăsarea butoanelor.\n"
             "Vă rugăm să folosiți <b>butoanele din meniul de jos</b> "
-            "(de exemplu, «{leave_btn}» pentru a ieși) sau comanda /help."
+            "(de exemplu, «{leave_btn}») sau comanda /help."
         ),
 
         # --- Erori de domeniu (Database) ---
@@ -1937,6 +2003,11 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
             "Scrieți un scurt comentariu (destinație/client) sau apăsați «➡️ Fără comentariu».\n"
             "<i>Orele de lucru nu se scad.</i>"
         ),
+        "exit_personal_now_prompt": (
+            "👤 <b>Ieșire din motive personale</b>\n\n"
+            "Scrieți un scurt comentariu (de ex.: <i>bancă</i>, <i>medic</i>) sau apăsați «➡️ Fără comentariu».\n"
+            "<i>Timpul de absență se va scădea din ziua de lucru la revenire.</i>"
+        ),
         "exit_business_saved": (
             "💼 <b>Ieșirea în interes de serviciu a fost înregistrată ({hm}).</b>{comment_line}\n"
             "✅ Ziua de lucru rămâne completă ({hours} h)."
@@ -1978,7 +2049,7 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         ),
 
         "ts_status_present": "Prezent",
-        "ts_status_remote": "Distanță",
+        "ts_status_remote": "La distanță",
         "ts_status_concediu": "Concediu",
         "ts_status_medical": "Medical",
         "ts_status_absent": "Absent",
@@ -2008,7 +2079,26 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
             "🔒 <i>Link personal semnat, valabil 24 de ore.</i>"
         ),
         "adm_web_not_configured": (
-            "⚠️ Web Admin necesită o adresă publică HTTPS (`BASE_URL` pe Bot-Hosting.net sau `RENDER_EXTERNAL_URL` pe Render)."
+            "⚠️ <b>Web Admin nu este conectat încă la o adresă HTTPS.</b>\n\n"
+            "Pe <b>Bot-Hosting.net</b>, deschideți <b>Domains → Activate → Open</b> (detecție automată) "
+            "sau trimiteți comanda:\n"
+            "<code>/seturl https://botul-dvs.apps.bot-hosting.cloud</code>"
+        ),
+        "adm_seturl_usage": (
+            "🌐 <b>Conectare domeniu HTTPS public</b>\n\n"
+            "Adresă curentă: <code>{current}</code>\n\n"
+            "Pentru a activa Aplicația (/app) și Web Admin (/admin), trimiteți:\n"
+            "<code>/seturl https://botul-dvs.apps.bot-hosting.cloud</code>"
+        ),
+        "adm_seturl_invalid": (
+            "⚠️ Introduceți o adresă HTTPS validă, de exemplu:\n"
+            "<code>/seturl https://botul-dvs.apps.bot-hosting.cloud</code>"
+        ),
+        "adm_seturl_saved": (
+            "✅ <b>Adresa publică a fost salvată!</b>\n\n"
+            "📱 Aplicație: <code>{app_url}</code>\n"
+            "📊 Web Admin: <code>{admin_url}</code>\n\n"
+            "Butonul «✨ Deschide aplicația», butonul din meniul Telegram și /admin sunt acum active!"
         ),
         "adm_choose_report_format": "📥 <b>Alegeți formatul raportului Excel:</b>\n\n• <b>Scurt (Tabel pontaj)</b> — matrice pe zile cu statusuri și coloană de semnătură pentru tipărire.\n• <b>Extins (Pe ore)</b> — ore exacte lucrate pe fiecare zi cu deduceri personale și jurnal de evenimente.",
         "adm_choose_report_period": "📅 <b>{format_title}</b>\n\nAlegeți perioada de export:",

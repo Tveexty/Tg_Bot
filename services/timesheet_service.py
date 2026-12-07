@@ -284,8 +284,9 @@ class TimesheetService:
         today_str = now.date().isoformat()
         users, _, matrix, _, _ = await self.resolve_period(today_str, today_str)
         if not users:
-            return t("live_no_employees", lc)
+            return t("live_no_users", lc)
 
+        unit_h = "ч" if lc == "ru" else "h"
         groups: dict[str, list[str]] = {
             "present": [],
             "remote": [],
@@ -305,11 +306,11 @@ class TimesheetService:
                 note = f" ({html.escape(rd.open_exit.comment)})" if rd.open_exit.comment else ""
                 groups["out_now"].append(f"• {name} — {icon} {s_hm}{note}")
             elif rd.status == "present":
-                ded = f" (−{format_hours_str(rd.deducted_minutes)}h)" if rd.deducted_minutes else ""
-                groups["present"].append(f"• {name} — {hrs}h{ded}")
+                ded = f" (−{format_hours_str(rd.deducted_minutes)} {unit_h})" if rd.deducted_minutes else ""
+                groups["present"].append(f"• {name} — {hrs} {unit_h}{ded}")
             elif rd.status == "remote":
-                ded = f" (−{format_hours_str(rd.deducted_minutes)}h)" if rd.deducted_minutes else ""
-                groups["remote"].append(f"• {name} — {hrs}h{ded}")
+                ded = f" (−{format_hours_str(rd.deducted_minutes)} {unit_h})" if rd.deducted_minutes else ""
+                groups["remote"].append(f"• {name} — {hrs} {unit_h}{ded}")
             elif rd.status == "concediu":
                 groups["concediu"].append(f"• {name}")
             elif rd.status == "medical":
@@ -317,25 +318,47 @@ class TimesheetService:
             else:
                 groups["other"].append(f"• {name} — {ts_status_label(rd.status, lc)}")
 
-        lines = [
-            f"👀 <b>Live-статус ({format_date_dmy(today_str)}, {now.strftime('%H:%M')})</b>",
-            f"<i>Презумпция присутствия: {format_hours_str(self.settings.standard_work_minutes)} ч/день</i>",
-            "",
-        ]
+        std_h = format_hours_str(self.settings.standard_work_minutes)
+        if lc == "ro":
+            title_line = f"👀 <b>Status live ({format_date_dmy(today_str)}, {now.strftime('%H:%M')})</b>"
+            sub_line = f"<i>Prezumția prezenței: {std_h} h/zi</i>"
+            sec_labels = {
+                "present": "🏢 Prezent",
+                "remote": "🏠 Lucru la distanță",
+                "out_now": "🚪 Plecați din oficiu acum",
+                "concediu": "🏖 Concediu",
+                "medical": "🏥 Concediu medical",
+                "other": "📅 Altele / Zi liberă",
+            }
+        elif lc == "en":
+            title_line = f"👀 <b>Live Status ({format_date_dmy(today_str)}, {now.strftime('%H:%M')})</b>"
+            sub_line = f"<i>Presumption of presence: {std_h} h/day</i>"
+            sec_labels = {
+                "present": "🏢 Present",
+                "remote": "🏠 Remote Work",
+                "out_now": "🚪 Currently Stepped Out",
+                "concediu": "🏖 Vacation",
+                "medical": "🏥 Sick Leave",
+                "other": "📅 Other / Day Off",
+            }
+        else:
+            title_line = f"👀 <b>Текущий статус ({format_date_dmy(today_str)}, {now.strftime('%H:%M')})</b>"
+            sub_line = f"<i>Презумпция присутствия: {std_h} ч/день</i>"
+            sec_labels = {
+                "present": "🏢 Присутствуют",
+                "remote": "🏠 Удалённая работа",
+                "out_now": "🚪 Вышли из офиса сейчас",
+                "concediu": "🏖 Отпуск",
+                "medical": "🏥 Больничный",
+                "other": "📅 Прочие / Выходной",
+            }
 
-        sections = [
-            ("present", f"🏢 Prezent ({len(groups['present'])})"),
-            ("remote", f"🏠 Lucru la distanță ({len(groups['remote'])})"),
-            ("out_now", f"🚪 Ies din oficiu сейчас ({len(groups['out_now'])})"),
-            ("concediu", f"🏖 Concediu ({len(groups['concediu'])})"),
-            ("medical", f"🏥 Concediu medical ({len(groups['medical'])})"),
-            ("other", f"📅 Прочие / Выходной ({len(groups['other'])})"),
-        ]
-        for key, heading in sections:
+        lines = [title_line, sub_line, ""]
+        for key in ("present", "remote", "out_now", "concediu", "medical", "other"):
             items = groups[key]
             if not items:
                 continue
-            lines.append(f"<b>{heading}:</b>")
+            lines.append(f"<b>{sec_labels[key]} ({len(items)}):</b>")
             lines.extend(items)
             lines.append("")
 
@@ -392,10 +415,10 @@ class TimesheetService:
         align_left = Alignment(horizontal="left", vertical="center", wrap_text=True)
 
         summary_cols = [
-            ("Prezent", "present"),
-            ("Distanță", "remote"),
-            ("Concediu", "concediu"),
-            ("Medical", "medical"),
+            (ts_status_label("present", lc), "present"),
+            (ts_status_label("remote", lc), "remote"),
+            (ts_status_label("concediu", lc), "concediu"),
+            (ts_status_label("medical", lc), "medical"),
             ("Total zile" if lc == "ro" else ("Раб. дн." if lc == "ru" else "Work days"), "work_total"),
             ("Semnătura" if lc == "ro" else ("Подпись" if lc == "ru" else "Signature"), "signature"),
         ]
@@ -419,11 +442,18 @@ class TimesheetService:
         ws["A1"].alignment = Alignment(horizontal="left", vertical="center")
         ws.row_dimensions[1].height = 24
 
-        ws.merge_cells(f"A2:{last_col_letter}2")
-        ws["A2"] = (
-            f"Норма: {format_hours_str(self.settings.standard_work_minutes)} ч/день · "
-            "P = Prezent, D = Distanță, C = Concediu, M = Medical, L = Liber, A = Absent (* = личный вычет)"
+        std_h_str = format_hours_str(self.settings.standard_work_minutes)
+        legend_items = ", ".join(
+            f"{ts_status_code(st, lc)} = {ts_status_label(st, lc)}"
+            for st in ("present", "remote", "concediu", "medical", "day_off", "absent")
         )
+        ws.merge_cells(f"A2:{last_col_letter}2")
+        if lc == "ro":
+            ws["A2"] = f"Normă: {std_h_str} h/zi · {legend_items} (* = deducere personală)"
+        elif lc == "en":
+            ws["A2"] = f"Norm: {std_h_str} h/day · {legend_items} (* = personal deduction)"
+        else:
+            ws["A2"] = f"Норма: {std_h_str} ч/день · {legend_items} (* = личный вычет)"
         ws["A2"].font = sub_font
         ws.row_dimensions[2].height = 17
 
@@ -455,6 +485,7 @@ class TimesheetService:
             cell.alignment = align_center
             cell.border = border
 
+        unit_h = "ч" if lc == "ru" else "h"
         # Строки сотрудников
         for row_num, u in enumerate(users, start=1):
             r_idx = header_row + row_num
@@ -481,7 +512,7 @@ class TimesheetService:
                 else:
                     val = ts_status_label(rd.status, lc)
                     if rd.deducted_minutes > 0 and rd.status in ("present", "remote"):
-                        val = f"{val} (-{format_hours_str(rd.deducted_minutes)}h)"
+                        val = f"{val} (-{format_hours_str(rd.deducted_minutes)}{unit_h})"
                 c = ws.cell(row=r_idx, column=idx, value=val)
                 c.fill = status_fills.get(rd.status, status_fills["present"])
                 c.font = status_fonts.get(rd.status, body_font)
@@ -639,10 +670,21 @@ class TimesheetService:
         ws1.row_dimensions[1].height = 24
 
         ws1.merge_cells(f"A2:{last_col}2")
-        ws1["A2"] = (
-            f"Презумпция присутствия: {format_hours_str(std_min)} ч/раб. день · "
-            "Выходы по рабочим делам не вычитаются; личные выходы и правки администратора учтены."
-        )
+        if lc == "ro":
+            ws1["A2"] = (
+                f"Prezumția prezenței: {format_hours_str(std_min)} h/zi lucr. · "
+                "Ieșirile în interes de serviciu nu se scad; ieșirile personale și editările admin sunt incluse."
+            )
+        elif lc == "en":
+            ws1["A2"] = (
+                f"Presumption of presence: {format_hours_str(std_min)} h/workday · "
+                "Work business exits are not deducted; personal exits and admin overrides are included."
+            )
+        else:
+            ws1["A2"] = (
+                f"Презумпция присутствия: {format_hours_str(std_min)} ч/раб. день · "
+                "Выходы по рабочим делам не вычитаются; личные выходы и правки администратора учтены."
+            )
         ws1["A2"].font = sub_font
         ws1.row_dimensions[2].height = 17
 
@@ -718,11 +760,11 @@ class TimesheetService:
                     c.fill = wknd_fill
                     c.font = Font(name="Calibri", size=9, color="9CA3AF")
                 elif rd.status == "concediu" and rd.worked_minutes == 0:
-                    c.value = "C"
+                    c.value = ts_status_code("concediu", lc)
                     c.fill = leave_fill
                     c.font = Font(name="Calibri", size=10, bold=True, color="92400E")
                 elif rd.status == "medical" and rd.worked_minutes == 0:
-                    c.value = "M"
+                    c.value = ts_status_code("medical", lc)
                     c.fill = med_fill
                     c.font = Font(name="Calibri", size=10, bold=True, color="9F1239")
                 elif rd.status == "absent" and rd.worked_minutes == 0:
@@ -799,6 +841,7 @@ class TimesheetService:
             c.border = border
 
         tz = self.settings.tz
+        unit_h = "ч" if lc == "ru" else "h"
         log_rows: list[tuple[str, str, str, str, float, str]] = []
 
         for lv in leaves:
@@ -828,11 +871,24 @@ class TimesheetService:
             s_hm = format_hm(ex.start_time, tz)
             e_hm = format_hm(ex.end_time, tz) if ex.end_time else t("end_now", lc)
             ded_h = round((ex.duration_minutes or 0) / 60.0, 2) if ex.is_deductible else 0.0
-            ev_name = (
-                "Ies din oficiu — În interes de serviciu (0h)"
-                if ex.reason_type == "business"
-                else "Ies din oficiu — Motive personale"
-            )
+            if lc == "ro":
+                ev_name = (
+                    "Ieșire — În interes de serviciu (0h)"
+                    if ex.reason_type == "business"
+                    else "Ieșire — Motive personale"
+                )
+            elif lc == "en":
+                ev_name = (
+                    "Office Exit — Work Business (0h)"
+                    if ex.reason_type == "business"
+                    else "Office Exit — Personal Reasons"
+                )
+            else:
+                ev_name = (
+                    "Выход из офиса — По рабочим делам (0 ч)"
+                    if ex.reason_type == "business"
+                    else "Выход из офиса — По личным делам"
+                )
             log_rows.append(
                 (
                     format_date_dmy(ex.work_date),
@@ -845,6 +901,9 @@ class TimesheetService:
             )
 
         # Добавляем ручные правки администратора
+        admin_edit_prefix = (
+            "Editare admin" if lc == "ro" else ("Правка админа" if lc == "ru" else "Admin edit")
+        )
         for u in users:
             for d_str in dates:
                 rd = matrix[u.id][d_str]
@@ -853,7 +912,7 @@ class TimesheetService:
                         (
                             format_date_dmy(d_str),
                             u.full_name,
-                            f"Admin edit → {ts_status_label(rd.status, lc)} ({format_hours_str(rd.worked_minutes)}h)",
+                            f"{admin_edit_prefix} → {ts_status_label(rd.status, lc)} ({format_hours_str(rd.worked_minutes)} {unit_h})",
                             "—",
                             rd.deducted_hours,
                             rd.note,
