@@ -733,6 +733,7 @@ class Database:
         now: datetime | None = None,
         *,
         lang: str = DEFAULT_LANGUAGE,
+        reason_detail: str | None = None,
     ) -> LateNoticeResult:
         now_dt = now or self.settings.now()
         work_date = now_dt.date().isoformat()
@@ -753,6 +754,9 @@ class Database:
             hm=format_hm(now_dt, self.settings.tz),
             expected=expected_minutes,
         )
+        cleaned_detail = " ".join((reason_detail or "").split())[:120]
+        if cleaned_detail:
+            reason = f"{reason} — {cleaned_detail}"
 
         async with self._lock:
             cursor = await self.conn.execute(
@@ -766,7 +770,18 @@ class Database:
                     raise DomainError("err_day_already_started")
                 open_abs = await self.get_open_absence(wd.id)
                 if open_abs is not None:
-                    return LateNoticeResult(work_day=wd, absence=open_abs)
+                    await self.conn.execute(
+                        """
+                        UPDATE absences
+                        SET reason = ?, expected_minutes = ?, reminded = 0
+                        WHERE id = ?
+                        """,
+                        (reason, effective_expected, open_abs.id),
+                    )
+                    await self.conn.commit()
+                    updated_abs = await self.get_absence_by_id(open_abs.id)
+                    assert updated_abs is not None
+                    return LateNoticeResult(work_day=wd, absence=updated_abs)
                 work_day_id = wd.id
             else:
                 cur = await self.conn.execute(

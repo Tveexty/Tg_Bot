@@ -155,6 +155,7 @@ class Settings:
     webhook_secret: str = ""
     http_port_explicit: bool = False
     health_server_enabled: bool | None = None
+    webapp_url_override: str | None = None
 
     def now(self) -> datetime:
         return datetime.now(self.tz)
@@ -197,8 +198,25 @@ class Settings:
         return f"{self.webhook_base_url}{self.webhook_path}"
 
     @property
+    def webapp_url(self) -> str | None:
+        if self.webapp_url_override:
+            return self.webapp_url_override
+        if self.webhook_base_url:
+            return f"{self.webhook_base_url}/app"
+        return None
+
+    @property
+    def telegram_webapp_url(self) -> str | None:
+        url = self.webapp_url
+        if url and url.startswith("https://"):
+            return url
+        return None
+
+    @property
     def should_run_http_server(self) -> bool:
         if self.resolved_mode == "webhook":
+            return True
+        if self.webapp_url is not None:
             return True
         if self.health_server_enabled is not None:
             return self.health_server_enabled
@@ -260,6 +278,7 @@ def load_settings(*, require_token: bool = True) -> Settings:
         or os.getenv("BASE_URL")
         or os.getenv("RENDER_EXTERNAL_URL")
     )
+    webapp_url_override = _normalize_webhook_base_url(os.getenv("WEBAPP_URL"))
     webhook_path = _normalize_webhook_path(os.getenv("WEBHOOK_PATH", "/webhook"))
     webhook_secret = _resolve_webhook_secret(os.getenv("WEBHOOK_SECRET"), bot_token)
 
@@ -287,6 +306,7 @@ def load_settings(*, require_token: bool = True) -> Settings:
         webhook_secret=webhook_secret,
         http_port_explicit=http_port_explicit,
         health_server_enabled=health_server_enabled,
+        webapp_url_override=webapp_url_override,
     )
 
 

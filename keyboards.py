@@ -5,6 +5,7 @@ from aiogram.types import (
     InlineKeyboardMarkup,
     KeyboardButton,
     ReplyKeyboardMarkup,
+    WebAppInfo,
 )
 from aiogram.utils.keyboard import InlineKeyboardBuilder, ReplyKeyboardBuilder
 
@@ -35,6 +36,15 @@ BTN_RESUME_REMOTE = t("btn_resume_remote", "ru")
 BTN_MY_STATUS = t("btn_my_status", "ru")
 BTN_LANGUAGE = t("btn_language", "ru")
 BTN_ADMIN_PANEL = t("btn_admin_panel", "ru")
+BTN_OPEN_WEBAPP = t("btn_open_webapp", "ru")
+
+_DEFAULT_WEBAPP_URL: str | None = None
+
+
+def set_default_webapp_url(url: str | None) -> None:
+    """Сохраняет HTTPS-адрес Mini App для автоматического отображения кнопки в главном меню."""
+    global _DEFAULT_WEBAPP_URL
+    _DEFAULT_WEBAPP_URL = url if (url and url.startswith("https://")) else None
 
 
 def main_menu_keyboard(
@@ -42,9 +52,19 @@ def main_menu_keyboard(
     *,
     is_admin: bool,
     lang: str = DEFAULT_LANGUAGE,
+    webapp_url: str | None = None,
 ) -> ReplyKeyboardMarkup:
     """Динамическая главная клавиатура в зависимости от текущего состояния сотрудника и языка."""
     builder = ReplyKeyboardBuilder()
+
+    resolved_webapp_url = webapp_url if webapp_url is not None else _DEFAULT_WEBAPP_URL
+    if resolved_webapp_url and resolved_webapp_url.startswith("https://"):
+        builder.row(
+            KeyboardButton(
+                text=t("btn_open_webapp", lang),
+                web_app=WebAppInfo(url=resolved_webapp_url),
+            )
+        )
 
     if work_day is None:
         builder.row(
@@ -117,6 +137,20 @@ def main_menu_keyboard(
         builder.row(KeyboardButton(text=t("btn_language", lang)))
 
     return builder.as_markup(resize_keyboard=True, is_persistent=True)
+
+
+def open_webapp_inline_keyboard(
+    webapp_url: str,
+    lang: str = DEFAULT_LANGUAGE,
+) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.row(
+        InlineKeyboardButton(
+            text=t("ibtn_open_webapp", lang),
+            web_app=WebAppInfo(url=webapp_url),
+        )
+    )
+    return builder.as_markup()
 
 
 # ----------------------------------------------------------------------

@@ -61,6 +61,20 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "btn_my_status": "📋 Мой статус за сегодня",
         "btn_language": "🌐 Язык",
         "btn_admin_panel": "📊 Админ-панель",
+        "btn_open_webapp": "✨ Открыть мини-приложение",
+        "ibtn_open_webapp": "✨ Открыть мини-приложение",
+        "webapp_menu_btn": "📱 Приложение",
+        "webapp_open_prompt": (
+            "✨ <b>Мини-приложение учёта рабочего времени</b>\n\n"
+            "Нажмите кнопку ниже, чтобы открыть интерактивную панель с таймером, "
+            "ползунком опоздания, выбором причин, переключением на дистанционку и вашим статусом."
+        ),
+        "webapp_not_configured": (
+            "⚠️ Мини-приложение ещё не подключено к публичному HTTPS-адресу.\n\n"
+            "На <b>Bot-Hosting.net</b> откройте вкладку <b>Domains</b>, активируйте бесплатный поддомен "
+            "<code>https://ваш-бот.apps.bot-hosting.cloud</code> и добавьте переменную "
+            "<code>BASE_URL</code> во вкладке <b>Environment</b> (на Render URL подставляется автоматически)."
+        ),
 
         # --- Inline-кнопки: регистрация / язык / общие ---
         "ibtn_reg_confirm": "✅ Подтвердить",
@@ -158,6 +172,7 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
             "• Отметить выход / отлучку / обед и возврат\n"
             "• Посмотреть свой статус за сегодня или завершить день\n\n"
             "<b>Доступные команды:</b>\n"
+            "/app — открыть мини-приложение\n"
             "/start — главное меню / регистрация\n"
             "/status — мой статус за сегодня\n"
             "/language — сменить язык (RU / EN / RO)\n"
@@ -554,6 +569,20 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "btn_my_status": "📋 My Status Today",
         "btn_language": "🌐 Language",
         "btn_admin_panel": "📊 Admin Panel",
+        "btn_open_webapp": "✨ Open Mini App",
+        "ibtn_open_webapp": "✨ Open Mini App",
+        "webapp_menu_btn": "📱 App",
+        "webapp_open_prompt": (
+            "✨ <b>Attendance Mini App</b>\n\n"
+            "Tap the button below to open the interactive app with live timer, "
+            "late arrival slider, absence reasons, remote work switch, and your daily status."
+        ),
+        "webapp_not_configured": (
+            "⚠️ The Mini App does not have a public HTTPS URL configured yet.\n\n"
+            "On <b>Bot-Hosting.net</b>, open the <b>Domains</b> tab, activate a free subdomain "
+            "<code>https://your-bot.apps.bot-hosting.cloud</code>, and add <code>BASE_URL</code> "
+            "in the <b>Environment</b> tab (on Render the URL is set automatically)."
+        ),
 
         # --- Inline buttons: registration / language / common ---
         "ibtn_reg_confirm": "✅ Confirm",
@@ -651,6 +680,7 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
             "• Log breaks / absences / lunch and your return\n"
             "• View today's status or finish your workday\n\n"
             "<b>Available commands:</b>\n"
+            "/app — open Mini App\n"
             "/start — main menu / registration\n"
             "/status — my status today\n"
             "/language — change language (RU / EN / RO)\n"
@@ -1046,6 +1076,20 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "btn_my_status": "📋 Statusul meu azi",
         "btn_language": "🌐 Limbă",
         "btn_admin_panel": "📊 Panou admin",
+        "btn_open_webapp": "✨ Deschide Mini App",
+        "ibtn_open_webapp": "✨ Deschide Mini App",
+        "webapp_menu_btn": "📱 Aplicație",
+        "webapp_open_prompt": (
+            "✨ <b>Mini-aplicație evidență timp de lucru</b>\n\n"
+            "Apăsați butonul de mai jos pentru a deschide panoul interactiv cu cronometru live, "
+            "cursor pentru întârziere, motive de absență, trecere la distanță și statusul zilnic."
+        ),
+        "webapp_not_configured": (
+            "⚠️ Mini-aplicația nu are încă configurată o adresă HTTPS publică.\n\n"
+            "Pe <b>Bot-Hosting.net</b>, deschideți fila <b>Domains</b>, activați un subdomeniu gratuit "
+            "<code>https://botul-dvs.apps.bot-hosting.cloud</code> și adăugați variabila "
+            "<code>BASE_URL</code> în fila <b>Environment</b> (pe Render URL-ul este setat automat)."
+        ),
 
         # --- Butoane Inline: înregistrare / limbă / generale ---
         "ibtn_reg_confirm": "✅ Confirmă",
@@ -1143,6 +1187,7 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
             "• Marcați ieșirile / absențele / prânzul și revenirea\n"
             "• Verificați statusul de azi sau încheiați ziua de lucru\n\n"
             "<b>Comenzi disponibile:</b>\n"
+            "/app — deschide Mini App\n"
             "/start — meniu principal / înregistrare\n"
             "/status — statusul meu azi\n"
             "/language — schimbă limba (RU / EN / RO)\n"

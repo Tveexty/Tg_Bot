@@ -28,6 +28,7 @@ from keyboards import (
     custom_personal_duration_keyboard,
     language_selection_keyboard,
     main_menu_keyboard,
+    open_webapp_inline_keyboard,
     registration_confirm_name_keyboard,
     registration_enter_name_keyboard,
     skip_comment_keyboard,
@@ -1218,6 +1219,30 @@ async def cb_finish_confirm(
 # ----------------------------------------------------------------------
 # Справка (/help, /commands) и обработка произвольных сообщений
 # ----------------------------------------------------------------------
+
+
+@router.message(Command("app", "webapp"))
+async def cmd_open_app(
+    message: Message,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    if message.from_user is None:
+        return
+    await state.clear()
+    user = await _get_registered_user(message.from_user.id, db)
+    lang = user.language if user is not None else detect_lang(message.from_user.language_code)
+
+    webapp_url = settings.telegram_webapp_url
+    if not webapp_url:
+        await message.answer(t("webapp_not_configured", lang))
+        return
+
+    await message.answer(
+        t("webapp_open_prompt", lang),
+        reply_markup=open_webapp_inline_keyboard(webapp_url, lang=lang),
+    )
 
 
 @router.message(Command("help", "commands"))

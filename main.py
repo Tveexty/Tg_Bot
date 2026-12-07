@@ -17,14 +17,16 @@ from aiogram.exceptions import (
     TelegramUnauthorizedError,
 )
 from aiogram.fsm.storage.memory import MemoryStorage
-from aiogram.types import BotCommand, ErrorEvent
+from aiogram.types import BotCommand, ErrorEvent, MenuButtonWebApp, WebAppInfo
 from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_application
 
 from config import Settings, format_hm, load_settings
 from database import Database, OverdueAbsence
 from handlers import admin_router, user_router
 from i18n import t
+from keyboards import set_default_webapp_url
 from services.reports import ReportService
+from services.webapp_api import register_webapp_routes
 
 logger = logging.getLogger(__name__)
 
@@ -152,6 +154,7 @@ async def setup_bot_commands(bot: Bot) -> None:
             None,
             [
                 BotCommand(command="start", description="Главное меню / Регистрация"),
+                BotCommand(command="app", description="✨ Открыть мини-приложение"),
                 BotCommand(command="status", description="Мой статус за сегодня"),
                 BotCommand(command="language", description="Язык / Language / Limbă"),
                 BotCommand(command="help", description="Справка / Help / Ajutor"),
@@ -163,6 +166,7 @@ async def setup_bot_commands(bot: Bot) -> None:
             "ru",
             [
                 BotCommand(command="start", description="Главное меню / Регистрация"),
+                BotCommand(command="app", description="✨ Открыть мини-приложение"),
                 BotCommand(command="status", description="Мой статус за сегодня"),
                 BotCommand(command="language", description="Сменить язык"),
                 BotCommand(command="help", description="Справка и команды"),
@@ -174,6 +178,7 @@ async def setup_bot_commands(bot: Bot) -> None:
             "en",
             [
                 BotCommand(command="start", description="Main menu / Registration"),
+                BotCommand(command="app", description="✨ Open Mini App"),
                 BotCommand(command="status", description="My status today"),
                 BotCommand(command="language", description="Change language"),
                 BotCommand(command="help", description="Help & commands"),
@@ -185,6 +190,7 @@ async def setup_bot_commands(bot: Bot) -> None:
             "ro",
             [
                 BotCommand(command="start", description="Meniu principal / Înregistrare"),
+                BotCommand(command="app", description="✨ Deschide Mini App"),
                 BotCommand(command="status", description="Statusul meu azi"),
                 BotCommand(command="language", description="Schimbă limba"),
                 BotCommand(command="help", description="Ajutor și comenzi"),
@@ -200,6 +206,27 @@ async def setup_bot_commands(bot: Bot) -> None:
         raise
     except Exception as exc:
         logger.warning("Не удалось обновить список команд бота: %s", exc)
+
+
+async def setup_menu_button(bot: Bot, settings: Settings) -> None:
+    webapp_url = settings.telegram_webapp_url
+    if not webapp_url:
+        return
+    try:
+        await asyncio.wait_for(
+            bot.set_chat_menu_button(
+                menu_button=MenuButtonWebApp(
+                    text=t("webapp_menu_btn", "ru"),
+                    web_app=WebAppInfo(url=webapp_url),
+                )
+            ),
+            timeout=10.0,
+        )
+        logger.info("Кнопка меню Telegram Mini App установлена: %s", webapp_url)
+    except TelegramUnauthorizedError:
+        raise
+    except Exception as exc:
+        logger.warning("Не удалось установить кнопку меню Mini App: %s", exc)
 
 
 async def register_webhook_with_retries(
@@ -258,6 +285,7 @@ def create_web_app(
     settings: Settings,
     *,
     webhook_mode: bool,
+    report_service: ReportService | None = None,
 ) -> tuple[web.Application, SimpleRequestHandler | None]:
     app = web.Application()
 
@@ -267,12 +295,24 @@ def create_web_app(
             "status": "ok" if db_ok else "degraded",
             "service": "tg-attendance-bot",
             "mode": settings.resolved_mode,
+            "webapp": bool(settings.webapp_url),
         }
         return web.json_response(payload, status=200 if db_ok else 503)
 
     app.router.add_get("/", health_check)
     app.router.add_get("/health", health_check)
     app.router.add_get("/healthz", health_check)
+
+    resolved_report_service = (
+        report_service or dp.get("report_service") or ReportService(db, settings)
+    )
+    register_webapp_routes(
+        app,
+        bot=bot,
+        db=db,
+        settings=settings,
+        report_service=resolved_report_service,
+    )
 
     webhook_handler: SimpleRequestHandler | None = None
     if webhook_mode:
@@ -329,13 +369,14 @@ async def run_webhook(
         site = web.TCPSite(runner, host=settings.host, port=settings.effective_port)
         await site.start()
         logger.info(
-            "HTTP-сервер запущен на http://%s:%s (health: /health, webhook: %s)",
+            "HTTP-сервер запущен на http://%s:%s (health: /health, app: /app, webhook: %s)",
             settings.host,
             settings.effective_port,
             settings.webhook_path,
         )
 
         await setup_bot_commands(bot)
+        await setup_menu_button(bot, settings)
         await register_webhook_with_retries(bot, dp, settings)
 
         reminder_task = asyncio.create_task(
@@ -429,12 +470,13 @@ async def run_polling(
             site = web.TCPSite(runner, host=settings.host, port=settings.effective_port)
             await site.start()
             logger.info(
-                "HTTP health-сервер запущен на http://%s:%s (/health)",
+                "HTTP-сервер запущен на http://%s:%s (health: /health, app: /app)",
                 settings.host,
                 settings.effective_port,
             )
 
         await setup_bot_commands(bot)
+        await setup_menu_button(bot, settings)
         await delete_webhook_with_retries(bot)
 
         reminder_task = asyncio.create_task(
@@ -483,6 +525,7 @@ async def main() -> None:
     )
 
     settings = load_settings(require_token=True)
+    set_default_webapp_url(settings.telegram_webapp_url)
     db = Database(settings)
     await db.connect()
     report_service = ReportService(db, settings)
