@@ -78,6 +78,12 @@
       legRemote: "Удалёнка",
       legConcediu: "Отпуск",
       legMedical: "Больничный",
+      attendedKicker: "Пришёл в офис",
+      attendedDaysVal: "{n} дн.",
+      attendedOfPill: "из {total} раб. дн.",
+      attendedSubCurrent: "Пройдено: {factH} ч · За весь месяц: {planD} дн. ({planH} ч)",
+      attendedSubPast: "Итого за месяц: {factH} ч · Рабочих дней: {total}",
+      monthSummaryFmt: "{attended} / {total} дн. · {planH} ч",
       dayDetailHoursFmt: "Засчитано: {worked} ч из {std} ч",
       dayDetailDedFmt: " · вычет −{ded} ч",
 
@@ -222,6 +228,12 @@
       legRemote: "La distanță",
       legConcediu: "Concediu",
       legMedical: "Medical",
+      attendedKicker: "Prezență la oficiu",
+      attendedDaysVal: "{n} zile",
+      attendedOfPill: "din {total} zile lucr.",
+      attendedSubCurrent: "Până azi: {factH} h · Toată luna: {planD} zile ({planH} h)",
+      attendedSubPast: "Total lună: {factH} h · Zile lucrătoare: {total}",
+      monthSummaryFmt: "{attended} / {total} zile · {planH} h",
       dayDetailHoursFmt: "Calculat: {worked} h din {std} h",
       dayDetailDedFmt: " · deducere −{ded} h",
 
@@ -366,6 +378,12 @@
       legRemote: "Remote",
       legConcediu: "Vacation",
       legMedical: "Sick Leave",
+      attendedKicker: "Office Attendance",
+      attendedDaysVal: "{n} d.",
+      attendedOfPill: "of {total} work days",
+      attendedSubCurrent: "So far: {factH} h · Full month: {planD} d. ({planH} h)",
+      attendedSubPast: "Month total: {factH} h · Work days: {total}",
+      monthSummaryFmt: "{attended} / {total} d. · {planH} h",
       dayDetailHoursFmt: "Credited: {worked} h of {std} h",
       dayDetailDedFmt: " · deducted −{ded} h",
 
@@ -543,6 +561,17 @@
     return Number.isInteger(h) ? String(h) : String(h);
   }
 
+  function dayHoursStr(d) {
+    if (!d) return "0";
+    if (d.worked_hours_str != null && d.worked_hours_str !== "") return String(d.worked_hours_str);
+    if (d.worked_minutes != null) return fmtHours(d.worked_minutes);
+    if (d.worked_hours != null) {
+      const n = Math.round(Number(d.worked_hours) * 100) / 100;
+      return Number.isFinite(n) ? String(n) : "0";
+    }
+    return "0";
+  }
+
   function fmtDur(minutes) {
     const m = Math.max(0, Math.floor(Number(minutes) || 0));
     const h = Math.floor(m / 60);
@@ -679,6 +708,7 @@
         status_label: statusLabel(status),
         code: statusCode(status),
         is_weekend: isWknd,
+        is_future: dIso > todayIso,
         is_default: !ov && ded === 0,
         is_manual_override: false,
         worked_minutes: worked,
@@ -692,13 +722,17 @@
     };
 
     const monthDays = [];
-    let totW = 0, cP = 0, cR = 0, cC = 0, cM = 0;
+    let totW = 0, attW = 0, cP = 0, cR = 0, cC = 0, cM = 0;
+    let totalWorkdays = 0, attOffice = 0, attRemote = 0;
+    const monthEndIso = `${y}-${String(m).padStart(2, "0")}-${String(daysInMonth).padStart(2, "0")}`;
     for (let d = 1; d <= daysInMonth; d++) {
       const dIso = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
       const r = resolve(dIso);
       totW += r.worked_minutes;
-      if (r.status === "present") cP++;
-      else if (r.status === "remote") cR++;
+      if (!r.is_weekend) totalWorkdays++;
+      if (!r.is_future) attW += r.worked_minutes;
+      if (r.status === "present") { cP++; if (!r.is_future) attOffice++; }
+      else if (r.status === "remote") { cR++; if (!r.is_future) attRemote++; }
       else if (r.status === "concediu") cC++;
       else if (r.status === "medical") cM++;
       monthDays.push(r);
@@ -729,7 +763,20 @@
         year: y,
         month: m,
         days: monthDays,
-        summary: { worked_hours: Math.round((totW / 60) * 100) / 100, present_days: cP, remote_days: cR, concediu_days: cC, medical_days: cM },
+        summary: {
+          worked_hours: Math.round((totW / 60) * 100) / 100,
+          worked_hours_str: fmtHours(totW),
+          attended_hours: Math.round((attW / 60) * 100) / 100,
+          attended_hours_str: fmtHours(attW),
+          present_days: cP,
+          remote_days: cR,
+          concediu_days: cC,
+          medical_days: cM,
+          total_workdays: totalWorkdays,
+          attended_office_days: attOffice,
+          attended_remote_days: attRemote,
+          is_past_month: monthEndIso < todayIso,
+        },
       },
       leaves: demoStore.leaves,
       admin_link: "/admin",
@@ -910,6 +957,7 @@
     set("lblTodayExits", "lblTodayExits");
     set("lblMyLeavesTitle", "lblMyLeavesTitle");
 
+    set("lblAttendedKicker", "attendedKicker");
     set("kpiLblHours", "kpiHours");
     set("kpiLblConcediu", "kpiConcediu");
     set("kpiLblMedical", "kpiMedical");
@@ -983,7 +1031,7 @@
 
     const stLabel = statusLabel(today.status);
     if (today.status === "present" || today.status === "remote") {
-      $("todayStatusTitle").textContent = `${stLabel} — ${today.worked_hours_str} ${tr("unitH")}`;
+      $("todayStatusTitle").textContent = `${stLabel} — ${dayHoursStr(today)} ${tr("unitH")}`;
     } else {
       $("todayStatusTitle").textContent = stLabel;
     }
@@ -1076,7 +1124,7 @@
 
     const stdH = state.data?.schedule?.standard_work_hours || 8;
     $("dayDetailDate").textContent = formatHeroDatePill(dayObj.date);
-    let hrsText = tr("dayDetailHoursFmt", { worked: dayObj.worked_hours_str, std: stdH });
+    let hrsText = tr("dayDetailHoursFmt", { worked: dayHoursStr(dayObj), std: stdH });
     if (dayObj.deducted_minutes > 0) {
       hrsText += tr("dayDetailDedFmt", { ded: fmtHours(dayObj.deducted_minutes) });
     }
@@ -1101,13 +1149,47 @@
     const month = state.data.month;
     if (!month) return;
     const dObj = dict();
-    $("calMonthTitle").textContent = `${dObj.months[month.month - 1]} ${month.year}`;
-    $("calMonthSummary").textContent = `${month.summary.worked_hours} ${tr("unitH")}`;
+    const todayIso = state.data.schedule.today_date;
+    const sum = month.summary || {};
 
-    $("kpiValHours").textContent = `${month.summary.worked_hours}${tr("unitH")}`;
-    $("kpiValConcediu").textContent = String(month.summary.concediu_days);
-    $("kpiValMedical").textContent = String(month.summary.medical_days);
-    $("kpiValRemote").textContent = String(month.summary.remote_days);
+    // Compute fallbacks cleanly if any older backend payload is ever received
+    const totalWorkdays =
+      sum.total_workdays ?? month.days.filter((d) => !d.is_weekend).length;
+    const attendedOffice =
+      sum.attended_office_days ??
+      month.days.filter((d) => d.status === "present" && d.date <= todayIso).length;
+    const planOfficeDays = sum.present_days ?? 0;
+    const factHoursStr =
+      sum.attended_hours_str ??
+      fmtHours(
+        month.days
+          .filter((d) => d.date <= todayIso)
+          .reduce((acc, d) => acc + (d.worked_minutes || 0), 0)
+      );
+    const planHoursStr = sum.worked_hours_str ?? String(sum.worked_hours ?? 0);
+    const isPastMonth = Boolean(sum.is_past_month);
+
+    $("calMonthTitle").textContent = `${dObj.months[month.month - 1]} ${month.year}`;
+    $("calMonthSummary").textContent = tr("monthSummaryFmt", {
+      attended: attendedOffice,
+      total: totalWorkdays,
+      planH: planHoursStr,
+    });
+
+    // Monthly Office Attendance Progress Card
+    $("valAttendedDays").textContent = tr("attendedDaysVal", { n: attendedOffice });
+    $("valAttendedOf").textContent = tr("attendedOfPill", { total: totalWorkdays });
+    const pct = totalWorkdays > 0 ? Math.min(100, Math.round((attendedOffice / totalWorkdays) * 100)) : 0;
+    const barFill = $("attendanceBarFill");
+    if (barFill) barFill.style.width = `${pct}%`;
+    $("valAttendedSub").textContent = isPastMonth
+      ? tr("attendedSubPast", { factH: factHoursStr, total: totalWorkdays })
+      : tr("attendedSubCurrent", { factH: factHoursStr, planD: planOfficeDays, planH: planHoursStr });
+
+    $("kpiValHours").textContent = `${planHoursStr}${tr("unitH")}`;
+    $("kpiValConcediu").textContent = String(sum.concediu_days ?? 0);
+    $("kpiValMedical").textContent = String(sum.medical_days ?? 0);
+    $("kpiValRemote").textContent = String(sum.remote_days ?? 0);
 
     const wdRow = $("personalCalWeekdays");
     wdRow.textContent = "";
@@ -1127,17 +1209,18 @@
       grid.appendChild(empty);
     }
 
-    const todayIso = state.data.schedule.today_date;
     const unitH = tr("unitH");
     if (!state.selectedCalDate && month.days.some((d) => d.date === todayIso)) {
       state.selectedCalDate = todayIso;
     }
 
     for (const d of month.days) {
+      const isFutureDefault = (d.is_future ?? (d.date > todayIso)) && d.is_default && d.status === "present";
       const cell = document.createElement("button");
       cell.type = "button";
       cell.className =
         `cal-cell interactive ${d.status}` +
+        (isFutureDefault ? " future-day" : "") +
         (d.date === todayIso ? " today-ring" : "") +
         (d.date === state.selectedCalDate ? " selected-day" : "");
       cell.dataset.date = d.date;
@@ -1147,7 +1230,7 @@
       const sub = document.createElement("span");
       sub.className = "cal-cell-sub";
       sub.textContent = d.status === "present" || d.status === "remote"
-        ? `${d.worked_hours_str}${unitH}`
+        ? `${dayHoursStr(d)}${unitH}`
         : statusCode(d.status);
       cell.appendChild(num);
       cell.appendChild(sub);

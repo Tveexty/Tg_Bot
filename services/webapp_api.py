@@ -294,18 +294,32 @@ async def _build_state_payload(
     month_days = []
     tot_worked_min = 0
     tot_deducted_min = 0
+    attended_worked_min = 0
     count_present = 0
     count_remote = 0
     count_concediu = 0
     count_medical = 0
+    count_total_workdays = 0
+    count_attended_office = 0
+    count_attended_remote = 0
+
     for d_str in month_dates:
         rd = user_month_map[d_str]
+        is_future = d_str > today_str
         tot_worked_min += rd.worked_minutes
         tot_deducted_min += rd.deducted_minutes
+        if not rd.is_weekend:
+            count_total_workdays += 1
+        if not is_future:
+            attended_worked_min += rd.worked_minutes
         if rd.status == "present":
             count_present += 1
+            if not is_future:
+                count_attended_office += 1
         elif rd.status == "remote":
             count_remote += 1
+            if not is_future:
+                count_attended_remote += 1
         elif rd.status == "concediu":
             count_concediu += 1
         elif rd.status == "medical":
@@ -317,11 +331,14 @@ async def _build_state_payload(
                 "status_label": ts_status_label(rd.status, lang),
                 "code": ts_status_code(rd.status, lang),
                 "is_weekend": rd.is_weekend,
+                "is_future": is_future,
                 "is_default": rd.is_default,
                 "is_manual_override": rd.is_manual_override,
                 "worked_minutes": rd.worked_minutes,
                 "worked_hours": rd.worked_hours,
+                "worked_hours_str": format_hours_str(rd.worked_minutes),
                 "deducted_minutes": rd.deducted_minutes,
+                "deducted_hours": rd.deducted_hours,
                 "note": rd.note,
                 "exits_count": len(rd.exits),
             }
@@ -374,11 +391,18 @@ async def _build_state_payload(
             "days": month_days,
             "summary": {
                 "worked_hours": round(tot_worked_min / 60.0, 2),
+                "worked_hours_str": format_hours_str(tot_worked_min),
+                "attended_hours": round(attended_worked_min / 60.0, 2),
+                "attended_hours_str": format_hours_str(attended_worked_min),
                 "deducted_hours": round(tot_deducted_min / 60.0, 2),
                 "present_days": count_present,
                 "remote_days": count_remote,
                 "concediu_days": count_concediu,
                 "medical_days": count_medical,
+                "total_workdays": count_total_workdays,
+                "attended_office_days": count_attended_office,
+                "attended_remote_days": count_attended_remote,
+                "is_past_month": month_end < today_str,
             },
         },
         "leaves": [

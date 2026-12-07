@@ -732,9 +732,78 @@ button {
   font-size: 18px;
 }
 
+/* Monthly Office Attendance Card */
+.attendance-summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 14px 16px;
+  border-color: rgba(16, 185, 129, 0.28);
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.1) 0%, var(--bg-surface) 85%);
+}
+
+.attendance-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.attendance-title-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.attendance-kicker {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+.attendance-big {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--emerald);
+  letter-spacing: -0.02em;
+}
+
+.attendance-pill {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--emerald-soft);
+  color: var(--emerald);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.attendance-bar-track {
+  width: 100%;
+  height: 7px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-recessed);
+  overflow: hidden;
+}
+
+.attendance-bar-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, var(--emerald), #34d399);
+  transition: width 0.45s var(--ease-spring);
+}
+
+.attendance-sub {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
 .mini-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -767,7 +836,7 @@ button {
 
 .cal-weekdays {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   text-align: center;
   margin-bottom: 6px;
 }
@@ -781,12 +850,14 @@ button {
 
 .cal-grid {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 5px;
 }
 
 .cal-cell {
   aspect-ratio: 1;
+  min-width: 0;
+  overflow: hidden;
   border-radius: 11px;
   display: flex;
   flex-direction: column;
@@ -806,6 +877,16 @@ button {
 .cal-cell.present {
   background: var(--emerald-soft);
   color: var(--emerald);
+}
+
+.cal-cell.present.future-day {
+  background: rgba(16, 185, 129, 0.08);
+  color: rgba(16, 185, 129, 0.68);
+}
+
+:root:not([data-theme="dark"]) .cal-cell.present.future-day {
+  background: rgba(14, 159, 110, 0.07);
+  color: rgba(14, 159, 110, 0.72);
 }
 
 .cal-cell.remote {
@@ -853,8 +934,12 @@ button {
 .cal-cell-sub {
   font-family: var(--font-mono);
   font-size: 9px;
-  opacity: 0.85;
+  opacity: 0.88;
   margin-top: -1px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .cal-legend {

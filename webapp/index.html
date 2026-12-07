@@ -248,10 +248,25 @@
             <button type="button" class="month-arrow" id="btnPrevMonth" aria-label="Previous month">‹</button>
             <div class="month-title-box">
               <strong id="calMonthTitle">Декабрь 2026</strong>
-              <span id="calMonthSummary" class="month-sub-stat">0 ч</span>
+              <span id="calMonthSummary" class="month-sub-stat">0 / 0 дн. · 0 ч</span>
             </div>
             <button type="button" class="month-arrow" id="btnNextMonth" aria-label="Next month">›</button>
           </div>
+
+          <!-- Посещаемость за месяц (сколько дней пришёл в офис) -->
+          <article class="card attendance-summary-card" id="calAttendanceCard">
+            <div class="attendance-head">
+              <div class="attendance-title-wrap">
+                <span class="attendance-kicker" id="lblAttendedKicker">Пришёл в офис</span>
+                <strong class="attendance-big mono" id="valAttendedDays">0 дн.</strong>
+              </div>
+              <span class="attendance-pill mono" id="valAttendedOf">из 0 раб. дн.</span>
+            </div>
+            <div class="attendance-bar-track" aria-hidden="true">
+              <div class="attendance-bar-fill" id="attendanceBarFill" style="width: 0%"></div>
+            </div>
+            <p class="attendance-sub" id="valAttendedSub">Пройдено: 0 ч · За весь месяц: 0 дн. (0 ч)</p>
+          </article>
 
           <div class="mini-kpi-grid">
             <div class="card mini-kpi">
