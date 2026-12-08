@@ -29,6 +29,13 @@
       statusDefaultSub: "Полный рабочий день ({h} ч) засчитывается автоматически",
       statusDeductedSub: "Вычет личных выходов: −{ded} ч · из нормы {h} ч",
       statusRemoteSub: "Удалённая работа · полный рабочий день ({h} ч)",
+      statusBeforeStartSub: "Начало рабочего дня в {start} · норма {h} ч",
+      statusLiveAutoSub: "С {start} (авто) · норма дня {h} ч",
+      statusLiveArrSub: "На месте с {time} · норма дня {h} ч",
+      statusLiveDedSub: "С {start} · вычет −{ded} ч · план {plan} ч",
+      statusLivePausedSub: "На паузе (личный выход) · норма {h} ч",
+      statusCompletedSub: "Рабочий день завершён · засчитано {worked} ч",
+      statusRemoteLiveSub: "Удалённо с {start} · норма дня {h} ч",
       statusConcediuSub: "Отпуск · нерабочий день (0 ч)",
       statusMedicalSub: "Больничный лист · нерабочий день (0 ч)",
       statusDayOffSub: "Выходной день",
@@ -225,6 +232,13 @@
       statusDefaultSub: "Ziua completă ({h} h) se calculează automat",
       statusDeductedSub: "Deducere ieșiri personale: −{ded} h · din {h} h",
       statusRemoteSub: "Lucru la distanță · zi completă ({h} h)",
+      statusBeforeStartSub: "Începutul zilei la {start} · normă {h} h",
+      statusLiveAutoSub: "De la {start} (auto) · normă {h} h",
+      statusLiveArrSub: "La locul de muncă de la {time} · normă {h} h",
+      statusLiveDedSub: "De la {start} · deducere −{ded} h · plan {plan} h",
+      statusLivePausedSub: "Pe pauză (ieșire personală) · normă {h} h",
+      statusCompletedSub: "Ziua de lucru s-a încheiat · calculat {worked} h",
+      statusRemoteLiveSub: "La distanță de la {start} · normă {h} h",
       statusConcediuSub: "Concediu · zi nelucrătoare (0 h)",
       statusMedicalSub: "Concediu medical · zi nelucrătoare (0 h)",
       statusDayOffSub: "Zi liberă (weekend)",
@@ -421,6 +435,13 @@
       statusDefaultSub: "Full workday ({h} h) is credited automatically",
       statusDeductedSub: "Personal exit deduction: −{ded} h · of {h} h",
       statusRemoteSub: "Working remotely · full workday ({h} h)",
+      statusBeforeStartSub: "Workday starts at {start} · norm {h} h",
+      statusLiveAutoSub: "Since {start} (auto) · norm {h} h",
+      statusLiveArrSub: "On site since {time} · norm {h} h",
+      statusLiveDedSub: "Since {start} · −{ded} h ded. · plan {plan} h",
+      statusLivePausedSub: "Paused (personal exit) · norm {h} h",
+      statusCompletedSub: "Workday completed · credited {worked} h",
+      statusRemoteLiveSub: "Remote since {start} · norm {h} h",
       statusConcediuSub: "Vacation · non-working day (0 h)",
       statusMedicalSub: "Sick leave · non-working day (0 h)",
       statusDayOffSub: "Weekend / Day off",
@@ -740,6 +761,94 @@
     return h * 60 + m;
   }
 
+  function parseHmSeconds(hm) {
+    const mins = parseHmMinutes(hm);
+    return mins == null ? null : mins * 60;
+  }
+
+  function getCompanyNowSeconds() {
+    const sch = state.data?.schedule;
+    if (sch && typeof sch.now_seconds_of_day === "number") {
+      const deltaSec = Math.max(0, Math.floor((Date.now() - state.fetchedAtMs) / 1000));
+      return (sch.now_seconds_of_day + deltaSec) % 86400;
+    }
+    const d = new Date();
+    return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+  }
+
+  function fmtHms(totalSec) {
+    const safe = Math.max(0, Math.floor(Number(totalSec) || 0));
+    const hh = Math.floor(safe / 3600);
+    const mm = Math.floor((safe % 3600) / 60);
+    const ss = safe % 60;
+    return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}`;
+  }
+
+  function computeWorkLiveState(dayObj, openExitObj) {
+    const sch = state.data?.schedule || {};
+    const nowSec = getCompanyNowSeconds();
+    const workStartLabel = sch.work_start || "09:00";
+    const workStartSec =
+      typeof sch.work_start_seconds === "number"
+        ? sch.work_start_seconds
+        : (parseHmSeconds(workStartLabel) ?? 9 * 3600);
+    const stdMin = Number(sch.standard_work_minutes || 540);
+    const targetMin = dayObj && dayObj.worked_minutes != null ? Number(dayObj.worked_minutes) : stdMin;
+    const targetSec = Math.max(0, Math.round(targetMin * 60));
+    const completedDedSec = Math.max(0, Math.round((Number(dayObj?.deducted_minutes) || 0) * 60));
+
+    const hasArrival = Boolean(dayObj?.arrival_time);
+    let startSec = workStartSec;
+    if (hasArrival) {
+      if (typeof dayObj.arrival_start_seconds === "number") {
+        startSec = dayObj.arrival_start_seconds;
+      } else {
+        const parsedArr = parseHmSeconds(dayObj.arrival_time);
+        if (parsedArr != null) startSec = parsedArr;
+      }
+    }
+
+    const isPaused = Boolean(openExitObj && openExitObj.is_deductible);
+    let openPersonalSec = 0;
+    if (isPaused) {
+      const baseOpenSec =
+        typeof openExitObj.elapsed_seconds === "number"
+          ? openExitObj.elapsed_seconds
+          : (Number(openExitObj.elapsed_minutes) || 0) * 60;
+      const deltaSinceFetch = Math.max(0, Math.floor((Date.now() - state.fetchedAtMs) / 1000));
+      openPersonalSec = baseOpenSec + deltaSinceFetch;
+    }
+
+    const startLabel = hasArrival ? (dayObj.arrival_display || dayObj.arrival_time) : workStartLabel;
+    if (!hasArrival && nowSec < startSec) {
+      return {
+        elapsedSec: 0,
+        targetSec,
+        phase: "before_start",
+        startLabel,
+        hasArrival: false,
+        isPaused: false,
+      };
+    }
+
+    const rawElapsed = Math.max(0, nowSec - startSec - completedDedSec - openPersonalSec);
+    const elapsedSec = targetSec > 0 ? Math.min(targetSec, rawElapsed) : 0;
+    let phase = "running";
+    if (targetSec > 0 && elapsedSec >= targetSec) {
+      phase = "completed";
+    } else if (isPaused) {
+      phase = "paused";
+    }
+    return {
+      elapsedSec,
+      targetSec,
+      phase,
+      startLabel,
+      hasArrival,
+      isPaused,
+    };
+  }
+
   function initials(name) {
     if (!name) return "TT";
     const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -879,6 +988,10 @@
         arrival_time_end: arrEnd,
         arrival_display: arrDisp,
         arrival_marked_by: ov?.arrival_marked_by || null,
+        arrival_start_seconds:
+          typeof ov?.arrival_start_seconds === "number"
+            ? ov.arrival_start_seconds
+            : (arrTime ? parseHmSeconds(arrTime) : null),
         is_checked_in: Boolean(arrTime),
       };
     };
@@ -1021,11 +1134,14 @@
       schedule: {
         work_start: "09:00",
         work_end: "18:00",
+        work_start_seconds: 9 * 3600,
+        work_end_seconds: 18 * 3600,
         standard_work_hours: 9,
         standard_work_minutes: 540,
         timezone: "Europe/Chisinau",
         now_iso: now.toISOString(),
         now_hm: nowHm,
+        now_seconds_of_day: now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds(),
         today_date: todayIso,
         today_dmy: dmy(todayIso),
         weekday: (now.getDay() + 6) % 7,
@@ -1061,6 +1177,7 @@
   async function demoCall(endpoint, body = {}) {
     const now = new Date();
     const hm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
     const todayIso = isoDate(now);
     if (endpoint === "state") return buildDemoPayload(body.month || null);
     if (endpoint === "checkin") {
@@ -1072,6 +1189,7 @@
         arrival_time: hm,
         arrival_time_end: null,
         arrival_marked_by: "self",
+        arrival_start_seconds: nowSec,
       };
       return buildDemoPayload();
     }
@@ -1365,28 +1483,28 @@
     if (iconEl) iconEl.innerHTML = STATUS_SVGS[today.status] || STATUS_SVGS.present;
 
     const stLabel = statusLabel(today.status);
+    const titleEl = $("todayStatusTitle");
     if (today.status === "present" || today.status === "remote") {
-      $("todayStatusTitle").textContent = `${stLabel} — ${dayHoursStr(today)} ${tr("unitH")}`;
+      const live = computeWorkLiveState(today, openExit);
+      titleEl.textContent = "";
+      titleEl.appendChild(document.createTextNode(`${stLabel} — `));
+      const clockSpan = document.createElement("span");
+      clockSpan.id = "todayLiveClockSpan";
+      clockSpan.className = `status-live-clock mono${live.isPaused ? " is-paused" : ""}`;
+      clockSpan.textContent = fmtHms(live.elapsedSec);
+      titleEl.appendChild(clockSpan);
+      updateHomeLiveStatus();
     } else {
-      $("todayStatusTitle").textContent = stLabel;
-    }
-
-    if (today.status === "present") {
-      $("todayStatusSub").textContent = today.deducted_minutes > 0
-        ? tr("statusDeductedSub", { ded: fmtHours(today.deducted_minutes), h: stdH })
-        : tr("statusDefaultSub", { h: stdH });
-    } else if (today.status === "remote") {
-      $("todayStatusSub").textContent = today.deducted_minutes > 0
-        ? tr("statusDeductedSub", { ded: fmtHours(today.deducted_minutes), h: stdH })
-        : tr("statusRemoteSub", { h: stdH });
-    } else if (today.status === "concediu") {
-      $("todayStatusSub").textContent = tr("statusConcediuSub");
-    } else if (today.status === "medical") {
-      $("todayStatusSub").textContent = tr("statusMedicalSub");
-    } else if (today.status === "day_off") {
-      $("todayStatusSub").textContent = tr("statusDayOffSub");
-    } else {
-      $("todayStatusSub").textContent = tr("statusAbsentSub");
+      titleEl.textContent = stLabel;
+      if (today.status === "concediu") {
+        $("todayStatusSub").textContent = tr("statusConcediuSub");
+      } else if (today.status === "medical") {
+        $("todayStatusSub").textContent = tr("statusMedicalSub");
+      } else if (today.status === "day_off") {
+        $("todayStatusSub").textContent = tr("statusDayOffSub");
+      } else {
+        $("todayStatusSub").textContent = tr("statusAbsentSub");
+      }
     }
 
     // Workplace Check-in button & confirmed arrival pill inside #todayStatusCard
@@ -1801,16 +1919,19 @@
             : tr("rosterSubOutPersonal", { hm: ex.start_hm || "", dur: durStr });
         if (ex.comment) subEl.textContent += ` · ${ex.comment}`;
       } else if (emp.bucket === "in_office") {
-        const basePart =
-          emp.deducted_minutes > 0
-            ? tr("rosterSubDeducted", { h: hrs, ded: fmtHours(emp.deducted_minutes) })
-            : tr("rosterSubInOffice", { h: hrs });
-        subEl.textContent = arrText ? `${arrText} · ${hrs} ${tr("unitH")}` : `${tr("rosterNotMarked")} · ${basePart}`;
+        const empLive = computeWorkLiveState(emp, null);
+        const liveStr = fmtDur(Math.floor(empLive.elapsedSec / 60));
+        const dedTail = emp.deducted_minutes > 0 ? ` (−${fmtHours(emp.deducted_minutes)} ${tr("unitH")})` : "";
+        subEl.textContent = arrText
+          ? `${arrText} · ${liveStr}${dedTail}`
+          : `${tr("rosterNotMarked")} · ${liveStr}${dedTail}`;
         if (emp.note) subEl.textContent += ` · ${emp.note}`;
       } else if (emp.bucket === "remote") {
+        const empLive = computeWorkLiveState(emp, null);
+        const liveStr = fmtDur(Math.floor(empLive.elapsedSec / 60));
         subEl.textContent =
           (arrText ? `${arrText} · ` : "") +
-          tr("rosterSubRemote", { h: hrs }) +
+          `${statusLabel("remote")} · ${liveStr}` +
           (emp.note ? ` · ${emp.note}` : "");
       } else {
         subEl.textContent =
@@ -1915,6 +2036,9 @@
       const res = await apiCall("admin/roster", {});
       if (res && res.office_roster) {
         state.data.office_roster = res.office_roster;
+        if (state.data.schedule && typeof res.office_roster.now_seconds_of_day === "number") {
+          state.data.schedule.now_seconds_of_day = res.office_roster.now_seconds_of_day;
+        }
         state.fetchedAtMs = Date.now();
         renderOfficeRoster();
         if (showSuccessToast) showToast(tr("toastRosterRefreshed"), "success");
@@ -1964,14 +2088,72 @@
     renderPersonalCalendar();
     renderOfficeRoster();
     renderProfile();
-    updateClock();
+    tickLiveTimers();
+  }
+
+  function updateHomeLiveStatus() {
+    if (!state.data?.registered || !state.data?.today) return;
+    const today = state.data.today;
+    if (today.status !== "present" && today.status !== "remote") return;
+    const openExit = state.data.open_exit;
+    const stdH = state.data.schedule?.standard_work_hours || 9;
+    const subEl = $("todayStatusSub");
+    const clockSpan = $("todayLiveClockSpan");
+    const live = computeWorkLiveState(today, openExit);
+    const hms = fmtHms(live.elapsedSec);
+
+    if (clockSpan) {
+      if (clockSpan.textContent !== hms) clockSpan.textContent = hms;
+      clockSpan.classList.toggle("is-paused", live.isPaused);
+    }
+
+    if (subEl) {
+      let nextSub = "";
+      if (live.phase === "before_start") {
+        nextSub = tr("statusBeforeStartSub", { start: live.startLabel, h: stdH });
+      } else if (live.phase === "paused") {
+        nextSub = tr("statusLivePausedSub", { h: stdH });
+      } else if (live.phase === "completed") {
+        nextSub = tr("statusCompletedSub", { worked: dayHoursStr(today) });
+      } else if (today.deducted_minutes > 0) {
+        nextSub = tr("statusLiveDedSub", {
+          start: live.startLabel,
+          ded: fmtHours(today.deducted_minutes),
+          plan: dayHoursStr(today),
+        });
+      } else if (today.status === "remote") {
+        nextSub = tr("statusRemoteLiveSub", { start: live.startLabel, h: stdH });
+      } else if (live.hasArrival) {
+        nextSub = tr("statusLiveArrSub", { time: live.startLabel, h: stdH });
+      } else {
+        nextSub = tr("statusLiveAutoSub", { start: live.startLabel, h: stdH });
+      }
+      if (subEl.textContent !== nextSub) subEl.textContent = nextSub;
+    }
   }
 
   function updateClock() {
-    const now = new Date();
+    const sec = getCompanyNowSeconds();
+    const hh = Math.floor(sec / 3600) % 24;
+    const mm = Math.floor((sec % 3600) / 60);
     const el = $("liveClock");
     if (el) {
-      el.textContent = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+      const hm = `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+      if (el.textContent !== hm) el.textContent = hm;
+    }
+  }
+
+  function tickLiveTimers() {
+    updateClock();
+    updateHomeLiveStatus();
+    const openExit = state.data?.open_exit;
+    if (openExit && $("openExitSub")) {
+      const extraMin = Math.floor((Date.now() - state.fetchedAtMs) / 60000);
+      const txt = tr("openExitMeta", {
+        hm: openExit.start_hm,
+        dur: fmtDur((openExit.elapsed_minutes || 0) + extraMin),
+      });
+      if ($("openExitSub").textContent !== txt) $("openExitSub").textContent = txt;
     }
   }
 
@@ -2625,7 +2807,7 @@
       $("loadingView").classList.add("hidden");
       showToast((err && err.message) || tr("toastNetError"), "error");
     }
-    setInterval(updateClock, 15000);
+    setInterval(tickLiveTimers, 1000);
   }
 
   document.addEventListener("DOMContentLoaded", bootstrap);

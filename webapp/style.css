@@ -446,10 +446,21 @@ button {
 .status-hero-main {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
   gap: 8px;
   font-size: 20px;
   font-weight: 800;
   letter-spacing: -0.015em;
+}
+
+.status-live-clock {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+.status-live-clock.is-paused {
+  opacity: 0.65;
 }
 
 .status-hero-icon {

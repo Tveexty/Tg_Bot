@@ -195,6 +195,11 @@ def _serialize_exit(ex: OfficeExit, settings: Settings, now: datetime) -> dict[s
         if ex.end_time is None
         else (ex.duration_minutes or 0)
     )
+    elapsed_sec = (
+        max(0, int((now - parse_iso_dt(ex.start_time, tz)).total_seconds()))
+        if ex.end_time is None
+        else max(0, (ex.duration_minutes or 0) * 60)
+    )
     return {
         "id": ex.id,
         "user_id": ex.user_id,
@@ -207,9 +212,40 @@ def _serialize_exit(ex: OfficeExit, settings: Settings, now: datetime) -> dict[s
         "end_hm": format_hm(ex.end_time, tz) if ex.end_time else None,
         "duration_minutes": ex.duration_minutes,
         "elapsed_minutes": elapsed,
+        "elapsed_seconds": elapsed_sec,
         "is_open": ex.end_time is None,
         "comment": ex.comment,
     }
+
+
+def _arrival_start_seconds(
+    ts_row: Any | None,
+    arrival_time: str | None,
+    tz: Any,
+) -> int | None:
+    """Возвращает секунды с начала суток для времени прихода (с точностью до секунды при self check-in)."""
+    if not arrival_time or ":" not in arrival_time:
+        return None
+    try:
+        hh_s, mm_s = arrival_time.split(":", 1)
+        hh, mm = int(hh_s), int(mm_s)
+        base = hh * 3600 + mm * 60
+    except ValueError:
+        return None
+    if ts_row is not None and getattr(ts_row, "arrival_marked_by", None) == "self":
+        upd = getattr(ts_row, "updated_at", None)
+        if upd:
+            try:
+                dt = parse_iso_dt(upd, tz)
+                if (
+                    dt.date().isoformat() == getattr(ts_row, "work_date", "")
+                    and dt.hour == hh
+                    and dt.minute == mm
+                ):
+                    return base + dt.second
+            except Exception:
+                pass
+    return base
 
 
 async def _build_state_payload(
@@ -238,11 +274,14 @@ async def _build_state_payload(
     schedule_payload = {
         "work_start": settings.work_start_str,
         "work_end": settings.work_end_str,
+        "work_start_seconds": settings.work_start.hour * 3600 + settings.work_start.minute * 60,
+        "work_end_seconds": settings.work_end.hour * 3600 + settings.work_end.minute * 60,
         "standard_work_hours": settings.standard_work_hours,
         "standard_work_minutes": settings.standard_work_minutes,
         "timezone": settings.timezone_name,
         "now_iso": now.isoformat(),
         "now_hm": now.strftime("%H:%M"),
+        "now_seconds_of_day": now.hour * 3600 + now.minute * 60 + now.second,
         "today_date": today_str,
         "today_dmy": format_date_dmy(today_str),
         "weekday": today.weekday(),
@@ -289,6 +328,7 @@ async def _build_state_payload(
     user_month_map = matrix.get(user.id, {})
 
     today_rd = await report_service.timesheet.resolve_user_day(user.id, today_str)
+    today_ts = await db.get_timesheet(user.id, today_str)
     open_exit = await db.get_open_office_exit(user.id)
     leaves = await db.list_user_leave_events(user.id, limit=25)
 
@@ -399,6 +439,9 @@ async def _build_state_payload(
             "arrival_time_end": today_rd.arrival_time_end,
             "arrival_display": today_rd.arrival_display,
             "arrival_marked_by": today_rd.arrival_marked_by,
+            "arrival_start_seconds": _arrival_start_seconds(
+                today_ts, today_rd.arrival_time, settings.tz
+            ),
             "is_checked_in": today_rd.is_checked_in,
         },
         "open_exit": _serialize_exit(open_exit, settings, now) if open_exit else None,
@@ -499,6 +542,7 @@ async def _build_office_roster_payload(
         "date": today_str,
         "date_dmy": format_date_dmy(today_str),
         "now_hm": now.strftime("%H:%M"),
+        "now_seconds_of_day": now.hour * 3600 + now.minute * 60 + now.second,
         "counts": counts,
         "employees": employees,
     }
