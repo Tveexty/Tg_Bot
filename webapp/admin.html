@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="/admin/style.css" />
+  <link rel="stylesheet" href="/admin/style.css?v=6" />
 </head>
 <body>
   <div class="admin-shell">
@@ -251,8 +251,39 @@
 
           <div class="form-group">
             <label for="modalWorkedOverride" class="form-label" id="lblModalWorkedOverride">Точные часы вручную (опц.)</label>
-            <input type="number" id="modalWorkedOverride" class="input mono" min="0" max="24" step="0.25" placeholder="Авто (8 − вычет)" />
-            <span class="net-preview-line" id="modalNetPreview">Итого: 8 ч</span>
+            <input type="number" id="modalWorkedOverride" class="input mono" min="0" max="24" step="0.25" placeholder="Авто (9 − вычет)" />
+            <span class="net-preview-line" id="modalNetPreview">Итого: 9 ч</span>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" id="lblModalArrival">Время прихода на работу</label>
+          <div class="arrival-mode-grid" id="modalArrivalModeGrid">
+            <button type="button" class="arr-choice active" data-amode="none" id="arrChoiceNone">Не отмечен</button>
+            <button type="button" class="arr-choice" data-amode="exact" id="arrChoiceExact">Точное время</button>
+            <button type="button" class="arr-choice" data-amode="range" id="arrChoiceRange">Период прихода</button>
+          </div>
+          <div id="modalArrExactBox" class="modal-arr-box hidden">
+            <input type="time" id="modalArrExact" class="input mono" value="09:00" />
+            <div class="quick-mins" id="modalArrExactChips">
+              <button type="button" class="q-min" data-hm="09:00">09:00</button>
+              <button type="button" class="q-min" data-hm="09:10">09:10</button>
+              <button type="button" class="q-min" data-hm="09:15">09:15</button>
+              <button type="button" class="q-min" data-hm="09:30">09:30</button>
+              <button type="button" class="q-min" data-hm="10:00">10:00</button>
+            </div>
+          </div>
+          <div id="modalArrRangeBox" class="modal-arr-box hidden">
+            <div class="arr-range-row">
+              <input type="time" id="modalArrStart" class="input mono" value="09:00" />
+              <span class="range-sep">—</span>
+              <input type="time" id="modalArrEnd" class="input mono" value="10:00" />
+            </div>
+            <div class="quick-mins" id="modalArrRangeChips">
+              <button type="button" class="q-min" data-start="09:00" data-end="09:15">09:00–09:15</button>
+              <button type="button" class="q-min" data-start="09:00" data-end="09:30">09:00–09:30</button>
+              <button type="button" class="q-min" data-start="09:00" data-end="10:00">09:00–10:00</button>
+            </div>
           </div>
         </div>
 
@@ -279,6 +310,6 @@
 
   <div id="toast" class="toast" role="status"></div>
 
-  <script src="/admin/app.js"></script>
+  <script src="/admin/app.js?v=6"></script>
 </body>
 </html>

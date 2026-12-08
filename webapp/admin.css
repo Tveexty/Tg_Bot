@@ -446,6 +446,17 @@ button { cursor: pointer; border: none; background: none; }
 
 .cell-code { font-size: 12px; font-weight: 800; line-height: 1.1; }
 .cell-hrs { font-family: var(--font-mono); font-size: 10.5px; font-weight: 600; opacity: 0.9; }
+.cell-arr {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  opacity: 0.88;
+  line-height: 1.1;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .cell-ded-dot {
   position: absolute;
   top: 3px;
@@ -562,6 +573,44 @@ button { cursor: pointer; border: none; background: none; }
 .st-choice.active {
   border-color: var(--gold);
   background: var(--gold-soft);
+}
+
+.arrival-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+
+.arr-choice {
+  padding: 8px 6px;
+  border-radius: 10px;
+  background: var(--bg-recessed);
+  border: 1.5px solid transparent;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.arr-choice.active {
+  border-color: var(--emerald);
+  background: var(--emerald-bg);
+  color: var(--emerald);
+}
+
+.modal-arr-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.arr-range-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.arr-range-row .input {
+  flex: 1;
 }
 
 .quick-mins { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }

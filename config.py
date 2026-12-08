@@ -188,7 +188,7 @@ class Settings:
     http_port_explicit: bool = False
     health_server_enabled: bool | None = None
     webapp_url_override: str | None = None
-    standard_work_hours: float = 8.0
+    standard_work_hours: float = 9.0
     admin_web_password: str = ""
 
     def now(self) -> datetime:
@@ -393,11 +393,11 @@ def load_settings(*, require_token: bool = True) -> Settings:
     webhook_path = _normalize_webhook_path(os.getenv("WEBHOOK_PATH", "/webhook"))
     webhook_secret = _resolve_webhook_secret(os.getenv("WEBHOOK_SECRET"), bot_token)
 
-    raw_hours = (os.getenv("WORK_DAY_HOURS") or "8").strip().replace(",", ".")
+    raw_hours = (os.getenv("WORK_DAY_HOURS") or "9").strip().replace(",", ".")
     try:
         standard_work_hours = float(raw_hours)
     except ValueError as exc:
-        raise ValueError(f"WORK_DAY_HOURS должно быть числом (например, 8), получено: '{raw_hours}'") from exc
+        raise ValueError(f"WORK_DAY_HOURS должно быть числом (например, 9), получено: '{raw_hours}'") from exc
     if not (1.0 <= standard_work_hours <= 24.0):
         raise ValueError("WORK_DAY_HOURS должно быть в диапазоне от 1 до 24.")
     admin_web_password = (os.getenv("ADMIN_WEB_PASSWORD") or "").strip()

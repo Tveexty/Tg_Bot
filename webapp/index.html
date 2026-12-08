@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="/app/style.css?v=5" />
+  <link rel="stylesheet" href="/app/style.css?v=6" />
 </head>
 <body>
   <div id="app" class="app-root">
@@ -156,9 +156,22 @@
             <span class="status-hero-kicker" id="todayStatusKicker">Статус на сегодня:</span>
             <div class="status-hero-main">
               <span class="status-hero-icon" id="todayStatusIcon" aria-hidden="true"></span>
-              <strong class="status-hero-title" id="todayStatusTitle">Присутствует — 8 ч</strong>
+              <strong class="status-hero-title" id="todayStatusTitle">Присутствует — 9 ч</strong>
             </div>
-            <p class="status-hero-sub" id="todayStatusSub">Полный рабочий день засчитывается автоматически</p>
+            <p class="status-hero-sub" id="todayStatusSub">Полный рабочий день (9 ч) засчитывается автоматически</p>
+            <div class="status-arrival-pill hidden" id="todayArrivalPill">
+              <svg class="pill-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9.5" />
+                <polyline points="12 7 12 12 15.5 14" />
+              </svg>
+              <span id="todayArrivalPillText">Приход зафиксирован: 09:00</span>
+            </div>
+            <button type="button" class="checkin-hero-btn" id="btnCheckInOffice">
+              <svg class="pill-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+              <span id="btnCheckInOfficeText">Присутствую на рабочем месте</span>
+            </button>
           </article>
 
           <!-- Баннер открытого выхода из офиса (если сотрудник сейчас вышел) -->
@@ -307,6 +320,7 @@
               </div>
               <span class="day-detail-badge" id="dayDetailBadge">—</span>
             </div>
+            <p class="day-detail-arrival hidden" id="dayDetailArrival"></p>
             <p class="day-detail-note hidden" id="dayDetailNote"></p>
             <div class="day-detail-actions">
               <button type="button" class="quick-day-btn q-concediu" id="btnDayQuickConcediu">Отпуск</button>
@@ -430,7 +444,7 @@
             <div class="info-rows">
               <div class="info-row">
                 <span id="profLblNorm">Норма по умолчанию</span>
-                <strong class="mono" id="profValNorm">8 ч / день</strong>
+                <strong class="mono" id="profValNorm">9 ч / день</strong>
               </div>
               <div class="info-row">
                 <span id="profLblHours">Рабочий график</span>
@@ -554,7 +568,7 @@
                 <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2" />
               </svg>
             </span>
-            <span class="reason-opt-badge ok" id="badgeExitBusiness">8ч сохраняется</span>
+            <span class="reason-opt-badge ok" id="badgeExitBusiness">9ч сохраняется</span>
           </div>
           <strong class="reason-opt-title" id="titleExitBusiness">По рабочим делам</strong>
           <span class="reason-opt-desc" id="descExitBusiness">Фиксируется в логах, часы не вычитаются</span>
@@ -587,7 +601,7 @@
         <div id="personalSliderBlock" class="slider-card">
           <div class="slider-readout-row">
             <strong class="slider-big-val mono" id="exitSliderVal">1 ч 00 мин</strong>
-            <span class="slider-net-pill" id="exitNetPreview">Итого за день: 7 ч</span>
+            <span class="slider-net-pill" id="exitNetPreview">Итого за день: 8 ч</span>
           </div>
           <input type="range" id="exitDurationSlider" class="custom-range" min="15" max="360" step="15" value="60" />
           <div class="preset-row" id="exitPresetRow">
@@ -613,7 +627,7 @@
           </div>
           <div class="slider-readout-row">
             <strong class="slider-big-val mono" id="exitIntervalDur">1 ч 30 мин</strong>
-            <span class="slider-net-pill" id="exitIntervalNetPreview">Итого за день: 6.5 ч</span>
+            <span class="slider-net-pill" id="exitIntervalNetPreview">Итого за день: 7.5 ч</span>
           </div>
         </div>
 
@@ -633,6 +647,79 @@
     </div>
   </div>
 
+  <!-- Bottom Sheet 3 (только для админов): Отметить приход сотрудника (точное время или период) -->
+  <div id="adminArrivalSheet" class="bottom-sheet" role="dialog" aria-modal="true">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <div>
+        <h2 class="sheet-title" id="admArrSheetTitle">Отметить приход</h2>
+        <p class="sheet-subtitle" id="admArrSheetSub">Укажите точное время прихода или период</p>
+      </div>
+      <button type="button" class="sheet-close" data-close-sheet aria-label="Close">✕</button>
+    </div>
+
+    <div class="sheet-body">
+      <div class="sheet-field">
+        <label for="admArrDate" class="field-label" id="lblAdmArrDate">Дата</label>
+        <input type="date" id="admArrDate" class="text-input mono" />
+      </div>
+
+      <div class="segmented-2" id="admArrModeToggle" data-pos="0">
+        <div class="segmented-thumb"></div>
+        <button type="button" class="seg-btn active" data-amode="exact" id="btnAdmArrExact">Точное время</button>
+        <button type="button" class="seg-btn" data-amode="range" id="btnAdmArrRange">Период прихода</button>
+      </div>
+
+      <!-- Вариант 1: Точное время (например, 09:00 или 09:10) -->
+      <div id="admArrExactBlock" class="slider-card">
+        <label for="admArrExactTime" class="field-label" id="lblAdmArrExactTime">Во сколько пришёл сотрудник</label>
+        <input type="time" id="admArrExactTime" class="text-input mono time-input" value="09:00" />
+        <div class="arrival-presets-grid" id="admArrExactPresets">
+          <button type="button" class="preset-btn active" data-hm="09:00">09:00</button>
+          <button type="button" class="preset-btn" data-hm="09:10">09:10</button>
+          <button type="button" class="preset-btn" data-hm="09:15">09:15</button>
+          <button type="button" class="preset-btn" data-hm="09:30">09:30</button>
+          <button type="button" class="preset-btn" data-hm="10:00">10:00</button>
+          <button type="button" class="preset-btn" data-hm="now" id="btnAdmArrNowChip">Сейчас</button>
+        </div>
+      </div>
+
+      <!-- Вариант 2: Период, когда сотрудник мог прийти (например, 09:00 – 10:00) -->
+      <div id="admArrRangeBlock" class="slider-card hidden">
+        <div class="time-interval-grid">
+          <div class="time-field">
+            <label for="admArrRangeStart" class="field-label" id="lblAdmArrFrom">С</label>
+            <input type="time" id="admArrRangeStart" class="text-input mono time-input" value="09:00" />
+          </div>
+          <span class="time-sep">—</span>
+          <div class="time-field">
+            <label for="admArrRangeEnd" class="field-label" id="lblAdmArrTo">По</label>
+            <input type="time" id="admArrRangeEnd" class="text-input mono time-input" value="10:00" />
+          </div>
+        </div>
+        <div class="arrival-range-presets" id="admArrRangePresets">
+          <button type="button" class="preset-btn" data-start="09:00" data-end="09:15">09:00–09:15</button>
+          <button type="button" class="preset-btn" data-start="09:00" data-end="09:30">09:00–09:30</button>
+          <button type="button" class="preset-btn active" data-start="09:00" data-end="10:00">09:00–10:00</button>
+          <button type="button" class="preset-btn" data-start="09:30" data-end="10:00">09:30–10:00</button>
+        </div>
+      </div>
+
+      <div class="sheet-field">
+        <label for="admArrCommentInput" class="field-label" id="lblAdmArrComment">Комментарий (необязательно)</label>
+        <input type="text" id="admArrCommentInput" class="text-input" maxlength="180" placeholder="Например: пришёл в 9, заметили в 10..." />
+      </div>
+
+      <button type="button" class="btn btn-gold btn-full btn-lg" id="btnSubmitAdminArrival">
+        <span id="btnSubmitAdminArrivalText">Сохранить приход</span>
+      </button>
+
+      <button type="button" class="btn btn-secondary btn-full hidden" id="btnClearAdminArrival">
+        <span id="btnClearAdminArrivalText">Сбросить отметку прихода</span>
+      </button>
+    </div>
+  </div>
+
   <!-- Анимация успеха -->
   <div id="celebrationOverlay" class="celebration-overlay hidden" aria-hidden="true">
     <div id="burstLayer" class="burst-layer"></div>
@@ -647,6 +734,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/app/app.js?v=5"></script>
+  <script src="/app/app.js?v=6"></script>
 </body>
 </html>

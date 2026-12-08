@@ -4,6 +4,7 @@ import asyncio
 import contextlib
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+import re
 from typing import Any
 
 import aiosqlite
@@ -21,6 +22,20 @@ VALID_TIMESHEET_STATUSES: tuple[str, ...] = (
 )
 VALID_LEAVE_TYPES: tuple[str, ...] = ("concediu", "medical", "remote")
 VALID_EXIT_REASONS: tuple[str, ...] = ("business", "personal")
+VALID_ARRIVAL_MODES: tuple[str, ...] = ("exact", "range")
+
+
+def normalize_arrival_hhmm(raw: str) -> str:
+    """Нормализует время прихода ('9', '9.10', '09:10') в строгий формат 'HH:MM'."""
+    cleaned = str(raw or "").strip().replace(".", ":")
+    m = re.match(r"^(\d{1,2})(?::(\d{1,2}))?$", cleaned)
+    if not m:
+        raise ValueError(f"Invalid arrival time format: '{raw}' (expected HH:MM)")
+    hh = int(m.group(1))
+    mm = int(m.group(2)) if m.group(2) is not None else 0
+    if not (0 <= hh <= 23 and 0 <= mm <= 59):
+        raise ValueError(f"Invalid arrival time range: '{raw}'")
+    return f"{hh:02d}:{mm:02d}"
 
 
 class DomainError(ValueError):
@@ -172,6 +187,11 @@ class DailyTimesheet:
     is_manual_override: bool
     updated_by_telegram_id: int | None
     updated_at: str
+    arrival_mode: str | None = None
+    arrival_time: str | None = None
+    arrival_time_end: str | None = None
+    arrival_marked_by: str | None = None
+    arrival_marked_by_id: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -317,6 +337,11 @@ class Database:
                     is_manual_override INTEGER NOT NULL DEFAULT 0,
                     updated_by_telegram_id INTEGER,
                     updated_at TEXT NOT NULL,
+                    arrival_mode TEXT,
+                    arrival_time TEXT,
+                    arrival_time_end TEXT,
+                    arrival_marked_by TEXT,
+                    arrival_marked_by_id INTEGER,
                     UNIQUE(user_id, work_date)
                 );
 
@@ -389,6 +414,21 @@ class Database:
                 await self.conn.execute(
                     "ALTER TABLE users ADD COLUMN language TEXT NOT NULL DEFAULT 'ru';"
                 )
+
+            ts_cursor = await self.conn.execute("PRAGMA table_info(daily_timesheets);")
+            ts_cols = {str(r["name"]) for r in await ts_cursor.fetchall()}
+            await ts_cursor.close()
+            for col_name, col_type in (
+                ("arrival_mode", "TEXT"),
+                ("arrival_time", "TEXT"),
+                ("arrival_time_end", "TEXT"),
+                ("arrival_marked_by", "TEXT"),
+                ("arrival_marked_by_id", "INTEGER"),
+            ):
+                if col_name not in ts_cols:
+                    await self.conn.execute(
+                        f"ALTER TABLE daily_timesheets ADD COLUMN {col_name} {col_type};"
+                    )
             await self.conn.commit()
 
     # ------------------------------------------------------------------
@@ -1563,6 +1603,7 @@ class Database:
 
     @staticmethod
     def _row_to_timesheet(row: aiosqlite.Row) -> DailyTimesheet:
+        keys = row.keys()
         return DailyTimesheet(
             id=int(row["id"]),
             user_id=int(row["user_id"]),
@@ -1582,6 +1623,15 @@ class Database:
                 else None
             ),
             updated_at=str(row["updated_at"]),
+            arrival_mode=(row["arrival_mode"] if "arrival_mode" in keys else None),
+            arrival_time=(row["arrival_time"] if "arrival_time" in keys else None),
+            arrival_time_end=(row["arrival_time_end"] if "arrival_time_end" in keys else None),
+            arrival_marked_by=(row["arrival_marked_by"] if "arrival_marked_by" in keys else None),
+            arrival_marked_by_id=(
+                int(row["arrival_marked_by_id"])
+                if ("arrival_marked_by_id" in keys and row["arrival_marked_by_id"] is not None)
+                else None
+            ),
         )
 
     @staticmethod
@@ -1685,6 +1735,7 @@ class Database:
         note = str(ts_row["note"] or "")
         is_manual = bool(ts_row["is_manual_override"])
         override_mins = ts_row["worked_minutes_override"]
+        arrival_time = ts_row["arrival_time"] if "arrival_time" in ts_row.keys() else None
 
         if (
             not is_manual
@@ -1692,6 +1743,7 @@ class Database:
             and total_deducted == 0
             and override_mins is None
             and not note
+            and not arrival_time
         ):
             await self.conn.execute(
                 "DELETE FROM daily_timesheets WHERE id = ?",
@@ -2173,6 +2225,134 @@ class Database:
         rows = await cur.fetchall()
         return [self._row_to_timesheet(r) for r in rows]
 
+    async def record_arrival(
+        self,
+        user_id: int,
+        work_date: str,
+        *,
+        arrival_mode: str = "exact",
+        arrival_time: str,
+        arrival_time_end: str | None = None,
+        marked_by: str = "self",
+        actor_telegram_id: int | None = None,
+        note: str = "",
+        force_present: bool = True,
+        now: datetime | None = None,
+    ) -> DailyTimesheet:
+        """Фиксирует приход сотрудника на рабочее место (точное время или период прихода)."""
+        if arrival_mode not in VALID_ARRIVAL_MODES:
+            raise ValueError(f"Invalid arrival mode: {arrival_mode}")
+        if marked_by not in ("self", "admin"):
+            raise ValueError(f"Invalid arrival marked_by: {marked_by}")
+        date.fromisoformat(work_date)
+
+        norm_start = normalize_arrival_hhmm(arrival_time)
+        norm_end: str | None = None
+        if arrival_mode == "range":
+            if not arrival_time_end:
+                raise ValueError("arrival_time_end is required for range mode")
+            norm_end = normalize_arrival_hhmm(arrival_time_end)
+            if norm_end <= norm_start:
+                raise ValueError("Arrival period end must be after start")
+
+        cleaned_note = " ".join(note.split())[:250]
+        now_iso = (now or self.settings.now()).isoformat()
+        manual_flag = 1 if marked_by == "admin" else 0
+
+        async with self._lock:
+            # Учитываем возможные личные выходы за эту дату, если строки ещё нет
+            ded_cur = await self.conn.execute(
+                """
+                SELECT COALESCE(SUM(duration_minutes), 0) AS total_deducted
+                FROM office_exits
+                WHERE user_id = ? AND work_date = ?
+                  AND is_deductible = 1 AND duration_minutes IS NOT NULL
+                """,
+                (user_id, work_date),
+            )
+            ded_row = await ded_cur.fetchone()
+            init_deducted = max(0, int(ded_row["total_deducted"] or 0)) if ded_row else 0
+
+            status_expr = "'present'" if force_present else "daily_timesheets.status"
+            await self.conn.execute(
+                f"""
+                INSERT INTO daily_timesheets (
+                    user_id, work_date, status, deducted_minutes,
+                    worked_minutes_override, note, is_manual_override,
+                    updated_by_telegram_id, updated_at,
+                    arrival_mode, arrival_time, arrival_time_end,
+                    arrival_marked_by, arrival_marked_by_id
+                )
+                VALUES (?, ?, 'present', ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(user_id, work_date) DO UPDATE SET
+                    status = {status_expr},
+                    note = CASE
+                        WHEN excluded.note != '' THEN excluded.note
+                        ELSE daily_timesheets.note
+                    END,
+                    is_manual_override = CASE
+                        WHEN excluded.is_manual_override = 1 THEN 1
+                        ELSE daily_timesheets.is_manual_override
+                    END,
+                    updated_by_telegram_id = excluded.updated_by_telegram_id,
+                    updated_at = excluded.updated_at,
+                    arrival_mode = excluded.arrival_mode,
+                    arrival_time = excluded.arrival_time,
+                    arrival_time_end = excluded.arrival_time_end,
+                    arrival_marked_by = excluded.arrival_marked_by,
+                    arrival_marked_by_id = excluded.arrival_marked_by_id
+                """,
+                (
+                    user_id,
+                    work_date,
+                    init_deducted,
+                    cleaned_note,
+                    manual_flag,
+                    actor_telegram_id,
+                    now_iso,
+                    arrival_mode,
+                    norm_start,
+                    norm_end,
+                    marked_by,
+                    actor_telegram_id,
+                ),
+            )
+            await self.conn.commit()
+            cur = await self.conn.execute(
+                "SELECT * FROM daily_timesheets WHERE user_id = ? AND work_date = ?",
+                (user_id, work_date),
+            )
+            row = await cur.fetchone()
+            assert row is not None
+            return self._row_to_timesheet(row)
+
+    async def clear_arrival(
+        self,
+        user_id: int,
+        work_date: str,
+        *,
+        now: datetime | None = None,
+    ) -> None:
+        """Снимает отметку времени прихода за указанный день."""
+        date.fromisoformat(work_date)
+        now_iso = (now or self.settings.now()).isoformat()
+        async with self._lock:
+            await self.conn.execute(
+                """
+                UPDATE daily_timesheets
+                SET arrival_mode = NULL,
+                    arrival_time = NULL,
+                    arrival_time_end = NULL,
+                    arrival_marked_by = NULL,
+                    arrival_marked_by_id = NULL,
+                    updated_at = ?
+                WHERE user_id = ? AND work_date = ?
+                """,
+                (now_iso, user_id, work_date),
+            )
+            await self._recompute_day_deductions_unlocked(user_id, work_date, now_iso)
+            await self.conn.commit()
+
     async def admin_upsert_timesheet(
         self,
         user_id: int,
@@ -2183,6 +2363,10 @@ class Database:
         worked_minutes_override: int | None = None,
         note: str = "",
         admin_telegram_id: int | None = None,
+        arrival_mode: str | None = None,
+        arrival_time: str | None = None,
+        arrival_time_end: str | None = None,
+        update_arrival: bool = False,
         now: datetime | None = None,
     ) -> DailyTimesheet:
         if status not in VALID_TIMESHEET_STATUSES:
@@ -2198,35 +2382,98 @@ class Database:
         cleaned_note = " ".join(note.split())[:250]
         now_iso = (now or self.settings.now()).isoformat()
 
+        norm_arr_mode: str | None = None
+        norm_arr_start: str | None = None
+        norm_arr_end: str | None = None
+        arr_marked_by: str | None = None
+        arr_marked_by_id: int | None = None
+        if update_arrival and arrival_mode:
+            if arrival_mode not in VALID_ARRIVAL_MODES:
+                raise ValueError(f"Invalid arrival mode: {arrival_mode}")
+            if not arrival_time:
+                raise ValueError("arrival_time is required")
+            norm_arr_mode = arrival_mode
+            norm_arr_start = normalize_arrival_hhmm(arrival_time)
+            if arrival_mode == "range":
+                if not arrival_time_end:
+                    raise ValueError("arrival_time_end is required for range mode")
+                norm_arr_end = normalize_arrival_hhmm(arrival_time_end)
+                if norm_arr_end <= norm_arr_start:
+                    raise ValueError("Arrival period end must be after start")
+            arr_marked_by = "admin"
+            arr_marked_by_id = admin_telegram_id
+
         async with self._lock:
-            await self.conn.execute(
-                """
-                INSERT INTO daily_timesheets (
-                    user_id, work_date, status, deducted_minutes,
-                    worked_minutes_override, note, is_manual_override,
-                    updated_by_telegram_id, updated_at
+            if update_arrival:
+                await self.conn.execute(
+                    """
+                    INSERT INTO daily_timesheets (
+                        user_id, work_date, status, deducted_minutes,
+                        worked_minutes_override, note, is_manual_override,
+                        updated_by_telegram_id, updated_at,
+                        arrival_mode, arrival_time, arrival_time_end,
+                        arrival_marked_by, arrival_marked_by_id
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(user_id, work_date) DO UPDATE SET
+                        status = excluded.status,
+                        deducted_minutes = excluded.deducted_minutes,
+                        worked_minutes_override = excluded.worked_minutes_override,
+                        note = excluded.note,
+                        is_manual_override = 1,
+                        updated_by_telegram_id = excluded.updated_by_telegram_id,
+                        updated_at = excluded.updated_at,
+                        arrival_mode = excluded.arrival_mode,
+                        arrival_time = excluded.arrival_time,
+                        arrival_time_end = excluded.arrival_time_end,
+                        arrival_marked_by = excluded.arrival_marked_by,
+                        arrival_marked_by_id = excluded.arrival_marked_by_id
+                    """,
+                    (
+                        user_id,
+                        work_date,
+                        status,
+                        deducted,
+                        override,
+                        cleaned_note,
+                        admin_telegram_id,
+                        now_iso,
+                        norm_arr_mode,
+                        norm_arr_start,
+                        norm_arr_end,
+                        arr_marked_by,
+                        arr_marked_by_id,
+                    ),
                 )
-                VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)
-                ON CONFLICT(user_id, work_date) DO UPDATE SET
-                    status = excluded.status,
-                    deducted_minutes = excluded.deducted_minutes,
-                    worked_minutes_override = excluded.worked_minutes_override,
-                    note = excluded.note,
-                    is_manual_override = 1,
-                    updated_by_telegram_id = excluded.updated_by_telegram_id,
-                    updated_at = excluded.updated_at
-                """,
-                (
-                    user_id,
-                    work_date,
-                    status,
-                    deducted,
-                    override,
-                    cleaned_note,
-                    admin_telegram_id,
-                    now_iso,
-                ),
-            )
+            else:
+                await self.conn.execute(
+                    """
+                    INSERT INTO daily_timesheets (
+                        user_id, work_date, status, deducted_minutes,
+                        worked_minutes_override, note, is_manual_override,
+                        updated_by_telegram_id, updated_at
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)
+                    ON CONFLICT(user_id, work_date) DO UPDATE SET
+                        status = excluded.status,
+                        deducted_minutes = excluded.deducted_minutes,
+                        worked_minutes_override = excluded.worked_minutes_override,
+                        note = excluded.note,
+                        is_manual_override = 1,
+                        updated_by_telegram_id = excluded.updated_by_telegram_id,
+                        updated_at = excluded.updated_at
+                    """,
+                    (
+                        user_id,
+                        work_date,
+                        status,
+                        deducted,
+                        override,
+                        cleaned_note,
+                        admin_telegram_id,
+                        now_iso,
+                    ),
+                )
             await self.conn.commit()
             cur = await self.conn.execute(
                 "SELECT * FROM daily_timesheets WHERE user_id = ? AND work_date = ?",

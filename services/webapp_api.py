@@ -342,6 +342,12 @@ async def _build_state_payload(
                 "deducted_hours": rd.deducted_hours,
                 "note": rd.note,
                 "exits_count": len(rd.exits),
+                "arrival_mode": rd.arrival_mode,
+                "arrival_time": rd.arrival_time,
+                "arrival_time_end": rd.arrival_time_end,
+                "arrival_display": rd.arrival_display,
+                "arrival_marked_by": rd.arrival_marked_by,
+                "is_checked_in": rd.is_checked_in,
             }
         )
 
@@ -388,6 +394,12 @@ async def _build_state_payload(
             "deducted_hours": today_rd.deducted_hours,
             "note": today_rd.note,
             "exits": [_serialize_exit(e, settings, now) for e in today_rd.exits],
+            "arrival_mode": today_rd.arrival_mode,
+            "arrival_time": today_rd.arrival_time,
+            "arrival_time_end": today_rd.arrival_time_end,
+            "arrival_display": today_rd.arrival_display,
+            "arrival_marked_by": today_rd.arrival_marked_by,
+            "is_checked_in": today_rd.is_checked_in,
         },
         "open_exit": _serialize_exit(open_exit, settings, now) if open_exit else None,
         "month": {
@@ -471,6 +483,12 @@ async def _build_office_roster_payload(
                 "note": rd.note,
                 "open_exit": _serialize_exit(rd.open_exit, settings, now) if rd.open_exit else None,
                 "exits_count": len(rd.exits),
+                "arrival_mode": rd.arrival_mode,
+                "arrival_time": rd.arrival_time,
+                "arrival_time_end": rd.arrival_time_end,
+                "arrival_display": rd.arrival_display,
+                "arrival_marked_by": rd.arrival_marked_by,
+                "is_checked_in": rd.is_checked_in,
             }
         )
 
@@ -784,6 +802,72 @@ def register_webapp_routes(
         roster = await _build_office_roster_payload(settings, report_service, user.language)
         return web.json_response({"ok": True, "office_roster": roster}, headers=_no_cache_headers())
 
+    async def api_checkin(request: web.Request) -> web.Response:
+        parsed, _ = await _get_authenticated_context(request, settings)
+        user = await _require_registered(parsed)
+        now = settings.now()
+        today_str = now.date().isoformat()
+        hm = now.strftime("%H:%M")
+
+        await db.record_arrival(
+            user.id,
+            today_str,
+            arrival_mode="exact",
+            arrival_time=hm,
+            marked_by="self",
+            actor_telegram_id=user.telegram_id,
+            force_present=True,
+            now=now,
+        )
+        state = await _build_state_payload(parsed, db, settings, report_service)
+        return web.json_response(state, headers=_no_cache_headers())
+
+    async def api_admin_mark_arrival(request: web.Request) -> web.Response:
+        parsed, body = await _get_authenticated_context(request, settings)
+        admin = await _require_registered(parsed)
+        if not (admin.is_admin or settings.is_admin_id(admin.telegram_id)):
+            return web.json_response({"ok": False, "error": "Admin access required"}, status=403)
+
+        now = settings.now()
+        try:
+            target_user_id = int(body.get("user_id") or 0)
+        except (TypeError, ValueError):
+            return web.json_response({"ok": False, "error": "Invalid user_id"}, status=400)
+
+        target = await db.get_user_by_id(target_user_id)
+        if target is None:
+            return web.json_response({"ok": False, "error": "Employee not found"}, status=404)
+
+        work_date = str(body.get("work_date") or now.date().isoformat()).strip()
+        mode = str(body.get("mode") or "exact").strip().lower()
+        note = str(body.get("note") or "").strip()
+
+        try:
+            date.fromisoformat(work_date)
+            if mode == "clear":
+                await db.clear_arrival(target.id, work_date, now=now)
+            else:
+                arr_time = str(body.get("arrival_time") or now.strftime("%H:%M")).strip()
+                arr_end_raw = body.get("arrival_time_end")
+                arr_end = str(arr_end_raw).strip() if arr_end_raw not in (None, "") else None
+                await db.record_arrival(
+                    target.id,
+                    work_date,
+                    arrival_mode=mode,
+                    arrival_time=arr_time,
+                    arrival_time_end=arr_end,
+                    marked_by="admin",
+                    actor_telegram_id=admin.telegram_id,
+                    note=note,
+                    force_present=True,
+                    now=now,
+                )
+        except ValueError as exc:
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
+
+        state = await _build_state_payload(parsed, db, settings, report_service)
+        return web.json_response(state, headers=_no_cache_headers())
+
     # ------------------------------------------------------------------
     # Web Admin Panel API (/api/admin/*)
     # ------------------------------------------------------------------
@@ -867,6 +951,12 @@ def register_webapp_routes(
                     "worked_minutes_override": rd.worked_minutes_override,
                     "note": rd.note,
                     "exits": [_serialize_exit(e, settings, now) for e in rd.exits],
+                    "arrival_mode": rd.arrival_mode,
+                    "arrival_time": rd.arrival_time,
+                    "arrival_time_end": rd.arrival_time_end,
+                    "arrival_display": rd.arrival_display,
+                    "arrival_marked_by": rd.arrival_marked_by,
+                    "is_checked_in": rd.is_checked_in,
                 }
             rows_payload.append(
                 {
@@ -949,6 +1039,17 @@ def register_webapp_routes(
                 None if raw_override in (None, "") else int(raw_override)
             )
             note = str(body.get("note") or "").strip()
+            update_arrival = bool(body.get("update_arrival", False))
+            raw_arr_mode = body.get("arrival_mode")
+            arrival_mode = (
+                str(raw_arr_mode).strip().lower()
+                if raw_arr_mode not in (None, "", "none")
+                else None
+            )
+            raw_arr_time = body.get("arrival_time")
+            arrival_time = str(raw_arr_time).strip() if raw_arr_time not in (None, "") else None
+            raw_arr_end = body.get("arrival_time_end")
+            arrival_time_end = str(raw_arr_end).strip() if raw_arr_end not in (None, "") else None
         except (TypeError, ValueError):
             return web.json_response({"ok": False, "error": "Invalid parameters"}, status=400)
 
@@ -968,6 +1069,10 @@ def register_webapp_routes(
                 worked_minutes_override=worked_minutes_override,
                 note=note,
                 admin_telegram_id=admin_tg_id,
+                arrival_mode=arrival_mode,
+                arrival_time=arrival_time,
+                arrival_time_end=arrival_time_end,
+                update_arrival=update_arrival,
             )
         except ValueError as exc:
             return web.json_response({"ok": False, "error": str(exc)}, status=400)
@@ -984,6 +1089,12 @@ def register_webapp_routes(
                     "worked_minutes_override": rd.worked_minutes_override,
                     "is_manual_override": rd.is_manual_override,
                     "note": rd.note,
+                    "arrival_mode": rd.arrival_mode,
+                    "arrival_time": rd.arrival_time,
+                    "arrival_time_end": rd.arrival_time_end,
+                    "arrival_display": rd.arrival_display,
+                    "arrival_marked_by": rd.arrival_marked_by,
+                    "is_checked_in": rd.is_checked_in,
                 },
             },
             headers=_no_cache_headers(),
@@ -1115,12 +1226,14 @@ def register_webapp_routes(
     app.router.add_post("/api/webapp/state", api_state)
     app.router.add_post("/api/webapp/register", api_register)
     app.router.add_post("/api/webapp/language", api_language)
+    app.router.add_post("/api/webapp/checkin", api_checkin)
     app.router.add_post("/api/webapp/leave", api_leave)
     app.router.add_post("/api/webapp/leave/cancel", api_leave_cancel)
     app.router.add_post("/api/webapp/exit", api_exit)
     app.router.add_post("/api/webapp/exit/return", api_exit_return)
     app.router.add_post("/api/webapp/exit/delete", api_exit_delete)
     app.router.add_post("/api/webapp/admin/roster", api_admin_roster)
+    app.router.add_post("/api/webapp/admin/mark-arrival", api_admin_mark_arrival)
 
     # Admin Web Panel routes
     app.router.add_get("/api/admin/timesheet", api_admin_timesheet)

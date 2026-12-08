@@ -107,6 +107,32 @@
       rosterAdminTag: "Админ",
       toastRosterRefreshed: "Список обновлён",
 
+      btnCheckInOffice: "Присутствую на рабочем месте",
+      arrivalSelfPill: "Приход зафиксирован: {time}",
+      arrivalAdminPill: "Приход отмечен админом: {time}",
+      dayDetailArrivalFmt: "Приход на работу: {time}",
+      dayDetailArrivalAdminFmt: "Приход на работу: {time} (админ)",
+      rosterMarkArrival: "Отметить",
+      rosterNotMarked: "Приход не отмечен",
+      rosterArrTag: "Приход: {time}",
+      rosterArrAdminTag: "Приход: {time} (админ)",
+      admArrSheetSub: "Укажите точное время прихода или период",
+      lblAdmArrDate: "Дата",
+      btnAdmArrExact: "Точное время",
+      btnAdmArrRange: "Период прихода",
+      lblAdmArrExactTime: "Во сколько пришёл сотрудник",
+      btnAdmArrNowChip: "Сейчас",
+      lblAdmArrFrom: "С",
+      lblAdmArrTo: "По",
+      lblAdmArrComment: "Комментарий (необязательно)",
+      phAdmArrComment: "Например: пришёл в 9, заметили в 10...",
+      btnSubmitAdminArrival: "Сохранить приход",
+      btnClearAdminArrival: "Сбросить отметку прихода",
+      invalidArrivalRange: "Конец периода должен быть позже начала",
+      celebCheckIn: "Вы на рабочем месте!",
+      celebAdminArrival: "Приход сотрудника отмечен!",
+      toastArrivalCleared: "Отметка прихода сброшена",
+
       profLangTitle: "Язык интерфейса",
       profLangSub: "Мгновенно синхронизируется с Telegram-ботом",
       profNormTitle: "Правила учёта",
@@ -276,6 +302,32 @@
       rosterSubOutBusiness: "De la {hm} · serviciu",
       rosterAdminTag: "Admin",
       toastRosterRefreshed: "Lista a fost actualizată",
+
+      btnCheckInOffice: "Sunt prezent la locul de muncă",
+      arrivalSelfPill: "Sosire înregistrată: {time}",
+      arrivalAdminPill: "Sosire marcată de admin: {time}",
+      dayDetailArrivalFmt: "Sosire la oficiu: {time}",
+      dayDetailArrivalAdminFmt: "Sosire la oficiu: {time} (admin)",
+      rosterMarkArrival: "Marchează",
+      rosterNotMarked: "Sosire nemarcată",
+      rosterArrTag: "Sosire: {time}",
+      rosterArrAdminTag: "Sosire: {time} (admin)",
+      admArrSheetSub: "Alegeți ora exactă sau intervalul sosirii",
+      lblAdmArrDate: "Data",
+      btnAdmArrExact: "Oră exactă",
+      btnAdmArrRange: "Interval sosire",
+      lblAdmArrExactTime: "La ce oră a venit angajatul",
+      btnAdmArrNowChip: "Acum",
+      lblAdmArrFrom: "De la",
+      lblAdmArrTo: "Până la",
+      lblAdmArrComment: "Comentariu (opțional)",
+      phAdmArrComment: "De ex.: a venit la 9, observat la 10...",
+      btnSubmitAdminArrival: "Salvează sosirea",
+      btnClearAdminArrival: "Șterge marcarea sosirii",
+      invalidArrivalRange: "Sfârșitul intervalului trebuie să fie după început",
+      celebCheckIn: "Prezență confirmată!",
+      celebAdminArrival: "Sosirea angajatului a fost salvată!",
+      toastArrivalCleared: "Marcarea sosirii a fost ștearsă",
 
       profLangTitle: "Limba interfeței",
       profLangSub: "Se sincronizează instant cu botul Telegram",
@@ -447,6 +499,32 @@
       rosterAdminTag: "Admin",
       toastRosterRefreshed: "Roster refreshed",
 
+      btnCheckInOffice: "I'm Present at Workplace",
+      arrivalSelfPill: "Checked in: {time}",
+      arrivalAdminPill: "Arrival marked by admin: {time}",
+      dayDetailArrivalFmt: "Workplace arrival: {time}",
+      dayDetailArrivalAdminFmt: "Workplace arrival: {time} (admin)",
+      rosterMarkArrival: "Mark",
+      rosterNotMarked: "Not checked in",
+      rosterArrTag: "Arrived: {time}",
+      rosterArrAdminTag: "Arrived: {time} (admin)",
+      admArrSheetSub: "Set exact arrival time or arrival window",
+      lblAdmArrDate: "Date",
+      btnAdmArrExact: "Exact Time",
+      btnAdmArrRange: "Arrival Window",
+      lblAdmArrExactTime: "When did the employee arrive?",
+      btnAdmArrNowChip: "Now",
+      lblAdmArrFrom: "From",
+      lblAdmArrTo: "To",
+      lblAdmArrComment: "Comment (optional)",
+      phAdmArrComment: "e.g., arrived at 9, noticed at 10...",
+      btnSubmitAdminArrival: "Save Arrival",
+      btnClearAdminArrival: "Clear Arrival Mark",
+      invalidArrivalRange: "Window end must be after start",
+      celebCheckIn: "Checked in at workplace!",
+      celebAdminArrival: "Employee arrival saved!",
+      toastArrivalCleared: "Arrival mark cleared",
+
       profLangTitle: "Interface language",
       profLangSub: "Synced immediately with Telegram bot",
       profNormTitle: "Tracking rules",
@@ -547,6 +625,15 @@
     officeFilter: "in_office",
     officeSearch: "",
     rosterRefreshing: false,
+
+    // Admin mark arrival sheet
+    admArrUser: null,
+    admArrDate: "",
+    admArrMode: "exact", // exact | range
+    admArrExact: "09:00",
+    admArrStart: "09:00",
+    admArrEnd: "10:00",
+    admArrHasExisting: false,
 
     // Leave/Remote sheet picker
     leaveType: "concediu",
@@ -765,8 +852,12 @@
         .filter((e) => e.is_deductible && e.duration_minutes != null)
         .reduce((a, b) => a + b.duration_minutes, 0);
       const status = ov ? ov.status : isWknd ? "day_off" : "present";
-      const base = status === "present" || status === "remote" ? 480 : 0;
+      const base = status === "present" || status === "remote" ? 540 : 0;
       const worked = base > 0 ? Math.max(0, base - ded) : 0;
+      const arrMode = ov?.arrival_mode || null;
+      const arrTime = ov?.arrival_time || null;
+      const arrEnd = ov?.arrival_time_end || null;
+      const arrDisp = arrTime ? (arrMode === "range" && arrEnd ? `${arrTime}–${arrEnd}` : arrTime) : "";
       return {
         date: dIso,
         status,
@@ -783,6 +874,12 @@
         deducted_hours: Math.round((ded / 60) * 100) / 100,
         note: ov?.note || "",
         exits: dayExits,
+        arrival_mode: arrMode,
+        arrival_time: arrTime,
+        arrival_time_end: arrEnd,
+        arrival_display: arrDisp,
+        arrival_marked_by: ov?.arrival_marked_by || null,
+        is_checked_in: Boolean(arrTime),
       };
     };
 
@@ -806,6 +903,7 @@
     const openExit = demoStore.exits.find((e) => e.is_open) || null;
     const nowHm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
     const todayResolved = resolve(todayIso);
+    demoStore.demoArrivals = demoStore.demoArrivals || {};
 
     const demoRoster = demoStore.is_admin
       ? (() => {
@@ -816,6 +914,20 @@
               : todayResolved.status === "remote"
                 ? "remote"
                 : "away";
+          const mkArr = (uid, fallback = {}) => {
+            const a = demoStore.demoArrivals[uid] || fallback;
+            const t1 = a.arrival_time || null;
+            const t2 = a.arrival_time_end || null;
+            const md = a.arrival_mode || null;
+            return {
+              arrival_mode: md,
+              arrival_time: t1,
+              arrival_time_end: t2,
+              arrival_display: t1 ? (md === "range" && t2 ? `${t1}–${t2}` : t1) : "",
+              arrival_marked_by: a.arrival_marked_by || null,
+              is_checked_in: Boolean(t1),
+            };
+          };
           const employees = [
             {
               id: 1,
@@ -833,6 +945,12 @@
               note: todayResolved.note,
               open_exit: openExit,
               exits_count: todayResolved.exits.length,
+              arrival_mode: todayResolved.arrival_mode,
+              arrival_time: todayResolved.arrival_time,
+              arrival_time_end: todayResolved.arrival_time_end,
+              arrival_display: todayResolved.arrival_display,
+              arrival_marked_by: todayResolved.arrival_marked_by,
+              is_checked_in: todayResolved.is_checked_in,
             },
             {
               id: 2,
@@ -842,14 +960,15 @@
               bucket: "in_office",
               status: "present",
               status_label: statusLabel("present"),
-              worked_minutes: 480,
-              worked_hours: 8,
-              worked_hours_str: "8",
+              worked_minutes: 540,
+              worked_hours: 9,
+              worked_hours_str: "9",
               deducted_minutes: 0,
               deducted_hours: 0,
               note: "",
               open_exit: null,
               exits_count: 0,
+              ...mkArr(2, { arrival_mode: "exact", arrival_time: "09:05", arrival_marked_by: "self" }),
             },
             {
               id: 3,
@@ -859,14 +978,15 @@
               bucket: "remote",
               status: "remote",
               status_label: statusLabel("remote"),
-              worked_minutes: 480,
-              worked_hours: 8,
-              worked_hours_str: "8",
+              worked_minutes: 540,
+              worked_hours: 9,
+              worked_hours_str: "9",
               deducted_minutes: 0,
               deducted_hours: 0,
               note: "",
               open_exit: null,
               exits_count: 0,
+              ...mkArr(3),
             },
             {
               id: 4,
@@ -884,6 +1004,7 @@
               note: "",
               open_exit: null,
               exits_count: 0,
+              ...mkArr(4),
             },
           ];
           const counts = { in_office: 0, remote: 0, out_now: 0, away: 0, total: employees.length };
@@ -900,8 +1021,8 @@
       schedule: {
         work_start: "09:00",
         work_end: "18:00",
-        standard_work_hours: 8,
-        standard_work_minutes: 480,
+        standard_work_hours: 9,
+        standard_work_minutes: 540,
         timezone: "Europe/Chisinau",
         now_iso: now.toISOString(),
         now_hm: nowHm,
@@ -940,7 +1061,40 @@
   async function demoCall(endpoint, body = {}) {
     const now = new Date();
     const hm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    const todayIso = isoDate(now);
     if (endpoint === "state") return buildDemoPayload(body.month || null);
+    if (endpoint === "checkin") {
+      const prev = demoStore.timesheets[todayIso] || {};
+      demoStore.timesheets[todayIso] = {
+        ...prev,
+        status: "present",
+        arrival_mode: "exact",
+        arrival_time: hm,
+        arrival_time_end: null,
+        arrival_marked_by: "self",
+      };
+      return buildDemoPayload();
+    }
+    if (endpoint === "admin/mark-arrival") {
+      demoStore.demoArrivals = demoStore.demoArrivals || {};
+      const uid = Number(body.user_id) || 1;
+      const isClear = body.mode === "clear";
+      const val = isClear
+        ? {}
+        : {
+            arrival_mode: body.mode || "exact",
+            arrival_time: body.arrival_time || hm,
+            arrival_time_end: body.mode === "range" ? body.arrival_time_end : null,
+            arrival_marked_by: "admin",
+          };
+      if (uid === 1) {
+        const dKey = body.work_date || todayIso;
+        demoStore.timesheets[dKey] = { ...(demoStore.timesheets[dKey] || { status: "present" }), status: "present", ...val };
+      } else {
+        demoStore.demoArrivals[uid] = val;
+      }
+      return buildDemoPayload();
+    }
     if (endpoint === "admin/roster") {
       const p = buildDemoPayload();
       return { ok: true, office_roster: p.office_roster };
@@ -1080,7 +1234,7 @@
   }
 
   function applyStaticTranslations() {
-    const stdH = state.data?.schedule?.standard_work_hours || 8;
+    const stdH = state.data?.schedule?.standard_work_hours || 9;
     const set = (id, key, vars) => { const el = $(id); if (el) el.textContent = tr(key, vars); };
 
     set("heroBrandSub", "brandSub");
@@ -1102,6 +1256,7 @@
     set("onbConfirmText", "onbConfirm");
 
     set("todayStatusKicker", "todayKicker");
+    set("btnCheckInOfficeText", "btnCheckInOffice");
     set("openExitKicker", "openExitKicker");
     set("btnReturnOfficeText", "btnReturnOffice");
     set("lblActionsKicker", "lblActionsKicker");
@@ -1136,6 +1291,19 @@
     set("lblFilterAway", "filterAway");
     if ($("officeSearchInput")) $("officeSearchInput").placeholder = tr("officeSearchPh");
     set("btnOfficeOpenAdminText", "btnOpenAdmin");
+
+    set("admArrSheetSub", "admArrSheetSub");
+    set("lblAdmArrDate", "lblAdmArrDate");
+    set("btnAdmArrExact", "btnAdmArrExact");
+    set("btnAdmArrRange", "btnAdmArrRange");
+    set("lblAdmArrExactTime", "lblAdmArrExactTime");
+    set("btnAdmArrNowChip", "btnAdmArrNowChip");
+    set("lblAdmArrFrom", "lblAdmArrFrom");
+    set("lblAdmArrTo", "lblAdmArrTo");
+    set("lblAdmArrComment", "lblAdmArrComment");
+    if ($("admArrCommentInput")) $("admArrCommentInput").placeholder = tr("phAdmArrComment");
+    set("btnSubmitAdminArrivalText", "btnSubmitAdminArrival");
+    set("btnClearAdminArrivalText", "btnClearAdminArrival");
 
     set("profLangTitle", "profLangTitle");
     set("profLangSub", "profLangSub");
@@ -1185,7 +1353,7 @@
     const user = state.data.user;
     const today = state.data.today;
     const openExit = state.data.open_exit;
-    const stdH = state.data.schedule.standard_work_hours || 8;
+    const stdH = state.data.schedule.standard_work_hours || 9;
 
     $("userAvatar").textContent = initials(user.full_name);
     $("userDisplayName").textContent = user.full_name.split(" ")[0] || user.full_name;
@@ -1219,6 +1387,24 @@
       $("todayStatusSub").textContent = tr("statusDayOffSub");
     } else {
       $("todayStatusSub").textContent = tr("statusAbsentSub");
+    }
+
+    // Workplace Check-in button & confirmed arrival pill inside #todayStatusCard
+    const arrPill = $("todayArrivalPill");
+    const checkInBtn = $("btnCheckInOffice");
+    const hasArrival = Boolean(today.arrival_display);
+    if (arrPill) {
+      if (hasArrival) {
+        const key = today.arrival_marked_by === "admin" ? "arrivalAdminPill" : "arrivalSelfPill";
+        $("todayArrivalPillText").textContent = tr(key, { time: today.arrival_display });
+        arrPill.classList.remove("hidden");
+      } else {
+        arrPill.classList.add("hidden");
+      }
+    }
+    if (checkInBtn) {
+      const alreadyPresentCheckedIn = today.status === "present" && hasArrival;
+      checkInBtn.classList.toggle("hidden", alreadyPresentCheckedIn);
     }
 
     // Open Exit Banner
@@ -1289,7 +1475,7 @@
       return;
     }
 
-    const stdH = state.data?.schedule?.standard_work_hours || 8;
+    const stdH = state.data?.schedule?.standard_work_hours || 9;
     $("dayDetailDate").textContent = formatHeroDatePill(dayObj.date);
     let hrsText = tr("dayDetailHoursFmt", { worked: dayHoursStr(dayObj), std: stdH });
     if (dayObj.deducted_minutes > 0) {
@@ -1300,6 +1486,17 @@
     const badge = $("dayDetailBadge");
     badge.textContent = statusLabel(dayObj.status);
     badge.dataset.status = dayObj.status;
+
+    const arrEl = $("dayDetailArrival");
+    if (arrEl) {
+      if (dayObj.arrival_display) {
+        const key = dayObj.arrival_marked_by === "admin" ? "dayDetailArrivalAdminFmt" : "dayDetailArrivalFmt";
+        arrEl.textContent = tr(key, { time: dayObj.arrival_display });
+        arrEl.classList.remove("hidden");
+      } else {
+        arrEl.classList.add("hidden");
+      }
+    }
 
     const noteEl = $("dayDetailNote");
     if (dayObj.note) {
@@ -1589,6 +1786,11 @@
       const subEl = document.createElement("span");
       subEl.className = "roster-emp-sub";
       const hrs = dayHoursStr(emp);
+      const arrText = emp.arrival_display
+        ? tr(emp.arrival_marked_by === "admin" ? "rosterArrAdminTag" : "rosterArrTag", {
+            time: emp.arrival_display,
+          })
+        : "";
       if (emp.bucket === "out_now" && emp.open_exit) {
         const ex = emp.open_exit;
         const extraMin = Math.floor((Date.now() - state.fetchedAtMs) / 60000);
@@ -1599,15 +1801,22 @@
             : tr("rosterSubOutPersonal", { hm: ex.start_hm || "", dur: durStr });
         if (ex.comment) subEl.textContent += ` · ${ex.comment}`;
       } else if (emp.bucket === "in_office") {
-        subEl.textContent =
+        const basePart =
           emp.deducted_minutes > 0
             ? tr("rosterSubDeducted", { h: hrs, ded: fmtHours(emp.deducted_minutes) })
             : tr("rosterSubInOffice", { h: hrs });
+        subEl.textContent = arrText ? `${arrText} · ${hrs} ${tr("unitH")}` : `${tr("rosterNotMarked")} · ${basePart}`;
         if (emp.note) subEl.textContent += ` · ${emp.note}`;
       } else if (emp.bucket === "remote") {
-        subEl.textContent = tr("rosterSubRemote", { h: hrs }) + (emp.note ? ` · ${emp.note}` : "");
+        subEl.textContent =
+          (arrText ? `${arrText} · ` : "") +
+          tr("rosterSubRemote", { h: hrs }) +
+          (emp.note ? ` · ${emp.note}` : "");
       } else {
-        subEl.textContent = statusLabel(emp.status) + (emp.note ? ` · ${emp.note}` : "");
+        subEl.textContent =
+          (arrText ? `${arrText} · ` : "") +
+          statusLabel(emp.status) +
+          (emp.note ? ` · ${emp.note}` : "");
       }
 
       info.appendChild(nameRow);
@@ -1615,16 +1824,86 @@
       left.appendChild(av);
       left.appendChild(info);
 
+      const rightCol = document.createElement("div");
+      rightCol.className = "roster-emp-right";
+
       const stBadge = document.createElement("span");
       stBadge.className = `roster-badge bucket-${emp.bucket}`;
       if (emp.bucket === "in_office") stBadge.textContent = tr("rosterBadgeInOffice");
       else if (emp.bucket === "out_now") stBadge.textContent = tr("rosterBadgeOut");
       else stBadge.textContent = statusLabel(emp.status);
 
+      const markBtn = document.createElement("button");
+      markBtn.type = "button";
+      markBtn.className = `roster-mark-btn${emp.arrival_display ? " marked" : ""}`;
+      markBtn.dataset.empId = String(emp.id);
+      markBtn.textContent = emp.arrival_display
+        ? `${emp.arrival_display} ✎`
+        : tr("rosterMarkArrival");
+      markBtn.addEventListener("click", () => openAdminArrivalSheet(emp));
+
+      rightCol.appendChild(stBadge);
+      rightCol.appendChild(markBtn);
+
       card.appendChild(left);
-      card.appendChild(stBadge);
+      card.appendChild(rightCol);
       listEl.appendChild(card);
     }
+  }
+
+  function openAdminArrivalSheet(emp) {
+    if (!emp || !state.data?.user?.is_admin) return;
+    const todayIso = state.data?.schedule?.today_date || isoDate(new Date());
+    state.admArrUser = { id: emp.id, full_name: emp.full_name };
+    state.admArrDate = todayIso;
+    state.admArrHasExisting = Boolean(emp.arrival_display);
+
+    if (emp.arrival_mode === "range" && emp.arrival_time && emp.arrival_time_end) {
+      state.admArrMode = "range";
+      state.admArrStart = emp.arrival_time;
+      state.admArrEnd = emp.arrival_time_end;
+      state.admArrExact = emp.arrival_time;
+    } else if (emp.arrival_time) {
+      state.admArrMode = "exact";
+      state.admArrExact = emp.arrival_time;
+      state.admArrStart = "09:00";
+      state.admArrEnd = "10:00";
+    } else {
+      state.admArrMode = "exact";
+      state.admArrExact = "09:00";
+      state.admArrStart = "09:00";
+      state.admArrEnd = "10:00";
+    }
+
+    $("admArrSheetTitle").textContent = emp.full_name;
+    $("admArrDate").value = state.admArrDate;
+    $("admArrExactTime").value = state.admArrExact;
+    $("admArrRangeStart").value = state.admArrStart;
+    $("admArrRangeEnd").value = state.admArrEnd;
+    $("admArrCommentInput").value = emp.note || "";
+    $("btnClearAdminArrival").classList.toggle("hidden", !state.admArrHasExisting);
+
+    updateAdminArrivalUI();
+    openSheet("adminArrivalSheet");
+  }
+
+  function updateAdminArrivalUI() {
+    const isRange = state.admArrMode === "range";
+    $("admArrModeToggle").dataset.pos = isRange ? "1" : "0";
+    $("btnAdmArrExact").classList.toggle("active", !isRange);
+    $("btnAdmArrRange").classList.toggle("active", isRange);
+    $("admArrExactBlock").classList.toggle("hidden", isRange);
+    $("admArrRangeBlock").classList.toggle("hidden", !isRange);
+
+    document.querySelectorAll("#admArrExactPresets .preset-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.hm === state.admArrExact);
+    });
+    document.querySelectorAll("#admArrRangePresets .preset-btn").forEach((b) => {
+      b.classList.toggle(
+        "active",
+        b.dataset.start === state.admArrStart && b.dataset.end === state.admArrEnd
+      );
+    });
   }
 
   async function refreshOfficeRoster(showSuccessToast = false) {
@@ -1841,7 +2120,7 @@
     $("personalIntervalBlock").classList.toggle("hidden", state.personalMode !== "interval");
     $("personalNowHint").classList.toggle("hidden", state.personalMode !== "now");
 
-    const stdMin = state.data?.schedule?.standard_work_minutes || 480;
+    const stdMin = state.data?.schedule?.standard_work_minutes || 540;
     const alreadyDed = state.data?.today?.deducted_minutes || 0;
 
     // Slider preview
@@ -1888,6 +2167,66 @@
     }
   }
 
+  async function handleCheckInOffice() {
+    await runBusy($("btnCheckInOffice"), async () => {
+      const res = await apiCall("checkin", {});
+      ingestState(res);
+      triggerCelebration(tr("celebCheckIn"));
+    });
+  }
+
+  async function handleSubmitAdminArrival() {
+    if (!state.admArrUser) return;
+    const workDate = ($("admArrDate")?.value || state.data?.schedule?.today_date || isoDate(new Date())).trim();
+    const comment = ($("admArrCommentInput")?.value || "").trim();
+    const payload = {
+      user_id: state.admArrUser.id,
+      work_date: workDate,
+      mode: state.admArrMode,
+      note: comment,
+    };
+
+    if (state.admArrMode === "range") {
+      const sMin = parseHmMinutes(state.admArrStart);
+      const eMin = parseHmMinutes(state.admArrEnd);
+      if (sMin == null || eMin == null || eMin <= sMin) {
+        showToast(tr("invalidArrivalRange"), "error");
+        return;
+      }
+      payload.arrival_time = state.admArrStart;
+      payload.arrival_time_end = state.admArrEnd;
+    } else {
+      const tMin = parseHmMinutes(state.admArrExact);
+      if (tMin == null) {
+        showToast(tr("invalidArrivalRange"), "error");
+        return;
+      }
+      payload.arrival_time = state.admArrExact;
+    }
+
+    await runBusy($("btnSubmitAdminArrival"), async () => {
+      const res = await apiCall("admin/mark-arrival", payload);
+      closeAllSheets(false);
+      ingestState(res);
+      triggerCelebration(tr("celebAdminArrival"));
+    });
+  }
+
+  async function handleClearAdminArrival() {
+    if (!state.admArrUser) return;
+    const workDate = ($("admArrDate")?.value || state.data?.schedule?.today_date || isoDate(new Date())).trim();
+    await runBusy($("btnClearAdminArrival"), async () => {
+      const res = await apiCall("admin/mark-arrival", {
+        user_id: state.admArrUser.id,
+        work_date: workDate,
+        mode: "clear",
+      });
+      closeAllSheets(false);
+      ingestState(res);
+      showToast(tr("toastArrivalCleared"), "success");
+    });
+  }
+
   async function handleLanguageChange(newLang) {
     if (!I18N[newLang] || newLang === state.lang) return;
     state.lang = newLang;
@@ -1904,6 +2243,8 @@
       renderSheetCalendar();
     } else if (state.openSheetId === "exitSheet") {
       updateExitSheetUI();
+    } else if (state.openSheetId === "adminArrivalSheet") {
+      updateAdminArrivalUI();
     }
     try {
       const updated = await apiCall("language", { language: newLang });
@@ -2025,6 +2366,9 @@
       applyTheme(state.theme === "dark" ? "light" : "dark", true);
     });
 
+    // Workplace Check-in button on Home status card
+    $("btnCheckInOffice")?.addEventListener("click", handleCheckInOffice);
+
     // Bottom nav
     document.querySelectorAll("#bottomNav .nav-item").forEach((btn) => {
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
@@ -2054,6 +2398,58 @@
       haptic("impact", "light");
       refreshOfficeRoster(true);
     });
+
+    // Admin Mark Arrival Sheet controls (exact time vs arrival window)
+    $("admArrDate")?.addEventListener("change", (e) => {
+      state.admArrDate = e.target.value || "";
+    });
+    $("btnAdmArrExact")?.addEventListener("click", () => {
+      state.admArrMode = "exact";
+      haptic("selection");
+      updateAdminArrivalUI();
+    });
+    $("btnAdmArrRange")?.addEventListener("click", () => {
+      state.admArrMode = "range";
+      haptic("selection");
+      updateAdminArrivalUI();
+    });
+    $("admArrExactTime")?.addEventListener("input", (e) => {
+      state.admArrExact = e.target.value || "09:00";
+      updateAdminArrivalUI();
+    });
+    document.querySelectorAll("#admArrExactPresets .preset-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        let hm = b.dataset.hm;
+        if (hm === "now") {
+          const now = new Date();
+          hm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+        }
+        state.admArrExact = hm || "09:00";
+        if ($("admArrExactTime")) $("admArrExactTime").value = state.admArrExact;
+        haptic("selection");
+        updateAdminArrivalUI();
+      });
+    });
+    $("admArrRangeStart")?.addEventListener("input", (e) => {
+      state.admArrStart = e.target.value || "09:00";
+      updateAdminArrivalUI();
+    });
+    $("admArrRangeEnd")?.addEventListener("input", (e) => {
+      state.admArrEnd = e.target.value || "10:00";
+      updateAdminArrivalUI();
+    });
+    document.querySelectorAll("#admArrRangePresets .preset-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        state.admArrStart = b.dataset.start || "09:00";
+        state.admArrEnd = b.dataset.end || "10:00";
+        if ($("admArrRangeStart")) $("admArrRangeStart").value = state.admArrStart;
+        if ($("admArrRangeEnd")) $("admArrRangeEnd").value = state.admArrEnd;
+        haptic("selection");
+        updateAdminArrivalUI();
+      });
+    });
+    $("btnSubmitAdminArrival")?.addEventListener("click", handleSubmitAdminArrival);
+    $("btnClearAdminArrival")?.addEventListener("click", handleClearAdminArrival);
 
     // 4 main employee buttons
     $("btnOpenConcediu")?.addEventListener("click", () => openLeaveSheet("concediu"));

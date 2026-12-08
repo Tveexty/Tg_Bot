@@ -49,6 +49,18 @@ def iter_iso_dates(start_iso: str, end_iso: str) -> list[str]:
     return [(start_d + timedelta(days=i)).isoformat() for i in range(days)]
 
 
+def format_arrival_str(
+    arrival_mode: str | None,
+    arrival_time: str | None,
+    arrival_time_end: str | None = None,
+) -> str:
+    if not arrival_time:
+        return ""
+    if arrival_mode == "range" and arrival_time_end:
+        return f"{arrival_time}–{arrival_time_end}"
+    return arrival_time
+
+
 @dataclass(frozen=True, slots=True)
 class ResolvedDay:
     user_id: int
@@ -64,6 +76,11 @@ class ResolvedDay:
     note: str
     exits: tuple[OfficeExit, ...]
     open_exit: OfficeExit | None
+    arrival_mode: str | None = None
+    arrival_time: str | None = None
+    arrival_time_end: str | None = None
+    arrival_marked_by: str | None = None
+    arrival_marked_by_id: int | None = None
 
     @property
     def worked_hours(self) -> float:
@@ -72,6 +89,14 @@ class ResolvedDay:
     @property
     def deducted_hours(self) -> float:
         return round(self.deducted_minutes / 60.0, 2)
+
+    @property
+    def arrival_display(self) -> str:
+        return format_arrival_str(self.arrival_mode, self.arrival_time, self.arrival_time_end)
+
+    @property
+    def is_checked_in(self) -> bool:
+        return bool(self.arrival_time)
 
 
 class TimesheetService:
@@ -148,6 +173,11 @@ class TimesheetService:
             note=ts.note,
             exits=exits_tuple,
             open_exit=open_exit,
+            arrival_mode=ts.arrival_mode,
+            arrival_time=ts.arrival_time,
+            arrival_time_end=ts.arrival_time_end,
+            arrival_marked_by=ts.arrival_marked_by,
+            arrival_marked_by_id=ts.arrival_marked_by_id,
         )
 
     async def resolve_period(
@@ -244,6 +274,20 @@ class TimesheetService:
             ),
         ]
 
+        if resolved.arrival_display:
+            adm_tag = (
+                " (админ)"
+                if lc == "ru"
+                else (" (admin)" if lc in ("ro", "en") else " (admin)")
+            )
+            src = adm_tag if resolved.arrival_marked_by == "admin" else ""
+            if lc == "ro":
+                lines.append(f"🕘 Sosire la oficiu: <b>{resolved.arrival_display}</b>{src}")
+            elif lc == "en":
+                lines.append(f"🕘 Workplace arrival: <b>{resolved.arrival_display}</b>{src}")
+            else:
+                lines.append(f"🕘 Приход на работу: <b>{resolved.arrival_display}</b>{src}")
+
         if resolved.note:
             lines.append(f"💬 {html.escape(resolved.note)}")
 
@@ -300,6 +344,7 @@ class TimesheetService:
             rd = matrix[u.id][today_str]
             name = html.escape(u.full_name)
             hrs = format_hours_str(rd.worked_minutes)
+            arr_tag = f" · 🕘 {rd.arrival_display}" if rd.arrival_display else ""
             if rd.open_exit is not None:
                 s_hm = format_hm(rd.open_exit.start_time, self.settings.tz)
                 icon = "💼" if rd.open_exit.reason_type == "business" else "👤"
@@ -307,10 +352,10 @@ class TimesheetService:
                 groups["out_now"].append(f"• {name} — {icon} {s_hm}{note}")
             elif rd.status == "present":
                 ded = f" (−{format_hours_str(rd.deducted_minutes)} {unit_h})" if rd.deducted_minutes else ""
-                groups["present"].append(f"• {name} — {hrs} {unit_h}{ded}")
+                groups["present"].append(f"• {name} — {hrs} {unit_h}{ded}{arr_tag}")
             elif rd.status == "remote":
                 ded = f" (−{format_hours_str(rd.deducted_minutes)} {unit_h})" if rd.deducted_minutes else ""
-                groups["remote"].append(f"• {name} — {hrs} {unit_h}{ded}")
+                groups["remote"].append(f"• {name} — {hrs} {unit_h}{ded}{arr_tag}")
             elif rd.status == "concediu":
                 groups["concediu"].append(f"• {name}")
             elif rd.status == "medical":
@@ -486,10 +531,13 @@ class TimesheetService:
             cell.border = border
 
         unit_h = "ч" if lc == "ru" else "h"
+        adm_short = "админ" if lc == "ru" else "admin"
+        has_any_arrival = False
+        has_range_arrival = False
         # Строки сотрудников
         for row_num, u in enumerate(users, start=1):
             r_idx = header_row + row_num
-            ws.row_dimensions[r_idx].height = 24  # достаточно места для подписи ручкой
+            row_has_arrival = False
 
             c_no = ws.cell(row=r_idx, column=1, value=row_num)
             c_no.font = body_font
@@ -509,15 +557,30 @@ class TimesheetService:
                     val = ts_status_code(rd.status, lc)
                     if rd.deducted_minutes > 0 and rd.status in ("present", "remote"):
                         val = f"{val}*"
+                    if rd.arrival_display and rd.status in ("present", "remote"):
+                        val = f"{val}\n{rd.arrival_display}"
+                        row_has_arrival = True
+                        has_any_arrival = True
+                        if rd.arrival_mode == "range":
+                            has_range_arrival = True
                 else:
                     val = ts_status_label(rd.status, lc)
                     if rd.deducted_minutes > 0 and rd.status in ("present", "remote"):
                         val = f"{val} (-{format_hours_str(rd.deducted_minutes)}{unit_h})"
+                    if rd.arrival_display and rd.status in ("present", "remote"):
+                        src_sfx = f" ({adm_short})" if rd.arrival_marked_by == "admin" else ""
+                        val = f"{val}\n{rd.arrival_display}{src_sfx}"
+                        row_has_arrival = True
+                        has_any_arrival = True
+                        if rd.arrival_mode == "range":
+                            has_range_arrival = True
                 c = ws.cell(row=r_idx, column=idx, value=val)
                 c.fill = status_fills.get(rd.status, status_fills["present"])
                 c.font = status_fonts.get(rd.status, body_font)
                 c.alignment = align_center
                 c.border = border
+
+            ws.row_dimensions[r_idx].height = 30 if row_has_arrival else 24
 
             work_days_total = counts["present"] + counts["remote"]
             summary_vals = [
@@ -558,7 +621,10 @@ class TimesheetService:
         # Ширины колонок и настройки печати A4 Landscape
         ws.column_dimensions["A"].width = 4.5
         ws.column_dimensions["B"].width = 26
-        day_col_w = 4.6 if compact else 14.5
+        if compact:
+            day_col_w = 10.5 if has_range_arrival else (7.2 if has_any_arrival else 4.6)
+        else:
+            day_col_w = 17.5 if has_any_arrival else 14.5
         for idx in range(3, 3 + len(dates)):
             ws.column_dimensions[get_column_letter(idx)].width = day_col_w
         for offset, (_, key) in enumerate(summary_cols):
@@ -619,6 +685,8 @@ class TimesheetService:
         align_center = Alignment(horizontal="center", vertical="center", wrap_text=True)
         align_left = Alignment(horizontal="left", vertical="center", wrap_text=True)
 
+        is_single_day = len(dates) == 1
+        adm_short = "админ" if lc == "ru" else "admin"
         summary_headers = (
             [
                 "Normă (h)",
@@ -652,6 +720,10 @@ class TimesheetService:
                 ]
             )
         )
+        if is_single_day:
+            summary_headers.append(
+                "Ora sosirii" if lc == "ro" else ("Время прихода" if lc == "ru" else "Arrival Time")
+            )
         total_cols = 2 + len(dates) + len(summary_headers)
         last_col = get_column_letter(total_cols)
 
@@ -673,17 +745,17 @@ class TimesheetService:
         if lc == "ro":
             ws1["A2"] = (
                 f"Prezumția prezenței: {format_hours_str(std_min)} h/zi lucr. · "
-                "Ieșirile în interes de serviciu nu se scad; ieșirile personale și editările admin sunt incluse."
+                "Ieșirile în interes de serviciu nu se scad; ieșirile personale, sosirile și editările admin sunt incluse."
             )
         elif lc == "en":
             ws1["A2"] = (
                 f"Presumption of presence: {format_hours_str(std_min)} h/workday · "
-                "Work business exits are not deducted; personal exits and admin overrides are included."
+                "Work business exits are not deducted; personal exits, arrivals and admin overrides are included."
             )
         else:
             ws1["A2"] = (
                 f"Презумпция присутствия: {format_hours_str(std_min)} ч/раб. день · "
-                "Выходы по рабочим делам не вычитаются; личные выходы и правки администратора учтены."
+                "Выходы по рабочим делам не вычитаются; личные выходы, время прихода и правки админа учтены."
             )
         ws1["A2"].font = sub_font
         ws1.row_dimensions[2].height = 17
@@ -787,7 +859,7 @@ class TimesheetService:
                 c.alignment = align_center
                 c.border = border
 
-            sum_values = [
+            sum_values: list[object] = [
                 period_norm_hours,
                 round(tot_worked / 60.0, 2),
                 round(tot_office / 60.0, 2),
@@ -796,6 +868,13 @@ class TimesheetService:
                 days_concediu,
                 days_medical,
             ]
+            if is_single_day:
+                only_rd = matrix[u.id][dates[0]]
+                if only_rd.arrival_display:
+                    sfx = f" ({adm_short})" if only_rd.arrival_marked_by == "admin" else ""
+                    sum_values.append(f"{only_rd.arrival_display}{sfx}")
+                else:
+                    sum_values.append("—")
             for offset, sval in enumerate(sum_values):
                 c = ws1.cell(row=r_idx, column=sum_start_col + offset, value=sval)
                 c.font = bold_font if offset == 1 else body_font
@@ -809,7 +888,8 @@ class TimesheetService:
         for idx in range(3, 3 + len(dates)):
             ws1.column_dimensions[get_column_letter(idx)].width = 5.4
         for offset in range(len(summary_headers)):
-            ws1.column_dimensions[get_column_letter(sum_start_col + offset)].width = 13.5
+            col_w = 19.0 if (is_single_day and offset == len(summary_headers) - 1) else 13.5
+            ws1.column_dimensions[get_column_letter(sum_start_col + offset)].width = col_w
 
         ws1.freeze_panes = "C5"
         ws1.page_setup.orientation = ws1.ORIENTATION_LANDSCAPE
@@ -900,20 +980,85 @@ class TimesheetService:
                 )
             )
 
-        # Добавляем ручные правки администратора
+        # Добавляем отметки прихода и ручные правки администратора
         admin_edit_prefix = (
             "Editare admin" if lc == "ro" else ("Правка админа" if lc == "ru" else "Admin edit")
         )
+        arrival_sheet_rows: list[tuple[str, str, str, str, str, str, float, str]] = []
         for u in users:
             for d_str in dates:
                 rd = matrix[u.id][d_str]
+                if rd.arrival_display:
+                    if rd.arrival_marked_by == "admin":
+                        if rd.arrival_mode == "range":
+                            arr_ev = (
+                                "Sosire la oficiu (admin — interval)"
+                                if lc == "ro"
+                                else (
+                                    "Приход на работу (отметил админ — период)"
+                                    if lc == "ru"
+                                    else "Workplace Arrival (admin — window)"
+                                )
+                            )
+                        else:
+                            arr_ev = (
+                                "Sosire la oficiu (admin — exact)"
+                                if lc == "ro"
+                                else (
+                                    "Приход на работу (отметил админ — точно)"
+                                    if lc == "ru"
+                                    else "Workplace Arrival (admin — exact)"
+                                )
+                            )
+                    else:
+                        arr_ev = (
+                            "Sosire la oficiu (angajat)"
+                            if lc == "ro"
+                            else (
+                                "Приход на работу (сотрудник)"
+                                if lc == "ru"
+                                else "Workplace Check-in (employee)"
+                            )
+                        )
+                    log_rows.append(
+                        (
+                            format_date_dmy(d_str),
+                            u.full_name,
+                            arr_ev,
+                            rd.arrival_display,
+                            0.0,
+                            rd.note,
+                        )
+                    )
+                    mode_lbl = (
+                        ("Interval sosire" if lc == "ro" else ("Период прихода" if lc == "ru" else "Arrival window"))
+                        if rd.arrival_mode == "range"
+                        else ("Oră exactă" if lc == "ro" else ("Точное время" if lc == "ru" else "Exact time"))
+                    )
+                    by_lbl = (
+                        ("Administrator" if lc == "ro" else ("Администратор" if lc == "ru" else "Administrator"))
+                        if rd.arrival_marked_by == "admin"
+                        else ("Angajat" if lc == "ro" else ("Сотрудник" if lc == "ru" else "Employee"))
+                    )
+                    arrival_sheet_rows.append(
+                        (
+                            format_date_dmy(d_str),
+                            u.full_name,
+                            rd.arrival_display,
+                            mode_lbl,
+                            by_lbl,
+                            ts_status_label(rd.status, lc),
+                            rd.worked_hours,
+                            rd.note,
+                        )
+                    )
                 if rd.is_manual_override:
                     log_rows.append(
                         (
                             format_date_dmy(d_str),
                             u.full_name,
                             f"{admin_edit_prefix} → {ts_status_label(rd.status, lc)} ({format_hours_str(rd.worked_minutes)} {unit_h})",
-                            "—",
+                            rd.arrival_display or "—",
                             rd.deducted_hours,
                             rd.note,
                         )
@@ -932,11 +1077,80 @@ class TimesheetService:
                 if idx % 2 == 1:
                     c.fill = zebra_fill
 
-        col_widths_2 = [22, 26, 36, 16, 13, 38]
+        col_widths_2 = [22, 26, 40, 18, 13, 38]
         for idx, w in enumerate(col_widths_2, start=1):
             ws2.column_dimensions[get_column_letter(idx)].width = w
         ws2.freeze_panes = "A2"
         ws2.auto_filter.ref = f"A1:F{max(1, len(log_rows) + 1)}"
+
+        # --- Лист 3: Журнал приходов (точные отметки и периоды прихода) ---
+        ws3 = wb.create_sheet(
+            title="Jurnal sosiri" if lc == "ro" else ("Журнал приходов" if lc == "ru" else "Arrival Log")
+        )
+        arr_headers = (
+            [
+                "Data",
+                "Angajat",
+                "Ora / Interval sosirii",
+                "Tip marcare",
+                "Marcat de",
+                "Status zi",
+                "Ore (h)",
+                "Comentariu",
+            ]
+            if lc == "ro"
+            else (
+                [
+                    "Дата",
+                    "Сотрудник",
+                    "Время / Период прихода",
+                    "Тип отметки",
+                    "Кем отмечено",
+                    "Статус дня",
+                    "Часы (ч)",
+                    "Комментарий",
+                ]
+                if lc == "ru"
+                else [
+                    "Date",
+                    "Employee",
+                    "Arrival Time / Window",
+                    "Mark Type",
+                    "Marked By",
+                    "Day Status",
+                    "Hours (h)",
+                    "Comment",
+                ]
+            )
+        )
+        ws3.append(arr_headers)
+        ws3.row_dimensions[1].height = 24
+        for col_i in range(1, len(arr_headers) + 1):
+            c = ws3.cell(row=1, column=col_i)
+            c.font = head_font
+            c.fill = head_fill
+            c.alignment = align_center
+            c.border = border
+
+        arrival_sheet_rows.sort(key=lambda r: (r[0], r[1].lower()))
+        for idx, row_vals in enumerate(arrival_sheet_rows, start=2):
+            ws3.append(list(row_vals))
+            ws3.row_dimensions[idx].height = 20
+            for col_i in range(1, len(arr_headers) + 1):
+                c = ws3.cell(row=idx, column=col_i)
+                c.font = bold_font if col_i == 3 else body_font
+                c.border = border
+                c.alignment = align_left if col_i in (2, 8) else align_center
+                if col_i == 7:
+                    c.number_format = "0.##"
+                if idx % 2 == 1:
+                    c.fill = zebra_fill
+
+        col_widths_3 = [14, 26, 22, 18, 18, 16, 11, 36]
+        for idx, w in enumerate(col_widths_3, start=1):
+            ws3.column_dimensions[get_column_letter(idx)].width = w
+        ws3.freeze_panes = "A2"
+        ws3.auto_filter.ref = f"A1:H{max(1, len(arrival_sheet_rows) + 1)}"
 
         buf = BytesIO()
         wb.save(buf)

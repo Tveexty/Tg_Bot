@@ -76,6 +76,11 @@
       modalNetPreview: "Итого к учёту: {net} ч",
       lblModalNote: "Комментарий администратора",
       phModalNote: "Причина правки или примечание...",
+      lblModalArrival: "Время прихода на работу",
+      arrChoiceNone: "Не отмечен",
+      arrChoiceExact: "Точное время",
+      arrChoiceRange: "Период прихода",
+      invalidArrivalRange: "Конец периода прихода должен быть позже начала",
       lblModalExits: "Логи выходов за этот день",
       btnModalReset: "Сбросить к авто",
       btnModalCancel: "Отмена",
@@ -183,6 +188,11 @@
       modalNetPreview: "Total calculat: {net} h",
       lblModalNote: "Comentariu administrator",
       phModalNote: "Motivul editării sau notă...",
+      lblModalArrival: "Ora sosirii la oficiu",
+      arrChoiceNone: "Nemarcat",
+      arrChoiceExact: "Oră exactă",
+      arrChoiceRange: "Interval sosire",
+      invalidArrivalRange: "Sfârșitul intervalului trebuie să fie după început",
       lblModalExits: "Ieșiri înregistrate în această zi",
       btnModalReset: "Resetează la auto",
       btnModalCancel: "Anulează",
@@ -290,6 +300,11 @@
       modalNetPreview: "Credited total: {net} h",
       lblModalNote: "Admin Note",
       phModalNote: "Reason for override or note...",
+      lblModalArrival: "Workplace Arrival Time",
+      arrChoiceNone: "Not marked",
+      arrChoiceExact: "Exact Time",
+      arrChoiceRange: "Arrival Window",
+      invalidArrivalRange: "Window end must be after start",
       lblModalExits: "Exits logged on this day",
       btnModalReset: "Reset to Auto",
       btnModalCancel: "Cancel",
@@ -388,7 +403,7 @@
 
   function applyStaticTranslations() {
     const set = (id, key, vars) => { const el = $(id); if (el) el.textContent = tr(key, vars); };
-    const stdH = state.data?.period?.standard_work_hours || 8;
+    const stdH = state.data?.period?.standard_work_hours || 9;
 
     document.documentElement.lang = state.lang;
     document.title = tr("pageTitle");
@@ -459,6 +474,10 @@
     set("lblModalDeducted", "lblModalDeducted");
     set("lblModalWorkedOverride", "lblModalWorkedOverride");
     if ($("modalWorkedOverride")) $("modalWorkedOverride").placeholder = tr("phWorkedOverride", { h: stdH });
+    set("lblModalArrival", "lblModalArrival");
+    set("arrChoiceNone", "arrChoiceNone");
+    set("arrChoiceExact", "arrChoiceExact");
+    set("arrChoiceRange", "arrChoiceRange");
     set("lblModalNote", "lblModalNote");
     if ($("modalNote")) $("modalNote").placeholder = tr("phModalNote");
     set("lblModalExits", "lblModalExits");
@@ -650,6 +669,14 @@
         btn.appendChild(codeSpan);
         btn.appendChild(hrsSpan);
 
+        if (cell.arrival_display) {
+          const arrSpan = document.createElement("span");
+          arrSpan.className = "cell-arr";
+          arrSpan.textContent = cell.arrival_display;
+          btn.title = `${stLabel(cell.status)} · ${cell.arrival_display}`;
+          btn.appendChild(arrSpan);
+        }
+
         if (cell.is_manual_override || cell.deducted_minutes > 0) {
           const mark = document.createElement("span");
           mark.className = "cell-ded-dot";
@@ -819,7 +846,7 @@
   // =========================================================================
   function updateModalPreview() {
     if (!state.editing) return;
-    const stdMin = state.data?.period?.standard_work_minutes || 480;
+    const stdMin = state.data?.period?.standard_work_minutes || 540;
     const st = state.editing.status;
     const ded = Math.max(0, Number($("modalDeductedMin").value) || 0);
     const ovRaw = $("modalWorkedOverride").value.trim();
@@ -833,9 +860,32 @@
     $("modalNetPreview").textContent = tr("modalNetPreview", { net: fmtHours(netMin) });
   }
 
+  function syncModalArrivalUI() {
+    if (!state.editing) return;
+    const m = state.editing.arrivalMode || "none";
+    document.querySelectorAll("#modalArrivalModeGrid .arr-choice").forEach((b) => {
+      b.classList.toggle("active", b.dataset.amode === m);
+    });
+    $("modalArrExactBox")?.classList.toggle("hidden", m !== "exact");
+    $("modalArrRangeBox")?.classList.toggle("hidden", m !== "range");
+  }
+
   function openEditModal(user, dateIso, cell) {
     const unitH = tr("unitH");
-    state.editing = { userId: user.id, fullName: user.full_name, dateIso, status: cell.status, cell };
+    const initArrMode =
+      cell.arrival_mode === "range" && cell.arrival_time && cell.arrival_time_end
+        ? "range"
+        : cell.arrival_time
+          ? "exact"
+          : "none";
+    state.editing = {
+      userId: user.id,
+      fullName: user.full_name,
+      dateIso,
+      status: cell.status,
+      arrivalMode: initArrMode,
+      cell,
+    };
     $("modalTitle").textContent = user.full_name;
     $("modalSubtitle").textContent = tr("modalDateSub", { dmy: dmy(dateIso), iso: dateIso });
 
@@ -845,7 +895,11 @@
     $("modalDeductedMin").value = String(cell.deducted_minutes || 0);
     $("modalWorkedOverride").value =
       cell.worked_minutes_override != null ? fmtHours(cell.worked_minutes_override) : "";
+    $("modalArrExact").value = cell.arrival_time || "09:00";
+    $("modalArrStart").value = cell.arrival_time || "09:00";
+    $("modalArrEnd").value = cell.arrival_time_end || "10:00";
     $("modalNote").value = cell.note || "";
+    syncModalArrivalUI();
 
     const exitsSec = $("modalExitsSection");
     const exitsList = $("modalExitsList");
@@ -891,6 +945,23 @@
     const ovRaw = $("modalWorkedOverride").value.trim();
     const workedOverrideMin = ovRaw !== "" ? Math.max(0, Math.round(Number(ovRaw) * 60)) : null;
     const note = $("modalNote").value.trim();
+    const arrMode = state.editing.arrivalMode || "none";
+
+    let arrival_mode = null;
+    let arrival_time = null;
+    let arrival_time_end = null;
+    if (arrMode === "exact") {
+      arrival_mode = "exact";
+      arrival_time = ($("modalArrExact")?.value || "09:00").trim();
+    } else if (arrMode === "range") {
+      arrival_mode = "range";
+      arrival_time = ($("modalArrStart")?.value || "09:00").trim();
+      arrival_time_end = ($("modalArrEnd")?.value || "10:00").trim();
+      if (arrival_time_end <= arrival_time) {
+        showToast(tr("invalidArrivalRange"), "error");
+        return;
+      }
+    }
 
     try {
       await adminFetch("/api/admin/timesheet/update", {
@@ -902,6 +973,10 @@
           deducted_minutes: ded,
           worked_minutes_override: workedOverrideMin,
           note,
+          update_arrival: true,
+          arrival_mode,
+          arrival_time,
+          arrival_time_end,
         }),
       });
       closeModal();
@@ -1029,7 +1104,25 @@
         updateModalPreview();
       });
     });
-    document.querySelectorAll(".quick-mins .q-min").forEach((b) => {
+    document.querySelectorAll("#modalArrivalModeGrid .arr-choice").forEach((b) => {
+      b.addEventListener("click", () => {
+        if (!state.editing) return;
+        state.editing.arrivalMode = b.dataset.amode || "none";
+        syncModalArrivalUI();
+      });
+    });
+    document.querySelectorAll("#modalArrExactChips .q-min").forEach((b) => {
+      b.addEventListener("click", () => {
+        if ($("modalArrExact")) $("modalArrExact").value = b.dataset.hm || "09:00";
+      });
+    });
+    document.querySelectorAll("#modalArrRangeChips .q-min").forEach((b) => {
+      b.addEventListener("click", () => {
+        if ($("modalArrStart")) $("modalArrStart").value = b.dataset.start || "09:00";
+        if ($("modalArrEnd")) $("modalArrEnd").value = b.dataset.end || "10:00";
+      });
+    });
+    document.querySelectorAll(".quick-mins .q-min[data-min]").forEach((b) => {
       b.addEventListener("click", () => {
         $("modalDeductedMin").value = b.dataset.min;
         updateModalPreview();
