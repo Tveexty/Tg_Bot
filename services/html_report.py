@@ -48,6 +48,7 @@ STATUS_RO_LABEL: dict[str, str] = {
     "medical": "Concediu medical",
     "absent": "Absent",
     "day_off": "Liber",
+    "no_data": "Fără date",
 }
 
 STATUS_RO_CODE: dict[str, str] = {
@@ -57,6 +58,7 @@ STATUS_RO_CODE: dict[str, str] = {
     "medical": "M",
     "absent": "A",
     "day_off": "L",
+    "no_data": "—",
 }
 
 
@@ -125,6 +127,7 @@ def build_romanian_html_report(
 ) -> bytes:
     """
     Генерирует автономный интерактивный многостраничный HTML-отчёт строго на румынском языке.
+    Берёт только фактические данные (начиная с даты регистрации каждого сотрудника и без будущих дней наперёд).
     Поддерживает периоды: 1 день, произвольный диапазон, весь месяц и полный год (365/366 дней),
     с переключением страниц (Rezumat / Tabel pe Luni / Detaliat pe Zile / Jurnal Sosiri /
     Concedii și Ieșiri / Tabel Semnături), фильтрами, пагинацией и печатью в PDF.
@@ -136,37 +139,51 @@ def build_romanian_html_report(
     users_by_id = {u.id: u for u in users}
 
     # Группируем даты по месяцам (YYYY-MM)
-    months_order: list[str] = []
+    all_months_order: list[str] = []
     months_dates: dict[str, list[str]] = defaultdict(list)
     for d_str in dates:
         ym = d_str[:7]
         if ym not in months_dates:
-            months_order.append(ym)
+            all_months_order.append(ym)
         months_dates[ym].append(d_str)
+
+    # Оставляем только сотрудников и месяцы, по которым реально есть данные (без будущего и до регистрации)
+    active_users = [
+        u for u in users if any(matrix[u.id][d].has_data for d in dates)
+    ]
+    months_order = [
+        ym
+        for ym in all_months_order
+        if any(matrix[u.id][d].has_data for u in active_users for d in months_dates[ym])
+    ]
 
     is_single_day = len(dates) == 1
     is_full_year = (
-        len(months_order) == 12
+        len(all_months_order) == 12
         and start_date.endswith("-01-01")
         and end_date.endswith("-12-31")
         and start_date[:4] == end_date[:4]
     )
 
+    eff_end = min(end_date, today_str) if end_date > today_str else end_date
     if is_single_day:
         period_title = f"Raport Zilnic · {_dmy(start_date)}"
         period_badge = _dmy(start_date)
     elif is_full_year:
         yr = start_date[:4]
-        period_title = f"Raport Anual Complet · {yr}"
-        period_badge = f"Anul {yr} ({len(dates)} zile)"
-    elif len(months_order) == 1:
-        y_num, m_num = int(months_order[0][:4]), int(months_order[0][5:7])
+        period_title = f"Raport Anual · {yr}"
+        if eff_end >= start_date:
+            period_badge = f"Anul {yr} (date până la {_dmy(eff_end)})"
+        else:
+            period_badge = f"Anul {yr}"
+    elif len(all_months_order) == 1:
+        y_num, m_num = int(all_months_order[0][:4]), int(all_months_order[0][5:7])
         m_name = MONTHS_RO[m_num - 1]
         period_title = f"Raport Lunar · {m_name} {y_num}"
         period_badge = f"{_dmy(start_date)} – {_dmy(end_date)}"
     else:
         period_title = f"Raport de Pontaj · {_dmy(start_date)} – {_dmy(end_date)}"
-        period_badge = f"{_dmy(start_date)} – {_dmy(end_date)} ({len(dates)} zile)"
+        period_badge = f"{_dmy(start_date)} – {_dmy(end_date)}"
 
     # Подготовка компактного JSON-пейлоада для клиентской навигации по страницам
     months_meta = []
@@ -184,20 +201,23 @@ def build_romanian_html_report(
         )
 
     users_payload = [
-        {"id": u.id, "name": u.full_name, "role": "Administrator" if u.is_admin else "Angajat"}
-        for u in users
+        {
+            "id": u.id,
+            "name": u.full_name,
+            "role": "Administrator" if u.is_admin else "Angajat",
+            "reg_date": u.start_date,
+            "reg_dmy": _dmy(u.start_date) if u.start_date else "—",
+        }
+        for u in active_users
     ]
 
-    # Матрица в компактном виде + сводки по сотрудникам + журнал приходов
-    # Для скорости и размера файла: days_map[uid][d_str] = compact dict
+    # Матрица в компактном виде (только дни с реальными данными!) + сводки + журнал приходов
     days_payload: dict[str, dict[str, dict[str, Any]]] = {}
     summary_rows: list[dict[str, Any]] = []
     arrival_rows: list[dict[str, Any]] = []
 
-    norm_weekdays = sum(1 for d_str in dates if date.fromisoformat(d_str).weekday() < 5)
-    period_norm_min = norm_weekdays * settings.standard_work_minutes
-
     kpi_total_worked_min = 0
+    kpi_total_norm_min = 0
     kpi_total_deduct_min = 0
     kpi_present_days = 0
     kpi_remote_days = 0
@@ -205,10 +225,13 @@ def build_romanian_html_report(
     kpi_medical_days = 0
     kpi_absent_days = 0
     kpi_arrivals_count = 0
+    kpi_daily_rows = 0
+    active_workdays_set: set[str] = set()
 
-    for u in users:
+    for u in active_users:
         u_key = str(u.id)
         u_days: dict[str, dict[str, Any]] = {}
+        u_norm_weekdays = 0
         u_worked = 0
         u_office = 0
         u_remote = 0
@@ -220,23 +243,35 @@ def build_romanian_html_report(
         u_absent_d = 0
         u_arrivals = 0
         u_exits_cnt = 0
-        u_monthly_min: dict[str, int] = {ym: 0 for ym in months_order}
+        u_monthly_min: dict[str, int | None] = {ym: None for ym in months_order}
         u_monthly_present: dict[str, int] = {ym: 0 for ym in months_order}
 
         for d_str in dates:
             rd = matrix[u.id][d_str]
+            if not rd.has_data:
+                continue
+
             ym = d_str[:7]
+            kpi_daily_rows += 1
+            if not rd.is_weekend and d_str <= today_str:
+                u_norm_weekdays += 1
+                active_workdays_set.add(d_str)
+
             u_worked += rd.worked_minutes
             u_deduct += rd.deducted_minutes
-            u_monthly_min[ym] += rd.worked_minutes
-            if rd.status == "present":
+            if ym in u_monthly_min:
+                u_monthly_min[ym] = (u_monthly_min[ym] or 0) + rd.worked_minutes
+
+            if rd.status == "present" and d_str <= today_str:
                 u_office += rd.worked_minutes
                 u_present_d += 1
-                u_monthly_present[ym] += 1
-            elif rd.status == "remote":
+                if ym in u_monthly_present:
+                    u_monthly_present[ym] += 1
+            elif rd.status == "remote" and d_str <= today_str:
                 u_remote += rd.worked_minutes
                 u_remote_d += 1
-                u_monthly_present[ym] += 1
+                if ym in u_monthly_present:
+                    u_monthly_present[ym] += 1
             elif rd.status == "concediu":
                 u_concediu_d += 1
             elif rd.status == "medical":
@@ -300,6 +335,8 @@ def build_romanian_html_report(
 
         days_payload[u_key] = u_days
 
+        u_norm_min = u_norm_weekdays * settings.standard_work_minutes
+        kpi_total_norm_min += u_norm_min
         kpi_total_worked_min += u_worked
         kpi_total_deduct_min += u_deduct
         kpi_present_days += u_present_d
@@ -313,7 +350,9 @@ def build_romanian_html_report(
                 "uid": u.id,
                 "name": u.full_name,
                 "role": "Administrator" if u.is_admin else "Angajat",
-                "norm_m": period_norm_min,
+                "reg_date": u.start_date,
+                "reg_dmy": _dmy(u.start_date) if u.start_date else "—",
+                "norm_m": u_norm_min,
                 "worked_m": u_worked,
                 "office_m": u_office,
                 "remote_m": u_remote,
@@ -388,8 +427,8 @@ def build_romanian_html_report(
         default_page = "sign"
     elif is_single_day:
         default_page = "daily"
-    elif len(months_order) == 1:
-        default_page = "months"
+    elif len(months_order) <= 1:
+        default_page = "months" if months_order else "summary"
     else:
         default_page = "summary"
 
@@ -399,6 +438,7 @@ def build_romanian_html_report(
             "badge": period_badge,
             "start": start_date,
             "end": end_date,
+            "today": today_str,
             "generated_at": now_dt.strftime("%d.%m.%Y %H:%M"),
             "work_start": settings.work_start_str,
             "work_end": settings.work_end_str,
@@ -411,11 +451,12 @@ def build_romanian_html_report(
             "report_format": report_format,
         },
         "kpis": {
-            "employees": len(users),
+            "employees": len(active_users),
             "total_days": len(dates),
-            "workdays": norm_weekdays,
+            "workdays": len(active_workdays_set),
+            "daily_rows": kpi_daily_rows,
             "worked_m": kpi_total_worked_min,
-            "norm_m": period_norm_min * len(users),
+            "norm_m": kpi_total_norm_min,
             "deduct_m": kpi_total_deduct_min,
             "present_d": kpi_present_days,
             "remote_d": kpi_remote_days,
@@ -663,6 +704,8 @@ def build_romanian_html_report(
     .st-medical {{ background: var(--rose-bg); color: var(--rose); }}
     .st-absent {{ background: var(--red-bg); color: var(--red); }}
     .st-day_off {{ background: var(--gray-bg); color: var(--muted); }}
+    .st-no_data {{ background: var(--surface-2); color: var(--muted); opacity: 0.55; cursor: default; }}
+    .st-no_data:hover {{ box-shadow: none; }}
     .mc-code {{ display: block; font-weight: 800; font-size: 12px; line-height: 1.15; }}
     .mc-hrs {{ display: block; font-size: 10.5px; opacity: 0.9; font-weight: 700; }}
     .mc-arr {{ display: block; font-size: 9.5px; opacity: 0.85; white-space: nowrap; }}
@@ -679,6 +722,7 @@ def build_romanian_html_report(
     .pill-medical {{ background: var(--rose-bg); color: var(--rose); }}
     .pill-absent {{ background: var(--red-bg); color: var(--red); }}
     .pill-day_off {{ background: var(--gray-bg); color: var(--muted); }}
+    .pill-no_data {{ background: var(--surface-2); color: var(--muted); }}
     .pill-admin {{ background: var(--gold-soft); color: var(--gold); font-size: 10.5px; padding: 1px 6px; }}
 
     .emp-link {{
@@ -1022,9 +1066,10 @@ def build_romanian_html_report(
       concediu: "Concediu",
       medical: "Concediu medical",
       absent: "Absent",
-      day_off: "Liber"
+      day_off: "Liber",
+      no_data: "Fără date"
     }};
-    const ST_CODE = {{ present: "P", remote: "D", concediu: "C", medical: "M", absent: "A", day_off: "L" }};
+    const ST_CODE = {{ present: "P", remote: "D", concediu: "C", medical: "M", absent: "A", day_off: "L", no_data: "—" }};
     const WD_SHORT = ["Lu", "Ma", "Mi", "Jo", "Vi", "Sâ", "Du"];
 
     const $ = (id) => document.getElementById(id);
@@ -1047,10 +1092,13 @@ def build_romanian_html_report(
     }};
     const statusPill = (st) => `<span class="pill pill-${{esc(st)}}">${{esc(ST_LABEL[st] || st)}}</span>`;
 
+    const todayYm = (DATA.meta.today || "").slice(0, 7);
+    const initialMonthIdx = Math.max(0, DATA.months.findIndex((m) => m.ym === todayYm));
+
     const state = {{
       page: DATA.meta.default_page || "summary",
-      monthIdx: 0,
-      signMonthIdx: 0,
+      monthIdx: initialMonthIdx,
+      signMonthIdx: initialMonthIdx,
       sumQuery: "",
       monthQuery: "",
       dailyMonth: "all",
@@ -1082,7 +1130,9 @@ def build_romanian_html_report(
 
     // Top counters
     $("cntMonths").textContent = String(DATA.months.length);
-    const totalDailyRows = DATA.users.length * DATA.months.reduce((a, m) => a + m.dates.length, 0);
+    const totalDailyRows = DATA.kpis.daily_rows != null
+      ? DATA.kpis.daily_rows
+      : Object.values(DATA.days || {{}}).reduce((a, m) => a + Object.keys(m || {{}}).length, 0);
     $("cntDaily").textContent = String(totalDailyRows);
     $("cntArrivals").textContent = String(DATA.arrivals.length);
     $("cntEvents").textContent = String(DATA.leaves.length + DATA.exits.length);
@@ -1120,7 +1170,7 @@ def build_romanian_html_report(
     function renderSummary() {{
       const k = DATA.kpis;
       $("kpiGrid").innerHTML = `
-        <div class="kpi-card"><span class="kpi-lbl">Angajați</span><strong class="kpi-val mono">${{k.employees}}</strong><span class="kpi-sub">${{k.workdays}} zile lucrătoare</span></div>
+        <div class="kpi-card"><span class="kpi-lbl">Angajați</span><strong class="kpi-val mono">${{k.employees}}</strong><span class="kpi-sub">${{k.workdays}} zile lucrătoare active</span></div>
         <div class="kpi-card"><span class="kpi-lbl">Ore lucrate total</span><strong class="kpi-val mono c-emerald">${{fmtH(k.worked_m)}} h</strong><span class="kpi-sub">Normă: ${{fmtH(k.norm_m)}} h</span></div>
         <div class="kpi-card"><span class="kpi-lbl">Zile Prezent / Distanță</span><strong class="kpi-val mono c-sky">${{k.present_d}} / ${{k.remote_d}}</strong><span class="kpi-sub">Total zile active: ${{k.present_d + k.remote_d}}</span></div>
         <div class="kpi-card"><span class="kpi-lbl">Concediu / Medical</span><strong class="kpi-val mono c-amber">${{k.concediu_d}} / ${{k.medical_d}}</strong><span class="kpi-sub">Cereri: ${{k.leaves_cnt}} · Absent: ${{k.absent_d}}</span></div>
@@ -1130,7 +1180,7 @@ def build_romanian_html_report(
 
       const multiMonth = DATA.months.length > 1;
       $("summaryTitle").textContent = multiMonth
-        ? `Rezumat pe angajați (${{DATA.months.length}} luni)`
+        ? `Rezumat pe angajați (${{DATA.months.length}} luni cu date)`
         : "Rezumat pe angajați";
 
       const mCols = multiMonth
@@ -1139,6 +1189,7 @@ def build_romanian_html_report(
       $("summaryHead").innerHTML = `<tr>
         <th class="num">№</th>
         <th class="sticky-col">Angajat</th>
+        <th class="num">Din data</th>
         ${{mCols}}
         <th class="num">Normă (h)</th>
         <th class="num">Lucrat (h)</th>
@@ -1162,16 +1213,22 @@ def build_romanian_html_report(
       const q = state.sumQuery.trim().toLowerCase();
       const rows = DATA.summary.filter((r) => !q || r.name.toLowerCase().includes(q));
       if (!rows.length) {{
-        $("summaryBody").innerHTML = `<tr><td colspan="25" class="empty-msg">Nu s-au găsit angajați.</td></tr>`;
+        $("summaryBody").innerHTML = `<tr><td colspan="26" class="empty-msg">Nu există date înregistrate pentru această perioadă.</td></tr>`;
         return;
       }}
       $("summaryBody").innerHTML = rows.map((r, i) => {{
         const mCells = multiMonth
-          ? DATA.months.map((m) => `<td class="num mono">${{fmtH(r.months_m[m.ym] || 0)}}</td>`).join("")
+          ? DATA.months.map((m) => {{
+              const mv = r.months_m[m.ym];
+              return mv == null
+                ? `<td class="num mono" style="color:var(--muted)">—</td>`
+                : `<td class="num mono">${{fmtH(mv)}}</td>`;
+            }}).join("")
           : "";
         return `<tr>
           <td class="num mono">${{i + 1}}</td>
           <td class="sticky-col"><button type="button" class="emp-link" data-emp-jump="${{r.uid}}">${{esc(r.name)}}</button></td>
+          <td class="num mono" style="color:var(--muted)">${{esc(r.reg_dmy || "—")}}</td>
           ${{mCells}}
           <td class="num mono">${{fmtH(r.norm_m)}}</td>
           <td class="num mono"><strong>${{fmtH(r.worked_m)}}</strong></td>
@@ -1217,7 +1274,12 @@ def build_romanian_html_report(
         renderMonthMatrix();
       }});
       const m = DATA.months[state.monthIdx] || DATA.months[0];
-      if (!m) return;
+      if (!m) {{
+        $("monthMatrixTitle").textContent = "Tabel zilnic";
+        $("monthHead").innerHTML = "";
+        $("monthBody").innerHTML = `<tr><td class="empty-msg">Nu există date înregistrate pentru această perioadă.</td></tr>`;
+        return;
+      }}
       $("monthMatrixTitle").textContent = `Tabel zilnic — ${{m.label}} (${{m.dates.length}} zile)`;
 
       const dayHeads = m.dates.map((d) =>
@@ -1232,22 +1294,34 @@ def build_romanian_html_report(
         <th class="num">P / D / C / M</th>
       </tr>`;
 
+      const todayIso = DATA.meta.today || "9999-12-31";
       const q = state.monthQuery.trim().toLowerCase();
-      const us = DATA.users.filter((u) => !q || u.name.toLowerCase().includes(q));
+      const us = DATA.users.filter((u) => {{
+        if (q && !u.name.toLowerCase().includes(q)) return false;
+        const uMap = DATA.days[String(u.id)] || {{}};
+        return m.dates.some((d) => Boolean(uMap[d]));
+      }});
+      if (!us.length) {{
+        $("monthBody").innerHTML = `<tr><td colspan="${{m.dates.length + 5}}" class="empty-msg">Nu există date pentru luna selectată.</td></tr>`;
+        return;
+      }}
       $("monthBody").innerHTML = us.map((u, idx) => {{
         const uMap = DATA.days[String(u.id)] || {{}};
         let wm = 0, dm = 0, cp = 0, cd = 0, cc = 0, cm = 0;
         const cells = m.dates.map((d) => {{
-          const c = uMap[d] || {{ s: "day_off", wm: 0, dm: 0 }};
+          const c = uMap[d];
+          if (!c || c.s === "no_data") {{
+            return `<td class="m-cell st-no_data"><span class="mc-code">—</span></td>`;
+          }}
           wm += c.wm || 0;
           dm += c.dm || 0;
-          if (c.s === "present") cp++;
-          else if (c.s === "remote") cd++;
+          if (c.s === "present" && d <= todayIso) cp++;
+          else if (c.s === "remote" && d <= todayIso) cd++;
           else if (c.s === "concediu") cc++;
           else if (c.s === "medical") cm++;
 
           const code = ST_CODE[c.s] || c.s;
-          const hrsHtml = (c.s === "present" || c.s === "remote" || c.wm > 0)
+          const hrsHtml = (c.wm > 0)
             ? `<span class="mc-hrs mono">${{fmtH(c.wm)}}h</span>`
             : `<span class="mc-hrs">—</span>`;
           const arrHtml = c.a ? `<span class="mc-arr mono">${{esc(c.a)}}</span>` : "";
@@ -1268,7 +1342,7 @@ def build_romanian_html_report(
         </tr>`;
       }}).join("");
 
-      $("monthBody").querySelectorAll(".m-cell").forEach((td) => {{
+      $("monthBody").querySelectorAll(".m-cell[data-uid]").forEach((td) => {{
         td.addEventListener("click", () => openDayModal(Number(td.dataset.uid), td.dataset.date));
       }});
     }}
@@ -1355,7 +1429,7 @@ def build_romanian_html_report(
           const wknd = isWknd(d);
           for (const u of targetUsers) {{
             const c = (DATA.days[String(u.id)] || {{}})[d];
-            if (!c) continue;
+            if (!c || c.s === "no_data") continue;
             if (state.dailyStatus === "workdays" && wknd && c.wm === 0 && c.s === "day_off") continue;
             else if (state.dailyStatus === "has_arrival" && !c.a) continue;
             else if (state.dailyStatus === "has_exits" && !(c.dm > 0 || (c.ex && c.ex.length))) continue;
@@ -1483,7 +1557,12 @@ def build_romanian_html_report(
         renderSignTable();
       }});
       const m = DATA.months[state.signMonthIdx] || DATA.months[0];
-      if (!m) return;
+      if (!m) {{
+        $("signTitle").textContent = "Tabel de pontaj pentru semnătură";
+        $("signHead").innerHTML = "";
+        $("signBody").innerHTML = `<tr><td class="empty-msg">Nu există date înregistrate pentru această perioadă.</td></tr>`;
+        return;
+      }}
       $("signTitle").textContent = `Tabel de pontaj pentru semnătură — ${{m.label}}`;
 
       const dHeads = m.dates.map((d) =>
@@ -1502,14 +1581,22 @@ def build_romanian_html_report(
         <th style="min-width:135px">Semnătura</th>
       </tr>`;
 
-      $("signBody").innerHTML = DATA.users.map((u, idx) => {{
+      const todayIso = DATA.meta.today || "9999-12-31";
+      const mUsers = DATA.users.filter((u) => {{
+        const uMap = DATA.days[String(u.id)] || {{}};
+        return m.dates.some((d) => Boolean(uMap[d]));
+      }});
+      $("signBody").innerHTML = mUsers.map((u, idx) => {{
         const uMap = DATA.days[String(u.id)] || {{}};
         let cp = 0, cd = 0, cc = 0, cm = 0, wm = 0;
         const cells = m.dates.map((d) => {{
-          const c = uMap[d] || {{ s: "day_off", wm: 0, dm: 0 }};
+          const c = uMap[d];
+          if (!c || c.s === "no_data") {{
+            return `<td class="num st-no_data" style="border-left:1px solid var(--border);padding:5px 3px">—</td>`;
+          }}
           wm += c.wm || 0;
-          if (c.s === "present") cp++;
-          else if (c.s === "remote") cd++;
+          if (c.s === "present" && d <= todayIso) cp++;
+          else if (c.s === "remote" && d <= todayIso) cd++;
           else if (c.s === "concediu") cc++;
           else if (c.s === "medical") cm++;
           const code = (ST_CODE[c.s] || c.s) + (c.dm > 0 && (c.s === "present" || c.s === "remote") ? "*" : "");

@@ -34,6 +34,7 @@ from keyboards import (
     leave_scope_keyboard,
     main_menu_keyboard,
     open_webapp_inline_keyboard,
+    registration_claim_profile_keyboard,
     registration_confirm_name_keyboard,
     registration_enter_name_keyboard,
 )
@@ -49,10 +50,11 @@ router = Router(name="user")
 
 
 class UserStates(StatesGroup):
-    # Регистрация с перепроверкой ФИО
+    # Регистрация с перепроверкой ФИО и поиском дубликатов
     choosing_language = State()
     waiting_full_name = State()
     confirming_full_name = State()
+    confirming_existing_profile = State()
 
     # Concediu / Concediu medical / Lucru la distanță (календарь)
     choosing_leave_scope = State()
@@ -369,6 +371,7 @@ async def cb_registration_change_language(
 
 @router.message(UserStates.waiting_full_name, F.text, ~F.text.startswith("/"))
 @router.message(UserStates.confirming_full_name, F.text, ~F.text.startswith("/"))
+@router.message(UserStates.confirming_existing_profile, F.text, ~F.text.startswith("/"))
 async def process_registration_name(
     message: Message,
     state: FSMContext,
@@ -407,6 +410,56 @@ async def cb_registration_edit_name(
     await callback.answer()
 
 
+async def _finish_registration(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+    user: User,
+    *,
+    claimed: bool = False,
+) -> None:
+    await state.clear()
+    role_line = (
+        t("reg_admin_role_line", user.language, admin_btn=t("btn_admin_panel", user.language))
+        if user.is_admin
+        else ""
+    )
+    if claimed:
+        reg_dmy = format_date_dmy(user.start_date) if user.start_date else "—"
+        done_text = t(
+            "reg_claimed_completed",
+            user.language,
+            full_name=html.escape(user.full_name),
+            reg_date=reg_dmy,
+            role_line=role_line,
+            work_start=settings.work_start_str,
+            work_end=settings.work_end_str,
+        )
+    else:
+        done_text = t(
+            "reg_completed",
+            user.language,
+            full_name=html.escape(user.full_name),
+            role_line=role_line,
+            work_start=settings.work_start_str,
+            work_end=settings.work_end_str,
+        )
+
+    if callback.message is not None:
+        kb = await _build_user_menu(user, db)
+        await _replace_from_callback(
+            callback,
+            db,
+            done_text,
+            reply_markup=kb,
+        )
+        if callback.bot is not None and user.telegram_id is not None:
+            await sync_chat_menu_button_for_user(
+                callback.bot, settings, user.telegram_id, user.language
+            )
+
+
 @router.callback_query(F.data == "reg:confirm")
 async def cb_registration_confirm(
     callback: CallbackQuery,
@@ -429,33 +482,89 @@ async def cb_registration_confirm(
         await callback.answer()
         return
 
-    user = await db.register_user(callback.from_user.id, full_name, language=lang)
-    await state.clear()
-
-    role_line = (
-        t("reg_admin_role_line", user.language, admin_btn=t("btn_admin_panel", user.language))
-        if user.is_admin
-        else ""
-    )
-    if callback.message is not None:
-        kb = await _build_user_menu(user, db)
-        await _replace_from_callback(
-            callback,
-            db,
-            t(
-                "reg_completed",
-                user.language,
-                full_name=html.escape(user.full_name),
-                role_line=role_line,
-                work_start=settings.work_start_str,
-                work_end=settings.work_end_str,
-            ),
-            reply_markup=kb,
-        )
-        if callback.bot is not None:
-            await sync_chat_menu_button_for_user(
-                callback.bot, settings, user.telegram_id, user.language
+    # Проверяем, нет ли в БД предварительно добавленного профиля с таким же именем или фамилией
+    matches = await db.find_matching_unlinked_users(full_name)
+    if matches:
+        await state.set_state(UserStates.confirming_existing_profile)
+        await state.update_data(language=lang, pending_full_name=full_name)
+        if len(matches) == 1:
+            cand = matches[0]
+            reg_dmy = format_date_dmy(cand.start_date) if cand.start_date else "—"
+            prompt_text = t(
+                "reg_duplicate_single",
+                lang,
+                full_name=html.escape(cand.full_name),
+                reg_date=reg_dmy,
+                entered_name=html.escape(full_name),
             )
+        else:
+            prompt_text = t(
+                "reg_duplicate_multi",
+                lang,
+                entered_name=html.escape(full_name),
+            )
+        if callback.message is not None:
+            await _safe_edit(
+                callback.message,
+                prompt_text,
+                reply_markup=registration_claim_profile_keyboard(matches, lang),
+            )
+        await callback.answer()
+        return
+
+    user = await db.register_user(callback.from_user.id, full_name, language=lang)
+    await _finish_registration(callback, state, db, settings, user, claimed=False)
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("reg:claim:"))
+async def cb_registration_claim_profile(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    data = await state.get_data()
+    lang = normalize_lang(str(data.get("language") or detect_lang(callback.from_user.language_code)))
+    try:
+        target_uid = int((callback.data or "").split(":", maxsplit=2)[2])
+    except (IndexError, ValueError):
+        await callback.answer(t("reg_claim_unavailable", lang), show_alert=True)
+        return
+
+    claimed_user = await db.claim_unlinked_user(target_uid, callback.from_user.id, language=lang)
+    if claimed_user is None:
+        await callback.answer(t("reg_claim_unavailable", lang), show_alert=True)
+        return
+
+    await _finish_registration(callback, state, db, settings, claimed_user, claimed=True)
+    await callback.answer()
+
+
+@router.callback_query(F.data == "reg:create_new")
+async def cb_registration_create_new(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    data = await state.get_data()
+    lang = normalize_lang(str(data.get("language") or detect_lang(callback.from_user.language_code)))
+    full_name = str(data.get("pending_full_name") or "").strip()
+
+    if not _is_valid_full_name(full_name):
+        await state.set_state(UserStates.waiting_full_name)
+        if callback.message is not None:
+            await _safe_edit(
+                callback.message,
+                t("reg_session_expired", lang),
+                reply_markup=registration_enter_name_keyboard(lang),
+            )
+        await callback.answer()
+        return
+
+    user = await db.register_user(callback.from_user.id, full_name, language=lang)
+    await _finish_registration(callback, state, db, settings, user, claimed=False)
     await callback.answer()
 
 

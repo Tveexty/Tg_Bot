@@ -98,9 +98,26 @@
       toastLeaveDeleted: "Заявка удалена",
       toastRenamed: "ФИО обновлено",
       toastUserDeleted: "Сотрудник удалён",
+      toastUserCreated: "Сотрудник добавлен в базу!",
+      toastStartDateUpdated: "Дата начала учёта обновлена!",
       toastExcelReady: "Excel-файл (RO) скачан!",
       toastHtmlReady: "HTML-отчёт (RO) скачан!",
       toastExcelErr: "Не удалось сформировать отчёт",
+
+      btnAddEmployee: "+ Добавить сотрудника",
+      thTgStatus: "Telegram / Статус",
+      thRegDate: "В учёте с",
+      unlinkedBadge: "⏳ Ожидает входа",
+      promptStartDate: "Дата начала учёта (ГГГГ-ММ-ДД):",
+      addUserModalTitle: "Добавить сотрудника",
+      addUserModalSub: "Профиль будет создан в базе до входа сотрудника в Telegram.",
+      lblNewUserName: "Имя и Фамилия",
+      phNewUserName: "Иван Попеску",
+      lblNewUserDate: "Дата начала учёта",
+      lblNewUserLang: "Язык",
+      lblAddUserHint: "Отчёт для сотрудника начнётся именно с указанной даты. Когда сотрудник зарегистрируется в боте и введёт это имя или фамилию, система спросит, его ли это профиль, и подключит его сюда.",
+      btnSaveAddUser: "Добавить",
+      errInvalidFullName: "Введите Имя и Фамилию (минимум два слова)",
 
       unitH: "ч",
       statusLabels: {
@@ -110,6 +127,7 @@
         medical: "Больничный",
         absent: "Отсутствие",
         day_off: "Выходной",
+        no_data: "Нет данных",
       },
       statusCodes: {
         present: "Я",
@@ -118,6 +136,7 @@
         medical: "Б",
         absent: "Н",
         day_off: "В",
+        no_data: "—",
       },
       weekdays: ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"],
       months: ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"],
@@ -127,7 +146,7 @@
 
     ro: {
       pageTitle: "TimeTrack Admin — Pontaj și Rapoarte",
-      headerSub: "Prezumția prezenței · editare manuală pontaj și export Excel",
+      headerSub: "Prezumția prezenței · editare manuală pontaj și export Excel / HTML (RO)",
       authTitle: "Autentificare administrator necesară",
       authDesc: "Deschideți această pagină din linkul personal primit prin comanda /admin în Telegram sau introduceți parola panoului.",
       authPlaceholder: "Parolă administrator...",
@@ -218,9 +237,26 @@
       toastLeaveDeleted: "Cererea a fost ștearsă",
       toastRenamed: "Numele a fost actualizat",
       toastUserDeleted: "Angajatul a fost șters",
+      toastUserCreated: "Angajatul a fost adăugat în bază!",
+      toastStartDateUpdated: "Data de început a fost actualizată!",
       toastExcelReady: "Fișierul Excel (RO) a fost descărcat!",
       toastHtmlReady: "Raportul HTML (RO) a fost descărcat!",
       toastExcelErr: "Nu s-a putut genera raportul",
+
+      btnAddEmployee: "+ Adaugă angajat",
+      thTgStatus: "Telegram / Status",
+      thRegDate: "În evidență din",
+      unlinkedBadge: "⏳ Așteaptă conectare",
+      promptStartDate: "Data de început a evidenței (AAAA-LL-ZZ):",
+      addUserModalTitle: "Adaugă angajat",
+      addUserModalSub: "Profilul va fi creat în baza de date înainte ca angajatul să intre în Telegram.",
+      lblNewUserName: "Nume și Prenume",
+      phNewUserName: "Ion Popescu",
+      lblNewUserDate: "Data de început a evidenței",
+      lblNewUserLang: "Limbă",
+      lblAddUserHint: "Raportul pentru acest angajat va începe exact din data selectată. Când angajatul se înregistrează în bot cu același nume sau prenume, sistemul îl va întreba dacă acesta este profilul lui.",
+      btnSaveAddUser: "Adaugă",
+      errInvalidFullName: "Introduceți Numele și Prenumele (minim două cuvinte)",
 
       unitH: "h",
       statusLabels: {
@@ -230,6 +266,7 @@
         medical: "Medical",
         absent: "Absent",
         day_off: "Liber",
+        no_data: "Fără date",
       },
       statusCodes: {
         present: "P",
@@ -238,6 +275,7 @@
         medical: "M",
         absent: "A",
         day_off: "L",
+        no_data: "—",
       },
       weekdays: ["Lu", "Ma", "Mi", "Jo", "Vi", "Sâ", "Du"],
       months: ["Ianuarie", "Februarie", "Martie", "Aprilie", "Mai", "Iunie", "Iulie", "August", "Septembrie", "Octombrie", "Noiembrie", "Decembrie"],
@@ -338,9 +376,26 @@
       toastLeaveDeleted: "Request deleted",
       toastRenamed: "Full name updated",
       toastUserDeleted: "Employee deleted",
+      toastUserCreated: "Employee added to database!",
+      toastStartDateUpdated: "Tracking start date updated!",
       toastExcelReady: "Excel file (RO) downloaded!",
       toastHtmlReady: "HTML report (RO) downloaded!",
       toastExcelErr: "Failed to generate report",
+
+      btnAddEmployee: "+ Add Employee",
+      thTgStatus: "Telegram / Status",
+      thRegDate: "Tracked Since",
+      unlinkedBadge: "⏳ Awaiting login",
+      promptStartDate: "Tracking start date (YYYY-MM-DD):",
+      addUserModalTitle: "Add Employee",
+      addUserModalSub: "Profile will be pre-created before the employee opens Telegram.",
+      lblNewUserName: "Full Name",
+      phNewUserName: "John Smith",
+      lblNewUserDate: "Tracking Start Date",
+      lblNewUserLang: "Language",
+      lblAddUserHint: "Reports for this employee will start from the chosen date. When they register in the bot using the same first or last name, the bot will ask if this profile is theirs.",
+      btnSaveAddUser: "Add Employee",
+      errInvalidFullName: "Enter First and Last Name (at least two words)",
 
       unitH: "h",
       statusLabels: {
@@ -350,6 +405,7 @@
         medical: "Sick Leave",
         absent: "Absent",
         day_off: "Day Off",
+        no_data: "No data",
       },
       statusCodes: {
         present: "P",
@@ -358,6 +414,7 @@
         medical: "S",
         absent: "A",
         day_off: "L",
+        no_data: "—",
       },
       weekdays: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],
       months: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
@@ -486,10 +543,22 @@
     set("thLeaveType", "thType");
     set("thLeaveComment", "thComment");
     set("thUserName", "thName");
-    set("thUserTg", "thTg");
+    set("thUserTg", "thTgStatus");
+    set("thUserRegDate", "thRegDate");
     set("thUserRole", "thRole");
     set("thUserLang", "thLang");
     set("thUserActions", "thActions");
+    set("btnAddEmployee", "btnAddEmployee");
+
+    set("addUserModalTitle", "addUserModalTitle");
+    set("addUserModalSub", "addUserModalSub");
+    set("lblNewUserName", "lblNewUserName");
+    if ($("inpNewUserName")) $("inpNewUserName").placeholder = tr("phNewUserName");
+    set("lblNewUserDate", "lblNewUserDate");
+    set("lblNewUserLang", "lblNewUserLang");
+    set("lblAddUserHint", "lblAddUserHint");
+    set("btnCancelAddUser", "btnModalCancel");
+    set("btnSaveAddUser", "btnSaveAddUser");
 
     set("lblModalStatus", "lblModalStatus");
     $("stChoicePresent").textContent = stLabel("present");
@@ -762,15 +831,19 @@
         codeSpan.className = "cell-code";
         codeSpan.textContent = stCode(cell.status);
 
-        const hrsSpan = document.createElement("span");
-        hrsSpan.className = "cell-hrs";
-        hrsSpan.textContent =
-          cell.status === "present" || cell.status === "remote" || cell.worked_minutes > 0
-            ? `${cell.worked_hours_str}${unitH}`
-            : "—";
-
         btn.appendChild(codeSpan);
-        btn.appendChild(hrsSpan);
+
+        if (cell.status !== "no_data") {
+          const hrsSpan = document.createElement("span");
+          hrsSpan.className = "cell-hrs";
+          hrsSpan.textContent =
+            cell.worked_minutes > 0
+              ? `${cell.worked_hours_str}${unitH}`
+              : "—";
+          btn.appendChild(hrsSpan);
+        } else {
+          btn.title = stLabel("no_data");
+        }
 
         if (cell.arrival_display || cell.departure_time) {
           const arrSpan = document.createElement("span");
@@ -902,12 +975,61 @@
     for (const r of state.data.rows) {
       const u = r.user;
       const trRow = document.createElement("tr");
-      const vals = [u.full_name, String(u.telegram_id), u.is_admin ? tr("roleAdmin") : tr("roleEmployee"), u.language.toUpperCase()];
-      for (const v of vals) {
-        const td = document.createElement("td");
-        td.textContent = v;
-        trRow.appendChild(td);
+
+      // 1. Name
+      const tdName = document.createElement("td");
+      tdName.style.fontWeight = "700";
+      tdName.textContent = u.full_name;
+      trRow.appendChild(tdName);
+
+      // 2. Telegram ID / Unlinked status
+      const tdTg = document.createElement("td");
+      if (u.is_linked && u.telegram_id != null) {
+        const span = document.createElement("span");
+        span.className = "badge-linked";
+        span.textContent = String(u.telegram_id);
+        tdTg.appendChild(span);
+      } else {
+        const badge = document.createElement("span");
+        badge.className = "badge-unlinked";
+        badge.textContent = tr("unlinkedBadge");
+        tdTg.appendChild(badge);
       }
+      trRow.appendChild(tdTg);
+
+      // 3. Tracking Start Date (editable)
+      const tdReg = document.createElement("td");
+      const btnReg = document.createElement("button");
+      btnReg.type = "button";
+      btnReg.className = "reg-date-btn";
+      btnReg.textContent = `${u.registered_dmy || dmy(u.registered_date)} ✎`;
+      btnReg.addEventListener("click", async () => {
+        const nextDate = window.prompt(tr("promptStartDate"), u.registered_date || state.data?.period?.today || "");
+        if (!nextDate || nextDate.trim() === u.registered_date) return;
+        try {
+          await adminFetch("/api/admin/user/start-date", {
+            method: "POST",
+            body: JSON.stringify({ user_id: u.id, registered_date: nextDate.trim() }),
+          });
+          showToast(tr("toastStartDateUpdated"), "success");
+          await loadTimesheet();
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      });
+      tdReg.appendChild(btnReg);
+      trRow.appendChild(tdReg);
+
+      // 4. Role & 5. Language
+      const tdRole = document.createElement("td");
+      tdRole.textContent = u.is_admin ? tr("roleAdmin") : tr("roleEmployee");
+      trRow.appendChild(tdRole);
+
+      const tdLang = document.createElement("td");
+      tdLang.textContent = (u.language || "ru").toUpperCase();
+      trRow.appendChild(tdLang);
+
+      // 6. Actions
       const tdAct = document.createElement("td");
       tdAct.style.display = "flex";
       tdAct.style.gap = "6px";
@@ -953,6 +1075,48 @@
   }
 
   // =========================================================================
+  // Add Employee Modal
+  // =========================================================================
+  function openAddUserModal() {
+    if ($("inpNewUserName")) $("inpNewUserName").value = "";
+    const todayIso = state.data?.period?.today || isoDate(new Date());
+    if ($("inpNewUserDate")) $("inpNewUserDate").value = todayIso;
+    if ($("selNewUserLang")) $("selNewUserLang").value = state.lang || "ro";
+    $("addUserModalBackdrop")?.classList.remove("hidden");
+    setTimeout(() => $("inpNewUserName")?.focus(), 40);
+  }
+
+  function closeAddUserModal() {
+    $("addUserModalBackdrop")?.classList.add("hidden");
+  }
+
+  async function saveAddUser() {
+    const rawName = ($("inpNewUserName")?.value || "").trim().replace(/\s+/g, " ");
+    const parts = rawName.split(" ").filter((p) => /\p{L}/u.test(p));
+    if (rawName.length < 3 || parts.length < 2) {
+      showToast(tr("errInvalidFullName"), "error");
+      return;
+    }
+    const regDate = ($("inpNewUserDate")?.value || "").trim();
+    const langVal = ($("selNewUserLang")?.value || "ro").trim();
+    try {
+      await adminFetch("/api/admin/user/create", {
+        method: "POST",
+        body: JSON.stringify({
+          full_name: rawName,
+          registered_date: regDate || undefined,
+          language: langVal,
+        }),
+      });
+      closeAddUserModal();
+      showToast(tr("toastUserCreated"), "success");
+      await loadTimesheet();
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  // =========================================================================
   // Edit Cell Modal
   // =========================================================================
   function updateModalPreview() {
@@ -989,11 +1153,12 @@
         : cell.arrival_time
           ? "exact"
           : "none";
+    const initStatus = cell.status === "no_data" ? "present" : cell.status;
     state.editing = {
       userId: user.id,
       fullName: user.full_name,
       dateIso,
-      status: cell.status,
+      status: initStatus,
       arrivalMode: initArrMode,
       cell,
     };
@@ -1001,7 +1166,7 @@
     $("modalSubtitle").textContent = tr("modalDateSub", { dmy: dmy(dateIso), iso: dateIso });
 
     document.querySelectorAll("#modalStatusGrid .st-choice").forEach((b) => {
-      b.classList.toggle("active", b.dataset.status === cell.status);
+      b.classList.toggle("active", b.dataset.status === initStatus);
     });
     $("modalDeductedMin").value = String(cell.deducted_minutes || 0);
     $("modalWorkedOverride").value =
@@ -1284,6 +1449,18 @@
     $("btnModalSave")?.addEventListener("click", saveModalEdit);
     $("btnModalReset")?.addEventListener("click", resetModalDay);
     $("modalBackdrop")?.addEventListener("click", (e) => { if (e.target === $("modalBackdrop")) closeModal(); });
+
+    // Add Employee modal controls
+    $("btnAddEmployee")?.addEventListener("click", openAddUserModal);
+    $("btnCloseAddUser")?.addEventListener("click", closeAddUserModal);
+    $("btnCancelAddUser")?.addEventListener("click", closeAddUserModal);
+    $("btnSaveAddUser")?.addEventListener("click", saveAddUser);
+    $("addUserModalBackdrop")?.addEventListener("click", (e) => {
+      if (e.target === $("addUserModalBackdrop")) closeAddUserModal();
+    });
+    $("inpNewUserName")?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") saveAddUser();
+    });
 
     // Password login
     $("btnPasswordLogin")?.addEventListener("click", async () => {

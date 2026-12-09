@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 import re
 from typing import Any
+import unicodedata
 
 import aiosqlite
 
@@ -23,6 +24,15 @@ VALID_TIMESHEET_STATUSES: tuple[str, ...] = (
 VALID_LEAVE_TYPES: tuple[str, ...] = ("concediu", "medical", "remote")
 VALID_EXIT_REASONS: tuple[str, ...] = ("business", "personal")
 VALID_ARRIVAL_MODES: tuple[str, ...] = ("exact", "range")
+
+
+def _normalize_name_tokens(raw: str) -> list[str]:
+    """Нормализует имя/фамилию в нижний регистр без диакритики для сопоставления дубликатов."""
+    cleaned = str(raw or "").strip().lower().replace("ё", "е")
+    decomposed = unicodedata.normalize("NFD", cleaned)
+    stripped = "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
+    tokens = re.findall(r"[^\W\d_]+", stripped, flags=re.UNICODE)
+    return [tok for tok in tokens if len(tok) >= 2]
 
 
 def normalize_arrival_hhmm(raw: str) -> str:
@@ -58,15 +68,28 @@ ABSENCE_TYPE_LABELS: dict[str, str] = {
 @dataclass(frozen=True, slots=True)
 class User:
     id: int
-    telegram_id: int
+    telegram_id: int | None
     full_name: str
     role: str
     created_at: str
     language: str = DEFAULT_LANGUAGE
+    registered_date: str | None = None
 
     @property
     def is_admin(self) -> bool:
         return self.role == "admin"
+
+    @property
+    def is_linked(self) -> bool:
+        return self.telegram_id is not None
+
+    @property
+    def start_date(self) -> str:
+        if self.registered_date and len(self.registered_date) >= 10:
+            return self.registered_date[:10]
+        if self.created_at and len(self.created_at) >= 10:
+            return self.created_at[:10]
+        return ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -277,11 +300,12 @@ class Database:
                 """
                 CREATE TABLE IF NOT EXISTS users (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    telegram_id INTEGER UNIQUE NOT NULL,
+                    telegram_id INTEGER UNIQUE,
                     full_name TEXT NOT NULL,
                     role TEXT NOT NULL DEFAULT 'employee',
                     created_at TEXT NOT NULL,
-                    language TEXT NOT NULL DEFAULT 'ru'
+                    language TEXT NOT NULL DEFAULT 'ru',
+                    registered_date TEXT
                 );
 
                 CREATE TABLE IF NOT EXISTS work_days (
@@ -410,12 +434,59 @@ class Database:
                 """
             )
             cursor = await self.conn.execute("PRAGMA table_info(users);")
-            user_cols = {str(r["name"]) for r in await cursor.fetchall()}
+            user_col_rows = await cursor.fetchall()
             await cursor.close()
+            user_cols = {str(r["name"]): r for r in user_col_rows}
             if "language" not in user_cols:
                 await self.conn.execute(
                     "ALTER TABLE users ADD COLUMN language TEXT NOT NULL DEFAULT 'ru';"
                 )
+            if "registered_date" not in user_cols:
+                await self.conn.execute("ALTER TABLE users ADD COLUMN registered_date TEXT;")
+
+            # Миграция старых БД: снимаем NOT NULL с users.telegram_id для профилей, добавленных админом
+            tg_col = user_cols.get("telegram_id")
+            if tg_col is not None and int(tg_col["notnull"]) == 1:
+                await self.conn.commit()
+                await self.conn.execute("PRAGMA foreign_keys = OFF;")
+                try:
+                    await self.conn.execute(
+                        """
+                        CREATE TABLE users_new (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            telegram_id INTEGER UNIQUE,
+                            full_name TEXT NOT NULL,
+                            role TEXT NOT NULL DEFAULT 'employee',
+                            created_at TEXT NOT NULL,
+                            language TEXT NOT NULL DEFAULT 'ru',
+                            registered_date TEXT
+                        );
+                        """
+                    )
+                    await self.conn.execute(
+                        """
+                        INSERT INTO users_new (
+                            id, telegram_id, full_name, role, created_at, language, registered_date
+                        )
+                        SELECT
+                            id, telegram_id, full_name, role, created_at, language,
+                            COALESCE(registered_date, substr(created_at, 1, 10))
+                        FROM users;
+                        """
+                    )
+                    await self.conn.execute("DROP TABLE users;")
+                    await self.conn.execute("ALTER TABLE users_new RENAME TO users;")
+                    await self.conn.commit()
+                finally:
+                    await self.conn.execute("PRAGMA foreign_keys = ON;")
+
+            await self.conn.execute(
+                """
+                UPDATE users
+                SET registered_date = substr(created_at, 1, 10)
+                WHERE registered_date IS NULL OR trim(registered_date) = ''
+                """
+            )
 
             ts_cursor = await self.conn.execute("PRAGMA table_info(daily_timesheets);")
             ts_cols = {str(r["name"]) for r in await ts_cursor.fetchall()}
@@ -442,13 +513,16 @@ class Database:
     def _row_to_user(row: aiosqlite.Row) -> User:
         keys = row.keys()
         raw_lang = row["language"] if "language" in keys else DEFAULT_LANGUAGE
+        raw_tg = row["telegram_id"]
+        raw_reg = row["registered_date"] if "registered_date" in keys else None
         return User(
             id=int(row["id"]),
-            telegram_id=int(row["telegram_id"]),
+            telegram_id=int(raw_tg) if raw_tg is not None else None,
             full_name=str(row["full_name"]),
             role=str(row["role"]),
             created_at=str(row["created_at"]),
             language=normalize_lang(raw_lang),
+            registered_date=str(raw_reg)[:10] if raw_reg else None,
         )
 
     @staticmethod
@@ -544,28 +618,155 @@ class Database:
         full_name: str,
         *,
         language: str = DEFAULT_LANGUAGE,
+        registered_date: str | None = None,
     ) -> User:
         role = "admin" if self.settings.is_admin_id(telegram_id) else "employee"
-        created_at = self.settings.now().isoformat()
+        now_dt = self.settings.now()
+        created_at = now_dt.isoformat()
+        reg_date = (
+            date.fromisoformat(registered_date).isoformat()
+            if registered_date
+            else now_dt.date().isoformat()
+        )
         lang_code = normalize_lang(language)
         async with self._lock:
             await self.conn.execute(
                 """
-                INSERT INTO users (telegram_id, full_name, role, created_at, language)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO users (telegram_id, full_name, role, created_at, language, registered_date)
+                VALUES (?, ?, ?, ?, ?, ?)
                 ON CONFLICT(telegram_id) DO UPDATE SET
                     full_name = excluded.full_name,
                     role = excluded.role,
                     language = excluded.language
                 """,
-                (telegram_id, full_name.strip(), role, created_at, lang_code),
+                (telegram_id, full_name.strip(), role, created_at, lang_code, reg_date),
             )
             await self.conn.commit()
         user = await self.get_user_by_telegram_id(telegram_id)
         assert user is not None
         return user
 
+    async def admin_create_user(
+        self,
+        full_name: str,
+        *,
+        language: str = DEFAULT_LANGUAGE,
+        registered_date: str | None = None,
+    ) -> User:
+        """Создаёт профиль сотрудника администратором до его входа в Telegram-бот."""
+        cleaned_name = " ".join(str(full_name or "").split())
+        if len(cleaned_name) < 2:
+            raise ValueError("Invalid full name")
+        now_dt = self.settings.now()
+        reg_date = (
+            date.fromisoformat(registered_date).isoformat()
+            if registered_date
+            else now_dt.date().isoformat()
+        )
+        created_at = now_dt.isoformat()
+        lang_code = normalize_lang(language)
+        async with self._lock:
+            cur = await self.conn.execute(
+                """
+                INSERT INTO users (telegram_id, full_name, role, created_at, language, registered_date)
+                VALUES (NULL, ?, 'employee', ?, ?, ?)
+                """,
+                (cleaned_name, created_at, lang_code, reg_date),
+            )
+            new_id = int(cur.lastrowid)
+            await self.conn.commit()
+        user = await self.get_user_by_id(new_id)
+        assert user is not None
+        return user
+
+    async def find_matching_unlinked_users(
+        self,
+        full_name: str,
+        *,
+        limit: int = 5,
+    ) -> list[User]:
+        """
+        Ищет непривязанные (добавленные админом) профили с совпадающим именем или фамилией.
+        Возвращает кандидатов, отсортированных по точности совпадения (полное -> частичное).
+        """
+        in_tokens = _normalize_name_tokens(full_name)
+        if not in_tokens:
+            return []
+        in_set = set(in_tokens)
+
+        cur = await self.conn.execute(
+            """
+            SELECT * FROM users
+            WHERE telegram_id IS NULL AND role != 'admin'
+            ORDER BY id ASC
+            """
+        )
+        rows = await cur.fetchall()
+
+        scored: list[tuple[int, int, User]] = []
+        for row in rows:
+            u = self._row_to_user(row)
+            cand_tokens = _normalize_name_tokens(u.full_name)
+            if not cand_tokens:
+                continue
+            cand_set = set(cand_tokens)
+            overlap = len(in_set & cand_set)
+            if overlap == 0:
+                continue
+            if in_set == cand_set:
+                score = 3
+            elif overlap >= 2:
+                score = 2
+            else:
+                score = 1
+            scored.append((score, -u.id, u))
+
+        scored.sort(key=lambda item: (item[0], item[1]), reverse=True)
+        return [item[2] for item in scored[:limit]]
+
+    async def claim_unlinked_user(
+        self,
+        user_id: int,
+        telegram_id: int,
+        *,
+        language: str | None = None,
+    ) -> User | None:
+        """
+        Привязывает Telegram-аккаунт сотрудника к заранее созданному администратором профилю.
+        Сохраняет имя, registered_date и всю историю табелей/отпусков профиля.
+        """
+        role = "admin" if self.settings.is_admin_id(telegram_id) else "employee"
+        async with self._lock:
+            existing_tg = await self.conn.execute(
+                "SELECT id FROM users WHERE telegram_id = ?",
+                (telegram_id,),
+            )
+            if await existing_tg.fetchone() is not None:
+                return None
+
+            cur = await self.conn.execute(
+                "SELECT * FROM users WHERE id = ? AND telegram_id IS NULL AND role != 'admin'",
+                (user_id,),
+            )
+            row = await cur.fetchone()
+            if row is None:
+                return None
+
+            lang_code = normalize_lang(language) if language else normalize_lang(row["language"])
+            await self.conn.execute(
+                """
+                UPDATE users
+                SET telegram_id = ?, role = ?, language = ?
+                WHERE id = ? AND telegram_id IS NULL
+                """,
+                (telegram_id, role, lang_code, user_id),
+            )
+            await self.conn.commit()
+        return await self.get_user_by_id(user_id)
+
     async def sync_user_role(self, user: User) -> User:
+        if user.telegram_id is None:
+            return user
         expected_role = "admin" if self.settings.is_admin_id(user.telegram_id) else "employee"
         if user.role == expected_role:
             return user
@@ -584,6 +785,23 @@ class Database:
             await self.conn.execute(
                 "UPDATE users SET full_name = ? WHERE id = ?",
                 (new_full_name.strip(), user_id),
+            )
+            await self.conn.commit()
+        return await self.get_user_by_id(user_id)
+
+    async def update_user_name(self, user_id: int, new_full_name: str) -> User | None:
+        return await self.update_user_full_name(user_id, new_full_name)
+
+    async def update_user_registered_date(
+        self,
+        user_id: int,
+        registered_date: str,
+    ) -> User | None:
+        reg_iso = date.fromisoformat(registered_date).isoformat()
+        async with self._lock:
+            await self.conn.execute(
+                "UPDATE users SET registered_date = ? WHERE id = ?",
+                (reg_iso, user_id),
             )
             await self.conn.commit()
         return await self.get_user_by_id(user_id)
@@ -725,7 +943,8 @@ class Database:
                 wd.had_office AS wd_had_office, wd.had_remote AS wd_had_remote,
                 u.id AS u_id, u.telegram_id AS u_telegram_id,
                 u.full_name AS u_full_name, u.role AS u_role,
-                u.created_at AS u_created_at, u.language AS u_language
+                u.created_at AS u_created_at, u.language AS u_language,
+                u.registered_date AS u_registered_date
             FROM work_days wd
             JOIN users u ON u.id = wd.user_id
             WHERE wd.current_status != 'finished'
@@ -754,13 +973,16 @@ class Database:
                 had_office=bool(row["wd_had_office"]),
                 had_remote=bool(row["wd_had_remote"]),
             )
+            raw_u_tg = row["u_telegram_id"]
+            raw_u_reg = row["u_registered_date"]
             user = User(
                 id=int(row["u_id"]),
-                telegram_id=int(row["u_telegram_id"]),
+                telegram_id=int(raw_u_tg) if raw_u_tg is not None else None,
                 full_name=str(row["u_full_name"]),
                 role=str(row["u_role"]),
                 created_at=str(row["u_created_at"]),
                 language=normalize_lang(row["u_language"]),
+                registered_date=str(raw_u_reg)[:10] if raw_u_reg else None,
             )
             open_abs = await self.get_open_absence(wd.id)
             result.append(OpenWorkDayInfo(work_day=wd, user=user, open_absence=open_abs))
@@ -1568,6 +1790,7 @@ class Database:
               AND a.reminded = 0
               AND a.expected_minutes IS NOT NULL
               AND a.work_date = ?
+              AND u.telegram_id IS NOT NULL
             """,
             (today_str,),
         )
@@ -2538,6 +2761,7 @@ class Database:
               AND e.reminded = 0
               AND e.expected_minutes IS NOT NULL
               AND e.work_date = ?
+              AND u.telegram_id IS NOT NULL
             """,
             (today_str,),
         )

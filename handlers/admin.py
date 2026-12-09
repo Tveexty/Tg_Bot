@@ -37,6 +37,7 @@ from i18n import (
     t,
 )
 from keyboards import (
+    admin_add_user_date_keyboard,
     admin_confirm_delete_keyboard,
     admin_export_file_keyboard,
     admin_export_period_keyboard,
@@ -64,6 +65,8 @@ router = Router(name="admin")
 class AdminStates(StatesGroup):
     waiting_report_period = State()
     waiting_new_full_name = State()
+    waiting_new_user_name = State()
+    waiting_new_user_date = State()
 
 
 def _err_text(exc: ValueError, lang: str) -> str:
@@ -274,6 +277,8 @@ async def _notify_employee_refresh(
     employee: User,
     text: str,
 ) -> None:
+    if employee.telegram_id is None:
+        return
     try:
         open_exit = await db.get_open_office_exit(employee.id)
         await replace_ui_message(
@@ -683,10 +688,17 @@ async def _render_user_card(
     today_wd = await db.get_today_work_day(target_user.id)
 
     role_label = t("adm_role_admin", lang) if target_user.is_admin else t("adm_role_employee", lang)
+    tg_display = (
+        str(target_user.telegram_id)
+        if target_user.telegram_id is not None
+        else t("adm_card_unlinked", lang)
+    )
+    reg_display = format_date_ru(target_user.start_date) if target_user.start_date else "—"
     lines = [
         t("adm_card_title", lang),
         t("adm_card_name", lang, name=html.escape(target_user.full_name)),
-        t("adm_card_tg_id", lang, tg_id=target_user.telegram_id),
+        t("adm_card_tg_id", lang, tg_id=tg_display),
+        t("adm_card_reg_date", lang, date=reg_display),
         t("adm_card_role", lang, role=role_label),
         t("adm_card_lang", lang, language=language_label(target_user.language)),
         "",
@@ -769,6 +781,152 @@ async def cb_admin_users_list(
             reply_markup=admin_users_list_keyboard(users, badges, page=page, lang=lang),
         )
     await callback.answer()
+
+
+@router.callback_query(F.data == "adm:add_user")
+async def cb_admin_add_user(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    admin = await _ensure_admin_callback(callback, db, settings)
+    if admin is None:
+        return
+    lang = admin.language
+    await state.set_state(AdminStates.waiting_new_user_name)
+    if callback.message is not None:
+        await _safe_edit_text(
+            callback.message,
+            t("adm_add_user_prompt", lang),
+            reply_markup=cancel_input_keyboard(lang),
+        )
+    await callback.answer()
+
+
+@router.message(AdminStates.waiting_new_user_name, F.text, ~F.text.startswith("/"))
+async def msg_admin_add_user_name(
+    message: Message,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    admin = await _ensure_admin_message(message, db, settings)
+    if admin is None or not message.text:
+        return
+
+    lang = admin.language
+    full_name = " ".join(message.text.split())
+    parts = full_name.split(" ")
+    alpha_parts = sum(1 for p in parts if any(ch.isalpha() for ch in p))
+    if len(full_name) < 3 or len(full_name) > 100 or len(parts) < 2 or alpha_parts < 2:
+        await _reply_clean_admin(
+            message,
+            db,
+            t("reg_invalid_name", lang),
+            reply_markup=cancel_input_keyboard(lang),
+        )
+        return
+
+    today_dmy = format_date_ru(settings.today_str())
+    await state.update_data(new_user_full_name=full_name)
+    await state.set_state(AdminStates.waiting_new_user_date)
+    await _reply_clean_admin(
+        message,
+        db,
+        t("adm_add_user_date_prompt", lang, full_name=html.escape(full_name)),
+        reply_markup=admin_add_user_date_keyboard(today_dmy, lang),
+    )
+
+
+@router.callback_query(F.data == "adm:add_user_today")
+async def cb_admin_add_user_today(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    admin = await _ensure_admin_callback(callback, db, settings)
+    if admin is None:
+        return
+    lang = admin.language
+    data = await state.get_data()
+    full_name = str(data.get("new_user_full_name") or "").strip()
+    await state.clear()
+    if not full_name:
+        await callback.answer(t("adm_user_not_found", lang), show_alert=True)
+        return
+
+    today_iso = settings.today_str()
+    created = await db.admin_create_user(full_name, language=lang, registered_date=today_iso)
+    card_text, kb = await _render_user_card(
+        created,
+        callback.from_user.id,
+        0,
+        db,
+        settings,
+        lang=lang,
+    )
+    banner = t(
+        "adm_add_user_created",
+        lang,
+        full_name=html.escape(created.full_name),
+        reg_date=format_date_ru(created.start_date),
+    )
+    if callback.message is not None:
+        await _safe_edit_text(callback.message, f"{banner}\n\n{card_text}", reply_markup=kb)
+    await callback.answer()
+
+
+@router.message(AdminStates.waiting_new_user_date, F.text, ~F.text.startswith("/"))
+async def msg_admin_add_user_date(
+    message: Message,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    admin = await _ensure_admin_message(message, db, settings)
+    if admin is None or not message.text:
+        return
+    lang = admin.language
+    data = await state.get_data()
+    full_name = str(data.get("new_user_full_name") or "").strip()
+    if not full_name:
+        await state.clear()
+        await _reply_clean_admin(message, db, t("adm_user_not_found_warn", lang))
+        return
+
+    try:
+        parsed_d = _parse_single_date(message.text, lang)
+    except ValueError:
+        today_dmy = format_date_ru(settings.today_str())
+        await _reply_clean_admin(
+            message,
+            db,
+            t("adm_add_user_invalid_date", lang),
+            reply_markup=admin_add_user_date_keyboard(today_dmy, lang),
+        )
+        return
+
+    await state.clear()
+    created = await db.admin_create_user(
+        full_name, language=lang, registered_date=parsed_d.isoformat()
+    )
+    card_text, kb = await _render_user_card(
+        created,
+        admin.telegram_id or 0,
+        0,
+        db,
+        settings,
+        lang=lang,
+    )
+    banner = t(
+        "adm_add_user_created",
+        lang,
+        full_name=html.escape(created.full_name),
+        reg_date=format_date_ru(created.start_date),
+    )
+    await _reply_clean_admin(message, db, f"{banner}\n\n{card_text}", reply_markup=kb)
 
 
 @router.callback_query(F.data.startswith("adm:user:"))

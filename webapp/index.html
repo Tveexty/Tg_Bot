@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="/app/style.css?v=7" />
+  <link rel="stylesheet" href="/app/style.css?v=8" />
 </head>
 <body>
   <div id="app" class="app-root">
@@ -132,6 +132,20 @@
                 <span id="onbConfirmText">Подтвердить</span>
               </button>
             </div>
+          </div>
+
+          <div id="onbClaimStep" class="onb-step hidden">
+            <div class="verify-box claim-box">
+              <span class="verify-label" id="onbClaimLabel">Вы уже есть в базе данных?</span>
+              <p class="claim-prompt" id="onbClaimPrompt"></p>
+              <div id="onbClaimMatches" class="claim-matches-list"></div>
+            </div>
+            <button type="button" class="btn btn-secondary btn-full" id="onbClaimCreateNewBtn">
+              <span id="onbClaimCreateNewText">Нет, создать новый профиль</span>
+            </button>
+            <button type="button" class="btn btn-ghost btn-full" id="onbClaimBackBtn" style="margin-top:6px">
+              <span id="onbClaimBackText">← Изменить ФИО</span>
+            </button>
           </div>
         </section>
       </main>
@@ -734,6 +748,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/app/app.js?v=7"></script>
+  <script src="/app/app.js?v=8"></script>
 </body>
 </html>

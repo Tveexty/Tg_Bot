@@ -344,19 +344,19 @@ async def _build_state_payload(
     count_attended_office = 0
     count_attended_remote = 0
 
+    user_start = user.start_date or ""
     for d_str in month_dates:
         rd = user_month_map[d_str]
         is_future = d_str > today_str
         tot_worked_min += rd.worked_minutes
         tot_deducted_min += rd.deducted_minutes
-        if not rd.is_weekend:
+        if not rd.is_weekend and (not user_start or d_str >= user_start):
             count_total_workdays += 1
-        if not is_future:
+        if not is_future and rd.has_data:
             attended_worked_min += rd.worked_minutes
-        if rd.status == "present":
+        if rd.status == "present" and not is_future:
             count_present += 1
-            if not is_future:
-                count_attended_office += 1
+            count_attended_office += 1
         elif rd.status == "remote":
             count_remote += 1
             if not is_future:
@@ -369,6 +369,7 @@ async def _build_state_payload(
             {
                 "date": d_str,
                 "status": rd.status,
+                "has_data": rd.has_data,
                 "status_label": ts_status_label(rd.status, lang),
                 "code": ts_status_code(rd.status, lang),
                 "is_weekend": rd.is_weekend,
@@ -392,7 +393,9 @@ async def _build_state_payload(
         )
 
     admin_link = (
-        settings.build_admin_magic_link(user.telegram_id) if user.is_admin else None
+        settings.build_admin_magic_link(user.telegram_id)
+        if (user.is_admin and user.telegram_id is not None)
+        else None
     )
     office_roster = (
         await _build_office_roster_payload(settings, report_service, lang)
@@ -407,6 +410,9 @@ async def _build_state_payload(
         "user": {
             "id": user.id,
             "telegram_id": user.telegram_id,
+            "is_linked": user.is_linked,
+            "registered_date": user.start_date,
+            "registered_dmy": format_date_dmy(user.start_date) if user.start_date else "—",
             "full_name": user.full_name,
             "role": user.role,
             "is_admin": user.is_admin,
@@ -423,6 +429,7 @@ async def _build_state_payload(
         "today": {
             "date": today_str,
             "status": today_rd.status,
+            "has_data": today_rd.has_data,
             "status_label": ts_status_label(today_rd.status, lang),
             "is_weekend": today_rd.is_weekend,
             "is_default": today_rd.is_default,
@@ -513,6 +520,8 @@ async def _build_office_roster_payload(
             {
                 "id": u.id,
                 "telegram_id": u.telegram_id,
+                "is_linked": u.is_linked,
+                "registered_date": u.start_date,
                 "full_name": u.full_name,
                 "is_admin": u.is_admin,
                 "bucket": bucket,
@@ -555,6 +564,8 @@ async def _schedule_chat_sync_task(
     user: User,
     text: str,
 ) -> None:
+    if user.telegram_id is None:
+        return
     try:
         open_exit = await db.get_open_office_exit(user.id)
         kb = main_menu_keyboard(
@@ -646,34 +657,86 @@ def register_webapp_routes(
         assert parsed.user is not None
         lang = normalize_lang(str(body.get("language") or detect_lang(parsed.user.language_code)))
         full_name = " ".join(str(body.get("full_name") or "").split())
+        raw_claim_id = body.get("claim_user_id")
+        force_create = bool(body.get("force_create", False))
 
-        if not _is_valid_full_name(full_name):
-            return web.json_response(
-                {"ok": False, "error": t("reg_invalid_name", lang)},
-                status=400,
-            )
+        claimed = False
+        user: User | None = None
 
-        user = await db.register_user(parsed.user.id, full_name, language=lang)
+        if raw_claim_id not in (None, "", 0):
+            try:
+                claim_uid = int(raw_claim_id)
+            except (TypeError, ValueError):
+                return web.json_response({"ok": False, "error": "Invalid claim_user_id"}, status=400)
+            user = await db.claim_unlinked_user(claim_uid, parsed.user.id, language=lang)
+            if user is None:
+                return web.json_response(
+                    {"ok": False, "error": t("reg_claim_unavailable", lang)},
+                    status=409,
+                )
+            claimed = True
+        else:
+            if not _is_valid_full_name(full_name):
+                return web.json_response(
+                    {"ok": False, "error": t("reg_invalid_name", lang)},
+                    status=400,
+                )
+            existing_self = await db.get_user_by_telegram_id(parsed.user.id)
+            if existing_self is None and not force_create:
+                matches = await db.find_matching_unlinked_users(full_name)
+                if matches:
+                    return web.json_response(
+                        {
+                            "ok": True,
+                            "registered": False,
+                            "needs_claim_confirm": True,
+                            "entered_name": full_name,
+                            "language": lang,
+                            "matches": [
+                                {
+                                    "id": m.id,
+                                    "full_name": m.full_name,
+                                    "registered_date": m.start_date,
+                                    "registered_dmy": (
+                                        format_date_dmy(m.start_date) if m.start_date else "—"
+                                    ),
+                                }
+                                for m in matches
+                            ],
+                        },
+                        headers=_no_cache_headers(),
+                    )
+            user = await db.register_user(parsed.user.id, full_name, language=lang)
+
+        assert user is not None
         role_line = (
             t("reg_admin_role_line", user.language, admin_btn=t("btn_admin_panel", user.language))
             if user.is_admin
             else ""
         )
-        _schedule_chat_sync(
-            bot,
-            db,
-            settings,
-            user,
-            t(
+        if claimed:
+            reg_dmy = format_date_dmy(user.start_date) if user.start_date else "—"
+            chat_text = t(
+                "reg_claimed_completed",
+                user.language,
+                full_name=html.escape(user.full_name),
+                reg_date=reg_dmy,
+                role_line=role_line,
+                work_start=settings.work_start_str,
+                work_end=settings.work_end_str,
+            )
+        else:
+            chat_text = t(
                 "reg_completed",
                 user.language,
                 full_name=html.escape(user.full_name),
                 role_line=role_line,
                 work_start=settings.work_start_str,
                 work_end=settings.work_end_str,
-            ),
-        )
+            )
+        _schedule_chat_sync(bot, db, settings, user, chat_text)
         state = await _build_state_payload(parsed, db, settings, report_service)
+        state["claimed_profile"] = claimed
         return web.json_response(state, headers=_no_cache_headers())
 
     async def api_language(request: web.Request) -> web.Response:
@@ -983,6 +1046,7 @@ def register_webapp_routes(
 
                 cells[d_str] = {
                     "status": rd.status,
+                    "has_data": rd.has_data,
                     "code": ts_status_code(rd.status, admin_lang),
                     "label": ts_status_label(rd.status, admin_lang),
                     "is_weekend": rd.is_weekend,
@@ -1008,6 +1072,9 @@ def register_webapp_routes(
                     "user": {
                         "id": u.id,
                         "telegram_id": u.telegram_id,
+                        "is_linked": u.is_linked,
+                        "registered_date": u.start_date,
+                        "registered_dmy": format_date_dmy(u.start_date) if u.start_date else "—",
                         "full_name": u.full_name,
                         "role": u.role,
                         "is_admin": u.is_admin,
@@ -1202,6 +1269,66 @@ def register_webapp_routes(
             return web.json_response({"ok": False, "error": "Not found"}, status=404)
         return web.json_response({"ok": True}, headers=_no_cache_headers())
 
+    async def api_admin_create_user(request: web.Request) -> web.Response:
+        body = await _read_json_body(request)
+        _, auth_lang = await _authenticate_admin(request, db, settings, body)
+        full_name = " ".join(str(body.get("full_name") or "").split())
+        if not _is_valid_full_name(full_name):
+            return web.json_response({"ok": False, "error": "Invalid full name"}, status=400)
+        lang_code = normalize_lang(str(body.get("language") or auth_lang or "ro"))
+        raw_reg_date = str(body.get("registered_date") or "").strip()
+        reg_date: str | None = None
+        if raw_reg_date:
+            try:
+                reg_date = date.fromisoformat(raw_reg_date).isoformat()
+            except ValueError:
+                return web.json_response({"ok": False, "error": "Invalid registered_date"}, status=400)
+        try:
+            created = await db.admin_create_user(
+                full_name,
+                language=lang_code,
+                registered_date=reg_date,
+            )
+        except ValueError as exc:
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
+        return web.json_response(
+            {
+                "ok": True,
+                "user": {
+                    "id": created.id,
+                    "telegram_id": created.telegram_id,
+                    "is_linked": created.is_linked,
+                    "registered_date": created.start_date,
+                    "registered_dmy": format_date_dmy(created.start_date) if created.start_date else "—",
+                    "full_name": created.full_name,
+                    "role": created.role,
+                    "is_admin": created.is_admin,
+                    "language": created.language,
+                },
+            },
+            headers=_no_cache_headers(),
+        )
+
+    async def api_admin_update_start_date(request: web.Request) -> web.Response:
+        body = await _read_json_body(request)
+        await _authenticate_admin(request, db, settings, body)
+        try:
+            user_id = int(body.get("user_id") or 0)
+            reg_date = date.fromisoformat(str(body.get("registered_date") or "").strip()).isoformat()
+        except (TypeError, ValueError):
+            return web.json_response({"ok": False, "error": "Invalid parameters"}, status=400)
+        updated = await db.update_user_registered_date(user_id, reg_date)
+        if updated is None:
+            return web.json_response({"ok": False, "error": "Not found"}, status=404)
+        return web.json_response(
+            {
+                "ok": True,
+                "registered_date": updated.start_date,
+                "registered_dmy": format_date_dmy(updated.start_date),
+            },
+            headers=_no_cache_headers(),
+        )
+
     async def api_admin_rename_user(request: web.Request) -> web.Response:
         body = await _read_json_body(request)
         await _authenticate_admin(request, db, settings, body)
@@ -1212,7 +1339,7 @@ def register_webapp_routes(
         full_name = " ".join(str(body.get("full_name") or "").split())
         if not _is_valid_full_name(full_name):
             return web.json_response({"ok": False, "error": "Invalid full name"}, status=400)
-        updated = await db.update_user_name(user_id, full_name)
+        updated = await db.update_user_full_name(user_id, full_name)
         if updated is None:
             return web.json_response({"ok": False, "error": "Not found"}, status=404)
         return web.json_response({"ok": True, "full_name": updated.full_name})
@@ -1336,6 +1463,8 @@ def register_webapp_routes(
     app.router.add_post("/api/admin/timesheet/reset", api_admin_timesheet_reset)
     app.router.add_post("/api/admin/exit/delete", api_admin_delete_exit)
     app.router.add_post("/api/admin/leave/delete", api_admin_delete_leave)
+    app.router.add_post("/api/admin/user/create", api_admin_create_user)
+    app.router.add_post("/api/admin/user/start-date", api_admin_update_start_date)
     app.router.add_post("/api/admin/user/rename", api_admin_rename_user)
     app.router.add_post("/api/admin/user/delete", api_admin_delete_user)
     app.router.add_get("/api/admin/export", api_admin_export)

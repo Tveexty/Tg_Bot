@@ -678,12 +678,63 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "ts_status_medical": "Больничный",
         "ts_status_absent": "Отсутствие",
         "ts_status_day_off": "Выходной",
+        "ts_status_no_data": "Нет данных",
         "ts_code_present": "Я",
         "ts_code_remote": "У",
         "ts_code_concediu": "О",
         "ts_code_medical": "Б",
         "ts_code_absent": "Н",
         "ts_code_day_off": "В",
+        "ts_code_no_data": "—",
+
+        "reg_duplicate_single": (
+            "🔎 <b>Похожий профиль уже есть в базе данных!</b>\n\n"
+            "👤 <b>{full_name}</b> (в базе с {reg_date})\n\n"
+            "<b>Вы уже есть в базе данных — это вы?</b>\n"
+            "• Нажмите <b>«Да, это я»</b>, чтобы войти в уже существующий профиль.\n"
+            "• Или нажмите <b>«Нет, создать новый профиль»</b>, чтобы создать отдельную запись с именем <b>{entered_name}</b>."
+        ),
+        "reg_duplicate_multi": (
+            "🔎 <b>В базе данных найдены похожие профили!</b>\n\n"
+            "Вы ввели: <b>{entered_name}</b>\n\n"
+            "<b>Вы уже есть в базе данных?</b> Выберите свой профиль ниже, чтобы войти в него, "
+            "или создайте новый профиль с таким же именем:"
+        ),
+        "ibtn_reg_claim_yes": "✅ Да, это я — {name}",
+        "ibtn_reg_claim_no": "🆕 Нет, создать новый профиль",
+        "reg_claimed_completed": (
+            "✅ <b>Вы вошли в уже существующий профиль!</b>\n\n"
+            "👤 Профиль: <b>{full_name}</b>\n"
+            "📅 В учёте с: <b>{reg_date}</b>{role_line}\n"
+            "🕒 График: <b>{work_start} – {work_end}</b>.\n\n"
+            "Все ваши записи и табель сохранены. Вы можете пользоваться меню ниже."
+        ),
+        "reg_claim_unavailable": "⚠️ Этот профиль уже занят или удалён. Создайте новый профиль или введите ФИО заново.",
+
+        "ibtn_adm_add_user": "➕ Добавить сотрудника",
+        "ibtn_adm_add_today": "📅 С сегодняшнего дня ({date})",
+        "adm_add_user_prompt": (
+            "➕ <b>Добавление нового сотрудника</b>\n\n"
+            "Отправьте <b>Имя и Фамилию</b> сотрудника (например: <code>Иван Попеску</code>).\n\n"
+            "<i>Когда сотрудник позже зарегистрируется в боте под этим именем или фамилией, "
+            "бот спросит, его ли это профиль, и подключит его к этой карточке.</i>"
+        ),
+        "adm_add_user_date_prompt": (
+            "📅 <b>С какой даты вести учёт и отчёты для «{full_name}»?</b>\n\n"
+            "Нажмите кнопку ниже для сегодняшней даты или введите дату в формате <code>ДД.ММ.ГГГГ</code> "
+            "(например, <code>12.05.2026</code>):"
+        ),
+        "adm_add_user_invalid_date": "⚠️ Неверный формат даты. Введите дату в формате <code>ДД.ММ.ГГГГ</code> (например, <code>12.05.2026</code>):",
+        "adm_add_user_created": (
+            "✅ <b>Сотрудник добавлен в базу данных!</b>\n\n"
+            "👤 ФИО: <b>{full_name}</b>\n"
+            "📅 В учёте с: <b>{reg_date}</b>\n"
+            "📱 Telegram: <i>ожидает входа сотрудника</i>\n\n"
+            "Отчёты для него будут строиться с <b>{reg_date}</b>. "
+            "Когда сотрудник зайдёт в бот и введёт это имя или фамилию, система предложит войти в этот профиль."
+        ),
+        "adm_card_unlinked": "⏳ Не привязан (ожидает входа)",
+        "adm_card_reg_date": "📅 В учёте с: <b>{date}</b>",
 
         "summary_presumption_header": "📋 <b>Мой статус за {date}</b>",
         "summary_presumption_body": (
@@ -1371,12 +1422,63 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "ts_status_medical": "Sick Leave",
         "ts_status_absent": "Absent",
         "ts_status_day_off": "Day Off",
+        "ts_status_no_data": "No data",
         "ts_code_present": "P",
         "ts_code_remote": "R",
         "ts_code_concediu": "V",
         "ts_code_medical": "S",
         "ts_code_absent": "A",
         "ts_code_day_off": "L",
+        "ts_code_no_data": "—",
+
+        "reg_duplicate_single": (
+            "🔎 <b>A matching profile already exists in the database!</b>\n\n"
+            "👤 <b>{full_name}</b> (in system since {reg_date})\n\n"
+            "<b>You are already in the database — is this you?</b>\n"
+            "• Tap <b>«Yes, that's me»</b> to sign into the existing profile.\n"
+            "• Or tap <b>«No, create a new profile»</b> to register a separate profile named <b>{entered_name}</b>."
+        ),
+        "reg_duplicate_multi": (
+            "🔎 <b>Matching profiles found in the database!</b>\n\n"
+            "You entered: <b>{entered_name}</b>\n\n"
+            "<b>Are you already in the database?</b> Select your profile below to sign in, "
+            "or create a brand-new profile with this name:"
+        ),
+        "ibtn_reg_claim_yes": "✅ Yes, that's me — {name}",
+        "ibtn_reg_claim_no": "🆕 No, create a new profile",
+        "reg_claimed_completed": (
+            "✅ <b>You signed into your existing profile!</b>\n\n"
+            "👤 Profile: <b>{full_name}</b>\n"
+            "📅 Tracked since: <b>{reg_date}</b>{role_line}\n"
+            "🕒 Schedule: <b>{work_start} – {work_end}</b>.\n\n"
+            "All your existing records and timesheets are preserved. Use the menu below."
+        ),
+        "reg_claim_unavailable": "⚠️ This profile is already linked or removed. Please create a new profile or re-enter your name.",
+
+        "ibtn_adm_add_user": "➕ Add Employee",
+        "ibtn_adm_add_today": "📅 Starting today ({date})",
+        "adm_add_user_prompt": (
+            "➕ <b>Add New Employee</b>\n\n"
+            "Send the employee's <b>Full Name</b> (e.g. <code>John Smith</code>).\n\n"
+            "<i>When this employee later registers in the bot using the same first or last name, "
+            "the bot will ask if this profile is theirs and link it automatically.</i>"
+        ),
+        "adm_add_user_date_prompt": (
+            "📅 <b>Start tracking & reports for «{full_name}» from which date?</b>\n\n"
+            "Tap the button below for today, or type a date in <code>DD.MM.YYYY</code> format "
+            "(e.g. <code>12.05.2026</code>):"
+        ),
+        "adm_add_user_invalid_date": "⚠️ Invalid date format. Enter a date as <code>DD.MM.YYYY</code> (e.g. <code>12.05.2026</code>):",
+        "adm_add_user_created": (
+            "✅ <b>Employee added to the database!</b>\n\n"
+            "👤 Full name: <b>{full_name}</b>\n"
+            "📅 Tracked since: <b>{reg_date}</b>\n"
+            "📱 Telegram: <i>awaiting employee sign-in</i>\n\n"
+            "Reports for this employee will start from <b>{reg_date}</b>. "
+            "When they register under this first or last name, the bot will offer to enter this profile."
+        ),
+        "adm_card_unlinked": "⏳ Not linked (awaiting sign-in)",
+        "adm_card_reg_date": "📅 Tracked since: <b>{date}</b>",
 
         "summary_presumption_header": "📋 <b>My Status for {date}</b>",
         "summary_presumption_body": (
@@ -2064,12 +2166,63 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "ts_status_medical": "Medical",
         "ts_status_absent": "Absent",
         "ts_status_day_off": "Liber",
+        "ts_status_no_data": "Fără date",
         "ts_code_present": "P",
         "ts_code_remote": "D",
         "ts_code_concediu": "C",
         "ts_code_medical": "M",
         "ts_code_absent": "A",
         "ts_code_day_off": "L",
+        "ts_code_no_data": "—",
+
+        "reg_duplicate_single": (
+            "🔎 <b>Un profil similar există deja în baza de date!</b>\n\n"
+            "👤 <b>{full_name}</b> (în evidență din {reg_date})\n\n"
+            "<b>Sunteți deja în baza de date — sunteți dvs.?</b>\n"
+            "• Apăsați <b>«Da, sunt eu»</b> pentru a intra în profilul deja existent.\n"
+            "• Sau apăsați <b>«Nu, creează profil nou»</b> pentru a crea un profil separat cu numele <b>{entered_name}</b>."
+        ),
+        "reg_duplicate_multi": (
+            "🔎 <b>În baza de date au fost găsite profiluri similare!</b>\n\n"
+            "Ați introdus: <b>{entered_name}</b>\n\n"
+            "<b>Sunteți deja în baza de date?</b> Selectați profilul dvs. mai jos pentru a vă conecta, "
+            "sau creați un profil nou cu acest nume:"
+        ),
+        "ibtn_reg_claim_yes": "✅ Da, sunt eu — {name}",
+        "ibtn_reg_claim_no": "🆕 Nu, creează profil nou",
+        "reg_claimed_completed": (
+            "✅ <b>V-ați conectat în profilul existent!</b>\n\n"
+            "👤 Profil: <b>{full_name}</b>\n"
+            "📅 În evidență din: <b>{reg_date}</b>{role_line}\n"
+            "🕒 Program: <b>{work_start} – {work_end}</b>.\n\n"
+            "Toate înregistrările și pontajul dvs. sunt păstrate. Folosiți meniul de mai jos."
+        ),
+        "reg_claim_unavailable": "⚠️ Acest profil este deja asociat sau șters. Creați un profil nou sau reintroduceți numele.",
+
+        "ibtn_adm_add_user": "➕ Adaugă angajat",
+        "ibtn_adm_add_today": "📅 Începând de azi ({date})",
+        "adm_add_user_prompt": (
+            "➕ <b>Adăugare angajat nou</b>\n\n"
+            "Trimiteți <b>Numele și Prenumele</b> angajatului (de ex.: <code>Ion Popescu</code>).\n\n"
+            "<i>Când angajatul se va înregistra ulterior în bot cu același nume sau prenume, "
+            "botul îl va întreba dacă acesta este profilul lui și îl va conecta automat.</i>"
+        ),
+        "adm_add_user_date_prompt": (
+            "📅 <b>Din ce dată încep evidența și rapoartele pentru «{full_name}»?</b>\n\n"
+            "Apăsați butonul de mai jos pentru data de azi sau introduceți data în format <code>ZZ.LL.AAAA</code> "
+            "(de ex.: <code>12.05.2026</code>):"
+        ),
+        "adm_add_user_invalid_date": "⚠️ Format de dată invalid. Introduceți data în format <code>ZZ.LL.AAAA</code> (de ex.: <code>12.05.2026</code>):",
+        "adm_add_user_created": (
+            "✅ <b>Angajatul a fost adăugat în baza de date!</b>\n\n"
+            "👤 Nume și prenume: <b>{full_name}</b>\n"
+            "📅 În evidență din: <b>{reg_date}</b>\n"
+            "📱 Telegram: <i>așteaptă conectarea angajatului</i>\n\n"
+            "Rapoartele pentru acest angajat vor începe din <b>{reg_date}</b>. "
+            "Când se va înregistra cu acest nume sau prenume, botul îi va propune intrarea în acest profil."
+        ),
+        "adm_card_unlinked": "⏳ Neasociat (așteaptă autentificare)",
+        "adm_card_reg_date": "📅 În evidență din: <b>{date}</b>",
 
         "summary_presumption_header": "📋 <b>Statusul meu pentru {date}</b>",
         "summary_presumption_body": (

@@ -230,6 +230,34 @@ def registration_confirm_name_keyboard(lang: str = DEFAULT_LANGUAGE) -> InlineKe
     return builder.as_markup()
 
 
+def registration_claim_profile_keyboard(
+    matches: list[User],
+    lang: str = DEFAULT_LANGUAGE,
+) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    for cand in matches:
+        btn_label = t("ibtn_reg_claim_yes", lang, name=cand.full_name)
+        builder.row(
+            InlineKeyboardButton(
+                text=btn_label[:64],
+                callback_data=f"reg:claim:{cand.id}",
+            )
+        )
+    builder.row(
+        InlineKeyboardButton(
+            text=t("ibtn_reg_claim_no", lang),
+            callback_data="reg:create_new",
+        )
+    )
+    builder.row(
+        InlineKeyboardButton(
+            text=t("ibtn_reg_edit_name", lang),
+            callback_data="reg:edit_name",
+        )
+    )
+    return builder.as_markup()
+
+
 # ----------------------------------------------------------------------
 # Inline-клавиатуры сотрудника
 # ----------------------------------------------------------------------
@@ -586,6 +614,30 @@ def admin_panel_keyboard(
         InlineKeyboardButton(
             text=t("ibtn_adm_users", lang),
             callback_data="adm:users:0",
+        ),
+        InlineKeyboardButton(
+            text=t("ibtn_adm_add_user", lang),
+            callback_data="adm:add_user",
+        ),
+    )
+    return builder.as_markup()
+
+
+def admin_add_user_date_keyboard(
+    today_dmy: str,
+    lang: str = DEFAULT_LANGUAGE,
+) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.row(
+        InlineKeyboardButton(
+            text=t("ibtn_adm_add_today", lang, date=today_dmy),
+            callback_data="adm:add_user_today",
+        )
+    )
+    builder.row(
+        InlineKeyboardButton(
+            text=t("ibtn_cancel", lang),
+            callback_data="adm:users:0",
         )
     )
     return builder.as_markup()
@@ -695,7 +747,7 @@ def admin_users_list_keyboard(
     chunk = users[start : start + page_size]
 
     for user in chunk:
-        badge = status_badges.get(user.id, "⚪")
+        badge = "⏳" if not user.is_linked else status_badges.get(user.id, "⚪")
         role_mark = " 👑" if user.is_admin else ""
         builder.row(
             InlineKeyboardButton(
@@ -726,7 +778,10 @@ def admin_users_list_keyboard(
     if nav_buttons:
         builder.row(*nav_buttons)
 
-    builder.row(InlineKeyboardButton(text=t("ibtn_adm_menu", lang), callback_data="adm:menu"))
+    builder.row(
+        InlineKeyboardButton(text=t("ibtn_adm_add_user", lang), callback_data="adm:add_user"),
+        InlineKeyboardButton(text=t("ibtn_adm_menu", lang), callback_data="adm:menu"),
+    )
     return builder.as_markup()
 
 

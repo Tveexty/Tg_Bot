@@ -24,6 +24,13 @@
       onbVerifyHint: "Если допустили опечатку — нажмите «Изменить».",
       onbEdit: "Изменить",
       onbConfirm: "Подтвердить",
+      onbClaimLabel: "Вы уже есть в базе данных?",
+      onbClaimPromptSingle: "В базе данных уже есть профиль {name} (с {date}). Это вы?",
+      onbClaimPromptMulti: "В базе данных найдены похожие профили. Выберите свой, если это вы, или создайте новый:",
+      onbClaimYesBtn: "Да, это я — {name}",
+      onbClaimSince: "с {date}",
+      onbClaimCreateNew: "Нет, создать новый профиль",
+      onbClaimBack: "← Изменить ФИО",
 
       todayKicker: "Статус на сегодня:",
       statusDefaultSub: "Полный рабочий день ({h} ч) засчитывается автоматически",
@@ -48,6 +55,7 @@
         medical: "Больничный",
         absent: "Отсутствие",
         day_off: "Выходной",
+        no_data: "Нет данных",
       },
       statusCodes: {
         present: "Я",
@@ -56,6 +64,7 @@
         medical: "Б",
         absent: "Н",
         day_off: "В",
+        no_data: "—",
       },
 
       openExitKicker: "Вы сейчас вне офиса",
@@ -227,6 +236,13 @@
       onbVerifyHint: "Ați găsit o greșeală? Apăsați «Modifică».",
       onbEdit: "Modifică",
       onbConfirm: "Confirmă",
+      onbClaimLabel: "Sunteți deja în baza de date?",
+      onbClaimPromptSingle: "În baza de date există deja profilul {name} (din {date}). Sunteți dvs.?",
+      onbClaimPromptMulti: "În baza de date au fost găsite profiluri similare. Selectați-l pe al dvs. sau creați unul nou:",
+      onbClaimYesBtn: "Da, sunt eu — {name}",
+      onbClaimSince: "din {date}",
+      onbClaimCreateNew: "Nu, creează profil nou",
+      onbClaimBack: "← Modifică numele",
 
       todayKicker: "Statusul pentru azi:",
       statusDefaultSub: "Ziua completă ({h} h) se calculează automat",
@@ -251,6 +267,7 @@
         medical: "Medical",
         absent: "Absent",
         day_off: "Liber",
+        no_data: "Fără date",
       },
       statusCodes: {
         present: "P",
@@ -259,6 +276,7 @@
         medical: "M",
         absent: "A",
         day_off: "L",
+        no_data: "—",
       },
 
       openExitKicker: "Sunteți plecat din oficiu",
@@ -430,6 +448,13 @@
       onbVerifyHint: "Found a typo? Tap «Edit».",
       onbEdit: "Edit",
       onbConfirm: "Confirm",
+      onbClaimLabel: "Are you already in the database?",
+      onbClaimPromptSingle: "Profile {name} (since {date}) already exists in the database. Is this you?",
+      onbClaimPromptMulti: "Matching profiles were found in the database. Select yours to sign in, or create a new one:",
+      onbClaimYesBtn: "Yes, that's me — {name}",
+      onbClaimSince: "since {date}",
+      onbClaimCreateNew: "No, create a new profile",
+      onbClaimBack: "← Edit full name",
 
       todayKicker: "Status for today:",
       statusDefaultSub: "Full workday ({h} h) is credited automatically",
@@ -454,6 +479,7 @@
         medical: "Sick Leave",
         absent: "Absent",
         day_off: "Day Off",
+        no_data: "No data",
       },
       statusCodes: {
         present: "P",
@@ -462,6 +488,7 @@
         medical: "S",
         absent: "A",
         day_off: "L",
+        no_data: "—",
       },
 
       openExitKicker: "Currently out of office",
@@ -1372,6 +1399,9 @@
     set("onbVerifyHint", "onbVerifyHint");
     set("onbEditText", "onbEdit");
     set("onbConfirmText", "onbConfirm");
+    set("onbClaimLabel", "onbClaimLabel");
+    set("onbClaimCreateNewText", "onbClaimCreateNew");
+    set("onbClaimBackText", "onbClaimBack");
 
     set("todayStatusKicker", "todayKicker");
     set("btnCheckInOfficeText", "btnCheckInOffice");
@@ -1711,9 +1741,12 @@
       num.textContent = String(Number(d.date.slice(8, 10)));
       const sub = document.createElement("span");
       sub.className = "cal-cell-sub";
-      sub.textContent = d.status === "present" || d.status === "remote"
-        ? `${dayHoursStr(d)}${unitH}`
-        : statusCode(d.status);
+      sub.textContent =
+        d.status === "no_data"
+          ? "—"
+          : (d.status === "present" || d.status === "remote") && (d.worked_minutes || 0) > 0
+            ? `${dayHoursStr(d)}${unitH}`
+            : statusCode(d.status);
       cell.appendChild(num);
       cell.appendChild(sub);
 
@@ -2759,6 +2792,50 @@
     $("btnOfficeOpenAdmin")?.addEventListener("click", openAdminWebPanel);
 
     // Onboarding
+    function showClaimStep(matches) {
+      $("onbInputStep").classList.add("hidden");
+      $("onbConfirmStep").classList.add("hidden");
+      $("onbClaimStep").classList.remove("hidden");
+
+      const promptEl = $("onbClaimPrompt");
+      if (matches.length === 1) {
+        promptEl.textContent = tr("onbClaimPromptSingle", {
+          name: matches[0].full_name,
+          date: matches[0].registered_dmy || matches[0].registered_date || "—",
+        });
+      } else {
+        promptEl.textContent = tr("onbClaimPromptMulti");
+      }
+
+      const listEl = $("onbClaimMatches");
+      listEl.textContent = "";
+      for (const m of matches) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "claim-match-btn";
+        const mainSpan = document.createElement("span");
+        mainSpan.textContent = tr("onbClaimYesBtn", { name: m.full_name });
+        const metaSpan = document.createElement("span");
+        metaSpan.className = "claim-match-meta";
+        metaSpan.textContent = tr("onbClaimSince", { date: m.registered_dmy || "—" });
+        btn.appendChild(mainSpan);
+        btn.appendChild(metaSpan);
+        btn.addEventListener("click", () => {
+          runBusy(btn, async () => {
+            const res = await apiCall("register", {
+              full_name: state.pendingName,
+              language: state.lang,
+              claim_user_id: m.id,
+            });
+            $("onbClaimStep").classList.add("hidden");
+            ingestState(res);
+            triggerCelebration(tr("celebReg"));
+          });
+        });
+        listEl.appendChild(btn);
+      }
+    }
+
     $("onbContinueBtn")?.addEventListener("click", () => {
       const raw = ($("onbFullNameInput")?.value || "").trim().replace(/\s+/g, " ");
       const err = $("onbNameError");
@@ -2771,9 +2848,17 @@
       state.pendingName = raw;
       $("onbVerifyValue").textContent = raw;
       $("onbInputStep").classList.add("hidden");
+      $("onbClaimStep")?.classList.add("hidden");
       $("onbConfirmStep").classList.remove("hidden");
     });
     $("onbEditBtn")?.addEventListener("click", () => {
+      $("onbConfirmStep").classList.add("hidden");
+      $("onbClaimStep")?.classList.add("hidden");
+      $("onbInputStep").classList.remove("hidden");
+      $("onbFullNameInput")?.focus();
+    });
+    $("onbClaimBackBtn")?.addEventListener("click", () => {
+      $("onbClaimStep")?.classList.add("hidden");
       $("onbConfirmStep").classList.add("hidden");
       $("onbInputStep").classList.remove("hidden");
       $("onbFullNameInput")?.focus();
@@ -2781,6 +2866,22 @@
     $("onbConfirmBtn")?.addEventListener("click", () => {
       runBusy($("onbConfirmBtn"), async () => {
         const res = await apiCall("register", { full_name: state.pendingName, language: state.lang });
+        if (res && res.needs_claim_confirm && Array.isArray(res.matches) && res.matches.length) {
+          showClaimStep(res.matches);
+          return;
+        }
+        ingestState(res);
+        triggerCelebration(tr("celebReg"));
+      });
+    });
+    $("onbClaimCreateNewBtn")?.addEventListener("click", () => {
+      runBusy($("onbClaimCreateNewBtn"), async () => {
+        const res = await apiCall("register", {
+          full_name: state.pendingName,
+          language: state.lang,
+          force_create: true,
+        });
+        $("onbClaimStep")?.classList.add("hidden");
         ingestState(res);
         triggerCelebration(tr("celebReg"));
       });

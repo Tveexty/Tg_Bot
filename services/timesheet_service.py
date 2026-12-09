@@ -148,7 +148,7 @@ def format_exits_summary(
 class ResolvedDay:
     user_id: int
     work_date: str
-    status: str  # present | remote | concediu | medical | absent | day_off
+    status: str  # present | remote | concediu | medical | absent | day_off | no_data
     is_weekend: bool
     is_default: bool
     is_manual_override: bool
@@ -165,6 +165,10 @@ class ResolvedDay:
     arrival_marked_by: str | None = None
     arrival_marked_by_id: int | None = None
     departure_time: str | None = None
+
+    @property
+    def has_data(self) -> bool:
+        return self.status != "no_data"
 
     @property
     def worked_hours(self) -> float:
@@ -193,6 +197,19 @@ class TimesheetService:
         self.db = db
         self.settings = settings
 
+    def _user_start_date(self, user: User | None) -> str | None:
+        if user is None:
+            return None
+        if user.registered_date and len(user.registered_date) >= 10:
+            return user.registered_date[:10]
+        if user.created_at:
+            try:
+                return parse_iso_dt(user.created_at, self.settings.tz).date().isoformat()
+            except Exception:
+                if len(user.created_at) >= 10:
+                    return user.created_at[:10]
+        return None
+
     def resolve_day(
         self,
         user_id: int,
@@ -202,16 +219,39 @@ class TimesheetService:
         *,
         now_dt: datetime | None = None,
         legacy_departure_hm: str | None = None,
+        user_start_date: str | None = None,
     ) -> ResolvedDay:
         d = date.fromisoformat(work_date)
         is_weekend = d.weekday() >= 5
         std_min = self.settings.standard_work_minutes
         exits_tuple = tuple(exits)
         open_exit = next((e for e in reversed(exits_tuple) if e.end_time is None), None)
+        today_str = (now_dt or self.settings.now()).date().isoformat()
+        is_future_day = work_date > today_str
 
         if ts is None:
+            # Без явных записей: не придумываем посещаемость ДО даты регистрации и НАПЕРЁД (в будущем)
+            if not exits_tuple and legacy_departure_hm is None:
+                if is_future_day or (user_start_date and work_date < user_start_date):
+                    return ResolvedDay(
+                        user_id=user_id,
+                        work_date=work_date,
+                        status="no_data",
+                        is_weekend=is_weekend,
+                        is_default=True,
+                        is_manual_override=False,
+                        base_minutes=0,
+                        deducted_minutes=0,
+                        worked_minutes=0,
+                        worked_minutes_override=None,
+                        note="",
+                        exits=(),
+                        open_exit=None,
+                        departure_time=None,
+                    )
+
             status = "day_off" if is_weekend else "present"
-            base_min = 0 if is_weekend else std_min
+            base_min = 0 if (is_weekend or is_future_day) else std_min
             deducted = sum(
                 max(0, e.duration_minutes or 0)
                 for e in exits_tuple
@@ -236,11 +276,12 @@ class TimesheetService:
             )
 
         status = ts.status
-        base_min = std_min if status in ("present", "remote") else 0
+        # На будущие даты (например, запланированная удалёнка) не засчитываем рабочие часы наперёд
+        base_min = std_min if (status in ("present", "remote") and not is_future_day) else 0
         deducted = max(0, ts.deducted_minutes)
         if ts.worked_minutes_override is not None:
             worked = max(0, ts.worked_minutes_override)
-        elif status in ("present", "remote"):
+        elif status in ("present", "remote") and not is_future_day:
             worked = max(0, base_min - deducted)
         else:
             worked = 0
@@ -310,6 +351,7 @@ class TimesheetService:
         matrix: dict[int, dict[str, ResolvedDay]] = {}
         now_dt = self.settings.now()
         for u in users:
+            u_start = self._user_start_date(u)
             row_map: dict[str, ResolvedDay] = {}
             for d_str in dates:
                 row_map[d_str] = self.resolve_day(
@@ -319,12 +361,14 @@ class TimesheetService:
                     exits_map.get((u.id, d_str), []),
                     now_dt=now_dt,
                     legacy_departure_hm=legacy_dep_map.get((u.id, d_str)),
+                    user_start_date=u_start,
                 )
             matrix[u.id] = row_map
 
         return users, dates, matrix, leaves, exits
 
     async def resolve_user_day(self, user_id: int, work_date: str) -> ResolvedDay:
+        user = await self.db.get_user_by_id(user_id)
         ts = await self.db.get_timesheet(user_id, work_date)
         exits = await self.db.get_office_exits_range(work_date, work_date, user_id=user_id)
         wd = await self.db.get_work_day(user_id, work_date)
@@ -340,6 +384,7 @@ class TimesheetService:
             exits,
             now_dt=self.settings.now(),
             legacy_departure_hm=legacy_dep,
+            user_start_date=self._user_start_date(user),
         )
 
     async def generate_html_report(
@@ -563,6 +608,7 @@ class TimesheetService:
             "leave_fill": PatternFill("solid", fgColor="FEF3C7"),
             "med_fill": PatternFill("solid", fgColor="FFE4E6"),
             "wknd_fill": PatternFill("solid", fgColor="F3F4F6"),
+            "no_data_fill": PatternFill("solid", fgColor="F8FAFC"),
             "zebra_fill": PatternFill("solid", fgColor="F8FAFC"),
             "status_fills": {
                 "present": PatternFill("solid", fgColor="ECFDF5"),
@@ -571,6 +617,7 @@ class TimesheetService:
                 "medical": PatternFill("solid", fgColor="FFE4E6"),
                 "absent": PatternFill("solid", fgColor="FEE2E2"),
                 "day_off": PatternFill("solid", fgColor="F3F4F6"),
+                "no_data": PatternFill("solid", fgColor="F8FAFC"),
             },
             "status_fonts": {
                 "present": Font(name="Calibri", size=10, bold=True, color="065F46"),
@@ -579,6 +626,7 @@ class TimesheetService:
                 "medical": Font(name="Calibri", size=10, bold=True, color="9F1239"),
                 "absent": Font(name="Calibri", size=10, bold=True, color="991B1B"),
                 "day_off": Font(name="Calibri", size=9, color="9CA3AF"),
+                "no_data": Font(name="Calibri", size=9, color="CBD5E1"),
             },
             "border": Border(left=thin, right=thin, top=thin, bottom=thin),
             "align_center": Alignment(horizontal="center", vertical="center", wrap_text=True),
@@ -629,11 +677,20 @@ class TimesheetService:
         )
         ws.merge_cells(f"A2:{last_col_letter}2")
         if lc == "ro":
-            ws["A2"] = f"Normă: {std_h_str} h/zi · {legend_items} (* = deducere personală)"
+            ws["A2"] = (
+                f"Normă: {std_h_str} h/zi · {legend_items} · — = fără date (înainte de înregistrare / viitor) "
+                "(* = deducere personală)"
+            )
         elif lc == "en":
-            ws["A2"] = f"Norm: {std_h_str} h/day · {legend_items} (* = personal deduction)"
+            ws["A2"] = (
+                f"Norm: {std_h_str} h/day · {legend_items} · — = no data (pre-registration / future) "
+                "(* = personal deduction)"
+            )
         else:
-            ws["A2"] = f"Норма: {std_h_str} ч/день · {legend_items} (* = личный вычет)"
+            ws["A2"] = (
+                f"Норма: {std_h_str} ч/день · {legend_items} · — = нет данных (до регистрации / будущее) "
+                "(* = личный вычет)"
+            )
         ws["A2"].font = pal["sub_font"]
         ws.row_dimensions[2].height = 17
 
@@ -669,6 +726,26 @@ class TimesheetService:
         has_any_arrival = False
         has_range_arrival = False
 
+        if not users:
+            empty_row = header_row + 1
+            ws.merge_cells(f"A{empty_row}:{last_col_letter}{empty_row}")
+            c_empty = ws.cell(
+                row=empty_row,
+                column=1,
+                value=(
+                    "Nu există date înregistrate pentru această perioadă."
+                    if lc == "ro"
+                    else (
+                        "Нет данных за выбранный период."
+                        if lc == "ru"
+                        else "No recorded data for this period."
+                    )
+                ),
+            )
+            c_empty.font = pal["sub_font"]
+            c_empty.alignment = pal["align_center"]
+            ws.row_dimensions[empty_row].height = 26
+
         for row_num, u in enumerate(users, start=1):
             r_idx = header_row + row_num
             row_has_extra = False
@@ -686,7 +763,19 @@ class TimesheetService:
             counts = defaultdict(int)
             for idx, d_str in enumerate(dates, start=3):
                 rd = matrix[u.id][d_str]
-                counts[rd.status] += 1
+                if not rd.has_data:
+                    c = ws.cell(row=r_idx, column=idx, value="—")
+                    c.fill = pal["status_fills"]["no_data"]
+                    c.font = pal["status_fonts"]["no_data"]
+                    c.alignment = pal["align_center"]
+                    c.border = pal["border"]
+                    continue
+
+                if rd.status in ("present", "remote") and d_str <= today_str:
+                    counts[rd.status] += 1
+                elif rd.status in ("concediu", "medical", "absent"):
+                    counts[rd.status] += 1
+
                 if compact:
                     val = ts_status_code(rd.status, lc)
                     if rd.deducted_minutes > 0 and rd.status in ("present", "remote"):
@@ -898,8 +987,25 @@ class TimesheetService:
             c.alignment = pal["align_center"]
             c.border = pal["border"]
 
-        norm_weekdays = sum(1 for d_str in dates if date.fromisoformat(d_str).weekday() < 5)
-        period_norm_hours = round((norm_weekdays * std_min) / 60.0, 2)
+        if not users:
+            empty_row = header_row + 1
+            ws.merge_cells(f"A{empty_row}:{last_col}{empty_row}")
+            c_empty = ws.cell(
+                row=empty_row,
+                column=1,
+                value=(
+                    "Nu există date înregistrate pentru această perioadă."
+                    if lc == "ro"
+                    else (
+                        "Нет данных за выбранный период."
+                        if lc == "ru"
+                        else "No recorded data for this period."
+                    )
+                ),
+            )
+            c_empty.font = pal["sub_font"]
+            c_empty.alignment = pal["align_center"]
+            ws.row_dimensions[empty_row].height = 26
 
         for row_num, u in enumerate(users, start=1):
             r_idx = header_row + row_num
@@ -915,6 +1021,7 @@ class TimesheetService:
             c_name.alignment = pal["align_left"]
             c_name.border = pal["border"]
 
+            u_norm_weekdays = 0
             tot_worked = 0
             tot_office = 0
             tot_remote = 0
@@ -924,6 +1031,18 @@ class TimesheetService:
 
             for idx, d_str in enumerate(dates, start=3):
                 rd = matrix[u.id][d_str]
+                c = ws.cell(row=r_idx, column=idx)
+                if not rd.has_data:
+                    c.value = "—"
+                    c.fill = pal["no_data_fill"]
+                    c.font = pal["status_fonts"]["no_data"]
+                    c.alignment = pal["align_center"]
+                    c.border = pal["border"]
+                    continue
+
+                if not rd.is_weekend and d_str <= today_str:
+                    u_norm_weekdays += 1
+
                 tot_worked += rd.worked_minutes
                 if rd.status == "present":
                     tot_office += rd.worked_minutes
@@ -935,7 +1054,6 @@ class TimesheetService:
                     days_medical += 1
                 tot_deduct += rd.deducted_minutes
 
-                c = ws.cell(row=r_idx, column=idx)
                 if rd.status == "day_off" and rd.worked_minutes == 0:
                     c.value = "—"
                     c.fill = pal["wknd_fill"]
@@ -948,6 +1066,10 @@ class TimesheetService:
                     c.value = ts_status_code("medical", lc)
                     c.fill = pal["med_fill"]
                     c.font = Font(name="Calibri", size=10, bold=True, color="9F1239")
+                elif rd.status == "remote" and rd.worked_minutes == 0:
+                    c.value = ts_status_code("remote", lc)
+                    c.fill = pal["remote_fill"]
+                    c.font = Font(name="Calibri", size=10, bold=True, color="0369A1")
                 elif rd.status == "absent" and rd.worked_minutes == 0:
                     c.value = 0
                     c.fill = pal["med_fill"]
@@ -968,8 +1090,9 @@ class TimesheetService:
                 c.alignment = pal["align_center"]
                 c.border = pal["border"]
 
+            u_norm_hours = round((u_norm_weekdays * std_min) / 60.0, 2)
             sum_values: list[object] = [
-                period_norm_hours,
+                u_norm_hours,
                 round(tot_worked / 60.0, 2),
                 round(tot_office / 60.0, 2),
                 round(tot_remote / 60.0, 2),
@@ -1036,6 +1159,7 @@ class TimesheetService:
         period_label: str,
         lc: str,
         pal: dict[str, Any],
+        today_str: str,
         include_signature: bool = False,
     ) -> None:
         m_short = MONTHS_SHORT[lc]
@@ -1089,8 +1213,9 @@ class TimesheetService:
                 "Semnătura" if lc == "ro" else ("Подпись" if lc == "ru" else "Signature")
             )
 
+        since_hdr = "Din data" if lc == "ro" else ("В учёте с" if lc == "ru" else "Since")
         headers = (
-            ["№", "Angajat" if lc == "ro" else ("Сотрудник" if lc == "ru" else "Employee")]
+            ["№", "Angajat" if lc == "ro" else ("Сотрудник" if lc == "ru" else "Employee"), since_hdr]
             + month_headers
             + tail_headers
         )
@@ -1108,12 +1233,12 @@ class TimesheetService:
 
         ws.merge_cells(f"A2:{last_col}2")
         ws["A2"] = (
-            f"Fiecare lună are propria pagină detaliată în josul tabelului · Normă: {format_hours_str(std_min)} h/zi"
+            f"Doar datele existente până la {format_date_dmy(today_str)}, din data înregistrării fiecărui angajat · Normă: {format_hours_str(std_min)} h/zi"
             if lc == "ro"
             else (
-                f"Каждый месяц вынесен на отдельный лист внизу таблицы · Норма: {format_hours_str(std_min)} ч/день"
+                f"Только фактические данные по {format_date_dmy(today_str)}, начиная с даты регистрации сотрудника · Норма: {format_hours_str(std_min)} ч/день"
                 if lc == "ru"
-                else f"Each month has its own detailed sheet below · Norm: {format_hours_str(std_min)} h/day"
+                else f"Recorded data up to {format_date_dmy(today_str)} starting from each employee's registration date · Norm: {format_hours_str(std_min)} h/day"
             )
         )
         ws["A2"].font = pal["sub_font"]
@@ -1128,13 +1253,10 @@ class TimesheetService:
             c.border = pal["border"]
         ws.row_dimensions[header_row].height = 28
 
-        all_dates = [d for _, dlist in month_groups for d in dlist]
-        norm_weekdays = sum(1 for d_str in all_dates if date.fromisoformat(d_str).weekday() < 5)
-        period_norm_h = round((norm_weekdays * std_min) / 60.0, 2)
-
         for row_num, u in enumerate(users, start=1):
             r_idx = header_row + row_num
             ws.row_dimensions[r_idx].height = 22
+            u_norm_weekdays = 0
             tot_w = 0
             tot_off = 0
             tot_rem = 0
@@ -1143,19 +1265,25 @@ class TimesheetService:
             cnt_c = 0
             cnt_m = 0
             cnt_arr = 0
-            month_vals: list[float] = []
+            month_vals: list[object] = []
 
             for _, m_dates in month_groups:
                 mw = 0
+                m_has_data = False
                 for d_str in m_dates:
                     rd = matrix[u.id][d_str]
+                    if not rd.has_data:
+                        continue
+                    m_has_data = True
+                    if not rd.is_weekend and d_str <= today_str:
+                        u_norm_weekdays += 1
                     mw += rd.worked_minutes
                     tot_w += rd.worked_minutes
                     tot_ded += rd.deducted_minutes
-                    if rd.status == "present":
+                    if rd.status == "present" and d_str <= today_str:
                         tot_off += rd.worked_minutes
                         cnt_p += 1
-                    elif rd.status == "remote":
+                    elif rd.status == "remote" and d_str <= today_str:
                         tot_rem += rd.worked_minutes
                     elif rd.status == "concediu":
                         cnt_c += 1
@@ -1163,13 +1291,17 @@ class TimesheetService:
                         cnt_m += 1
                     if rd.arrival_display:
                         cnt_arr += 1
-                month_vals.append(round(mw / 60.0, 2))
+                month_vals.append(round(mw / 60.0, 2) if m_has_data else "—")
+
+            u_start = self._user_start_date(u)
+            since_val = format_date_dmy(u_start) if u_start else "—"
+            u_norm_h = round((u_norm_weekdays * std_min) / 60.0, 2)
 
             row_vals: list[object] = (
-                [row_num, u.full_name]
+                [row_num, u.full_name, since_val]
                 + month_vals
                 + [
-                    period_norm_h,
+                    u_norm_h,
                     round(tot_w / 60.0, 2),
                     round(tot_off / 60.0, 2),
                     round(tot_rem / 60.0, 2),
@@ -1183,7 +1315,7 @@ class TimesheetService:
             if include_signature:
                 row_vals.append("")
 
-            worked_col_idx = 2 + len(month_groups) + 2
+            worked_col_idx = 3 + len(month_groups) + 2
             for col_i, val in enumerate(row_vals, start=1):
                 c = ws.cell(row=r_idx, column=col_i, value=val)
                 c.font = pal["bold_font"] if col_i in (2, worked_col_idx) else pal["body_font"]
@@ -1191,19 +1323,22 @@ class TimesheetService:
                 c.border = pal["border"]
                 if isinstance(val, float):
                     c.number_format = "0.##"
+                if val == "—":
+                    c.font = pal["status_fonts"]["no_data"]
                 if row_num % 2 == 0:
                     c.fill = pal["zebra_fill"]
 
         ws.column_dimensions["A"].width = 4.5
         ws.column_dimensions["B"].width = 26
-        for idx in range(3, 3 + len(month_groups)):
+        ws.column_dimensions["C"].width = 12.5
+        for idx in range(4, 4 + len(month_groups)):
             ws.column_dimensions[get_column_letter(idx)].width = 8.5
         for offset in range(len(tail_headers)):
-            col_i = 3 + len(month_groups) + offset
+            col_i = 4 + len(month_groups) + offset
             is_sig = include_signature and offset == len(tail_headers) - 1
             ws.column_dimensions[get_column_letter(col_i)].width = 18.0 if is_sig else 12.5
 
-        ws.freeze_panes = "C5"
+        ws.freeze_panes = "D5"
         ws.page_setup.orientation = ws.ORIENTATION_LANDSCAPE
         ws.page_setup.paperSize = ws.PAPERSIZE_A4
         ws.sheet_properties.pageSetUpPr.fitToPage = True
@@ -1293,6 +1428,9 @@ class TimesheetService:
             wd_lbl = wd_names[dt_obj.weekday()]
             for u in users:
                 rd = matrix[u.id][d_str]
+                # Пропускаем дни до регистрации сотрудника и будущие дни без событий
+                if not rd.has_data:
+                    continue
                 if rd.arrival_display:
                     arr_val = rd.arrival_display
                     by_val = adm_lbl if rd.arrival_marked_by == "admin" else emp_lbl
@@ -1340,6 +1478,25 @@ class TimesheetService:
                         c.fill = pal["zebra_fill"]
                 row_idx += 1
 
+        if row_idx == 2:
+            ws.merge_cells("A2:L2")
+            c_empty = ws.cell(
+                row=2,
+                column=1,
+                value=(
+                    "Nu există date înregistrate pentru această perioadă."
+                    if lc == "ro"
+                    else (
+                        "Нет данных за выбранный период."
+                        if lc == "ru"
+                        else "No recorded data for this period."
+                    )
+                ),
+            )
+            c_empty.font = pal["sub_font"]
+            c_empty.alignment = pal["align_center"]
+            ws.row_dimensions[2].height = 24
+
         widths = [13, 16, 7, 25, 18, 17, 15, 17, 34, 13, 14, 30]
         for col_i, w in enumerate(widths, start=1):
             ws.column_dimensions[get_column_letter(col_i)].width = w
@@ -1366,6 +1523,16 @@ class TimesheetService:
         month_groups = group_dates_by_month(dates)
         m_long = MONTHS_LONG[lc]
 
+        # В отчёт включаем только сотрудников и месяцы, по которым реально есть данные
+        active_users = [
+            u for u in users if any(matrix[u.id][d].has_data for d in dates)
+        ]
+        active_month_groups = [
+            (ym, m_dates)
+            for ym, m_dates in month_groups
+            if any(matrix[u.id][d].has_data for u in active_users for d in m_dates)
+        ]
+
         wb = Workbook()
         period_str = (
             format_date_dmy(start_date)
@@ -1373,15 +1540,37 @@ class TimesheetService:
             else f"{format_date_dmy(start_date)} – {format_date_dmy(end_date)}"
         )
 
-        if len(month_groups) == 1:
+        if len(active_month_groups) == 0:
             ws = wb.active
             ws.title = "Tabel Pontaj" if lc == "ro" else ("Табель" if lc == "ru" else "Timesheet")
+            fallback_dates = month_groups[0][1] if month_groups else dates
             self._populate_brief_month_sheet(
                 ws,
-                users=users,
-                dates=dates,
+                users=[],
+                dates=fallback_dates,
                 matrix=matrix,
                 period_label=period_str,
+                lc=lc,
+                pal=pal,
+                today_str=today_str,
+                now_hm=now_hm,
+            )
+        elif len(active_month_groups) == 1:
+            only_ym, only_dates = active_month_groups[0]
+            y_num, m_num = int(only_ym[:4]), int(only_ym[5:7])
+            ws = wb.active
+            ws.title = "Tabel Pontaj" if lc == "ro" else ("Табель" if lc == "ru" else "Timesheet")
+            lbl = (
+                period_str
+                if len(month_groups) == 1
+                else f"{m_long[m_num - 1]} {y_num} ({period_str})"
+            )
+            self._populate_brief_month_sheet(
+                ws,
+                users=active_users,
+                dates=only_dates,
+                matrix=matrix,
+                period_label=lbl,
                 lc=lc,
                 pal=pal,
                 today_str=today_str,
@@ -1398,21 +1587,25 @@ class TimesheetService:
                 ws_sum.title = f"Annual Summary {yr_tag}".strip()[:31]
             self._populate_annual_summary_sheet(
                 ws_sum,
-                users=users,
-                month_groups=month_groups,
+                users=active_users,
+                month_groups=active_month_groups,
                 matrix=matrix,
                 period_label=period_str,
                 lc=lc,
                 pal=pal,
+                today_str=today_str,
                 include_signature=True,
             )
-            for ym, m_dates in month_groups:
+            for ym, m_dates in active_month_groups:
                 y_num, m_num = int(ym[:4]), int(ym[5:7])
                 sheet_name = f"{m_long[m_num - 1]} {y_num}"[:31]
                 ws_m = wb.create_sheet(title=sheet_name)
+                m_users = [
+                    u for u in active_users if any(matrix[u.id][d].has_data for d in m_dates)
+                ]
                 self._populate_brief_month_sheet(
                     ws_m,
-                    users=users,
+                    users=m_users,
                     dates=m_dates,
                     matrix=matrix,
                     period_label=f"{m_long[m_num - 1]} {y_num}",
@@ -1447,6 +1640,15 @@ class TimesheetService:
         month_groups = group_dates_by_month(dates)
         m_long = MONTHS_LONG[lc]
 
+        active_users = [
+            u for u in users if any(matrix[u.id][d].has_data for d in dates)
+        ]
+        active_month_groups = [
+            (ym, m_dates)
+            for ym, m_dates in month_groups
+            if any(matrix[u.id][d].has_data for u in active_users for d in m_dates)
+        ]
+
         wb = Workbook()
         period_str = (
             format_date_dmy(start_date)
@@ -1454,16 +1656,38 @@ class TimesheetService:
             else f"{format_date_dmy(start_date)} – {format_date_dmy(end_date)}"
         )
 
-        # Лист(ы) 1..N: Почасовой табель (или Годовая сводка + 12 листов по месяцам!)
-        if len(month_groups) == 1:
+        # Лист(ы) 1..N: Почасовой табель (или Годовая сводка + только реальные месяцы с данными!)
+        if len(active_month_groups) == 0:
             ws1 = wb.active
             ws1.title = "Ore lucrate" if lc == "ro" else ("Почасовой табель" if lc == "ru" else "Hourly Report")
+            fallback_dates = month_groups[0][1] if month_groups else dates
             self._populate_hourly_month_sheet(
                 ws1,
-                users=users,
-                dates=dates,
+                users=[],
+                dates=fallback_dates,
                 matrix=matrix,
                 period_label=period_str,
+                lc=lc,
+                pal=pal,
+                today_str=today_str,
+                now_hm=now_hm,
+            )
+        elif len(active_month_groups) == 1:
+            only_ym, only_dates = active_month_groups[0]
+            y_num, m_num = int(only_ym[:4]), int(only_ym[5:7])
+            ws1 = wb.active
+            ws1.title = "Ore lucrate" if lc == "ro" else ("Почасовой табель" if lc == "ru" else "Hourly Report")
+            lbl = (
+                period_str
+                if len(month_groups) == 1
+                else f"{m_long[m_num - 1]} {y_num} ({period_str})"
+            )
+            self._populate_hourly_month_sheet(
+                ws1,
+                users=active_users,
+                dates=only_dates,
+                matrix=matrix,
+                period_label=lbl,
                 lc=lc,
                 pal=pal,
                 today_str=today_str,
@@ -1480,21 +1704,25 @@ class TimesheetService:
                 ws_sum.title = f"Annual Summary {yr_tag}".strip()[:31]
             self._populate_annual_summary_sheet(
                 ws_sum,
-                users=users,
-                month_groups=month_groups,
+                users=active_users,
+                month_groups=active_month_groups,
                 matrix=matrix,
                 period_label=period_str,
                 lc=lc,
                 pal=pal,
+                today_str=today_str,
                 include_signature=False,
             )
-            for ym, m_dates in month_groups:
+            for ym, m_dates in active_month_groups:
                 y_num, m_num = int(ym[:4]), int(ym[5:7])
                 sheet_name = f"{m_long[m_num - 1]} {y_num}"[:31]
                 ws_m = wb.create_sheet(title=sheet_name)
+                m_users = [
+                    u for u in active_users if any(matrix[u.id][d].has_data for d in m_dates)
+                ]
                 self._populate_hourly_month_sheet(
                     ws_m,
-                    users=users,
+                    users=m_users,
                     dates=m_dates,
                     matrix=matrix,
                     period_label=f"{m_long[m_num - 1]} {y_num}",
@@ -1504,13 +1732,13 @@ class TimesheetService:
                     now_hm=now_hm,
                 )
 
-        # Лист «Detaliat pe Zile»: точный построчный разбор КАЖДОГО дня (приход, уход, выходы, отпуск, часы)
+        # Лист «Detaliat pe Zile»: только фактические дни с данными (начиная с даты регистрации сотрудника, без будущего)
         ws_daily = wb.create_sheet(
             title="Detaliat pe Zile" if lc == "ro" else ("Подробно по дням" if lc == "ru" else "Daily Details")
         )
         self._populate_daily_details_sheet(
             ws_daily,
-            users=users,
+            users=active_users,
             dates=dates,
             matrix=matrix,
             lc=lc,
