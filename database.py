@@ -192,6 +192,7 @@ class DailyTimesheet:
     arrival_time_end: str | None = None
     arrival_marked_by: str | None = None
     arrival_marked_by_id: int | None = None
+    departure_time: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -342,6 +343,7 @@ class Database:
                     arrival_time_end TEXT,
                     arrival_marked_by TEXT,
                     arrival_marked_by_id INTEGER,
+                    departure_time TEXT,
                     UNIQUE(user_id, work_date)
                 );
 
@@ -424,6 +426,7 @@ class Database:
                 ("arrival_time_end", "TEXT"),
                 ("arrival_marked_by", "TEXT"),
                 ("arrival_marked_by_id", "INTEGER"),
+                ("departure_time", "TEXT"),
             ):
                 if col_name not in ts_cols:
                     await self.conn.execute(
@@ -1632,6 +1635,7 @@ class Database:
                 if ("arrival_marked_by_id" in keys and row["arrival_marked_by_id"] is not None)
                 else None
             ),
+            departure_time=(row["departure_time"] if "departure_time" in keys else None),
         )
 
     @staticmethod
@@ -1736,6 +1740,7 @@ class Database:
         is_manual = bool(ts_row["is_manual_override"])
         override_mins = ts_row["worked_minutes_override"]
         arrival_time = ts_row["arrival_time"] if "arrival_time" in ts_row.keys() else None
+        departure_time = ts_row["departure_time"] if "departure_time" in ts_row.keys() else None
 
         if (
             not is_manual
@@ -1744,6 +1749,7 @@ class Database:
             and override_mins is None
             and not note
             and not arrival_time
+            and not departure_time
         ):
             await self.conn.execute(
                 "DELETE FROM daily_timesheets WHERE id = ?",
@@ -2367,6 +2373,8 @@ class Database:
         arrival_time: str | None = None,
         arrival_time_end: str | None = None,
         update_arrival: bool = False,
+        departure_time: str | None = None,
+        update_departure: bool = False,
         now: datetime | None = None,
     ) -> DailyTimesheet:
         if status not in VALID_TIMESHEET_STATUSES:
@@ -2402,6 +2410,10 @@ class Database:
                     raise ValueError("Arrival period end must be after start")
             arr_marked_by = "admin"
             arr_marked_by_id = admin_telegram_id
+
+        norm_dep: str | None = None
+        if update_departure and departure_time:
+            norm_dep = normalize_arrival_hhmm(departure_time)
 
         async with self._lock:
             if update_arrival:
@@ -2473,6 +2485,15 @@ class Database:
                         admin_telegram_id,
                         now_iso,
                     ),
+                )
+            if update_departure:
+                await self.conn.execute(
+                    """
+                    UPDATE daily_timesheets
+                    SET departure_time = ?
+                    WHERE user_id = ? AND work_date = ?
+                    """,
+                    (norm_dep, user_id, work_date),
                 )
             await self.conn.commit()
             cur = await self.conn.execute(

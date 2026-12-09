@@ -285,7 +285,84 @@ button { cursor: pointer; border: none; background: none; }
 .search-wrap { flex: 1; min-width: 220px; max-width: 340px; }
 .search-input { width: 100%; }
 
-.export-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.export-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+
+.export-fmt-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--bg-recessed);
+}
+
+.fmt-pill {
+  padding: 6px 12px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  transition: all 0.15s ease;
+}
+
+.fmt-pill.active {
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  box-shadow: var(--shadow-sm);
+}
+
+.ro-lang-tag {
+  padding: 3px 7px;
+  margin: 0 3px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(245, 158, 11, 0.18);
+  color: var(--gold-dark, #b45309);
+  letter-spacing: 0.03em;
+}
+
+.matrix-month-pager {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-recessed);
+}
+
+.month-pg-btn {
+  padding: 6px 11px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  transition: all 0.15s ease;
+}
+
+.month-pg-btn:hover {
+  border-color: var(--gold);
+  color: var(--ink-primary);
+}
+
+.month-pg-btn.active {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #1b1307;
+}
+
+.dep-time-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dep-time-row .input {
+  max-width: 150px;
+}
 
 /* KPI Strip */
 .kpi-grid {

@@ -7,7 +7,7 @@
   const ADMIN_I18N = {
     ru: {
       pageTitle: "TimeTrack Admin — Управление табелем и отчётами",
-      headerSub: "Презумпция присутствия · ручное редактирование табеля и экспорт Excel",
+      headerSub: "Презумпция присутствия · ручное редактирование табеля и экспорт Excel / HTML (RO)",
       authTitle: "Требуется авторизация администратора",
       authDesc: "Откройте эту страницу по персональной ссылке из команды /admin в Telegram-боте или введите пароль панели.",
       authPlaceholder: "Пароль администратора...",
@@ -18,10 +18,15 @@
       modeDay: "1 день",
       modeRange: "Диапазон дат",
       modeMonth: "Весь месяц",
+      modeYear: "Весь год",
       btnRefresh: "Обновить",
       searchPlaceholder: "Поиск сотрудника по ФИО...",
       exportBrief: "Краткий табель (.xlsx)",
-      exportDetailed: "Расширенный почасовой (.xlsx)",
+      exportDetailed: "Расширенный отчёт (.xlsx)",
+      exportBriefHtml: "Краткий табель (.html)",
+      exportDetailedHtml: "Расширенный отчёт (.html)",
+      previewHtml: "Открыть HTML",
+      roBadgeHint: "Все отчёты формируются на румынском языке (RO)",
 
       kpiEmp: "Сотрудников",
       kpiPresent: "Присутствуют (сегодня)",
@@ -34,7 +39,7 @@
       tabLogs: "Журнал выходов и заявок",
       tabUsers: "Сотрудники",
 
-      tableHint: "Нажмите на любую ячейку, чтобы изменить статус сотрудника или скорректировать часы вручную перед выгрузкой Excel.",
+      tableHint: "Нажмите на любую ячейку, чтобы изменить статус сотрудника или скорректировать часы вручную перед выгрузкой отчёта.",
       pillEdited: "✎ — Правка админа",
       colEmployee: "Сотрудник",
       colTotalH: "Итого ч",
@@ -77,6 +82,7 @@
       lblModalNote: "Комментарий администратора",
       phModalNote: "Причина правки или примечание...",
       lblModalArrival: "Время прихода на работу",
+      lblModalDeparture: "Время ухода (опц.)",
       arrChoiceNone: "Не отмечен",
       arrChoiceExact: "Точное время",
       arrChoiceRange: "Период прихода",
@@ -92,8 +98,9 @@
       toastLeaveDeleted: "Заявка удалена",
       toastRenamed: "ФИО обновлено",
       toastUserDeleted: "Сотрудник удалён",
-      toastExcelReady: "Excel-файл скачан!",
-      toastExcelErr: "Не удалось сформировать Excel",
+      toastExcelReady: "Excel-файл (RO) скачан!",
+      toastHtmlReady: "HTML-отчёт (RO) скачан!",
+      toastExcelErr: "Не удалось сформировать отчёт",
 
       unitH: "ч",
       statusLabels: {
@@ -113,8 +120,9 @@
         day_off: "В",
       },
       weekdays: ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"],
-      briefPrefix: "tabel_ucheta",
-      detailedPrefix: "otchet_pochasovoi",
+      months: ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"],
+      briefPrefix: "tabel_pontaj",
+      detailedPrefix: "raport_pontaj_detaliat",
     },
 
     ro: {
@@ -130,10 +138,15 @@
       modeDay: "1 zi",
       modeRange: "Interval de date",
       modeMonth: "Toată luna",
+      modeYear: "Tot anul",
       btnRefresh: "Actualizează",
       searchPlaceholder: "Caută angajat după nume...",
       exportBrief: "Tabel pontaj scurt (.xlsx)",
-      exportDetailed: "Raport extins pe ore (.xlsx)",
+      exportDetailed: "Raport detaliat (.xlsx)",
+      exportBriefHtml: "Tabel pontaj scurt (.html)",
+      exportDetailedHtml: "Raport detaliat (.html)",
+      previewHtml: "Deschide HTML",
+      roBadgeHint: "Toate rapoartele sunt generate în limba română (RO)",
 
       kpiEmp: "Angajați",
       kpiPresent: "Prezent (azi)",
@@ -146,7 +159,7 @@
       tabLogs: "Jurnal ieșiri și cereri",
       tabUsers: "Angajați",
 
-      tableHint: "Apăsați pe orice celulă pentru a modifica statusul sau orele angajatului înainte de exportul Excel.",
+      tableHint: "Apăsați pe orice celulă pentru a modifica statusul sau orele angajatului înainte de exportul raportului.",
       pillEdited: "✎ — Editare admin",
       colEmployee: "Angajat",
       colTotalH: "Total h",
@@ -189,6 +202,7 @@
       lblModalNote: "Comentariu administrator",
       phModalNote: "Motivul editării sau notă...",
       lblModalArrival: "Ora sosirii la oficiu",
+      lblModalDeparture: "Ora plecării (opț.)",
       arrChoiceNone: "Nemarcat",
       arrChoiceExact: "Oră exactă",
       arrChoiceRange: "Interval sosire",
@@ -204,8 +218,9 @@
       toastLeaveDeleted: "Cererea a fost ștearsă",
       toastRenamed: "Numele a fost actualizat",
       toastUserDeleted: "Angajatul a fost șters",
-      toastExcelReady: "Fișierul Excel a fost descărcat!",
-      toastExcelErr: "Nu s-a putut genera fișierul Excel",
+      toastExcelReady: "Fișierul Excel (RO) a fost descărcat!",
+      toastHtmlReady: "Raportul HTML (RO) a fost descărcat!",
+      toastExcelErr: "Nu s-a putut genera raportul",
 
       unitH: "h",
       statusLabels: {
@@ -225,13 +240,14 @@
         day_off: "L",
       },
       weekdays: ["Lu", "Ma", "Mi", "Jo", "Vi", "Sâ", "Du"],
+      months: ["Ianuarie", "Februarie", "Martie", "Aprilie", "Mai", "Iunie", "Iulie", "August", "Septembrie", "Octombrie", "Noiembrie", "Decembrie"],
       briefPrefix: "tabel_pontaj",
-      detailedPrefix: "raport_ore_detaliat",
+      detailedPrefix: "raport_pontaj_detaliat",
     },
 
     en: {
-      pageTitle: "TimeTrack Admin — Timesheets & Excel Reports",
-      headerSub: "Presumption of presence · manual timesheet edits & Excel exports",
+      pageTitle: "TimeTrack Admin — Timesheets & Reports",
+      headerSub: "Presumption of presence · manual timesheet edits & Excel / HTML (RO) exports",
       authTitle: "Administrator Authorization Required",
       authDesc: "Open this page via your personal /admin link from the Telegram bot, or sign in with the admin password.",
       authPlaceholder: "Admin password...",
@@ -242,10 +258,15 @@
       modeDay: "1 Day",
       modeRange: "Date Range",
       modeMonth: "Full Month",
+      modeYear: "Full Year",
       btnRefresh: "Refresh",
       searchPlaceholder: "Search employee by name...",
       exportBrief: "Brief Timesheet (.xlsx)",
-      exportDetailed: "Detailed Hourly (.xlsx)",
+      exportDetailed: "Detailed Report (.xlsx)",
+      exportBriefHtml: "Brief Timesheet (.html)",
+      exportDetailedHtml: "Detailed Report (.html)",
+      previewHtml: "Open HTML",
+      roBadgeHint: "All exported reports are generated in Romanian (RO)",
 
       kpiEmp: "Employees",
       kpiPresent: "Present (today)",
@@ -258,7 +279,7 @@
       tabLogs: "Exits & Requests Log",
       tabUsers: "Employees",
 
-      tableHint: "Click any cell to adjust an employee's status or hours manually before exporting to Excel.",
+      tableHint: "Click any cell to adjust an employee's status or hours manually before exporting reports.",
       pillEdited: "✎ — Admin edit",
       colEmployee: "Employee",
       colTotalH: "Total h",
@@ -301,6 +322,7 @@
       lblModalNote: "Admin Note",
       phModalNote: "Reason for override or note...",
       lblModalArrival: "Workplace Arrival Time",
+      lblModalDeparture: "Departure Time (opt.)",
       arrChoiceNone: "Not marked",
       arrChoiceExact: "Exact Time",
       arrChoiceRange: "Arrival Window",
@@ -316,8 +338,9 @@
       toastLeaveDeleted: "Request deleted",
       toastRenamed: "Full name updated",
       toastUserDeleted: "Employee deleted",
-      toastExcelReady: "Excel file downloaded!",
-      toastExcelErr: "Failed to generate Excel",
+      toastExcelReady: "Excel file (RO) downloaded!",
+      toastHtmlReady: "HTML report (RO) downloaded!",
+      toastExcelErr: "Failed to generate report",
 
       unitH: "h",
       statusLabels: {
@@ -337,8 +360,9 @@
         day_off: "L",
       },
       weekdays: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],
-      briefPrefix: "timesheet_brief",
-      detailedPrefix: "hourly_report",
+      months: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+      briefPrefix: "tabel_pontaj",
+      detailedPrefix: "raport_pontaj_detaliat",
     },
   };
 
@@ -349,6 +373,8 @@
     lang: "ru",
     theme: "light",
     periodMode: "month",
+    exportFileType: "xlsx",
+    activeMatrixMonth: "",
     startDate: "",
     endDate: "",
     search: "",
@@ -421,10 +447,12 @@
     set("btnModeDay", "modeDay");
     set("btnModeRange", "modeRange");
     set("btnModeMonth", "modeMonth");
+    set("btnModeYear", "modeYear");
     set("btnApplyPeriod", "btnRefresh");
     if ($("inpSearchEmployee")) $("inpSearchEmployee").placeholder = tr("searchPlaceholder");
-    set("lblExportBrief", "exportBrief");
-    set("lblExportDetailed", "exportDetailed");
+    if ($("lblExportRoBadge")) $("lblExportRoBadge").title = tr("roBadgeHint");
+    set("lblPreviewHtml", "previewHtml");
+    syncExportFormatUI();
 
     set("kpiLblEmp", "kpiEmp");
     set("kpiLblPresent", "kpiPresent");
@@ -475,6 +503,7 @@
     set("lblModalWorkedOverride", "lblModalWorkedOverride");
     if ($("modalWorkedOverride")) $("modalWorkedOverride").placeholder = tr("phWorkedOverride", { h: stdH });
     set("lblModalArrival", "lblModalArrival");
+    set("lblModalDeparture", "lblModalDeparture");
     set("arrChoiceNone", "arrChoiceNone");
     set("arrChoiceExact", "arrChoiceExact");
     set("arrChoiceRange", "arrChoiceRange");
@@ -484,6 +513,16 @@
     set("btnModalReset", "btnModalReset");
     set("btnModalCancel", "btnModalCancel");
     set("btnModalSave", "btnModalSave");
+  }
+
+  function syncExportFormatUI() {
+    const isHtml = state.exportFileType === "html";
+    document.querySelectorAll("#exportFileTypeGroup .fmt-pill").forEach((b) => {
+      b.classList.toggle("active", b.dataset.ftype === state.exportFileType);
+    });
+    if ($("lblExportBrief")) $("lblExportBrief").textContent = tr(isHtml ? "exportBriefHtml" : "exportBrief");
+    if ($("lblExportDetailed")) $("lblExportDetailed").textContent = tr(isHtml ? "exportDetailedHtml" : "exportDetailed");
+    $("btnPreviewHtml")?.classList.toggle("hidden", !isHtml);
   }
 
   function authHeaders() {
@@ -533,6 +572,18 @@
     $("inpRangeEnd").value = todayStr;
     $("inpMonth").value = ym;
 
+    const yrSel = $("inpYear");
+    if (yrSel) {
+      yrSel.textContent = "";
+      for (let yr = y - 2; yr <= y + 1; yr++) {
+        const opt = document.createElement("option");
+        opt.value = String(yr);
+        opt.textContent = String(yr);
+        if (yr === y) opt.selected = true;
+        yrSel.appendChild(opt);
+      }
+    }
+
     state.startDate = `${ym}-01`;
     state.endDate = `${ym}-${String(lastDay).padStart(2, "0")}`;
   }
@@ -547,6 +598,10 @@
       const e = $("inpRangeEnd").value || s;
       state.startDate = s;
       state.endDate = e;
+    } else if (state.periodMode === "year") {
+      const yr = Number($("inpYear")?.value) || new Date().getFullYear();
+      state.startDate = `${yr}-01-01`;
+      state.endDate = `${yr}-12-31`;
     } else {
       const ym = $("inpMonth").value;
       if (ym && ym.length === 7) {
@@ -567,6 +622,7 @@
     $("inpSingleDay").classList.toggle("hidden", mode !== "day");
     $("rangeInputs").classList.toggle("hidden", mode !== "range");
     $("inpMonth").classList.toggle("hidden", mode !== "month");
+    $("inpYear")?.classList.toggle("hidden", mode !== "year");
   }
 
   async function loadTimesheet() {
@@ -600,11 +656,56 @@
   function renderMatrix() {
     const data = state.data;
     const wdNames = dict().weekdays;
+    const mNames = dict().months || [];
     const unitH = tr("unitH");
     const head = $("matrixHead");
     const body = $("matrixBody");
+    const pager = $("matrixMonthPager");
     head.textContent = "";
     body.textContent = "";
+
+    // Group dates by YYYY-MM so Full Year (12 months) renders cleanly page-by-page!
+    const monthGroups = [];
+    const monthMap = new Map();
+    for (const d of data.dates) {
+      const ym = d.iso.slice(0, 7);
+      if (!monthMap.has(ym)) {
+        const list = [];
+        monthMap.set(ym, list);
+        monthGroups.push({ ym, dates: list });
+      }
+      monthMap.get(ym).push(d);
+    }
+
+    let visibleDates = data.dates;
+    if (monthGroups.length > 1) {
+      const todayYm = (data.period?.today || "").slice(0, 7);
+      if (!state.activeMatrixMonth || !monthMap.has(state.activeMatrixMonth)) {
+        state.activeMatrixMonth = monthMap.has(todayYm) ? todayYm : monthGroups[0].ym;
+      }
+      visibleDates = monthMap.get(state.activeMatrixMonth) || monthGroups[0].dates;
+      if (pager) {
+        pager.textContent = "";
+        pager.classList.remove("hidden");
+        for (const grp of monthGroups) {
+          const mIdx = Number(grp.ym.slice(5, 7)) - 1;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `month-pg-btn${grp.ym === state.activeMatrixMonth ? " active" : ""}`;
+          btn.dataset.ym = grp.ym;
+          btn.textContent = mNames[mIdx] || grp.ym;
+          btn.addEventListener("click", () => {
+            state.activeMatrixMonth = grp.ym;
+            renderMatrix();
+          });
+          pager.appendChild(btn);
+        }
+      }
+    } else if (pager) {
+      state.activeMatrixMonth = monthGroups[0]?.ym || "";
+      pager.textContent = "";
+      pager.classList.add("hidden");
+    }
 
     const trHead = document.createElement("tr");
     const thName = document.createElement("th");
@@ -612,7 +713,7 @@
     thName.textContent = tr("colEmployee");
     trHead.appendChild(thName);
 
-    for (const d of data.dates) {
+    for (const d of visibleDates) {
       const th = document.createElement("th");
       if (d.is_weekend) th.className = "wknd-col";
       th.textContent = `${String(d.day).padStart(2, "0")} ${wdNames[d.weekday]}`;
@@ -630,7 +731,7 @@
     if (!rows.length) {
       const trEmpty = document.createElement("tr");
       const td = document.createElement("td");
-      td.colSpan = data.dates.length + 2;
+      td.colSpan = visibleDates.length + 2;
       td.style.padding = "26px";
       td.textContent = tr("noEmployees");
       trEmpty.appendChild(td);
@@ -646,8 +747,10 @@
       tdName.textContent = r.user.full_name;
       trRow.appendChild(tdName);
 
-      for (const d of data.dates) {
+      let pageWorkedMin = 0;
+      for (const d of visibleDates) {
         const cell = r.cells[d.iso];
+        pageWorkedMin += cell.worked_minutes || 0;
         const td = document.createElement("td");
         const btn = document.createElement("button");
         btn.type = "button";
@@ -669,11 +772,15 @@
         btn.appendChild(codeSpan);
         btn.appendChild(hrsSpan);
 
-        if (cell.arrival_display) {
+        if (cell.arrival_display || cell.departure_time) {
           const arrSpan = document.createElement("span");
           arrSpan.className = "cell-arr";
-          arrSpan.textContent = cell.arrival_display;
-          btn.title = `${stLabel(cell.status)} · ${cell.arrival_display}`;
+          const txt =
+            cell.arrival_display && cell.departure_time
+              ? `${cell.arrival_display}→${cell.departure_time}`
+              : cell.arrival_display || `→${cell.departure_time}`;
+          arrSpan.textContent = txt;
+          btn.title = `${stLabel(cell.status)} · ${txt}`;
           btn.appendChild(arrSpan);
         }
 
@@ -691,7 +798,11 @@
 
       const tdTot = document.createElement("td");
       tdTot.className = "total-col";
-      tdTot.textContent = `${r.total_worked_hours}${unitH}`;
+      const totH = monthGroups.length > 1 ? fmtHours(pageWorkedMin) : r.total_worked_hours;
+      tdTot.textContent = `${totH}${unitH}`;
+      if (monthGroups.length > 1) {
+        tdTot.title = `${r.total_worked_hours}${unitH}`;
+      }
       trRow.appendChild(tdTot);
       body.appendChild(trRow);
     }
@@ -898,6 +1009,7 @@
     $("modalArrExact").value = cell.arrival_time || "09:00";
     $("modalArrStart").value = cell.arrival_time || "09:00";
     $("modalArrEnd").value = cell.arrival_time_end || "10:00";
+    if ($("modalDepTime")) $("modalDepTime").value = cell.departure_time || "";
     $("modalNote").value = cell.note || "";
     syncModalArrivalUI();
 
@@ -946,6 +1058,7 @@
     const workedOverrideMin = ovRaw !== "" ? Math.max(0, Math.round(Number(ovRaw) * 60)) : null;
     const note = $("modalNote").value.trim();
     const arrMode = state.editing.arrivalMode || "none";
+    const depVal = ($("modalDepTime")?.value || "").trim() || null;
 
     let arrival_mode = null;
     let arrival_time = null;
@@ -977,6 +1090,8 @@
           arrival_mode,
           arrival_time,
           arrival_time_end,
+          update_departure: true,
+          departure_time: depVal,
         }),
       });
       closeModal();
@@ -1006,19 +1121,26 @@
   }
 
   // =========================================================================
-  // Excel Downloads (Brief & Detailed)
+  // Report Downloads & HTML Preview (Excel .xlsx & Interactive HTML .html — RO)
   // =========================================================================
-  async function downloadExcel(format) {
+  function buildExportUrl(format, fileType, disposition = "attachment") {
     computeSelectedPeriod();
     const params = new URLSearchParams({
       format,
+      file_type: fileType,
+      disposition,
       start: state.startDate,
       end: state.endDate,
-      lang: state.lang,
+      lang: "ro",
     });
     if (state.token) params.set("token", state.token);
     if (state.password) params.set("password", state.password);
-    const url = `/api/admin/export?${params.toString()}`;
+    return `/api/admin/export?${params.toString()}`;
+  }
+
+  async function downloadReport(format) {
+    const fileType = state.exportFileType === "html" ? "html" : "xlsx";
+    const url = buildExportUrl(format, fileType, "attachment");
 
     try {
       const res = await fetch(url, { headers: authHeaders() });
@@ -1026,18 +1148,31 @@
       const blob = await res.blob();
       const dlUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      const prefix = format === "brief" ? tr("briefPrefix") : tr("detailedPrefix");
-      const suf = state.startDate === state.endDate ? state.startDate : `${state.startDate}_${state.endDate}`;
+      const prefix = format === "brief" ? "tabel_pontaj" : "raport_pontaj_detaliat";
+      const isYear =
+        state.startDate.endsWith("-01-01") &&
+        state.endDate.endsWith("-12-31") &&
+        state.startDate.slice(0, 4) === state.endDate.slice(0, 4);
+      const suf = isYear
+        ? `anual_${state.startDate.slice(0, 4)}`
+        : state.startDate === state.endDate
+          ? state.startDate
+          : `${state.startDate}_${state.endDate}`;
       a.href = dlUrl;
-      a.download = `${prefix}_${suf}.xlsx`;
+      a.download = `${prefix}_${suf}.${fileType}`;
       document.body.appendChild(a);
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(dlUrl), 3000);
-      showToast(tr("toastExcelReady"), "success");
+      showToast(tr(fileType === "html" ? "toastHtmlReady" : "toastExcelReady"), "success");
     } catch (err) {
       showToast(err.message, "error");
     }
+  }
+
+  function previewHtmlReport() {
+    const url = buildExportUrl("detailed", "html", "inline");
+    window.open(url, "_blank", "noopener");
   }
 
   function applyTheme(t) {
@@ -1073,9 +1208,17 @@
       });
     });
 
+    document.querySelectorAll("#exportFileTypeGroup .fmt-pill").forEach((b) => {
+      b.addEventListener("click", () => {
+        state.exportFileType = b.dataset.ftype === "html" ? "html" : "xlsx";
+        syncExportFormatUI();
+      });
+    });
+
     $("btnApplyPeriod")?.addEventListener("click", () => loadTimesheet().catch((e) => showToast(e.message, "error")));
     $("inpSingleDay")?.addEventListener("change", () => loadTimesheet().catch(() => {}));
     $("inpMonth")?.addEventListener("change", () => loadTimesheet().catch(() => {}));
+    $("inpYear")?.addEventListener("change", () => loadTimesheet().catch(() => {}));
     $("inpRangeStart")?.addEventListener("change", () => loadTimesheet().catch(() => {}));
     $("inpRangeEnd")?.addEventListener("change", () => loadTimesheet().catch(() => {}));
 
@@ -1084,8 +1227,9 @@
       if (state.data) renderMatrix();
     });
 
-    $("btnExportBrief")?.addEventListener("click", () => downloadExcel("brief"));
-    $("btnExportDetailed")?.addEventListener("click", () => downloadExcel("detailed"));
+    $("btnExportBrief")?.addEventListener("click", () => downloadReport("brief"));
+    $("btnExportDetailed")?.addEventListener("click", () => downloadReport("detailed"));
+    $("btnPreviewHtml")?.addEventListener("click", previewHtmlReport);
 
     document.querySelectorAll("#adminTabs .view-tab").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -1120,6 +1264,11 @@
       b.addEventListener("click", () => {
         if ($("modalArrStart")) $("modalArrStart").value = b.dataset.start || "09:00";
         if ($("modalArrEnd")) $("modalArrEnd").value = b.dataset.end || "10:00";
+      });
+    });
+    document.querySelectorAll("#modalDepChips .q-min").forEach((b) => {
+      b.addEventListener("click", () => {
+        if ($("modalDepTime")) $("modalDepTime").value = b.dataset.dep || "";
       });
     });
     document.querySelectorAll(".quick-mins .q-min[data-min]").forEach((b) => {

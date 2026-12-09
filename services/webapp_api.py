@@ -934,9 +934,9 @@ def register_webapp_routes(
                 d2 = date.fromisoformat(raw_end)
                 if d2 < d1:
                     d1, d2 = d2, d1
-                if (d2 - d1).days > 120:
+                if (d2 - d1).days > 366:
                     return web.json_response(
-                        {"ok": False, "error": "Period max 120 days"}, status=400
+                        {"ok": False, "error": "Period max 366 days"}, status=400
                     )
                 start_str, end_str = d1.isoformat(), d2.isoformat()
             except ValueError:
@@ -1000,6 +1000,7 @@ def register_webapp_routes(
                     "arrival_time_end": rd.arrival_time_end,
                     "arrival_display": rd.arrival_display,
                     "arrival_marked_by": rd.arrival_marked_by,
+                    "departure_time": rd.departure_time,
                     "is_checked_in": rd.is_checked_in,
                 }
             rows_payload.append(
@@ -1094,6 +1095,9 @@ def register_webapp_routes(
             arrival_time = str(raw_arr_time).strip() if raw_arr_time not in (None, "") else None
             raw_arr_end = body.get("arrival_time_end")
             arrival_time_end = str(raw_arr_end).strip() if raw_arr_end not in (None, "") else None
+            update_departure = bool(body.get("update_departure", False))
+            raw_dep = body.get("departure_time")
+            departure_time = str(raw_dep).strip() if raw_dep not in (None, "") else None
         except (TypeError, ValueError):
             return web.json_response({"ok": False, "error": "Invalid parameters"}, status=400)
 
@@ -1117,6 +1121,8 @@ def register_webapp_routes(
                 arrival_time=arrival_time,
                 arrival_time_end=arrival_time_end,
                 update_arrival=update_arrival,
+                departure_time=departure_time,
+                update_departure=update_departure,
             )
         except ValueError as exc:
             return web.json_response({"ok": False, "error": str(exc)}, status=400)
@@ -1138,6 +1144,7 @@ def register_webapp_routes(
                     "arrival_time_end": rd.arrival_time_end,
                     "arrival_display": rd.arrival_display,
                     "arrival_marked_by": rd.arrival_marked_by,
+                    "departure_time": rd.departure_time,
                     "is_checked_in": rd.is_checked_in,
                 },
             },
@@ -1223,14 +1230,28 @@ def register_webapp_routes(
         return web.json_response({"ok": True})
 
     async def api_admin_export(request: web.Request) -> web.Response:
-        _, admin_lang = await _authenticate_admin(request, db, settings)
-        fmt = (request.query.get("format") or "brief").strip().lower()
-        lang = normalize_lang(request.query.get("lang") or admin_lang)
+        await _authenticate_admin(request, db, settings)
+        fmt = (request.query.get("format") or "detailed").strip().lower()
+        if fmt not in ("brief", "detailed"):
+            fmt = "detailed"
+        file_type = (request.query.get("file_type") or "xlsx").strip().lower()
+        if file_type not in ("xlsx", "html"):
+            file_type = "xlsx"
+        disposition = (request.query.get("disposition") or "attachment").strip().lower()
+        if disposition not in ("attachment", "inline"):
+            disposition = "attachment"
+        # Все отчёты (Excel и HTML) строго на румынском языке
+        report_lang = "ro"
 
         today = settings.today()
+        raw_year = (request.query.get("year") or "").strip()
         raw_start = (request.query.get("start") or "").strip()
         raw_end = (request.query.get("end") or "").strip()
-        if not raw_start or not raw_end:
+        if raw_year and raw_year.isdigit() and 2020 <= int(raw_year) <= 2100:
+            yr = int(raw_year)
+            start_str = f"{yr:04d}-01-01"
+            end_str = f"{yr:04d}-12-31"
+        elif not raw_start or not raw_end:
             last_day = calendar.monthrange(today.year, today.month)[1]
             start_str = today.replace(day=1).isoformat()
             end_str = today.replace(day=last_day).isoformat()
@@ -1240,22 +1261,52 @@ def register_webapp_routes(
                 d2 = date.fromisoformat(raw_end)
                 if d2 < d1:
                     d1, d2 = d2, d1
+                if (d2 - d1).days > 366:
+                    return web.json_response(
+                        {"ok": False, "error": "Period max 366 days"}, status=400
+                    )
                 start_str, end_str = d1.isoformat(), d2.isoformat()
             except ValueError:
                 return web.json_response({"ok": False, "error": "Invalid date"}, status=400)
 
+        is_full_year = (
+            start_str.endswith("-01-01")
+            and end_str.endswith("-12-31")
+            and start_str[:4] == end_str[:4]
+        )
+        suffix = (
+            f"anual_{start_str[:4]}"
+            if is_full_year
+            else (start_str if start_str == end_str else f"{start_str}_{end_str}")
+        )
+
+        if file_type == "html":
+            content = await report_service.timesheet.generate_html_report(
+                start_str, end_str, report_format=fmt
+            )
+            prefix = "tabel_pontaj" if fmt == "brief" else "raport_pontaj_detaliat"
+            filename = f"{prefix}_{suffix}.html"
+            return web.Response(
+                body=content,
+                content_type="text/html",
+                charset="utf-8",
+                headers={
+                    "Content-Disposition": f'{disposition}; filename="{filename}"',
+                    **_no_cache_headers(),
+                },
+            )
+
         if fmt == "detailed":
             content = await report_service.timesheet.generate_detailed_hourly_excel(
-                start_str, end_str, lang=lang
+                start_str, end_str, lang=report_lang
             )
             prefix = "raport_ore_detaliat"
         else:
             content = await report_service.timesheet.generate_brief_timesheet_excel(
-                start_str, end_str, lang=lang
+                start_str, end_str, lang=report_lang
             )
             prefix = "tabel_pontaj"
 
-        suffix = start_str if start_str == end_str else f"{start_str}_{end_str}"
         filename = f"{prefix}_{suffix}.xlsx"
         return web.Response(
             body=content,

@@ -38,6 +38,7 @@ from i18n import (
 )
 from keyboards import (
     admin_confirm_delete_keyboard,
+    admin_export_file_keyboard,
     admin_export_period_keyboard,
     admin_hanging_list_keyboard,
     admin_live_keyboard,
@@ -153,6 +154,13 @@ def _parse_single_date(raw: str, lang: str = DEFAULT_LANGUAGE) -> date:
 def _parse_date_or_period(raw: str, lang: str = DEFAULT_LANGUAGE) -> tuple[date, date]:
     cleaned = " ".join(raw.strip().split())
 
+    # Весь год: "2026"
+    m_yr = re.match(r"^(\d{4})$", cleaned)
+    if m_yr:
+        y = int(m_yr.group(1))
+        if 2020 <= y <= 2100:
+            return date(y, 1, 1), date(y, 12, 31)
+
     # Весь месяц: "2026-12" или "12.2026"
     m_ym = re.match(r"^(\d{4})-(\d{2})$", cleaned)
     if m_ym:
@@ -205,29 +213,58 @@ async def _send_timesheet_excel(
     report_service: ReportService,
     *,
     lang: str = DEFAULT_LANGUAGE,
+    file_type: str = "xlsx",
 ) -> None:
-    if report_format == "brief":
-        excel_bytes = await report_service.timesheet.generate_brief_timesheet_excel(
-            start_date, end_date, lang=lang
+    ft = "html" if file_type == "html" else "xlsx"
+    # Все выгружаемые отчёты (Excel и HTML) строго на румынском языке
+    report_lang = "ro"
+    is_full_year = (
+        start_date.endswith("-01-01")
+        and end_date.endswith("-12-31")
+        and start_date[:4] == end_date[:4]
+    )
+    suffix = (
+        f"anual_{start_date[:4]}"
+        if is_full_year
+        else (start_date if start_date == end_date else f"{start_date}_{end_date}")
+    )
+
+    if ft == "html":
+        file_bytes = await report_service.timesheet.generate_html_report(
+            start_date, end_date, report_format=report_format
+        )
+        prefix = "tabel_pontaj" if report_format == "brief" else "raport_pontaj_detaliat"
+        fmt_badge = "🌐 HTML (RO)"
+    elif report_format == "brief":
+        file_bytes = await report_service.timesheet.generate_brief_timesheet_excel(
+            start_date, end_date, lang=report_lang
         )
         prefix = "tabel_pontaj"
-        label = t("ibtn_adm_export_brief", lang)
+        fmt_badge = "📊 Excel (RO)"
     else:
-        excel_bytes = await report_service.timesheet.generate_detailed_hourly_excel(
-            start_date, end_date, lang=lang
+        file_bytes = await report_service.timesheet.generate_detailed_hourly_excel(
+            start_date, end_date, lang=report_lang
         )
         prefix = "raport_ore_detaliat"
-        label = t("ibtn_adm_export_detailed", lang)
+        fmt_badge = "📊 Excel (RO)"
 
-    suffix = start_date if start_date == end_date else f"{start_date}_{end_date}"
-    filename = f"{prefix}_{suffix}.xlsx"
-    period_disp = (
-        format_date_ru(start_date)
-        if start_date == end_date
-        else f"{format_date_ru(start_date)} – {format_date_ru(end_date)}"
+    label = (
+        t("ibtn_adm_export_brief", lang)
+        if report_format == "brief"
+        else t("ibtn_adm_export_detailed", lang)
     )
-    caption = f"{label}\n📅 {period_disp}"
-    document = BufferedInputFile(excel_bytes, filename=filename)
+    filename = f"{prefix}_{suffix}.{ft}"
+    period_disp = (
+        f"Anul {start_date[:4]}"
+        if is_full_year
+        else (
+            format_date_ru(start_date)
+            if start_date == end_date
+            else f"{format_date_ru(start_date)} – {format_date_ru(end_date)}"
+        )
+    )
+    caption = f"{label}\n{fmt_badge} · 📅 {period_disp}"
+    document = BufferedInputFile(file_bytes, filename=filename)
     await chat_message.answer_document(document=document, caption=caption)
 
 
@@ -475,8 +512,46 @@ async def cb_admin_export_format(
     if callback.message is not None:
         await _safe_edit_text(
             callback.message,
+            t("adm_choose_file_type", lang, format_title=format_title),
+            reply_markup=admin_export_file_keyboard(report_format, lang),
+        )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("adm:exp_file:"))
+async def cb_admin_export_file(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    await state.clear()
+    admin = await _ensure_admin_callback(callback, db, settings)
+    if admin is None:
+        return
+    parts = (callback.data or "").split(":")
+    if len(parts) != 4:
+        await callback.answer()
+        return
+    _, _, report_format, file_type = parts
+    if report_format not in ("brief", "detailed") or file_type not in ("xlsx", "html"):
+        await callback.answer()
+        return
+    lang = admin.language
+    base_title = (
+        t("ibtn_adm_export_brief", lang)
+        if report_format == "brief"
+        else t("ibtn_adm_export_detailed", lang)
+    )
+    ft_tag = "HTML (.html) — RO" if file_type == "html" else "Excel (.xlsx) — RO"
+    format_title = f"{base_title} · {ft_tag}"
+    if callback.message is not None:
+        await _safe_edit_text(
+            callback.message,
             t("adm_choose_report_period", lang, format_title=format_title),
-            reply_markup=admin_export_period_keyboard(report_format, lang),
+            reply_markup=admin_export_period_keyboard(
+                report_format, lang, file_type=file_type
+            ),
         )
     await callback.answer()
 
@@ -493,16 +568,22 @@ async def cb_admin_export_period(
     if admin is None:
         return
     parts = (callback.data or "").split(":")
-    if len(parts) != 4:
+    if len(parts) == 5:
+        _, _, report_format, file_type, period_kind = parts
+    elif len(parts) == 4:
+        _, _, report_format, period_kind = parts
+        file_type = "xlsx"
+    else:
         await callback.answer()
         return
-    _, _, report_format, period_kind = parts
+    if file_type not in ("xlsx", "html"):
+        file_type = "xlsx"
     lang = admin.language
     today = settings.today()
 
     if period_kind == "custom":
         await state.set_state(AdminStates.waiting_report_period)
-        await state.update_data(export_format=report_format)
+        await state.update_data(export_format=report_format, export_file_type=file_type)
         if callback.message is not None and callback.message.bot is not None:
             await replace_ui_message(
                 callback.message.bot,
@@ -521,6 +602,9 @@ async def cb_admin_export_period(
         last_day = calendar.monthrange(today.year, today.month)[1]
         start_d = today.replace(day=1)
         end_d = today.replace(day=last_day)
+    elif period_kind == "year":
+        start_d = date(today.year, 1, 1)
+        end_d = date(today.year, 12, 31)
     else:
         await callback.answer(t("adm_unknown_period", lang), show_alert=True)
         return
@@ -534,6 +618,7 @@ async def cb_admin_export_period(
             report_format,
             report_service,
             lang=lang,
+            file_type=file_type,
         )
 
 
@@ -563,6 +648,7 @@ async def msg_custom_report_period(
 
     data = await state.get_data()
     report_format = str(data.get("export_format") or "detailed")
+    file_type = str(data.get("export_file_type") or "xlsx")
     await state.clear()
     await _send_timesheet_excel(
         message,
@@ -571,8 +657,9 @@ async def msg_custom_report_period(
         report_format,
         report_service,
         lang=lang,
+        file_type=file_type,
     )
-    # Удаляем только текстовый запрос периода и сообщение пользователя — сам Excel остаётся в чате
+    # Удаляем только текстовый запрос периода и сообщение пользователя — сам файл отчёта остаётся в чате
     if message.bot is not None:
         await cleanup_previous_ui(message.bot, db, message.chat.id)
         await delete_message_quietly(message.bot, message.chat.id, message.message_id)

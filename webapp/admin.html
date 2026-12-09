@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="/admin/style.css?v=6" />
+  <link rel="stylesheet" href="/admin/style.css?v=7" />
 </head>
 <body>
   <div class="admin-shell">
@@ -23,7 +23,7 @@
         </div>
         <div>
           <h1 class="brand-title">TimeTrack <span class="brand-tag">Admin</span></h1>
-          <p class="brand-sub" id="lblHeaderSub">Презумпция присутствия · ручное редактирование табеля и экспорт Excel</p>
+          <p class="brand-sub" id="lblHeaderSub">Презумпция присутствия · ручное редактирование табеля и экспорт Excel / HTML (RO)</p>
         </div>
       </div>
 
@@ -58,6 +58,7 @@
             <button type="button" class="mode-pill" data-mode="day" id="btnModeDay">1 день</button>
             <button type="button" class="mode-pill" data-mode="range" id="btnModeRange">Диапазон дат</button>
             <button type="button" class="mode-pill active" data-mode="month" id="btnModeMonth">Весь месяц</button>
+            <button type="button" class="mode-pill" data-mode="year" id="btnModeYear">Весь год</button>
           </div>
 
           <div class="period-inputs">
@@ -68,6 +69,7 @@
               <input type="date" id="inpRangeEnd" class="input" />
             </div>
             <input type="month" id="inpMonth" class="input" />
+            <select id="inpYear" class="input mono hidden" aria-label="Year"></select>
             <button type="button" class="btn btn-secondary" id="btnApplyPeriod">Обновить</button>
           </div>
         </div>
@@ -78,11 +80,19 @@
           </div>
 
           <div class="export-actions">
+            <div class="export-fmt-toggle" id="exportFileTypeGroup" role="group" aria-label="Report file format">
+              <button type="button" class="fmt-pill active" data-ftype="xlsx" id="btnFmtXlsx">Excel (.xlsx)</button>
+              <button type="button" class="fmt-pill" data-ftype="html" id="btnFmtHtml">HTML (.html)</button>
+              <span class="ro-lang-tag" id="lblExportRoBadge" title="Отчёты формируются на румынском языке">RO</span>
+            </div>
             <button type="button" class="btn btn-outline" id="btnExportBrief">
               <span id="lblExportBrief">Краткий табель (.xlsx)</span>
             </button>
             <button type="button" class="btn btn-gold" id="btnExportDetailed">
-              <span id="lblExportDetailed">Расширенный почасовой (.xlsx)</span>
+              <span id="lblExportDetailed">Расширенный отчёт (.xlsx)</span>
+            </button>
+            <button type="button" class="btn btn-secondary hidden" id="btnPreviewHtml">
+              <span id="lblPreviewHtml">Открыть HTML</span>
             </button>
           </div>
         </div>
@@ -127,7 +137,7 @@
       <section id="viewMatrix" class="view-section active">
         <div class="card table-card">
           <div class="table-hint-bar">
-            <span id="lblTableHint">Нажмите на любую ячейку, чтобы изменить статус сотрудника или скорректировать часы вручную перед выгрузкой Excel.</span>
+            <span id="lblTableHint">Нажмите на любую ячейку, чтобы изменить статус сотрудника или скорректировать часы вручную перед выгрузкой отчёта.</span>
             <div class="legend-pills">
               <span class="pill present" id="pillPresent">Я — Присутствует</span>
               <span class="pill remote" id="pillRemote">У — Удалёнка</span>
@@ -136,6 +146,7 @@
               <span class="pill edited" id="pillEdited">✎ — Правка админа</span>
             </div>
           </div>
+          <div id="matrixMonthPager" class="matrix-month-pager hidden"></div>
           <div class="matrix-scroll">
             <table class="matrix-table" id="matrixTable">
               <thead id="matrixHead"></thead>
@@ -288,6 +299,19 @@
         </div>
 
         <div class="form-group">
+          <label for="modalDepTime" class="form-label" id="lblModalDeparture">Время ухода (опц.)</label>
+          <div class="dep-time-row">
+            <input type="time" id="modalDepTime" class="input mono" />
+            <div class="quick-mins" id="modalDepChips">
+              <button type="button" class="q-min" data-dep="17:30">17:30</button>
+              <button type="button" class="q-min" data-dep="18:00">18:00</button>
+              <button type="button" class="q-min" data-dep="18:30">18:30</button>
+              <button type="button" class="q-min" data-dep="">✕</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
           <label for="modalNote" class="form-label" id="lblModalNote">Комментарий администратора</label>
           <input type="text" id="modalNote" class="input" maxlength="250" placeholder="Причина правки или примечание..." />
         </div>
@@ -310,6 +334,6 @@
 
   <div id="toast" class="toast" role="status"></div>
 
-  <script src="/admin/app.js?v=6"></script>
+  <script src="/admin/app.js?v=7"></script>
 </body>
 </html>

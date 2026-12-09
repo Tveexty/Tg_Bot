@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 import html
 from io import BytesIO
+from typing import Any
 
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
@@ -28,6 +29,27 @@ WEEKDAYS_SHORT: dict[str, tuple[str, ...]] = {
     "en": ("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"),
 }
 
+MONTHS_LONG: dict[str, tuple[str, ...]] = {
+    "ro": (
+        "Ianuarie", "Februarie", "Martie", "Aprilie", "Mai", "Iunie",
+        "Iulie", "August", "Septembrie", "Octombrie", "Noiembrie", "Decembrie",
+    ),
+    "ru": (
+        "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
+        "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь",
+    ),
+    "en": (
+        "January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December",
+    ),
+}
+
+MONTHS_SHORT: dict[str, tuple[str, ...]] = {
+    "ro": ("Ian", "Feb", "Mar", "Apr", "Mai", "Iun", "Iul", "Aug", "Sep", "Oct", "Nov", "Dec"),
+    "ru": ("Янв", "Фев", "Мар", "Апр", "Май", "Июн", "Июл", "Авг", "Сен", "Окт", "Ноя", "Дек"),
+    "en": ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"),
+}
+
 
 def format_date_dmy(iso_date: str) -> str:
     return date.fromisoformat(iso_date).strftime("%d.%m.%Y")
@@ -49,6 +71,17 @@ def iter_iso_dates(start_iso: str, end_iso: str) -> list[str]:
     return [(start_d + timedelta(days=i)).isoformat() for i in range(days)]
 
 
+def group_dates_by_month(dates: list[str]) -> list[tuple[str, list[str]]]:
+    groups: dict[str, list[str]] = defaultdict(list)
+    order: list[str] = []
+    for d_str in dates:
+        ym = d_str[:7]
+        if ym not in groups:
+            order.append(ym)
+        groups[ym].append(d_str)
+    return [(ym, groups[ym]) for ym in order]
+
+
 def format_arrival_str(
     arrival_mode: str | None,
     arrival_time: str | None,
@@ -59,6 +92,56 @@ def format_arrival_str(
     if arrival_mode == "range" and arrival_time_end:
         return f"{arrival_time}–{arrival_time_end}"
     return arrival_time
+
+
+def format_departure_str(
+    rd: ResolvedDay,
+    settings: Settings,
+    *,
+    today_str: str,
+    now_hm: str,
+    lang: str = "ro",
+) -> str:
+    if rd.departure_time:
+        return rd.departure_time
+    if rd.status not in ("present", "remote"):
+        return "—"
+    if rd.work_date > today_str:
+        return "—"
+    if rd.work_date == today_str and now_hm < settings.work_end_str:
+        return (
+            "În desfășurare"
+            if lang == "ro"
+            else ("В процессе" if lang == "ru" else "In progress")
+        )
+    prog = "program" if lang == "ro" else ("график" if lang == "ru" else "sched.")
+    return f"{settings.work_end_str} ({prog})"
+
+
+def format_exits_summary(
+    exits: tuple[OfficeExit, ...],
+    settings: Settings,
+    *,
+    lang: str = "ro",
+) -> str:
+    if not exits:
+        return "—"
+    tz = settings.tz
+    unit_h = "ч" if lang == "ru" else "h"
+    parts: list[str] = []
+    for ex in exits:
+        s_hm = format_hm(ex.start_time, tz)
+        e_hm = format_hm(ex.end_time, tz) if ex.end_time else t("end_now", lang)
+        if ex.reason_type == "business":
+            tag = "Serviciu" if lang == "ro" else ("Работа" if lang == "ru" else "Work")
+            info = f"{tag}, 0 {unit_h}"
+        else:
+            tag = "Personal" if lang == "ro" else ("Личный" if lang == "ru" else "Personal")
+            dur = format_hours_str(ex.duration_minutes or 0)
+            info = f"{tag}, −{dur} {unit_h}"
+        cmt = f": {ex.comment}" if ex.comment else ""
+        parts.append(f"{s_hm}–{e_hm} ({info}{cmt})")
+    return "; ".join(parts)
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,6 +164,7 @@ class ResolvedDay:
     arrival_time_end: str | None = None
     arrival_marked_by: str | None = None
     arrival_marked_by_id: int | None = None
+    departure_time: str | None = None
 
     @property
     def worked_hours(self) -> float:
@@ -102,7 +186,7 @@ class ResolvedDay:
 class TimesheetService:
     """
     Движок презумпции присутствия, ручных правок администратора
-    и генерации двух форматов Excel-отчётов (Краткий Табель и Расширенный Почасовой).
+    и генерации многостраничных Excel (.xlsx) и HTML (.html) отчётов.
     """
 
     def __init__(self, db: Database, settings: Settings) -> None:
@@ -117,6 +201,7 @@ class TimesheetService:
         exits: list[OfficeExit] | tuple[OfficeExit, ...],
         *,
         now_dt: datetime | None = None,
+        legacy_departure_hm: str | None = None,
     ) -> ResolvedDay:
         d = date.fromisoformat(work_date)
         is_weekend = d.weekday() >= 5
@@ -147,6 +232,7 @@ class TimesheetService:
                 note="",
                 exits=exits_tuple,
                 open_exit=open_exit,
+                departure_time=legacy_departure_hm,
             )
 
         status = ts.status
@@ -178,6 +264,7 @@ class TimesheetService:
             arrival_time_end=ts.arrival_time_end,
             arrival_marked_by=ts.arrival_marked_by,
             arrival_marked_by_id=ts.arrival_marked_by_id,
+            departure_time=ts.departure_time or legacy_departure_hm,
         )
 
     async def resolve_period(
@@ -203,6 +290,7 @@ class TimesheetService:
         timesheets = await self.db.get_timesheets_range(start_date, end_date, user_id=user_id)
         exits = await self.db.get_office_exits_range(start_date, end_date, user_id=user_id)
         leaves = await self.db.get_leave_events_range(start_date, end_date, user_id=user_id)
+        work_days = await self.db.get_work_days_range(start_date, end_date)
 
         ts_map: dict[tuple[int, str], DailyTimesheet] = {
             (row.user_id, row.work_date): row for row in timesheets
@@ -210,6 +298,14 @@ class TimesheetService:
         exits_map: dict[tuple[int, str], list[OfficeExit]] = defaultdict(list)
         for ex in exits:
             exits_map[(ex.user_id, ex.work_date)].append(ex)
+
+        tz = self.settings.tz
+        legacy_dep_map: dict[tuple[int, str], str] = {}
+        for wd in work_days:
+            if wd.end_time and (user_id is None or wd.user_id == user_id):
+                hm = format_hm(wd.end_time, tz)
+                if hm and hm != "—":
+                    legacy_dep_map[(wd.user_id, wd.work_date)] = hm
 
         matrix: dict[int, dict[str, ResolvedDay]] = {}
         now_dt = self.settings.now()
@@ -222,6 +318,7 @@ class TimesheetService:
                     ts_map.get((u.id, d_str)),
                     exits_map.get((u.id, d_str), []),
                     now_dt=now_dt,
+                    legacy_departure_hm=legacy_dep_map.get((u.id, d_str)),
                 )
             matrix[u.id] = row_map
 
@@ -230,7 +327,44 @@ class TimesheetService:
     async def resolve_user_day(self, user_id: int, work_date: str) -> ResolvedDay:
         ts = await self.db.get_timesheet(user_id, work_date)
         exits = await self.db.get_office_exits_range(work_date, work_date, user_id=user_id)
-        return self.resolve_day(user_id, work_date, ts, exits, now_dt=self.settings.now())
+        wd = await self.db.get_work_day(user_id, work_date)
+        legacy_dep: str | None = None
+        if wd is not None and wd.end_time:
+            hm = format_hm(wd.end_time, self.settings.tz)
+            if hm and hm != "—":
+                legacy_dep = hm
+        return self.resolve_day(
+            user_id,
+            work_date,
+            ts,
+            exits,
+            now_dt=self.settings.now(),
+            legacy_departure_hm=legacy_dep,
+        )
+
+    async def generate_html_report(
+        self,
+        start_date: str,
+        end_date: str,
+        *,
+        report_format: str = "detailed",
+    ) -> bytes:
+        """Генерирует автономный интерактивный многостраничный HTML-отчёт строго на румынском языке."""
+        from services.html_report import build_romanian_html_report
+
+        users, dates, matrix, leaves, exits = await self.resolve_period(start_date, end_date)
+        return build_romanian_html_report(
+            start_date=start_date,
+            end_date=end_date,
+            users=users,
+            dates=dates,
+            matrix=matrix,
+            leaves=leaves,
+            exits=exits,
+            settings=self.settings,
+            report_format=report_format,
+            now=self.settings.now(),
+        )
 
     # ------------------------------------------------------------------
     # Текстовые сводки для Telegram
@@ -413,52 +547,59 @@ class TimesheetService:
     # Excel Format 1: Краткий отчет (Табель / Pontaj для печати и подписи)
     # ------------------------------------------------------------------
 
-    async def generate_brief_timesheet_excel(
+    def _build_excel_palette(self) -> dict[str, Any]:
+        thin = Side(style="thin", color="CBD5E1")
+        return {
+            "title_font": Font(name="Calibri", size=14, bold=True, color="1F2937"),
+            "sub_font": Font(name="Calibri", size=10, italic=True, color="4B5563"),
+            "head_font": Font(name="Calibri", size=10, bold=True, color="FFFFFF"),
+            "body_font": Font(name="Calibri", size=10, color="111827"),
+            "bold_font": Font(name="Calibri", size=10, bold=True, color="111827"),
+            "head_fill": PatternFill("solid", fgColor="1E293B"),
+            "dark_head_fill": PatternFill("solid", fgColor="0F172A"),
+            "wknd_head_fill": PatternFill("solid", fgColor="475569"),
+            "deduct_fill": PatternFill("solid", fgColor="FFF7ED"),
+            "remote_fill": PatternFill("solid", fgColor="E0F2FE"),
+            "leave_fill": PatternFill("solid", fgColor="FEF3C7"),
+            "med_fill": PatternFill("solid", fgColor="FFE4E6"),
+            "wknd_fill": PatternFill("solid", fgColor="F3F4F6"),
+            "zebra_fill": PatternFill("solid", fgColor="F8FAFC"),
+            "status_fills": {
+                "present": PatternFill("solid", fgColor="ECFDF5"),
+                "remote": PatternFill("solid", fgColor="E0F2FE"),
+                "concediu": PatternFill("solid", fgColor="FEF3C7"),
+                "medical": PatternFill("solid", fgColor="FFE4E6"),
+                "absent": PatternFill("solid", fgColor="FEE2E2"),
+                "day_off": PatternFill("solid", fgColor="F3F4F6"),
+            },
+            "status_fonts": {
+                "present": Font(name="Calibri", size=10, bold=True, color="065F46"),
+                "remote": Font(name="Calibri", size=10, bold=True, color="0369A1"),
+                "concediu": Font(name="Calibri", size=10, bold=True, color="92400E"),
+                "medical": Font(name="Calibri", size=10, bold=True, color="9F1239"),
+                "absent": Font(name="Calibri", size=10, bold=True, color="991B1B"),
+                "day_off": Font(name="Calibri", size=9, color="9CA3AF"),
+            },
+            "border": Border(left=thin, right=thin, top=thin, bottom=thin),
+            "align_center": Alignment(horizontal="center", vertical="center", wrap_text=True),
+            "align_left": Alignment(horizontal="left", vertical="center", wrap_text=True),
+        }
+
+    def _populate_brief_month_sheet(
         self,
-        start_date: str,
-        end_date: str,
+        ws: Any,
         *,
-        lang: str = "ro",
-    ) -> bytes:
-        lc = normalize_lang(lang)
-        users, dates, matrix, _, _ = await self.resolve_period(start_date, end_date)
+        users: list[User],
+        dates: list[str],
+        matrix: dict[int, dict[str, ResolvedDay]],
+        period_label: str,
+        lc: str,
+        pal: dict[str, Any],
+        today_str: str,
+        now_hm: str,
+    ) -> None:
         wd_names = WEEKDAYS_SHORT[lc]
         compact = len(dates) > 7
-
-        wb = Workbook()
-        ws = wb.active
-        ws.title = "Tabel Pontaj" if lc == "ro" else ("Табель" if lc == "ru" else "Timesheet")
-
-        # Стили печати (чистый офисный корпоративный стиль)
-        title_font = Font(name="Calibri", size=14, bold=True, color="1F2937")
-        sub_font = Font(name="Calibri", size=10, italic=True, color="4B5563")
-        head_font = Font(name="Calibri", size=10, bold=True, color="FFFFFF")
-        body_font = Font(name="Calibri", size=10, color="111827")
-        bold_font = Font(name="Calibri", size=10, bold=True, color="111827")
-
-        head_fill = PatternFill("solid", fgColor="1E293B")
-        wknd_head_fill = PatternFill("solid", fgColor="475569")
-        status_fills = {
-            "present": PatternFill("solid", fgColor="ECFDF5"),
-            "remote": PatternFill("solid", fgColor="E0F2FE"),
-            "concediu": PatternFill("solid", fgColor="FEF3C7"),
-            "medical": PatternFill("solid", fgColor="FFE4E6"),
-            "absent": PatternFill("solid", fgColor="FEE2E2"),
-            "day_off": PatternFill("solid", fgColor="F3F4F6"),
-        }
-        status_fonts = {
-            "present": Font(name="Calibri", size=10, bold=True, color="065F46"),
-            "remote": Font(name="Calibri", size=10, bold=True, color="0369A1"),
-            "concediu": Font(name="Calibri", size=10, bold=True, color="92400E"),
-            "medical": Font(name="Calibri", size=10, bold=True, color="9F1239"),
-            "absent": Font(name="Calibri", size=10, bold=True, color="991B1B"),
-            "day_off": Font(name="Calibri", size=9, color="9CA3AF"),
-        }
-        thin = Side(style="thin", color="CBD5E1")
-        border = Border(left=thin, right=thin, top=thin, bottom=thin)
-        align_center = Alignment(horizontal="center", vertical="center", wrap_text=True)
-        align_left = Alignment(horizontal="left", vertical="center", wrap_text=True)
-
         summary_cols = [
             (ts_status_label("present", lc), "present"),
             (ts_status_label("remote", lc), "remote"),
@@ -470,20 +611,14 @@ class TimesheetService:
         total_cols = 2 + len(dates) + len(summary_cols)
         last_col_letter = get_column_letter(total_cols)
 
-        # Заголовок документа
         title_str = (
             "TABEL DE PONTAJ (RAPORT SCURT)"
             if lc == "ro"
             else ("ТАБЕЛЬ УЧЁТА РАБОЧЕГО ВРЕМЕНИ (КРАТКИЙ)" if lc == "ru" else "ATTENDANCE TIMESHEET (BRIEF)")
         )
-        period_str = (
-            format_date_dmy(start_date)
-            if start_date == end_date
-            else f"{format_date_dmy(start_date)} – {format_date_dmy(end_date)}"
-        )
         ws.merge_cells(f"A1:{last_col_letter}1")
-        ws["A1"] = f"{title_str} · {period_str}"
-        ws["A1"].font = title_font
+        ws["A1"] = f"{title_str} · {period_label}"
+        ws["A1"].font = pal["title_font"]
         ws["A1"].alignment = Alignment(horizontal="left", vertical="center")
         ws.row_dimensions[1].height = 24
 
@@ -499,10 +634,9 @@ class TimesheetService:
             ws["A2"] = f"Norm: {std_h_str} h/day · {legend_items} (* = personal deduction)"
         else:
             ws["A2"] = f"Норма: {std_h_str} ч/день · {legend_items} (* = личный вычет)"
-        ws["A2"].font = sub_font
+        ws["A2"].font = pal["sub_font"]
         ws.row_dimensions[2].height = 17
 
-        # Шапка таблицы (строка 4)
         header_row = 4
         ws.cell(row=header_row, column=1, value="№")
         ws.cell(
@@ -515,7 +649,7 @@ class TimesheetService:
             wd_str = wd_names[dt_obj.weekday()]
             label = f"{dt_obj.strftime('%d')}\n{wd_str}" if compact else f"{dt_obj.strftime('%d.%m')}\n{wd_str}"
             c = ws.cell(row=header_row, column=idx, value=label)
-            c.fill = wknd_head_fill if dt_obj.weekday() >= 5 else head_fill
+            c.fill = pal["wknd_head_fill"] if dt_obj.weekday() >= 5 else pal["head_fill"]
 
         sum_start_col = 3 + len(dates)
         for offset, (col_title, _) in enumerate(summary_cols):
@@ -524,30 +658,30 @@ class TimesheetService:
         ws.row_dimensions[header_row].height = 28
         for col_i in range(1, total_cols + 1):
             cell = ws.cell(row=header_row, column=col_i)
-            cell.font = head_font
+            cell.font = pal["head_font"]
             if cell.fill.fill_type is None:
-                cell.fill = head_fill
-            cell.alignment = align_center
-            cell.border = border
+                cell.fill = pal["head_fill"]
+            cell.alignment = pal["align_center"]
+            cell.border = pal["border"]
 
         unit_h = "ч" if lc == "ru" else "h"
         adm_short = "админ" if lc == "ru" else "admin"
         has_any_arrival = False
         has_range_arrival = False
-        # Строки сотрудников
+
         for row_num, u in enumerate(users, start=1):
             r_idx = header_row + row_num
-            row_has_arrival = False
+            row_has_extra = False
 
             c_no = ws.cell(row=r_idx, column=1, value=row_num)
-            c_no.font = body_font
-            c_no.alignment = align_center
-            c_no.border = border
+            c_no.font = pal["body_font"]
+            c_no.alignment = pal["align_center"]
+            c_no.border = pal["border"]
 
             c_name = ws.cell(row=r_idx, column=2, value=u.full_name)
-            c_name.font = bold_font
-            c_name.alignment = align_left
-            c_name.border = border
+            c_name.font = pal["bold_font"]
+            c_name.alignment = pal["align_left"]
+            c_name.border = pal["border"]
 
             counts = defaultdict(int)
             for idx, d_str in enumerate(dates, start=3):
@@ -559,10 +693,14 @@ class TimesheetService:
                         val = f"{val}*"
                     if rd.arrival_display and rd.status in ("present", "remote"):
                         val = f"{val}\n{rd.arrival_display}"
-                        row_has_arrival = True
+                        row_has_extra = True
                         has_any_arrival = True
                         if rd.arrival_mode == "range":
                             has_range_arrival = True
+                    if rd.departure_time and rd.status in ("present", "remote"):
+                        val = f"{val}\n→{rd.departure_time}"
+                        row_has_extra = True
+                        has_any_arrival = True
                 else:
                     val = ts_status_label(rd.status, lc)
                     if rd.deducted_minutes > 0 and rd.status in ("present", "remote"):
@@ -570,17 +708,21 @@ class TimesheetService:
                     if rd.arrival_display and rd.status in ("present", "remote"):
                         src_sfx = f" ({adm_short})" if rd.arrival_marked_by == "admin" else ""
                         val = f"{val}\n{rd.arrival_display}{src_sfx}"
-                        row_has_arrival = True
+                        row_has_extra = True
                         has_any_arrival = True
                         if rd.arrival_mode == "range":
                             has_range_arrival = True
+                    if rd.departure_time and rd.status in ("present", "remote"):
+                        val = f"{val}\n→ {rd.departure_time}"
+                        row_has_extra = True
+                        has_any_arrival = True
                 c = ws.cell(row=r_idx, column=idx, value=val)
-                c.fill = status_fills.get(rd.status, status_fills["present"])
-                c.font = status_fonts.get(rd.status, body_font)
-                c.alignment = align_center
-                c.border = border
+                c.fill = pal["status_fills"].get(rd.status, pal["status_fills"]["present"])
+                c.font = pal["status_fonts"].get(rd.status, pal["body_font"])
+                c.alignment = pal["align_center"]
+                c.border = pal["border"]
 
-            ws.row_dimensions[r_idx].height = 30 if row_has_arrival else 24
+            ws.row_dimensions[r_idx].height = 34 if row_has_extra else 24
 
             work_days_total = counts["present"] + counts["remote"]
             summary_vals = [
@@ -589,15 +731,14 @@ class TimesheetService:
                 counts["concediu"],
                 counts["medical"],
                 work_days_total,
-                "",  # пустая ячейка для подписи
+                "",
             ]
             for offset, sval in enumerate(summary_vals):
                 c = ws.cell(row=r_idx, column=sum_start_col + offset, value=sval)
-                c.font = bold_font if offset == 4 else body_font
-                c.alignment = align_center
-                c.border = border
+                c.font = pal["bold_font"] if offset == 4 else pal["body_font"]
+                c.alignment = pal["align_center"]
+                c.border = pal["border"]
 
-        # Блок подписей HR / Руководителя внизу
         footer_row = header_row + len(users) + 3
         ws.cell(
             row=footer_row,
@@ -607,7 +748,7 @@ class TimesheetService:
                 if lc == "ro"
                 else ("Составил (HR): ______________________" if lc == "ru" else "Prepared by (HR): ______________________")
             ),
-        ).font = body_font
+        ).font = pal["body_font"]
         ws.cell(
             row=footer_row + 2,
             column=2,
@@ -616,15 +757,14 @@ class TimesheetService:
                 if lc == "ro"
                 else ("Утвердил (Руководитель): ___________________" if lc == "ru" else "Approved by (Director): ___________________")
             ),
-        ).font = body_font
+        ).font = pal["body_font"]
 
-        # Ширины колонок и настройки печати A4 Landscape
         ws.column_dimensions["A"].width = 4.5
         ws.column_dimensions["B"].width = 26
         if compact:
-            day_col_w = 10.5 if has_range_arrival else (7.2 if has_any_arrival else 4.6)
+            day_col_w = 10.5 if has_range_arrival else (7.6 if has_any_arrival else 4.6)
         else:
-            day_col_w = 17.5 if has_any_arrival else 14.5
+            day_col_w = 18.5 if has_any_arrival else 14.5
         for idx in range(3, 3 + len(dates)):
             ws.column_dimensions[get_column_letter(idx)].width = day_col_w
         for offset, (_, key) in enumerate(summary_cols):
@@ -638,55 +778,24 @@ class TimesheetService:
         ws.page_setup.fitToWidth = 1
         ws.page_setup.fitToHeight = 0
 
-        buf = BytesIO()
-        wb.save(buf)
-        return buf.getvalue()
-
-    # ------------------------------------------------------------------
-    # Excel Format 2: Расширенный отчет (Почасовой + Журнал выходов и событий)
-    # ------------------------------------------------------------------
-
-    async def generate_detailed_hourly_excel(
+    def _populate_hourly_month_sheet(
         self,
-        start_date: str,
-        end_date: str,
+        ws: Any,
         *,
-        lang: str = "ro",
-    ) -> bytes:
-        lc = normalize_lang(lang)
-        users, dates, matrix, leaves, exits = await self.resolve_period(start_date, end_date)
+        users: list[User],
+        dates: list[str],
+        matrix: dict[int, dict[str, ResolvedDay]],
+        period_label: str,
+        lc: str,
+        pal: dict[str, Any],
+        today_str: str,
+        now_hm: str,
+    ) -> None:
         wd_names = WEEKDAYS_SHORT[lc]
-        users_by_id = {u.id: u for u in users}
         std_min = self.settings.standard_work_minutes
-
-        wb = Workbook()
-
-        # --- Лист 1: Почасовой табель ---
-        ws1 = wb.active
-        ws1.title = "Ore lucrate" if lc == "ro" else ("Почасовой табель" if lc == "ru" else "Hourly Report")
-
-        title_font = Font(name="Calibri", size=14, bold=True, color="1F2937")
-        sub_font = Font(name="Calibri", size=10, italic=True, color="4B5563")
-        head_font = Font(name="Calibri", size=10, bold=True, color="FFFFFF")
-        body_font = Font(name="Calibri", size=10, color="111827")
-        bold_font = Font(name="Calibri", size=10, bold=True, color="111827")
-
-        head_fill = PatternFill("solid", fgColor="0F172A")
-        wknd_head_fill = PatternFill("solid", fgColor="475569")
-        deduct_fill = PatternFill("solid", fgColor="FFF7ED")
-        remote_fill = PatternFill("solid", fgColor="E0F2FE")
-        leave_fill = PatternFill("solid", fgColor="FEF3C7")
-        med_fill = PatternFill("solid", fgColor="FFE4E6")
-        wknd_fill = PatternFill("solid", fgColor="F3F4F6")
-        zebra_fill = PatternFill("solid", fgColor="F8FAFC")
-
-        thin = Side(style="thin", color="CBD5E1")
-        border = Border(left=thin, right=thin, top=thin, bottom=thin)
-        align_center = Alignment(horizontal="center", vertical="center", wrap_text=True)
-        align_left = Alignment(horizontal="left", vertical="center", wrap_text=True)
-
         is_single_day = len(dates) == 1
         adm_short = "админ" if lc == "ru" else "admin"
+
         summary_headers = (
             [
                 "Normă (h)",
@@ -721,90 +830,90 @@ class TimesheetService:
             )
         )
         if is_single_day:
-            summary_headers.append(
-                "Ora sosirii" if lc == "ro" else ("Время прихода" if lc == "ru" else "Arrival Time")
+            summary_headers.extend(
+                [
+                    "Ora sosirii" if lc == "ro" else ("Время прихода" if lc == "ru" else "Arrival Time"),
+                    "Ora plecării" if lc == "ro" else ("Время ухода" if lc == "ru" else "Departure Time"),
+                    "Ieșiri din oficiu" if lc == "ro" else ("Выходы из офиса" if lc == "ru" else "Office Exits"),
+                ]
             )
+
         total_cols = 2 + len(dates) + len(summary_headers)
         last_col = get_column_letter(total_cols)
 
-        period_str = (
-            format_date_dmy(start_date)
-            if start_date == end_date
-            else f"{format_date_dmy(start_date)} – {format_date_dmy(end_date)}"
-        )
-        ws1.merge_cells(f"A1:{last_col}1")
-        ws1["A1"] = (
-            f"RAPORT EXTINS PE ORE · {period_str}"
+        ws.merge_cells(f"A1:{last_col}1")
+        ws["A1"] = (
+            f"RAPORT EXTINS PE ORE · {period_label}"
             if lc == "ro"
-            else (f"РАСШИРЕННЫЙ ПОЧАСОВОЙ ОТЧЁТ · {period_str}" if lc == "ru" else f"DETAILED HOURLY REPORT · {period_str}")
+            else (f"РАСШИРЕННЫЙ ПОЧАСОВОЙ ОТЧЁТ · {period_label}" if lc == "ru" else f"DETAILED HOURLY REPORT · {period_label}")
         )
-        ws1["A1"].font = title_font
-        ws1.row_dimensions[1].height = 24
+        ws["A1"].font = pal["title_font"]
+        ws.row_dimensions[1].height = 24
 
-        ws1.merge_cells(f"A2:{last_col}2")
+        ws.merge_cells(f"A2:{last_col}2")
         if lc == "ro":
-            ws1["A2"] = (
+            ws["A2"] = (
                 f"Prezumția prezenței: {format_hours_str(std_min)} h/zi lucr. · "
-                "Ieșirile în interes de serviciu nu se scad; ieșirile personale, sosirile și editările admin sunt incluse."
+                "Ieșirile în interes de serviciu nu se scad; ieșirile personale, sosirile, plecările și editările admin sunt incluse."
             )
         elif lc == "en":
-            ws1["A2"] = (
+            ws["A2"] = (
                 f"Presumption of presence: {format_hours_str(std_min)} h/workday · "
-                "Work business exits are not deducted; personal exits, arrivals and admin overrides are included."
+                "Work business exits are not deducted; personal exits, arrivals, departures and admin overrides are included."
             )
         else:
-            ws1["A2"] = (
+            ws["A2"] = (
                 f"Презумпция присутствия: {format_hours_str(std_min)} ч/раб. день · "
-                "Выходы по рабочим делам не вычитаются; личные выходы, время прихода и правки админа учтены."
+                "Выходы по рабочим делам не вычитаются; личные выходы, приход/уход и правки админа учтены."
             )
-        ws1["A2"].font = sub_font
-        ws1.row_dimensions[2].height = 17
+        ws["A2"].font = pal["sub_font"]
+        ws.row_dimensions[2].height = 17
 
         header_row = 4
-        ws1.cell(row=header_row, column=1, value="№")
-        ws1.cell(
+        ws.cell(row=header_row, column=1, value="№")
+        ws.cell(
             row=header_row,
             column=2,
             value="Angajat" if lc == "ro" else ("Сотрудник" if lc == "ru" else "Employee"),
         )
         for idx, d_str in enumerate(dates, start=3):
             dt_obj = date.fromisoformat(d_str)
-            c = ws1.cell(
+            c = ws.cell(
                 row=header_row,
                 column=idx,
                 value=f"{dt_obj.strftime('%d')}\n{wd_names[dt_obj.weekday()]}",
             )
-            c.fill = wknd_head_fill if dt_obj.weekday() >= 5 else head_fill
+            c.fill = pal["wknd_head_fill"] if dt_obj.weekday() >= 5 else pal["dark_head_fill"]
 
         sum_start_col = 3 + len(dates)
         for offset, h_title in enumerate(summary_headers):
-            ws1.cell(row=header_row, column=sum_start_col + offset, value=h_title)
+            ws.cell(row=header_row, column=sum_start_col + offset, value=h_title)
 
-        ws1.row_dimensions[header_row].height = 28
+        ws.row_dimensions[header_row].height = 28
         for col_i in range(1, total_cols + 1):
-            c = ws1.cell(row=header_row, column=col_i)
-            c.font = head_font
+            c = ws.cell(row=header_row, column=col_i)
+            c.font = pal["head_font"]
             if c.fill.fill_type is None:
-                c.fill = head_fill
-            c.alignment = align_center
-            c.border = border
+                c.fill = pal["dark_head_fill"]
+            c.alignment = pal["align_center"]
+            c.border = pal["border"]
 
         norm_weekdays = sum(1 for d_str in dates if date.fromisoformat(d_str).weekday() < 5)
         period_norm_hours = round((norm_weekdays * std_min) / 60.0, 2)
 
         for row_num, u in enumerate(users, start=1):
             r_idx = header_row + row_num
-            ws1.row_dimensions[r_idx].height = 22
+            ws.row_dimensions[r_idx].height = 22
 
-            c_no = ws1.cell(row=r_idx, column=1, value=row_num)
-            c_no.font = body_font
-            c_no.alignment = align_center
-            c_no.border = border
+            c_no = ws.cell(row=r_idx, column=1, value=row_num)
+            c_no.font = pal["body_font"]
+            c_no.alignment = pal["align_center"]
+            c_no.border = pal["border"]
 
-            c_name = ws1.cell(row=r_idx, column=2, value=u.full_name)
-            c_name.font = bold_font
-            c_name.alignment = align_left
-            c_name.border = border
+            c_name = ws.cell(row=r_idx, column=2, value=u.full_name)
+            c_name.font = pal["bold_font"]
+            c_name.alignment = pal["align_left"]
+            c_name.border = pal["border"]
 
             tot_worked = 0
             tot_office = 0
@@ -826,38 +935,38 @@ class TimesheetService:
                     days_medical += 1
                 tot_deduct += rd.deducted_minutes
 
-                c = ws1.cell(row=r_idx, column=idx)
+                c = ws.cell(row=r_idx, column=idx)
                 if rd.status == "day_off" and rd.worked_minutes == 0:
                     c.value = "—"
-                    c.fill = wknd_fill
+                    c.fill = pal["wknd_fill"]
                     c.font = Font(name="Calibri", size=9, color="9CA3AF")
                 elif rd.status == "concediu" and rd.worked_minutes == 0:
                     c.value = ts_status_code("concediu", lc)
-                    c.fill = leave_fill
+                    c.fill = pal["leave_fill"]
                     c.font = Font(name="Calibri", size=10, bold=True, color="92400E")
                 elif rd.status == "medical" and rd.worked_minutes == 0:
                     c.value = ts_status_code("medical", lc)
-                    c.fill = med_fill
+                    c.fill = pal["med_fill"]
                     c.font = Font(name="Calibri", size=10, bold=True, color="9F1239")
                 elif rd.status == "absent" and rd.worked_minutes == 0:
                     c.value = 0
-                    c.fill = med_fill
+                    c.fill = pal["med_fill"]
                     c.font = Font(name="Calibri", size=10, bold=True, color="991B1B")
                 else:
                     c.value = rd.worked_hours
                     c.number_format = "0.##"
                     if rd.deducted_minutes > 0 or rd.is_manual_override:
-                        c.fill = deduct_fill
+                        c.fill = pal["deduct_fill"]
                         c.font = Font(name="Calibri", size=10, bold=True, color="C2410C")
                     elif rd.status == "remote":
-                        c.fill = remote_fill
+                        c.fill = pal["remote_fill"]
                         c.font = Font(name="Calibri", size=10, bold=True, color="0369A1")
                     else:
-                        c.font = body_font
+                        c.font = pal["body_font"]
                         if row_num % 2 == 0:
-                            c.fill = zebra_fill
-                c.alignment = align_center
-                c.border = border
+                            c.fill = pal["zebra_fill"]
+                c.alignment = pal["align_center"]
+                c.border = pal["border"]
 
             sum_values: list[object] = [
                 period_norm_hours,
@@ -872,33 +981,545 @@ class TimesheetService:
                 only_rd = matrix[u.id][dates[0]]
                 if only_rd.arrival_display:
                     sfx = f" ({adm_short})" if only_rd.arrival_marked_by == "admin" else ""
-                    sum_values.append(f"{only_rd.arrival_display}{sfx}")
+                    arr_str = f"{only_rd.arrival_display}{sfx}"
+                elif only_rd.status in ("present", "remote") and dates[0] <= today_str:
+                    arr_str = f"{self.settings.work_start_str} (auto)"
                 else:
-                    sum_values.append("—")
+                    arr_str = "—"
+                dep_str = format_departure_str(
+                    only_rd, self.settings, today_str=today_str, now_hm=now_hm, lang=lc
+                )
+                ex_str = format_exits_summary(only_rd.exits, self.settings, lang=lc)
+                sum_values.extend([arr_str, dep_str, ex_str])
+                if ex_str != "—":
+                    ws.row_dimensions[r_idx].height = 30
+
             for offset, sval in enumerate(sum_values):
-                c = ws1.cell(row=r_idx, column=sum_start_col + offset, value=sval)
-                c.font = bold_font if offset == 1 else body_font
+                c = ws.cell(row=r_idx, column=sum_start_col + offset, value=sval)
+                c.font = pal["bold_font"] if offset == 1 else pal["body_font"]
                 if offset < 5:
                     c.number_format = "0.##"
-                c.alignment = align_center
-                c.border = border
+                c.alignment = (
+                    pal["align_left"]
+                    if (is_single_day and offset == len(sum_values) - 1)
+                    else pal["align_center"]
+                )
+                c.border = pal["border"]
 
-        ws1.column_dimensions["A"].width = 4.5
-        ws1.column_dimensions["B"].width = 25
+        ws.column_dimensions["A"].width = 4.5
+        ws.column_dimensions["B"].width = 25
         for idx in range(3, 3 + len(dates)):
-            ws1.column_dimensions[get_column_letter(idx)].width = 5.4
+            ws.column_dimensions[get_column_letter(idx)].width = 5.4
         for offset in range(len(summary_headers)):
-            col_w = 19.0 if (is_single_day and offset == len(summary_headers) - 1) else 13.5
-            ws1.column_dimensions[get_column_letter(sum_start_col + offset)].width = col_w
+            if is_single_day and offset == len(summary_headers) - 1:
+                col_w = 34.0
+            elif is_single_day and offset >= len(summary_headers) - 3:
+                col_w = 18.5
+            else:
+                col_w = 13.5
+            ws.column_dimensions[get_column_letter(sum_start_col + offset)].width = col_w
 
-        ws1.freeze_panes = "C5"
-        ws1.page_setup.orientation = ws1.ORIENTATION_LANDSCAPE
-        ws1.page_setup.paperSize = ws1.PAPERSIZE_A4
-        ws1.sheet_properties.pageSetUpPr.fitToPage = True
-        ws1.page_setup.fitToWidth = 1
-        ws1.page_setup.fitToHeight = 0
+        ws.freeze_panes = "C5"
+        ws.page_setup.orientation = ws.ORIENTATION_LANDSCAPE
+        ws.page_setup.paperSize = ws.PAPERSIZE_A4
+        ws.sheet_properties.pageSetUpPr.fitToPage = True
+        ws.page_setup.fitToWidth = 1
+        ws.page_setup.fitToHeight = 0
 
-        # --- Лист 2: Детальный журнал выходов, отпусков и ручных правок ---
+    def _populate_annual_summary_sheet(
+        self,
+        ws: Any,
+        *,
+        users: list[User],
+        month_groups: list[tuple[str, list[str]]],
+        matrix: dict[int, dict[str, ResolvedDay]],
+        period_label: str,
+        lc: str,
+        pal: dict[str, Any],
+        include_signature: bool = False,
+    ) -> None:
+        m_short = MONTHS_SHORT[lc]
+        std_min = self.settings.standard_work_minutes
+        unit_h = "ч" if lc == "ru" else "h"
+
+        month_headers = [
+            f"{m_short[int(ym[5:7]) - 1]}\n({unit_h})" for ym, _ in month_groups
+        ]
+        tail_headers = (
+            [
+                "Normă (h)",
+                "Lucrat (h)",
+                "Oficiu (h)",
+                "Distanță (h)",
+                "Deduceri (h)",
+                "Prezent (z)",
+                "Concediu (z)",
+                "Medical (z)",
+                "Sosiri",
+            ]
+            if lc == "ro"
+            else (
+                [
+                    "Норма (ч)",
+                    "Отработано (ч)",
+                    "Офис (ч)",
+                    "Удалёнка (ч)",
+                    "Вычеты (ч)",
+                    "Присутств. (д)",
+                    "Отпуск (д)",
+                    "Больничн. (д)",
+                    "Приходов",
+                ]
+                if lc == "ru"
+                else [
+                    "Norm (h)",
+                    "Worked (h)",
+                    "Office (h)",
+                    "Remote (h)",
+                    "Ded. (h)",
+                    "Present (d)",
+                    "Vacation (d)",
+                    "Sick (d)",
+                    "Check-ins",
+                ]
+            )
+        )
+        if include_signature:
+            tail_headers.append(
+                "Semnătura" if lc == "ro" else ("Подпись" if lc == "ru" else "Signature")
+            )
+
+        headers = (
+            ["№", "Angajat" if lc == "ro" else ("Сотрудник" if lc == "ru" else "Employee")]
+            + month_headers
+            + tail_headers
+        )
+        total_cols = len(headers)
+        last_col = get_column_letter(total_cols)
+
+        ws.merge_cells(f"A1:{last_col}1")
+        ws["A1"] = (
+            f"REZUMAT ANUAL / PERIOADĂ · {period_label}"
+            if lc == "ro"
+            else (f"СВОДНЫЙ ОТЧЁТ ЗА ПЕРИОД · {period_label}" if lc == "ru" else f"ANNUAL / PERIOD SUMMARY · {period_label}")
+        )
+        ws["A1"].font = pal["title_font"]
+        ws.row_dimensions[1].height = 24
+
+        ws.merge_cells(f"A2:{last_col}2")
+        ws["A2"] = (
+            f"Fiecare lună are propria pagină detaliată în josul tabelului · Normă: {format_hours_str(std_min)} h/zi"
+            if lc == "ro"
+            else (
+                f"Каждый месяц вынесен на отдельный лист внизу таблицы · Норма: {format_hours_str(std_min)} ч/день"
+                if lc == "ru"
+                else f"Each month has its own detailed sheet below · Norm: {format_hours_str(std_min)} h/day"
+            )
+        )
+        ws["A2"].font = pal["sub_font"]
+        ws.row_dimensions[2].height = 17
+
+        header_row = 4
+        for col_i, h_val in enumerate(headers, start=1):
+            c = ws.cell(row=header_row, column=col_i, value=h_val)
+            c.font = pal["head_font"]
+            c.fill = pal["dark_head_fill"]
+            c.alignment = pal["align_center"]
+            c.border = pal["border"]
+        ws.row_dimensions[header_row].height = 28
+
+        all_dates = [d for _, dlist in month_groups for d in dlist]
+        norm_weekdays = sum(1 for d_str in all_dates if date.fromisoformat(d_str).weekday() < 5)
+        period_norm_h = round((norm_weekdays * std_min) / 60.0, 2)
+
+        for row_num, u in enumerate(users, start=1):
+            r_idx = header_row + row_num
+            ws.row_dimensions[r_idx].height = 22
+            tot_w = 0
+            tot_off = 0
+            tot_rem = 0
+            tot_ded = 0
+            cnt_p = 0
+            cnt_c = 0
+            cnt_m = 0
+            cnt_arr = 0
+            month_vals: list[float] = []
+
+            for _, m_dates in month_groups:
+                mw = 0
+                for d_str in m_dates:
+                    rd = matrix[u.id][d_str]
+                    mw += rd.worked_minutes
+                    tot_w += rd.worked_minutes
+                    tot_ded += rd.deducted_minutes
+                    if rd.status == "present":
+                        tot_off += rd.worked_minutes
+                        cnt_p += 1
+                    elif rd.status == "remote":
+                        tot_rem += rd.worked_minutes
+                    elif rd.status == "concediu":
+                        cnt_c += 1
+                    elif rd.status == "medical":
+                        cnt_m += 1
+                    if rd.arrival_display:
+                        cnt_arr += 1
+                month_vals.append(round(mw / 60.0, 2))
+
+            row_vals: list[object] = (
+                [row_num, u.full_name]
+                + month_vals
+                + [
+                    period_norm_h,
+                    round(tot_w / 60.0, 2),
+                    round(tot_off / 60.0, 2),
+                    round(tot_rem / 60.0, 2),
+                    round(tot_ded / 60.0, 2),
+                    cnt_p,
+                    cnt_c,
+                    cnt_m,
+                    cnt_arr,
+                ]
+            )
+            if include_signature:
+                row_vals.append("")
+
+            worked_col_idx = 2 + len(month_groups) + 2
+            for col_i, val in enumerate(row_vals, start=1):
+                c = ws.cell(row=r_idx, column=col_i, value=val)
+                c.font = pal["bold_font"] if col_i in (2, worked_col_idx) else pal["body_font"]
+                c.alignment = pal["align_left"] if col_i == 2 else pal["align_center"]
+                c.border = pal["border"]
+                if isinstance(val, float):
+                    c.number_format = "0.##"
+                if row_num % 2 == 0:
+                    c.fill = pal["zebra_fill"]
+
+        ws.column_dimensions["A"].width = 4.5
+        ws.column_dimensions["B"].width = 26
+        for idx in range(3, 3 + len(month_groups)):
+            ws.column_dimensions[get_column_letter(idx)].width = 8.5
+        for offset in range(len(tail_headers)):
+            col_i = 3 + len(month_groups) + offset
+            is_sig = include_signature and offset == len(tail_headers) - 1
+            ws.column_dimensions[get_column_letter(col_i)].width = 18.0 if is_sig else 12.5
+
+        ws.freeze_panes = "C5"
+        ws.page_setup.orientation = ws.ORIENTATION_LANDSCAPE
+        ws.page_setup.paperSize = ws.PAPERSIZE_A4
+        ws.sheet_properties.pageSetUpPr.fitToPage = True
+        ws.page_setup.fitToWidth = 1
+        ws.page_setup.fitToHeight = 0
+
+    def _populate_daily_details_sheet(
+        self,
+        ws: Any,
+        *,
+        users: list[User],
+        dates: list[str],
+        matrix: dict[int, dict[str, ResolvedDay]],
+        lc: str,
+        pal: dict[str, Any],
+        today_str: str,
+        now_hm: str,
+    ) -> None:
+        wd_names = WEEKDAYS_SHORT[lc]
+        m_long = MONTHS_LONG[lc]
+        headers = (
+            [
+                "Data",
+                "Luna",
+                "Ziua",
+                "Angajat",
+                "Status",
+                "Ora sosirii",
+                "Marcat de",
+                "Ora plecării",
+                "Ieșiri din oficiu",
+                "Deduceri (h)",
+                "Ore lucrate (h)",
+                "Concediu / Notă",
+            ]
+            if lc == "ro"
+            else (
+                [
+                    "Дата",
+                    "Месяц",
+                    "День",
+                    "Сотрудник",
+                    "Статус",
+                    "Время прихода",
+                    "Кем отмечено",
+                    "Время ухода",
+                    "Выходы из офиса",
+                    "Вычет (ч)",
+                    "Отработано (ч)",
+                    "Отпуск / Примечание",
+                ]
+                if lc == "ru"
+                else [
+                    "Date",
+                    "Month",
+                    "Day",
+                    "Employee",
+                    "Status",
+                    "Arrival Time",
+                    "Marked By",
+                    "Departure Time",
+                    "Office Exits",
+                    "Deducted (h)",
+                    "Worked (h)",
+                    "Leave / Note",
+                ]
+            )
+        )
+        ws.append(headers)
+        ws.row_dimensions[1].height = 24
+        for col_i in range(1, len(headers) + 1):
+            c = ws.cell(row=1, column=col_i)
+            c.font = pal["head_font"]
+            c.fill = pal["dark_head_fill"]
+            c.alignment = pal["align_center"]
+            c.border = pal["border"]
+
+        auto_lbl = "Automat" if lc == "ro" else ("Авто" if lc == "ru" else "Auto")
+        emp_lbl = "Angajat" if lc == "ro" else ("Сотрудник" if lc == "ru" else "Employee")
+        adm_lbl = "Administrator" if lc == "ro" else ("Администратор" if lc == "ru" else "Administrator")
+
+        row_idx = 2
+        for d_str in dates:
+            dt_obj = date.fromisoformat(d_str)
+            d_dmy = dt_obj.strftime("%d.%m.%Y")
+            m_lbl = f"{m_long[dt_obj.month - 1]} {dt_obj.year}"
+            wd_lbl = wd_names[dt_obj.weekday()]
+            for u in users:
+                rd = matrix[u.id][d_str]
+                if rd.arrival_display:
+                    arr_val = rd.arrival_display
+                    by_val = adm_lbl if rd.arrival_marked_by == "admin" else emp_lbl
+                elif rd.status in ("present", "remote") and d_str <= today_str:
+                    arr_val = f"{self.settings.work_start_str} (auto)"
+                    by_val = auto_lbl
+                else:
+                    arr_val = "—"
+                    by_val = "—"
+
+                dep_val = format_departure_str(
+                    rd, self.settings, today_str=today_str, now_hm=now_hm, lang=lc
+                )
+                ex_val = format_exits_summary(rd.exits, self.settings, lang=lc)
+                note_val = rd.note or ("—" if rd.status in ("present", "day_off") else ts_status_label(rd.status, lc))
+
+                ws.append(
+                    [
+                        d_dmy,
+                        m_lbl,
+                        wd_lbl,
+                        u.full_name,
+                        ts_status_label(rd.status, lc),
+                        arr_val,
+                        by_val,
+                        dep_val,
+                        ex_val,
+                        rd.deducted_hours,
+                        rd.worked_hours,
+                        note_val,
+                    ]
+                )
+                ws.row_dimensions[row_idx].height = 20
+                fill_st = pal["status_fills"].get(rd.status)
+                for col_i in range(1, len(headers) + 1):
+                    c = ws.cell(row=row_idx, column=col_i)
+                    c.font = pal["bold_font"] if col_i in (4, 11) else pal["body_font"]
+                    c.border = pal["border"]
+                    c.alignment = pal["align_left"] if col_i in (4, 9, 12) else pal["align_center"]
+                    if col_i in (10, 11):
+                        c.number_format = "0.##"
+                    if col_i == 5 and fill_st is not None:
+                        c.fill = fill_st
+                    elif row_idx % 2 == 1:
+                        c.fill = pal["zebra_fill"]
+                row_idx += 1
+
+        widths = [13, 16, 7, 25, 18, 17, 15, 17, 34, 13, 14, 30]
+        for col_i, w in enumerate(widths, start=1):
+            ws.column_dimensions[get_column_letter(col_i)].width = w
+        ws.freeze_panes = "A2"
+        ws.auto_filter.ref = f"A1:L{max(1, row_idx - 1)}"
+
+    # ------------------------------------------------------------------
+    # Excel Format 1: Краткий отчет (Табель для печати и подписи)
+    # ------------------------------------------------------------------
+
+    async def generate_brief_timesheet_excel(
+        self,
+        start_date: str,
+        end_date: str,
+        *,
+        lang: str = "ro",
+    ) -> bytes:
+        lc = normalize_lang(lang)
+        users, dates, matrix, _, _ = await self.resolve_period(start_date, end_date)
+        now_dt = self.settings.now()
+        today_str = now_dt.date().isoformat()
+        now_hm = now_dt.strftime("%H:%M")
+        pal = self._build_excel_palette()
+        month_groups = group_dates_by_month(dates)
+        m_long = MONTHS_LONG[lc]
+
+        wb = Workbook()
+        period_str = (
+            format_date_dmy(start_date)
+            if start_date == end_date
+            else f"{format_date_dmy(start_date)} – {format_date_dmy(end_date)}"
+        )
+
+        if len(month_groups) == 1:
+            ws = wb.active
+            ws.title = "Tabel Pontaj" if lc == "ro" else ("Табель" if lc == "ru" else "Timesheet")
+            self._populate_brief_month_sheet(
+                ws,
+                users=users,
+                dates=dates,
+                matrix=matrix,
+                period_label=period_str,
+                lc=lc,
+                pal=pal,
+                today_str=today_str,
+                now_hm=now_hm,
+            )
+        else:
+            ws_sum = wb.active
+            yr_tag = start_date[:4] if start_date[:4] == end_date[:4] else ""
+            if lc == "ro":
+                ws_sum.title = f"Rezumat Anual {yr_tag}".strip()[:31]
+            elif lc == "ru":
+                ws_sum.title = f"Сводка {yr_tag}".strip()[:31]
+            else:
+                ws_sum.title = f"Annual Summary {yr_tag}".strip()[:31]
+            self._populate_annual_summary_sheet(
+                ws_sum,
+                users=users,
+                month_groups=month_groups,
+                matrix=matrix,
+                period_label=period_str,
+                lc=lc,
+                pal=pal,
+                include_signature=True,
+            )
+            for ym, m_dates in month_groups:
+                y_num, m_num = int(ym[:4]), int(ym[5:7])
+                sheet_name = f"{m_long[m_num - 1]} {y_num}"[:31]
+                ws_m = wb.create_sheet(title=sheet_name)
+                self._populate_brief_month_sheet(
+                    ws_m,
+                    users=users,
+                    dates=m_dates,
+                    matrix=matrix,
+                    period_label=f"{m_long[m_num - 1]} {y_num}",
+                    lc=lc,
+                    pal=pal,
+                    today_str=today_str,
+                    now_hm=now_hm,
+                )
+
+        buf = BytesIO()
+        wb.save(buf)
+        return buf.getvalue()
+
+    # ------------------------------------------------------------------
+    # Excel Format 2: Расширенный отчет (Почасовой + По дням + Журналы)
+    # ------------------------------------------------------------------
+
+    async def generate_detailed_hourly_excel(
+        self,
+        start_date: str,
+        end_date: str,
+        *,
+        lang: str = "ro",
+    ) -> bytes:
+        lc = normalize_lang(lang)
+        users, dates, matrix, leaves, exits = await self.resolve_period(start_date, end_date)
+        users_by_id = {u.id: u for u in users}
+        now_dt = self.settings.now()
+        today_str = now_dt.date().isoformat()
+        now_hm = now_dt.strftime("%H:%M")
+        pal = self._build_excel_palette()
+        month_groups = group_dates_by_month(dates)
+        m_long = MONTHS_LONG[lc]
+
+        wb = Workbook()
+        period_str = (
+            format_date_dmy(start_date)
+            if start_date == end_date
+            else f"{format_date_dmy(start_date)} – {format_date_dmy(end_date)}"
+        )
+
+        # Лист(ы) 1..N: Почасовой табель (или Годовая сводка + 12 листов по месяцам!)
+        if len(month_groups) == 1:
+            ws1 = wb.active
+            ws1.title = "Ore lucrate" if lc == "ro" else ("Почасовой табель" if lc == "ru" else "Hourly Report")
+            self._populate_hourly_month_sheet(
+                ws1,
+                users=users,
+                dates=dates,
+                matrix=matrix,
+                period_label=period_str,
+                lc=lc,
+                pal=pal,
+                today_str=today_str,
+                now_hm=now_hm,
+            )
+        else:
+            ws_sum = wb.active
+            yr_tag = start_date[:4] if start_date[:4] == end_date[:4] else ""
+            if lc == "ro":
+                ws_sum.title = f"Rezumat Anual {yr_tag}".strip()[:31]
+            elif lc == "ru":
+                ws_sum.title = f"Сводка {yr_tag}".strip()[:31]
+            else:
+                ws_sum.title = f"Annual Summary {yr_tag}".strip()[:31]
+            self._populate_annual_summary_sheet(
+                ws_sum,
+                users=users,
+                month_groups=month_groups,
+                matrix=matrix,
+                period_label=period_str,
+                lc=lc,
+                pal=pal,
+                include_signature=False,
+            )
+            for ym, m_dates in month_groups:
+                y_num, m_num = int(ym[:4]), int(ym[5:7])
+                sheet_name = f"{m_long[m_num - 1]} {y_num}"[:31]
+                ws_m = wb.create_sheet(title=sheet_name)
+                self._populate_hourly_month_sheet(
+                    ws_m,
+                    users=users,
+                    dates=m_dates,
+                    matrix=matrix,
+                    period_label=f"{m_long[m_num - 1]} {y_num}",
+                    lc=lc,
+                    pal=pal,
+                    today_str=today_str,
+                    now_hm=now_hm,
+                )
+
+        # Лист «Detaliat pe Zile»: точный построчный разбор КАЖДОГО дня (приход, уход, выходы, отпуск, часы)
+        ws_daily = wb.create_sheet(
+            title="Detaliat pe Zile" if lc == "ro" else ("Подробно по дням" if lc == "ru" else "Daily Details")
+        )
+        self._populate_daily_details_sheet(
+            ws_daily,
+            users=users,
+            dates=dates,
+            matrix=matrix,
+            lc=lc,
+            pal=pal,
+            today_str=today_str,
+            now_hm=now_hm,
+        )
+
+        # Лист «Jurnal evenimente»: Детальный журнал выходов, отпусков, приходов и ручных правок
         ws2 = wb.create_sheet(
             title="Jurnal evenimente" if lc == "ro" else ("Журнал событий" if lc == "ru" else "Event Log")
         )
@@ -915,10 +1536,10 @@ class TimesheetService:
         ws2.row_dimensions[1].height = 24
         for col_i in range(1, len(log_headers) + 1):
             c = ws2.cell(row=1, column=col_i)
-            c.font = head_font
-            c.fill = head_fill
-            c.alignment = align_center
-            c.border = border
+            c.font = pal["head_font"]
+            c.fill = pal["dark_head_fill"]
+            c.alignment = pal["align_center"]
+            c.border = pal["border"]
 
         tz = self.settings.tz
         unit_h = "ч" if lc == "ru" else "h"
@@ -980,11 +1601,10 @@ class TimesheetService:
                 )
             )
 
-        # Добавляем отметки прихода и ручные правки администратора
         admin_edit_prefix = (
             "Editare admin" if lc == "ro" else ("Правка админа" if lc == "ru" else "Admin edit")
         )
-        arrival_sheet_rows: list[tuple[str, str, str, str, str, str, float, str]] = []
+        arrival_sheet_rows: list[tuple[str, str, str, str, str, str, str, float, str]] = []
         for u in users:
             for d_str in dates:
                 rd = matrix[u.id][d_str]
@@ -1040,6 +1660,9 @@ class TimesheetService:
                         if rd.arrival_marked_by == "admin"
                         else ("Angajat" if lc == "ro" else ("Сотрудник" if lc == "ru" else "Employee"))
                     )
+                    dep_str = format_departure_str(
+                        rd, self.settings, today_str=today_str, now_hm=now_hm, lang=lc
+                    )
                     arrival_sheet_rows.append(
                         (
                             format_date_dmy(d_str),
@@ -1047,6 +1670,7 @@ class TimesheetService:
                             rd.arrival_display,
                             mode_lbl,
                             by_lbl,
+                            dep_str,
                             ts_status_label(rd.status, lc),
                             rd.worked_hours,
                             rd.note,
@@ -1069,13 +1693,13 @@ class TimesheetService:
             ws2.row_dimensions[idx].height = 20
             for col_i in range(1, len(log_headers) + 1):
                 c = ws2.cell(row=idx, column=col_i)
-                c.font = body_font
-                c.border = border
-                c.alignment = align_left if col_i in (2, 3, 6) else align_center
+                c.font = pal["body_font"]
+                c.border = pal["border"]
+                c.alignment = pal["align_left"] if col_i in (2, 3, 6) else pal["align_center"]
                 if col_i == 5:
                     c.number_format = "0.##"
                 if idx % 2 == 1:
-                    c.fill = zebra_fill
+                    c.fill = pal["zebra_fill"]
 
         col_widths_2 = [22, 26, 40, 18, 13, 38]
         for idx, w in enumerate(col_widths_2, start=1):
@@ -1083,7 +1707,7 @@ class TimesheetService:
         ws2.freeze_panes = "A2"
         ws2.auto_filter.ref = f"A1:F{max(1, len(log_rows) + 1)}"
 
-        # --- Лист 3: Журнал приходов (точные отметки и периоды прихода) ---
+        # Лист «Jurnal sosiri»: точные отметки и периоды прихода + уход
         ws3 = wb.create_sheet(
             title="Jurnal sosiri" if lc == "ro" else ("Журнал приходов" if lc == "ru" else "Arrival Log")
         )
@@ -1094,6 +1718,7 @@ class TimesheetService:
                 "Ora / Interval sosirii",
                 "Tip marcare",
                 "Marcat de",
+                "Ora plecării",
                 "Status zi",
                 "Ore (h)",
                 "Comentariu",
@@ -1106,6 +1731,7 @@ class TimesheetService:
                     "Время / Период прихода",
                     "Тип отметки",
                     "Кем отмечено",
+                    "Время ухода",
                     "Статус дня",
                     "Часы (ч)",
                     "Комментарий",
@@ -1117,6 +1743,7 @@ class TimesheetService:
                     "Arrival Time / Window",
                     "Mark Type",
                     "Marked By",
+                    "Departure Time",
                     "Day Status",
                     "Hours (h)",
                     "Comment",
@@ -1127,10 +1754,10 @@ class TimesheetService:
         ws3.row_dimensions[1].height = 24
         for col_i in range(1, len(arr_headers) + 1):
             c = ws3.cell(row=1, column=col_i)
-            c.font = head_font
-            c.fill = head_fill
-            c.alignment = align_center
-            c.border = border
+            c.font = pal["head_font"]
+            c.fill = pal["dark_head_fill"]
+            c.alignment = pal["align_center"]
+            c.border = pal["border"]
 
         arrival_sheet_rows.sort(key=lambda r: (r[0], r[1].lower()))
         for idx, row_vals in enumerate(arrival_sheet_rows, start=2):
@@ -1138,19 +1765,19 @@ class TimesheetService:
             ws3.row_dimensions[idx].height = 20
             for col_i in range(1, len(arr_headers) + 1):
                 c = ws3.cell(row=idx, column=col_i)
-                c.font = bold_font if col_i == 3 else body_font
-                c.border = border
-                c.alignment = align_left if col_i in (2, 8) else align_center
-                if col_i == 7:
+                c.font = pal["bold_font"] if col_i == 3 else pal["body_font"]
+                c.border = pal["border"]
+                c.alignment = pal["align_left"] if col_i in (2, 9) else pal["align_center"]
+                if col_i == 8:
                     c.number_format = "0.##"
                 if idx % 2 == 1:
-                    c.fill = zebra_fill
+                    c.fill = pal["zebra_fill"]
 
-        col_widths_3 = [14, 26, 22, 18, 18, 16, 11, 36]
+        col_widths_3 = [14, 26, 22, 18, 16, 17, 16, 11, 34]
         for idx, w in enumerate(col_widths_3, start=1):
             ws3.column_dimensions[get_column_letter(idx)].width = w
         ws3.freeze_panes = "A2"
-        ws3.auto_filter.ref = f"A1:H{max(1, len(arrival_sheet_rows) + 1)}"
+        ws3.auto_filter.ref = f"A1:I{max(1, len(arrival_sheet_rows) + 1)}"
 
         buf = BytesIO()
         wb.save(buf)

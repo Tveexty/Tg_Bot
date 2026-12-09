@@ -725,13 +725,18 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
             "📊 Веб-Админка: <code>{admin_url}</code>\n\n"
             "Кнопка «✨ Открыть приложение», синяя кнопка меню и /admin теперь активны!"
         ),
-        "adm_choose_report_format": "📥 <b>Выберите формат Excel-отчёта:</b>\n\n• <b>Краткий (Табель)</b> — матрица по дням со статусами и колонкой подписи для печати.\n• <b>Расширенный (Почасовой)</b> — точные отработанные часы за каждый день с вычетами личных выходов и журналом событий.",
+        "adm_choose_report_format": "📥 <b>Выберите тип отчёта:</b>\n\n• <b>Краткий (Табель)</b> — матрица по дням со статусами и колонкой подписи для печати.\n• <b>Расширенный</b> — точные часы, приход/уход, выходы, отпуска и постраничные таблицы по месяцам и дням.",
+        "adm_choose_file_type": "📥 <b>{format_title}</b>\n\nВыберите формат файла (все отчёты формируются на румынском языке — <b>RO</b>):",
+        "ibtn_adm_file_xlsx": "📊 Excel (.xlsx) — RO",
+        "ibtn_adm_file_html": "🌐 HTML (.html) — RO",
+        "ibtn_adm_period_year": "🗓 За весь год",
         "adm_choose_report_period": "📅 <b>{format_title}</b>\n\nВыберите период выгрузки:",
         "adm_enter_custom_period": (
-            "✍️ Введите дату или период:\n"
+            "✍️ Введите дату, месяц, год или период:\n"
             "• Один день: <code>2026-12-07</code> или <code>07.12.2026</code>\n"
             "• Диапазон: <code>01.12.2026 - 15.12.2026</code>\n"
-            "• Весь месяц: <code>2026-12</code> или <code>12.2026</code>"
+            "• Весь месяц: <code>2026-12</code> или <code>12.2026</code>\n"
+            "• Весь год: <code>2026</code>"
         ),
     },
     "en": {
@@ -1412,13 +1417,18 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
             "📊 Web Admin: <code>{admin_url}</code>\n\n"
             "The «✨ Open App» button, Telegram Menu button, and /admin are now active!"
         ),
-        "adm_choose_report_format": "📥 <b>Choose Excel Report Format:</b>\n\n• <b>Brief (Timesheet)</b> — daily status matrix with signature column ready for print.\n• <b>Detailed (Hourly)</b> — exact net worked hours per day with personal deductions & full event log.",
+        "adm_choose_report_format": "📥 <b>Choose Report Type:</b>\n\n• <b>Brief (Timesheet)</b> — daily status matrix with signature column ready for print.\n• <b>Detailed</b> — exact hours, arrival/departure, exits, leaves, and multi-page tables by month & day.",
+        "adm_choose_file_type": "📥 <b>{format_title}</b>\n\nChoose file format (all reports are generated in Romanian — <b>RO</b>):",
+        "ibtn_adm_file_xlsx": "📊 Excel (.xlsx) — RO",
+        "ibtn_adm_file_html": "🌐 HTML (.html) — RO",
+        "ibtn_adm_period_year": "🗓 Full Year",
         "adm_choose_report_period": "📅 <b>{format_title}</b>\n\nChoose export period:",
         "adm_enter_custom_period": (
-            "✍️ Enter a date or range:\n"
+            "✍️ Enter a date, month, year, or range:\n"
             "• Single day: <code>2026-12-07</code> or <code>07.12.2026</code>\n"
             "• Range: <code>01.12.2026 - 15.12.2026</code>\n"
-            "• Full month: <code>2026-12</code> or <code>12.2026</code>"
+            "• Full month: <code>2026-12</code> or <code>12.2026</code>\n"
+            "• Full year: <code>2026</code>"
         ),
     },
     "ro": {
@@ -2100,13 +2110,18 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
             "📊 Web Admin: <code>{admin_url}</code>\n\n"
             "Butonul «✨ Deschide aplicația», butonul din meniul Telegram și /admin sunt acum active!"
         ),
-        "adm_choose_report_format": "📥 <b>Alegeți formatul raportului Excel:</b>\n\n• <b>Scurt (Tabel pontaj)</b> — matrice pe zile cu statusuri și coloană de semnătură pentru tipărire.\n• <b>Extins (Pe ore)</b> — ore exacte lucrate pe fiecare zi cu deduceri personale și jurnal de evenimente.",
+        "adm_choose_report_format": "📥 <b>Alegeți tipul raportului:</b>\n\n• <b>Scurt (Tabel pontaj)</b> — matrice pe zile cu statusuri și coloană de semnătură pentru tipărire.\n• <b>Extins</b> — ore exacte, sosire/plecare, ieșiri, concedii și pagini pe luni și zile.",
+        "adm_choose_file_type": "📥 <b>{format_title}</b>\n\nAlegeți formatul fișierului (toate rapoartele sunt în limba română — <b>RO</b>):",
+        "ibtn_adm_file_xlsx": "📊 Excel (.xlsx) — RO",
+        "ibtn_adm_file_html": "🌐 HTML (.html) — RO",
+        "ibtn_adm_period_year": "🗓 Pentru tot anul",
         "adm_choose_report_period": "📅 <b>{format_title}</b>\n\nAlegeți perioada de export:",
         "adm_enter_custom_period": (
-            "✍️ Introduceți data sau intervalul:\n"
+            "✍️ Introduceți data, luna, anul sau intervalul:\n"
             "• O zi: <code>2026-12-07</code> sau <code>07.12.2026</code>\n"
             "• Interval: <code>01.12.2026 - 15.12.2026</code>\n"
-            "• Toată luna: <code>2026-12</code> sau <code>12.2026</code>"
+            "• Toată luna: <code>2026-12</code> sau <code>12.2026</code>\n"
+            "• Tot anul: <code>2026</code>"
         ),
     },
 }

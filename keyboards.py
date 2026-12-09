@@ -591,31 +591,66 @@ def admin_panel_keyboard(
     return builder.as_markup()
 
 
-def admin_export_period_keyboard(
+def admin_export_file_keyboard(
     report_format: str,
     lang: str = DEFAULT_LANGUAGE,
 ) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     builder.row(
         InlineKeyboardButton(
+            text=t("ibtn_adm_file_xlsx", lang),
+            callback_data=f"adm:exp_file:{report_format}:xlsx",
+        )
+    )
+    builder.row(
+        InlineKeyboardButton(
+            text=t("ibtn_adm_file_html", lang),
+            callback_data=f"adm:exp_file:{report_format}:html",
+        )
+    )
+    builder.row(
+        InlineKeyboardButton(text=t("ibtn_back", lang), callback_data="adm:menu"),
+    )
+    return builder.as_markup()
+
+
+def admin_export_period_keyboard(
+    report_format: str,
+    lang: str = DEFAULT_LANGUAGE,
+    *,
+    file_type: str = "xlsx",
+) -> InlineKeyboardMarkup:
+    ft = "html" if file_type == "html" else "xlsx"
+    builder = InlineKeyboardBuilder()
+    builder.row(
+        InlineKeyboardButton(
             text=t("ibtn_adm_period_day", lang),
-            callback_data=f"adm:exp_per:{report_format}:today",
+            callback_data=f"adm:exp_per:{report_format}:{ft}:today",
         )
     )
     builder.row(
         InlineKeyboardButton(
             text=t("ibtn_adm_period_month", lang),
-            callback_data=f"adm:exp_per:{report_format}:month",
+            callback_data=f"adm:exp_per:{report_format}:{ft}:month",
+        )
+    )
+    builder.row(
+        InlineKeyboardButton(
+            text=t("ibtn_adm_period_year", lang),
+            callback_data=f"adm:exp_per:{report_format}:{ft}:year",
         )
     )
     builder.row(
         InlineKeyboardButton(
             text=t("ibtn_adm_period_range", lang),
-            callback_data=f"adm:exp_per:{report_format}:custom",
+            callback_data=f"adm:exp_per:{report_format}:{ft}:custom",
         )
     )
     builder.row(
-        InlineKeyboardButton(text=t("ibtn_back", lang), callback_data="adm:menu"),
+        InlineKeyboardButton(
+            text=t("ibtn_back", lang),
+            callback_data=f"adm:exp_fmt:{report_format}",
+        ),
     )
     return builder.as_markup()
 
