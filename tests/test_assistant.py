@@ -176,6 +176,21 @@ class AssistantParserTests(unittest.TestCase):
             date(2026, 12, 21),
         )
 
+    def test_language_switch_clarify_and_signature(self) -> None:
+        import inspect
+
+        ro_msg = _MOD.format_clarify_reply("ro")
+        ru_msg = _MOD.format_clarify_reply("ru")
+        en_msg = _MOD.format_clarify_reply("en")
+
+        self.assertIn("concediu", ro_msg.lower())
+        self.assertIn("отпуск", ru_msg.lower())
+        self.assertIn("vacation", en_msg.lower())
+        self.assertEqual(len({ro_msg, ru_msg, en_msg}), 3)
+
+        sig = inspect.signature(_MOD.handle_assistant_message)
+        self.assertIn("lang", sig.parameters)
+
 
 if __name__ == "__main__":
     unittest.main()

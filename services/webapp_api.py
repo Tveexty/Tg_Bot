@@ -224,6 +224,21 @@ def _serialize_exit(ex: OfficeExit, settings: Settings, now: datetime) -> dict[s
     }
 
 
+def _serialize_sessions(rd: Any) -> list[dict[str, Any]]:
+    sessions = getattr(rd, "sessions", ()) or ()
+    return [
+        {
+            "id": s.id,
+            "start_time": s.start_time,
+            "end_time": s.end_time,
+            "start_marked_by": s.start_marked_by,
+            "end_marked_by": s.end_marked_by,
+            "is_open": s.end_time is None,
+        }
+        for s in sessions
+    ]
+
+
 def _arrival_start_seconds(
     ts_row: Any | None,
     arrival_time: str | None,
@@ -396,6 +411,8 @@ async def _build_state_payload(
                 "arrival_marked_by": rd.arrival_marked_by,
                 "departure_time": rd.departure_time,
                 "departure_marked_by": rd.departure_marked_by,
+                "sessions": _serialize_sessions(rd),
+                "sessions_display": rd.sessions_display,
                 "is_checked_in": rd.is_checked_in,
                 "is_departed": rd.is_departed,
             }
@@ -460,6 +477,8 @@ async def _build_state_payload(
             ),
             "departure_time": today_rd.departure_time,
             "departure_marked_by": today_rd.departure_marked_by,
+            "sessions": _serialize_sessions(today_rd),
+            "sessions_display": today_rd.sessions_display,
             "is_checked_in": today_rd.is_checked_in,
             "is_departed": today_rd.is_departed,
         },
@@ -567,6 +586,8 @@ async def _build_office_roster_payload(
                 "arrival_marked_by": rd.arrival_marked_by,
                 "departure_time": rd.departure_time,
                 "departure_marked_by": rd.departure_marked_by,
+                "sessions": _serialize_sessions(rd),
+                "sessions_display": rd.sessions_display,
                 "is_checked_in": rd.is_checked_in,
                 "is_departed": rd.is_departed,
             }
@@ -946,7 +967,10 @@ def register_webapp_routes(
 
         parsed, body = await _get_authenticated_context(request, settings)
         user = await _require_registered(parsed)
-        lang = user.language
+        raw_lang = str(body.get("language") or "").strip().lower()
+        lang = normalize_lang(raw_lang) if raw_lang in ("ro", "ru", "en") else user.language
+        if raw_lang in ("ro", "ru", "en") and lang != user.language:
+            await db.update_user_language(user.id, lang)
 
         raw_msg = str(body.get("message") or "").strip()
         if not raw_msg:
@@ -961,6 +985,7 @@ def register_webapp_routes(
                 db=db,
                 settings=settings,
                 report_service=report_service,
+                lang=lang,
             )
         except AssistantApiError as exc:
             return web.json_response(
@@ -982,6 +1007,7 @@ def register_webapp_routes(
             "action_taken": result["action_taken"],
             "summary": result["summary"],
             "needs_clarification": bool(result["needs_clarification"]),
+            "language": lang,
         }
         return web.json_response(state, headers=_no_cache_headers())
 
@@ -1160,8 +1186,17 @@ def register_webapp_routes(
         enabled = bool(raw_en) if raw_en is not None else None
         raw_time = body.get("time")
         time_hhmm = str(raw_time).strip() if raw_time not in (None, "") else None
+        raw_scope = body.get("scope")
+        scope = str(raw_scope).strip().lower() if raw_scope not in (None, "") else None
+        raw_uids = body.get("user_ids")
+        user_ids = raw_uids if isinstance(raw_uids, list) else None
         try:
-            cfg = await db.set_auto_clear_settings(enabled=enabled, time_hhmm=time_hhmm)
+            cfg = await db.set_auto_clear_settings(
+                enabled=enabled,
+                time_hhmm=time_hhmm,
+                scope=scope,
+                user_ids=user_ids,
+            )
         except ValueError as exc:
             return web.json_response({"ok": False, "error": str(exc)}, status=400)
 
@@ -1260,6 +1295,8 @@ def register_webapp_routes(
                     "arrival_marked_by": rd.arrival_marked_by,
                     "departure_time": rd.departure_time,
                     "departure_marked_by": rd.departure_marked_by,
+                    "sessions": _serialize_sessions(rd),
+                    "sessions_display": rd.sessions_display,
                     "is_checked_in": rd.is_checked_in,
                     "is_departed": rd.is_departed,
                 }
@@ -1694,7 +1731,7 @@ def register_webapp_routes(
         try:
             date.fromisoformat(work_date)
             if action == "restore":
-                await db.clear_departure(target.id, work_date, now=now)
+                await db.clear_departure(target.id, work_date, reopen_last=True, now=now)
             else:
                 await db.record_departure(
                     target.id,
@@ -1752,8 +1789,17 @@ def register_webapp_routes(
         enabled = bool(raw_en) if raw_en is not None else None
         raw_time = body.get("time")
         time_hhmm = str(raw_time).strip() if raw_time not in (None, "") else None
+        raw_scope = body.get("scope")
+        scope = str(raw_scope).strip().lower() if raw_scope not in (None, "") else None
+        raw_uids = body.get("user_ids")
+        user_ids = raw_uids if isinstance(raw_uids, list) else None
         try:
-            cfg = await db.set_auto_clear_settings(enabled=enabled, time_hhmm=time_hhmm)
+            cfg = await db.set_auto_clear_settings(
+                enabled=enabled,
+                time_hhmm=time_hhmm,
+                scope=scope,
+                user_ids=user_ids,
+            )
         except ValueError as exc:
             return web.json_response({"ok": False, "error": str(exc)}, status=400)
         return web.json_response({"ok": True, "auto_clear": cfg}, headers=_no_cache_headers())

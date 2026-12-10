@@ -214,18 +214,26 @@ async def run_auto_clear_presence_if_due(
     if last_run == today_str or now_hm < scheduled_hm:
         return []
 
+    scope = str(cfg.get("scope") or "all").strip().lower()
+    raw_user_ids = cfg.get("user_ids") or []
+    target_user_ids: set[int] | None = None
+    if scope == "selected":
+        target_user_ids = {int(uid) for uid in raw_user_ids if int(uid) > 0}
+
     cleared = await db.clear_all_active_presence(
         work_date=today_str,
         departure_time=scheduled_hm,
         marked_by="auto",
         actor_telegram_id=None,
+        target_user_ids=target_user_ids,
         now=now_dt,
     )
     await db.set_app_setting("auto_clear_last_run_date", today_str)
     logger.info(
-        "Авто-сброс присутствия выполнен за %s (%s): снято присутствие у %s сотр.",
+        "Авто-сброс присутствия выполнен за %s (%s, scope=%s): снято присутствие у %s сотр.",
         today_str,
         scheduled_hm,
+        scope,
         len(cleared),
     )
     return cleared

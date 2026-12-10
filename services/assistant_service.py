@@ -556,11 +556,12 @@ async def call_gemini_assistant(
     import aiohttp
 
     wd_names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+    lang_full = {"ro": "Romanian", "ru": "Russian", "en": "English"}.get(lang, "Russian")
     system_text = (
         "You are the TimeTrack workplace assistant inside a Telegram Mini App. "
         "Parse the employee's natural-language request into ONE structured action for THEIR OWN account.\n"
         f"Current date: {today.isoformat()} ({wd_names[today.weekday()]}), time: {now_hm}, timezone: {tz_name}.\n"
-        f"Employee UI language: {lang} (reply in this language unless the user writes in another).\n"
+        f"Selected assistant language: {lang_full} ({lang}). ALWAYS write the 'reply' field strictly in {lang_full}.\n"
         f"Active open office exit: {open_exit_info}.\n"
         f"Upcoming leave entries: {upcoming_leaves_info}.\n"
         "Rules:\n"
@@ -577,7 +578,8 @@ async def call_gemini_assistant(
         "undoing departure -> action='undo_check_out'.\n"
         "- For cancelling a leave/vacation/remote -> action='cancel_leave'.\n"
         "- For asking about today's hours/status -> action='status_info'.\n"
-        "- If the request is ambiguous or unrelated to time tracking -> action='clarify' with a short, helpful reply.\n"
+        "- If the request is ambiguous or unrelated to time tracking -> action='clarify' with a short, helpful reply in "
+        f"{lang_full}.\n"
         "- Never invent admin actions or modify other employees."
     )
 
@@ -649,15 +651,17 @@ async def handle_assistant_message(
     db: Any,
     settings: Any,
     report_service: Any,
+    lang: str | None = None,
 ) -> dict[str, Any]:
     """
     Interpret and execute an employee's natural-language command strictly on user.id.
     Returns dict: {reply, action_taken, summary, needs_clarification, month_param}.
     """
     from config import calc_minutes
-    from i18n import t
+    from i18n import normalize_lang, t
 
-    lang = user.language or "ru"
+    eff_lang = normalize_lang(lang or getattr(user, "language", None) or "ru")
+    lang = eff_lang
     now = settings.now()
     today = now.date()
     today_str = today.isoformat()
@@ -970,12 +974,20 @@ async def handle_assistant_message(
         st_lbl = ts_status_label(rd.status, lang)
         hrs = format_hours_str(rd.worked_minutes)
         ded = format_hours_str(rd.deducted_minutes)
+        sess_part = ""
+        if getattr(rd, "sessions_display", ""):
+            if lang == "ro":
+                sess_part = f" · Intervale: {rd.sessions_display}"
+            elif lang == "en":
+                sess_part = f" · Intervals: {rd.sessions_display}"
+            else:
+                sess_part = f" · В офисе: {rd.sessions_display}"
         if lang == "ro":
-            reply = f"Astăzi ({_format_dmy(today_str)}): {st_lbl}, {hrs} h" + (f" (deducere −{ded} h)." if rd.deducted_minutes else ".")
+            reply = f"Astăzi ({_format_dmy(today_str)}): {st_lbl}, {hrs} h" + (f" (deducere −{ded} h)" if rd.deducted_minutes else "") + sess_part + "."
         elif lang == "en":
-            reply = f"Today ({_format_dmy(today_str)}): {st_lbl}, {hrs} h" + (f" (deducted −{ded} h)." if rd.deducted_minutes else ".")
+            reply = f"Today ({_format_dmy(today_str)}): {st_lbl}, {hrs} h" + (f" (deducted −{ded} h)" if rd.deducted_minutes else "") + sess_part + "."
         else:
-            reply = f"Сегодня ({_format_dmy(today_str)}): {st_lbl}, засчитано {hrs} ч" + (f" (вычет −{ded} ч)." if rd.deducted_minutes else ".")
+            reply = f"Сегодня ({_format_dmy(today_str)}): {st_lbl}, засчитано {hrs} ч" + (f" (вычет −{ded} ч)" if rd.deducted_minutes else "") + sess_part + "."
         return {
             "reply": reply,
             "action_taken": "status_info",

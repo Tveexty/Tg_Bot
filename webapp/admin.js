@@ -87,6 +87,8 @@
       arrChoiceExact: "Точное время",
       arrChoiceRange: "Период прихода",
       invalidArrivalRange: "Конец периода прихода должен быть позже начала",
+      lblModalSessions: "Интервалы присутствия в офисе",
+      sessionOngoing: "в офисе",
       lblModalExits: "Логи выходов за этот день",
       btnModalReset: "Сбросить к авто",
       btnModalCancel: "Отмена",
@@ -121,8 +123,10 @@
 
       thToday: "Сегодня",
       presenceSummaryFmt: "🟢 Активных сейчас: {active} · 🏁 Ушли: {departed}",
-      autoClearBadgeOn: "⏰ Авто-сброс: {time} (Вкл)",
+      autoClearBadgeOn: "⏰ Авто-сброс: {time} ({scope})",
       autoClearBadgeOff: "⏰ Авто-сброс: выкл ({time})",
+      autoClearScopeAllTag: "Все",
+      autoClearScopeSelTag: "{n} сотр.",
       btnAutoClearSettings: "⏰ Настроить авто-сброс",
       btnClearAllPresence: "🧹 Убрать присутствие у всех",
       confirmClearAllPresence: "Убрать активное присутствие у всех ({count} сотр.) с временем ухода {hm}? Отработанные часы сохранятся, а уже отмеченные уходы не изменятся.",
@@ -145,6 +149,13 @@
       autoClearModalSub: "Ежедневно очищает список присутствующих для тех, кто забыл отметить уход.",
       lblAutoClearToggle: "Автоматически убирать присутствие каждый день",
       lblAutoClearTime: "Время ежедневного авто-сброса",
+      lblAutoClearScope: "Кому применять авто-сброс",
+      btnAcScopeAll: "Все сотрудники",
+      btnAcScopeSelected: "Определённые сотрудники",
+      lblAcEmpCount: "Выбрано: {n}",
+      btnAcEmpAll: "Выбрать всех",
+      btnAcEmpNone: "Снять всех",
+      errAcSelectEmployee: "Выберите хотя бы одного сотрудника",
       lblAutoClearHint: "Рекомендуется ставить время позже 18:00 (например, 22:00 или 23:00), чтобы сотрудники, работающие после 18:00, могли спокойно сами отметить свой точный уход. У остальных в выбранное время присутствие снимется автоматически.",
       toastAutoClearSaved: "Авто-сброс обновлён!",
 
@@ -255,6 +266,8 @@
       arrChoiceExact: "Oră exactă",
       arrChoiceRange: "Interval sosire",
       invalidArrivalRange: "Sfârșitul intervalului trebuie să fie după început",
+      lblModalSessions: "Intervale de prezență în oficiu",
+      sessionOngoing: "în oficiu",
       lblModalExits: "Ieșiri înregistrate în această zi",
       btnModalReset: "Resetează la auto",
       btnModalCancel: "Anulează",
@@ -289,8 +302,10 @@
 
       thToday: "Astăzi",
       presenceSummaryFmt: "🟢 Activi acum: {active} · 🏁 Plecați: {departed}",
-      autoClearBadgeOn: "⏰ Auto-eliminare: {time} (Activ)",
+      autoClearBadgeOn: "⏰ Auto-eliminare: {time} ({scope})",
       autoClearBadgeOff: "⏰ Auto-eliminare: oprit ({time})",
+      autoClearScopeAllTag: "Toți",
+      autoClearScopeSelTag: "{n} ang.",
       btnAutoClearSettings: "⏰ Setări auto-eliminare",
       btnClearAllPresence: "🧹 Elimină prezența tuturor",
       confirmClearAllPresence: "Eliminați prezența activă pentru toți ({count} angajați) cu ora plecării {hm}? Orele lucrate rămân păstrate.",
@@ -313,6 +328,13 @@
       autoClearModalSub: "Curăță zilnic lista de prezență pentru cei care au uitat să marcheze plecarea.",
       lblAutoClearToggle: "Elimină automat prezența în fiecare zi",
       lblAutoClearTime: "Ora zilnică de auto-eliminare",
+      lblAutoClearScope: "Pentru cine se aplică",
+      btnAcScopeAll: "Toți angajații",
+      btnAcScopeSelected: "Anumiți angajați",
+      lblAcEmpCount: "Selectați: {n}",
+      btnAcEmpAll: "Selectează toți",
+      btnAcEmpNone: "Deselectează",
+      errAcSelectEmployee: "Selectați cel puțin un angajat",
       lblAutoClearHint: "Recomandăm o oră după 18:00 (ex. 22:00 sau 23:00), astfel încât angajații care lucrează după 18:00 să poată marca singuri ora exactă a plecării.",
       toastAutoClearSaved: "Auto-eliminarea a fost actualizată!",
 
@@ -423,6 +445,8 @@
       arrChoiceExact: "Exact Time",
       arrChoiceRange: "Arrival Window",
       invalidArrivalRange: "Window end must be after start",
+      lblModalSessions: "Office presence intervals",
+      sessionOngoing: "in office",
       lblModalExits: "Exits logged on this day",
       btnModalReset: "Reset to Auto",
       btnModalCancel: "Cancel",
@@ -457,8 +481,10 @@
 
       thToday: "Today",
       presenceSummaryFmt: "🟢 Active now: {active} · 🏁 Departed: {departed}",
-      autoClearBadgeOn: "⏰ Auto-clear: {time} (ON)",
+      autoClearBadgeOn: "⏰ Auto-clear: {time} ({scope})",
       autoClearBadgeOff: "⏰ Auto-clear: OFF ({time})",
+      autoClearScopeAllTag: "All",
+      autoClearScopeSelTag: "{n} emp.",
       btnAutoClearSettings: "⏰ Auto-Clear Settings",
       btnClearAllPresence: "🧹 Clear All Presence",
       confirmClearAllPresence: "Clear active presence for all ({count} employee(s)) with departure at {hm}? Worked hours are preserved and already-recorded departures stay intact.",
@@ -481,6 +507,13 @@
       autoClearModalSub: "Automatically clears active presence every day for employees who forgot to check out.",
       lblAutoClearToggle: "Automatically clear presence every day",
       lblAutoClearTime: "Daily auto-clear time",
+      lblAutoClearScope: "Applies to",
+      btnAcScopeAll: "All Employees",
+      btnAcScopeSelected: "Specific Employees",
+      lblAcEmpCount: "Selected: {n}",
+      btnAcEmpAll: "Select all",
+      btnAcEmpNone: "Clear all",
+      errAcSelectEmployee: "Select at least one employee",
       lblAutoClearHint: "We recommend setting a time after 18:00 (e.g. 22:00 or 23:00) so employees working overtime after 18:00 can record their own exact departure time.",
       toastAutoClearSaved: "Auto-clear schedule saved!",
 
@@ -524,6 +557,8 @@
     search: "",
     data: null,
     editing: null,
+    autoClearScope: "all",
+    autoClearUserIds: [],
   };
 
   function dict() {
@@ -655,6 +690,11 @@
     set("autoClearModalSub", "autoClearModalSub");
     set("lblAutoClearToggle", "lblAutoClearToggle");
     set("lblAutoClearTime", "lblAutoClearTime");
+    set("lblAutoClearScope", "lblAutoClearScope");
+    set("btnAcScopeAll", "btnAcScopeAll");
+    set("btnAcScopeSelected", "btnAcScopeSelected");
+    set("btnAcEmpAll", "btnAcEmpAll");
+    set("btnAcEmpNone", "btnAcEmpNone");
     set("lblAutoClearHint", "lblAutoClearHint");
     set("btnCancelAutoClear", "btnModalCancel");
     set("btnSaveAutoClear", "btnModalSave");
@@ -677,6 +717,7 @@
     set("arrChoiceRange", "arrChoiceRange");
     set("lblModalNote", "lblModalNote");
     if ($("modalNote")) $("modalNote").placeholder = tr("phModalNote");
+    set("lblModalSessions", "lblModalSessions");
     set("lblModalExits", "lblModalExits");
     set("btnModalReset", "btnModalReset");
     set("btnModalCancel", "btnModalCancel");
@@ -812,11 +853,16 @@
     if ($("presenceLiveSummary")) {
       $("presenceLiveSummary").textContent = tr("presenceSummaryFmt", { active, departed });
     }
-    const ac = data.auto_clear || { enabled: true, time: "22:00" };
+    const ac = data.auto_clear || { enabled: true, time: "22:00", scope: "all", user_ids: [] };
     const badge = $("presenceAutoBadge");
     if (badge) {
+      const scopeTxt =
+        ac.scope === "selected"
+          ? tr("autoClearScopeSelTag", { n: Array.isArray(ac.user_ids) ? ac.user_ids.length : 0 })
+          : tr("autoClearScopeAllTag");
       badge.textContent = tr(ac.enabled ? "autoClearBadgeOn" : "autoClearBadgeOff", {
         time: ac.time || "22:00",
+        scope: scopeTxt,
       });
       badge.classList.toggle("is-on", Boolean(ac.enabled));
       badge.classList.toggle("is-off", !ac.enabled);
@@ -967,7 +1013,15 @@
           btn.title = stLabel("no_data");
         }
 
-        if (cell.arrival_display || cell.departure_time) {
+        if (cell.sessions_display && Array.isArray(cell.sessions) && cell.sessions.length > 1) {
+          const arrSpan = document.createElement("span");
+          arrSpan.className = "cell-arr";
+          const firstStart = cell.sessions[0].start_time || cell.arrival_display || "";
+          const lastEnd = cell.sessions[cell.sessions.length - 1].end_time || "…";
+          arrSpan.textContent = `${firstStart}..${lastEnd} (${cell.sessions.length}×)`;
+          btn.title = `${stLabel(cell.status)} · ${cell.sessions_display}`;
+          btn.appendChild(arrSpan);
+        } else if (cell.arrival_display || cell.departure_time) {
           const arrSpan = document.createElement("span");
           arrSpan.className = "cell-arr";
           const txt =
@@ -975,7 +1029,7 @@
               ? `${cell.arrival_display}→${cell.departure_time}`
               : cell.arrival_display || `→${cell.departure_time}`;
           arrSpan.textContent = txt;
-          btn.title = `${stLabel(cell.status)} · ${txt}`;
+          btn.title = `${stLabel(cell.status)} · ${cell.sessions_display || txt}`;
           btn.appendChild(arrSpan);
         }
 
@@ -1289,10 +1343,62 @@
     }
   }
 
+  function renderAutoClearEmpList() {
+    const list = $("autoClearEmpList");
+    if (!list) return;
+    list.textContent = "";
+    const rows = state.data?.rows || [];
+    const selectedSet = new Set(state.autoClearUserIds);
+
+    for (const r of rows) {
+      const uid = Number(r.user.id);
+      const item = document.createElement("label");
+      item.className = "ac-emp-item";
+      const chk = document.createElement("input");
+      chk.type = "checkbox";
+      chk.value = String(uid);
+      chk.checked = selectedSet.has(uid);
+      chk.addEventListener("change", () => {
+        const nextSet = new Set(state.autoClearUserIds);
+        if (chk.checked) nextSet.add(uid);
+        else nextSet.delete(uid);
+        state.autoClearUserIds = Array.from(nextSet);
+        if ($("lblAutoClearEmpCount")) {
+          $("lblAutoClearEmpCount").textContent = tr("lblAcEmpCount", { n: state.autoClearUserIds.length });
+        }
+      });
+      const span = document.createElement("span");
+      span.textContent = r.user.full_name;
+      item.appendChild(chk);
+      item.appendChild(span);
+      list.appendChild(item);
+    }
+
+    if ($("lblAutoClearEmpCount")) {
+      $("lblAutoClearEmpCount").textContent = tr("lblAcEmpCount", { n: state.autoClearUserIds.length });
+    }
+  }
+
+  function syncAutoClearModalUI() {
+    const isSel = state.autoClearScope === "selected";
+    document.querySelectorAll("#autoClearScopeGroup .ac-scope-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.scope === state.autoClearScope);
+    });
+    $("autoClearEmpSection")?.classList.toggle("hidden", !isSel);
+    if (isSel) {
+      renderAutoClearEmpList();
+    }
+  }
+
   function openAutoClearModal() {
-    const ac = state.data?.auto_clear || { enabled: true, time: "22:00" };
+    const ac = state.data?.auto_clear || { enabled: true, time: "22:00", scope: "all", user_ids: [] };
     if ($("chkAutoClearEnabled")) $("chkAutoClearEnabled").checked = Boolean(ac.enabled);
     if ($("inpAutoClearTime")) $("inpAutoClearTime").value = ac.time || "22:00";
+    state.autoClearScope = ac.scope === "selected" ? "selected" : "all";
+    state.autoClearUserIds = Array.isArray(ac.user_ids)
+      ? ac.user_ids.map((x) => Number(x)).filter((x) => Number.isFinite(x) && x > 0)
+      : [];
+    syncAutoClearModalUI();
     $("autoClearModalBackdrop")?.classList.remove("hidden");
   }
 
@@ -1303,10 +1409,16 @@
   async function saveAutoClear() {
     const enabled = Boolean($("chkAutoClearEnabled")?.checked);
     const timeVal = ($("inpAutoClearTime")?.value || "22:00").trim();
+    const scope = state.autoClearScope === "selected" ? "selected" : "all";
+    const userIds = scope === "selected" ? [...state.autoClearUserIds] : [];
+    if (enabled && scope === "selected" && userIds.length === 0) {
+      showToast(tr("errAcSelectEmployee"), "error");
+      return;
+    }
     try {
       await adminFetch("/api/admin/auto-clear", {
         method: "POST",
-        body: JSON.stringify({ enabled, time: timeVal }),
+        body: JSON.stringify({ enabled, time: timeVal, scope, user_ids: userIds }),
       });
       closeAutoClearModal();
       showToast(tr("toastAutoClearSaved"), "success");
@@ -1419,6 +1531,21 @@
     if ($("modalDepTime")) $("modalDepTime").value = cell.departure_time || "";
     $("modalNote").value = cell.note || "";
     syncModalArrivalUI();
+
+    const sessSec = $("modalSessionsSection");
+    const sessList = $("modalSessionsList");
+    if (sessSec && sessList) {
+      sessList.textContent = "";
+      const daySessions = Array.isArray(cell.sessions) ? cell.sessions : [];
+      sessSec.classList.toggle("hidden", daySessions.length === 0);
+      daySessions.forEach((s, idx) => {
+        const chip = document.createElement("span");
+        chip.className = "modal-session-chip";
+        const endLbl = s.end_time || tr("sessionOngoing");
+        chip.textContent = `#${idx + 1} · ${s.start_time} – ${endLbl}`;
+        sessList.appendChild(chip);
+      });
+    }
 
     const exitsSec = $("modalExitsSection");
     const exitsList = $("modalExitsList");
@@ -1711,6 +1838,20 @@
       b.addEventListener("click", () => {
         if ($("inpAutoClearTime")) $("inpAutoClearTime").value = b.dataset.actime || "22:00";
       });
+    });
+    document.querySelectorAll("#autoClearScopeGroup .ac-scope-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        state.autoClearScope = b.dataset.scope === "selected" ? "selected" : "all";
+        syncAutoClearModalUI();
+      });
+    });
+    $("btnAcEmpAll")?.addEventListener("click", () => {
+      state.autoClearUserIds = (state.data?.rows || []).map((r) => Number(r.user.id));
+      renderAutoClearEmpList();
+    });
+    $("btnAcEmpNone")?.addEventListener("click", () => {
+      state.autoClearUserIds = [];
+      renderAutoClearEmpList();
     });
 
     // Add Employee modal controls

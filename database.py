@@ -4,6 +4,7 @@ import asyncio
 import contextlib
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+import json
 import re
 from typing import Any
 import unicodedata
@@ -12,6 +13,7 @@ import aiosqlite
 
 from config import Settings, calc_minutes, format_hm, parse_iso_dt
 from i18n import DEFAULT_LANGUAGE, normalize_lang, t
+from services.presence_calc import hm_to_minutes
 
 VALID_TIMESHEET_STATUSES: tuple[str, ...] = (
     "present",
@@ -25,8 +27,10 @@ VALID_LEAVE_TYPES: tuple[str, ...] = ("concediu", "medical", "remote")
 VALID_EXIT_REASONS: tuple[str, ...] = ("business", "personal")
 VALID_ARRIVAL_MODES: tuple[str, ...] = ("exact", "range")
 VALID_DEPARTURE_MARKERS: tuple[str, ...] = ("self", "admin", "auto")
+VALID_AUTO_CLEAR_SCOPES: tuple[str, ...] = ("all", "selected")
 DEFAULT_AUTO_CLEAR_ENABLED: bool = True
 DEFAULT_AUTO_CLEAR_TIME: str = "22:00"
+DEFAULT_AUTO_CLEAR_SCOPE: str = "all"
 
 
 def _normalize_name_tokens(raw: str) -> list[str]:
@@ -261,6 +265,19 @@ class OverdueOfficeExit:
     language: str = DEFAULT_LANGUAGE
 
 
+@dataclass(frozen=True, slots=True)
+class PresenceSession:
+    id: int
+    user_id: int
+    work_date: str
+    start_time: str
+    end_time: str | None
+    start_marked_by: str
+    end_marked_by: str | None
+    note: str
+    created_at: str
+
+
 class Database:
     """Асинхронный слой доступа к локальной базе данных SQLite."""
 
@@ -411,6 +428,18 @@ class Database:
                     value TEXT NOT NULL
                 );
 
+                CREATE TABLE IF NOT EXISTS presence_sessions (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    work_date TEXT NOT NULL,
+                    start_time TEXT NOT NULL,
+                    end_time TEXT,
+                    start_marked_by TEXT NOT NULL DEFAULT 'self',
+                    end_marked_by TEXT,
+                    note TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL
+                );
+
                 CREATE INDEX IF NOT EXISTS idx_work_days_date
                     ON work_days(work_date);
                 CREATE INDEX IF NOT EXISTS idx_work_days_user_status
@@ -440,6 +469,10 @@ class Database:
                     ON office_exits(work_date);
                 CREATE INDEX IF NOT EXISTS idx_office_exits_open
                     ON office_exits(end_time, reminded);
+                CREATE INDEX IF NOT EXISTS idx_presence_sessions_user_date
+                    ON presence_sessions(user_id, work_date, id);
+                CREATE INDEX IF NOT EXISTS idx_presence_sessions_date
+                    ON presence_sessions(work_date);
                 """
             )
             cursor = await self.conn.execute("PRAGMA table_info(users);")
@@ -2056,7 +2089,18 @@ class Database:
             )
             event_id = int(cur.lastrowid)
 
+            today_str = now_dt.date().isoformat()
+            now_hm = now_dt.strftime("%H:%M")
             for d_str in target_dates:
+                # Если сотрудник отработал часть сегодняшнего дня в офисе, а затем ушёл на больничный/отпуск —
+                # закрываем открытую сессию присутствия на текущем времени, чтобы отработанные часы сохранились.
+                if event_type in ("medical", "concediu") and d_str == today_str:
+                    await self._close_open_sessions_on_leave_unlocked(
+                        user_id,
+                        d_str,
+                        close_hm=now_hm,
+                        now_iso=now_iso,
+                    )
                 await self.conn.execute(
                     """
                     INSERT INTO daily_timesheets (
@@ -2516,6 +2560,129 @@ class Database:
         rows = await cur.fetchall()
         return [self._row_to_timesheet(r) for r in rows]
 
+    @staticmethod
+    def _row_to_presence_session(row: aiosqlite.Row) -> PresenceSession:
+        return PresenceSession(
+            id=int(row["id"]),
+            user_id=int(row["user_id"]),
+            work_date=str(row["work_date"]),
+            start_time=str(row["start_time"]),
+            end_time=str(row["end_time"]) if row["end_time"] else None,
+            start_marked_by=str(row["start_marked_by"] or "self"),
+            end_marked_by=str(row["end_marked_by"]) if row["end_marked_by"] else None,
+            note=str(row["note"] or ""),
+            created_at=str(row["created_at"]),
+        )
+
+    async def _get_presence_sessions_unlocked(
+        self,
+        user_id: int,
+        work_date: str,
+    ) -> list[PresenceSession]:
+        cur = await self.conn.execute(
+            """
+            SELECT * FROM presence_sessions
+            WHERE user_id = ? AND work_date = ?
+            ORDER BY id ASC
+            """,
+            (user_id, work_date),
+        )
+        return [self._row_to_presence_session(r) for r in await cur.fetchall()]
+
+    async def get_presence_sessions(
+        self,
+        user_id: int,
+        work_date: str,
+    ) -> list[PresenceSession]:
+        cur = await self.conn.execute(
+            """
+            SELECT * FROM presence_sessions
+            WHERE user_id = ? AND work_date = ?
+            ORDER BY id ASC
+            """,
+            (user_id, work_date),
+        )
+        return [self._row_to_presence_session(r) for r in await cur.fetchall()]
+
+    async def get_presence_sessions_range(
+        self,
+        start_date: str,
+        end_date: str,
+        *,
+        user_id: int | None = None,
+    ) -> list[PresenceSession]:
+        if user_id is not None:
+            cur = await self.conn.execute(
+                """
+                SELECT * FROM presence_sessions
+                WHERE user_id = ? AND work_date BETWEEN ? AND ?
+                ORDER BY work_date ASC, id ASC
+                """,
+                (user_id, start_date, end_date),
+            )
+        else:
+            cur = await self.conn.execute(
+                """
+                SELECT * FROM presence_sessions
+                WHERE work_date BETWEEN ? AND ?
+                ORDER BY work_date ASC, user_id ASC, id ASC
+                """,
+                (start_date, end_date),
+            )
+        return [self._row_to_presence_session(r) for r in await cur.fetchall()]
+
+    async def _close_open_sessions_on_leave_unlocked(
+        self,
+        user_id: int,
+        work_date: str,
+        *,
+        close_hm: str,
+        now_iso: str,
+    ) -> None:
+        """Закрывает открытую сессию присутствия при переходе на больничный/отпуск посреди дня."""
+        sessions = await self._get_presence_sessions_unlocked(user_id, work_date)
+        open_sessions = [s for s in sessions if s.end_time is None]
+        if open_sessions:
+            for s in open_sessions:
+                eff_end = close_hm if close_hm >= s.start_time else s.start_time
+                await self.conn.execute(
+                    """
+                    UPDATE presence_sessions
+                    SET end_time = ?, end_marked_by = 'self'
+                    WHERE id = ?
+                    """,
+                    (eff_end, s.id),
+                )
+            return
+
+        # Если сессий ещё не было, но сотрудник ранее уже отметился о приходе сегодня (и не уходил)
+        if not sessions:
+            ts_cur = await self.conn.execute(
+                "SELECT arrival_time, departure_time, arrival_marked_by FROM daily_timesheets WHERE user_id = ? AND work_date = ?",
+                (user_id, work_date),
+            )
+            ts_row = await ts_cur.fetchone()
+            if ts_row and ts_row["arrival_time"] and not ts_row["departure_time"]:
+                arr_hm = str(ts_row["arrival_time"])
+                if close_hm > arr_hm:
+                    await self.conn.execute(
+                        """
+                        INSERT INTO presence_sessions (
+                            user_id, work_date, start_time, end_time,
+                            start_marked_by, end_marked_by, note, created_at
+                        )
+                        VALUES (?, ?, ?, ?, ?, 'self', '', ?)
+                        """,
+                        (
+                            user_id,
+                            work_date,
+                            arr_hm,
+                            close_hm,
+                            str(ts_row["arrival_marked_by"] or "self"),
+                            now_iso,
+                        ),
+                    )
+
     async def record_arrival(
         self,
         user_id: int,
@@ -2530,7 +2697,11 @@ class Database:
         force_present: bool = True,
         now: datetime | None = None,
     ) -> DailyTimesheet:
-        """Фиксирует приход сотрудника на рабочее место (точное время или период прихода)."""
+        """
+        Фиксирует приход сотрудника на рабочее место (точное время или период прихода).
+        Если сотрудник уже приходил сегодня и уходил (например, 09:00–12:00), повторный приход
+        в 15:00 НЕ перезаписывает 09:00, а открывает новый интервал 15:00–...
+        """
         if arrival_mode not in VALID_ARRIVAL_MODES:
             raise ValueError(f"Invalid arrival mode: {arrival_mode}")
         if marked_by not in ("self", "admin"):
@@ -2547,10 +2718,182 @@ class Database:
                 raise ValueError("Arrival period end must be after start")
 
         cleaned_note = " ".join(note.split())[:250]
-        now_iso = (now or self.settings.now()).isoformat()
+        now_dt = now or self.settings.now()
+        now_iso = now_dt.isoformat()
         manual_flag = 1 if marked_by == "admin" else 0
 
         async with self._lock:
+            existing_cur = await self.conn.execute(
+                "SELECT * FROM daily_timesheets WHERE user_id = ? AND work_date = ?",
+                (user_id, work_date),
+            )
+            existing_row = await existing_cur.fetchone()
+            sessions = await self._get_presence_sessions_unlocked(user_id, work_date)
+
+            # Если раньше в БД был уход без presence_sessions (старые записи) — аккуратно восстановим 1-й интервал
+            if not sessions and existing_row is not None and existing_row["departure_time"]:
+                prev_dep = str(existing_row["departure_time"])
+                prev_arr = (
+                    str(existing_row["arrival_time"])
+                    if existing_row["arrival_time"]
+                    else min(self.settings.work_start_str, prev_dep)
+                )
+                if prev_arr > prev_dep:
+                    prev_arr = prev_dep
+                await self.conn.execute(
+                    """
+                    INSERT INTO presence_sessions (
+                        user_id, work_date, start_time, end_time,
+                        start_marked_by, end_marked_by, note, created_at
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, '', ?)
+                    """,
+                    (
+                        user_id,
+                        work_date,
+                        prev_arr,
+                        prev_dep,
+                        str(existing_row["arrival_marked_by"] or "self"),
+                        str(existing_row["departure_marked_by"] or "self"),
+                        now_iso,
+                    ),
+                )
+                sessions = await self._get_presence_sessions_unlocked(user_id, work_date)
+
+            open_sessions = [s for s in sessions if s.end_time is None]
+            closed_sessions = [s for s in sessions if s.end_time is not None]
+
+            # Сохраняем первый (самый ранний) приход дня в daily_timesheets.arrival_time,
+            # чтобы повторный приход в 15:00 не стирал 09:00!
+            eff_arr_mode = arrival_mode
+            eff_arr_start = norm_start
+            eff_arr_end = norm_end
+            eff_arr_marked_by = marked_by
+            clear_dep = False
+
+            if marked_by == "self":
+                if open_sessions:
+                    # Уже открыта активная сессия — не стираем более ранний приход
+                    first_s = sessions[0]
+                    eff_arr_start = first_s.start_time
+                    if existing_row and existing_row["arrival_time"]:
+                        eff_arr_mode = str(existing_row["arrival_mode"] or "exact")
+                        eff_arr_start = str(existing_row["arrival_time"])
+                        eff_arr_end = (
+                            str(existing_row["arrival_time_end"])
+                            if existing_row["arrival_time_end"]
+                            else None
+                        )
+                        eff_arr_marked_by = str(existing_row["arrival_marked_by"] or "self")
+                    clear_dep = True
+                elif closed_sessions:
+                    # Сотрудник уже был в офисе (например, 09:00–12:00), ушёл, а теперь вернулся в 15:00!
+                    await self.conn.execute(
+                        """
+                        INSERT INTO presence_sessions (
+                            user_id, work_date, start_time, end_time,
+                            start_marked_by, end_marked_by, note, created_at
+                        )
+                        VALUES (?, ?, ?, NULL, 'self', NULL, ?, ?)
+                        """,
+                        (user_id, work_date, norm_start, cleaned_note, now_iso),
+                    )
+                    # Сохраняем самый ранний приход дня (09:00)
+                    earliest = min(s.start_time for s in closed_sessions)
+                    if earliest < norm_start:
+                        eff_arr_start = earliest
+                        eff_arr_mode = (
+                            str(existing_row["arrival_mode"] or "exact")
+                            if existing_row and existing_row["arrival_time"]
+                            else "exact"
+                        )
+                        eff_arr_end = (
+                            str(existing_row["arrival_time_end"])
+                            if existing_row and existing_row["arrival_time_end"]
+                            else None
+                        )
+                        eff_arr_marked_by = (
+                            str(existing_row["arrival_marked_by"] or "self")
+                            if existing_row and existing_row["arrival_marked_by"]
+                            else "self"
+                        )
+                    clear_dep = True
+                else:
+                    # Первый приход за день
+                    await self.conn.execute(
+                        """
+                        INSERT INTO presence_sessions (
+                            user_id, work_date, start_time, end_time,
+                            start_marked_by, end_marked_by, note, created_at
+                        )
+                        VALUES (?, ?, ?, NULL, 'self', NULL, ?, ?)
+                        """,
+                        (user_id, work_date, norm_start, cleaned_note, now_iso),
+                    )
+                    clear_dep = True
+            else:
+                # Админ отмечает или корректирует время прихода
+                if not sessions:
+                    await self.conn.execute(
+                        """
+                        INSERT INTO presence_sessions (
+                            user_id, work_date, start_time, end_time,
+                            start_marked_by, end_marked_by, note, created_at
+                        )
+                        VALUES (?, ?, ?, NULL, 'admin', NULL, ?, ?)
+                        """,
+                        (user_id, work_date, norm_start, cleaned_note, now_iso),
+                    )
+                elif len(sessions) == 1:
+                    s0 = sessions[0]
+                    if s0.end_time and norm_start > s0.end_time:
+                        # Админ открывает новый интервал после предыдущего ухода
+                        await self.conn.execute(
+                            """
+                            INSERT INTO presence_sessions (
+                                user_id, work_date, start_time, end_time,
+                                start_marked_by, end_marked_by, note, created_at
+                            )
+                            VALUES (?, ?, ?, NULL, 'admin', NULL, ?, ?)
+                            """,
+                            (user_id, work_date, norm_start, cleaned_note, now_iso),
+                        )
+                        eff_arr_start = s0.start_time
+                        clear_dep = True
+                    else:
+                        await self.conn.execute(
+                            """
+                            UPDATE presence_sessions
+                            SET start_time = ?, start_marked_by = 'admin'
+                            WHERE id = ?
+                            """,
+                            (norm_start, s0.id),
+                        )
+                else:
+                    last_s = sessions[-1]
+                    if last_s.end_time and norm_start >= last_s.end_time:
+                        await self.conn.execute(
+                            """
+                            INSERT INTO presence_sessions (
+                                user_id, work_date, start_time, end_time,
+                                start_marked_by, end_marked_by, note, created_at
+                            )
+                            VALUES (?, ?, ?, NULL, 'admin', NULL, ?, ?)
+                            """,
+                            (user_id, work_date, norm_start, cleaned_note, now_iso),
+                        )
+                        eff_arr_start = min(s.start_time for s in sessions)
+                        clear_dep = True
+                    else:
+                        await self.conn.execute(
+                            """
+                            UPDATE presence_sessions
+                            SET start_time = ?, start_marked_by = 'admin'
+                            WHERE id = ?
+                            """,
+                            (norm_start, sessions[0].id),
+                        )
+
             # Учитываем возможные личные выходы за эту дату, если строки ещё нет
             ded_cur = await self.conn.execute(
                 """
@@ -2565,6 +2908,14 @@ class Database:
             init_deducted = max(0, int(ded_row["total_deducted"] or 0)) if ded_row else 0
 
             status_expr = "'present'" if force_present else "daily_timesheets.status"
+            dep_reset_sql = (
+                """,
+                    departure_time = NULL,
+                    departure_marked_by = NULL,
+                    departure_marked_by_id = NULL"""
+                if clear_dep
+                else ""
+            )
             await self.conn.execute(
                 f"""
                 INSERT INTO daily_timesheets (
@@ -2591,7 +2942,7 @@ class Database:
                     arrival_time = excluded.arrival_time,
                     arrival_time_end = excluded.arrival_time_end,
                     arrival_marked_by = excluded.arrival_marked_by,
-                    arrival_marked_by_id = excluded.arrival_marked_by_id
+                    arrival_marked_by_id = excluded.arrival_marked_by_id{dep_reset_sql}
                 """,
                 (
                     user_id,
@@ -2601,10 +2952,10 @@ class Database:
                     manual_flag,
                     actor_telegram_id,
                     now_iso,
-                    arrival_mode,
-                    norm_start,
-                    norm_end,
-                    marked_by,
+                    eff_arr_mode,
+                    eff_arr_start,
+                    eff_arr_end,
+                    eff_arr_marked_by,
                     actor_telegram_id,
                 ),
             )
@@ -2640,6 +2991,10 @@ class Database:
                 WHERE user_id = ? AND work_date = ?
                 """,
                 (now_iso, user_id, work_date),
+            )
+            await self.conn.execute(
+                "DELETE FROM presence_sessions WHERE user_id = ? AND work_date = ?",
+                (user_id, work_date),
             )
             await self._recompute_day_deductions_unlocked(user_id, work_date, now_iso)
             await self.conn.commit()
@@ -2934,6 +3289,64 @@ class Database:
                 ),
             )
 
+        # Синхронизируем presence_sessions: закрываем открытую сессию или создаём закрытую (start..norm_dep)
+        sessions = await self._get_presence_sessions_unlocked(user_id, work_date)
+        open_sessions = [s for s in sessions if s.end_time is None]
+        if open_sessions:
+            for s in open_sessions:
+                eff_end = norm_dep if norm_dep >= s.start_time else s.start_time
+                await self.conn.execute(
+                    """
+                    UPDATE presence_sessions
+                    SET end_time = ?, end_marked_by = ?
+                    WHERE id = ?
+                    """,
+                    (eff_end, marked_by, s.id),
+                )
+        elif not sessions:
+            prev_arr = (
+                str(existing_row["arrival_time"])
+                if existing_row is not None and existing_row["arrival_time"]
+                else self.settings.work_start_str
+            )
+            if prev_arr > norm_dep:
+                prev_arr = norm_dep
+            start_by = (
+                str(existing_row["arrival_marked_by"] or "self")
+                if existing_row is not None and existing_row["arrival_time"]
+                else "auto"
+            )
+            await self.conn.execute(
+                """
+                INSERT INTO presence_sessions (
+                    user_id, work_date, start_time, end_time,
+                    start_marked_by, end_marked_by, note, created_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    user_id,
+                    work_date,
+                    prev_arr,
+                    norm_dep,
+                    start_by,
+                    marked_by,
+                    cleaned_note,
+                    now_iso,
+                ),
+            )
+        elif marked_by == "admin":
+            last_s = sessions[-1]
+            eff_end = norm_dep if norm_dep >= last_s.start_time else last_s.start_time
+            await self.conn.execute(
+                """
+                UPDATE presence_sessions
+                SET end_time = ?, end_marked_by = ?
+                WHERE id = ?
+                """,
+                (eff_end, marked_by, last_s.id),
+            )
+
         cur = await self.conn.execute(
             "SELECT * FROM daily_timesheets WHERE user_id = ? AND work_date = ?",
             (user_id, work_date),
@@ -2979,12 +3392,57 @@ class Database:
         user_id: int,
         work_date: str,
         *,
+        reopen_last: bool = False,
         now: datetime | None = None,
     ) -> None:
-        """Снимает отметку ухода (возвращает сотрудника в статус активного присутствия)."""
+        """
+        Возвращает сотрудника в статус активного присутствия.
+        Если после ухода прошло > 2 мин (например, ушёл в 12:00 и вернулся в 15:00),
+        сохраняет прошлый интервал 09:00–12:00 и открывает новый 15:00–...
+        Если отмена случайная (<= 2 мин) или после авто-сброса / от админа — переоткрывает последний интервал.
+        """
         date.fromisoformat(work_date)
-        now_iso = (now or self.settings.now()).isoformat()
+        now_dt = now or self.settings.now()
+        now_iso = now_dt.isoformat()
+        now_hm = now_dt.strftime("%H:%M")
+        today_str = now_dt.date().isoformat()
         async with self._lock:
+            sessions = await self._get_presence_sessions_unlocked(user_id, work_date)
+            if sessions:
+                last_s = sessions[-1]
+                if last_s.end_time is not None:
+                    last_end_min = hm_to_minutes(last_s.end_time)
+                    now_min = hm_to_minutes(now_hm)
+                    gap_min = (
+                        (now_min - last_end_min)
+                        if (
+                            work_date == today_str
+                            and last_end_min is not None
+                            and now_min is not None
+                        )
+                        else 0
+                    )
+                    if reopen_last or last_s.end_marked_by == "auto" or gap_min <= 2:
+                        await self.conn.execute(
+                            """
+                            UPDATE presence_sessions
+                            SET end_time = NULL, end_marked_by = NULL
+                            WHERE id = ?
+                            """,
+                            (last_s.id,),
+                        )
+                    else:
+                        await self.conn.execute(
+                            """
+                            INSERT INTO presence_sessions (
+                                user_id, work_date, start_time, end_time,
+                                start_marked_by, end_marked_by, note, created_at
+                            )
+                            VALUES (?, ?, ?, NULL, 'self', NULL, '', ?)
+                            """,
+                            (user_id, work_date, now_hm, now_iso),
+                        )
+
             await self.conn.execute(
                 """
                 UPDATE daily_timesheets
@@ -3006,10 +3464,11 @@ class Database:
         departure_time: str | None = None,
         marked_by: str = "admin",
         actor_telegram_id: int | None = None,
+        target_user_ids: list[int] | set[int] | None = None,
         now: datetime | None = None,
     ) -> list[User]:
         """
-        Убирает активное присутствие у всех сотрудников, которые ещё числятся на месте
+        Убирает активное присутствие у всех (или выбранных) сотрудников, которые ещё числятся на месте
         (в офисе / на удалёнке / в открытом выходе) и ещё не отметили уход.
         Уже отмеченный уход (например, у тех, кто работал после 18:00 и ушёл сам) НЕ перезаписывается.
         """
@@ -3022,6 +3481,11 @@ class Database:
         )
         is_weekend = date.fromisoformat(target_date).weekday() >= 5
         base_dep = normalize_arrival_hhmm(departure_time or now_dt.strftime("%H:%M"))
+        target_set = (
+            {int(uid) for uid in target_user_ids}
+            if target_user_ids is not None
+            else None
+        )
 
         users = await self.list_users()
         cleared: list[User] = []
@@ -3046,6 +3510,8 @@ class Database:
             open_exit_uids = {int(r["user_id"]) for r in await ex_cur.fetchall()}
 
             for u in users:
+                if target_set is not None and u.id not in target_set:
+                    continue
                 ts = ts_map.get(u.id)
                 has_open_exit = u.id in open_exit_uids
 
@@ -3088,6 +3554,8 @@ class Database:
         """Возвращает настройки ежедневного автоматического снятия присутствия."""
         raw_enabled = await self.get_app_setting("auto_clear_enabled")
         raw_time = await self.get_app_setting("auto_clear_time")
+        raw_scope = await self.get_app_setting("auto_clear_scope")
+        raw_user_ids = await self.get_app_setting("auto_clear_user_ids")
         last_run = await self.get_app_setting("auto_clear_last_run_date")
 
         if raw_enabled is None:
@@ -3102,9 +3570,32 @@ class Database:
             except ValueError:
                 time_val = DEFAULT_AUTO_CLEAR_TIME
 
+        scope_val = DEFAULT_AUTO_CLEAR_SCOPE
+        if raw_scope and raw_scope.strip().lower() in VALID_AUTO_CLEAR_SCOPES:
+            scope_val = raw_scope.strip().lower()
+
+        user_ids: list[int] = []
+        if raw_user_ids:
+            try:
+                parsed = json.loads(raw_user_ids)
+                if isinstance(parsed, list):
+                    seen: set[int] = set()
+                    for item in parsed:
+                        try:
+                            uid = int(item)
+                        except (TypeError, ValueError):
+                            continue
+                        if uid > 0 and uid not in seen:
+                            seen.add(uid)
+                            user_ids.append(uid)
+            except Exception:
+                user_ids = []
+
         return {
             "enabled": enabled,
             "time": time_val,
+            "scope": scope_val,
+            "user_ids": user_ids,
             "last_run_date": last_run.strip() if last_run else None,
         }
 
@@ -3113,9 +3604,11 @@ class Database:
         *,
         enabled: bool | None = None,
         time_hhmm: str | None = None,
+        scope: str | None = None,
+        user_ids: list[int] | None = None,
         now: datetime | None = None,
     ) -> dict[str, Any]:
-        """Обновляет настройки ежедневного авто-снятия присутствия."""
+        """Обновляет настройки ежедневного авто-снятия присутствия (все или выбранные сотрудники)."""
         now_dt = now or self.settings.now()
         today_str = now_dt.date().isoformat()
         now_hm = now_dt.strftime("%H:%M")
@@ -3131,6 +3624,25 @@ class Database:
             if last_run == today_str and norm_time > now_hm:
                 await self.set_app_setting("auto_clear_last_run_date", "")
 
+        if scope is not None:
+            norm_scope = str(scope).strip().lower()
+            if norm_scope not in VALID_AUTO_CLEAR_SCOPES:
+                raise ValueError(f"Invalid auto_clear scope: {scope}")
+            await self.set_app_setting("auto_clear_scope", norm_scope)
+
+        if user_ids is not None:
+            cleaned_ids: list[int] = []
+            seen: set[int] = set()
+            for item in user_ids:
+                try:
+                    uid = int(item)
+                except (TypeError, ValueError):
+                    continue
+                if uid > 0 and uid not in seen:
+                    seen.add(uid)
+                    cleaned_ids.append(uid)
+            await self.set_app_setting("auto_clear_user_ids", json.dumps(cleaned_ids))
+
         return await self.get_auto_clear_settings()
 
     async def admin_reset_timesheet(
@@ -3144,6 +3656,10 @@ class Database:
         async with self._lock:
             await self.conn.execute(
                 "DELETE FROM daily_timesheets WHERE user_id = ? AND work_date = ?",
+                (user_id, work_date),
+            )
+            await self.conn.execute(
+                "DELETE FROM presence_sessions WHERE user_id = ? AND work_date = ?",
                 (user_id, work_date),
             )
             # Если на дату есть личные выходы — пересоберём deducted_minutes без override

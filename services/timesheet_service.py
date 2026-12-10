@@ -12,7 +12,7 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
 from config import Settings, calc_minutes, format_hm, parse_iso_dt
-from database import DailyTimesheet, Database, LeaveEvent, OfficeExit, User
+from database import DailyTimesheet, Database, LeaveEvent, OfficeExit, PresenceSession, User
 from i18n import (
     DEFAULT_LANGUAGE,
     format_duration_loc,
@@ -20,6 +20,13 @@ from i18n import (
     t,
     ts_status_code,
     ts_status_label,
+)
+from services.presence_calc import (
+    ExitSlice,
+    SessionSlice,
+    compute_sessions_worked_minutes,
+    earliest_session_start,
+    format_sessions_display,
 )
 
 
@@ -178,6 +185,7 @@ class ResolvedDay:
     departure_time: str | None = None
     departure_marked_by: str | None = None
     departure_marked_by_id: int | None = None
+    sessions: tuple[PresenceSession, ...] = ()
 
     @property
     def has_data(self) -> bool:
@@ -196,8 +204,27 @@ class ResolvedDay:
         return format_arrival_str(self.arrival_mode, self.arrival_time, self.arrival_time_end)
 
     @property
+    def sessions_display(self) -> str:
+        if not self.sessions:
+            return ""
+        slices = [
+            SessionSlice(
+                start_time=s.start_time,
+                end_time=s.end_time,
+                start_marked_by=s.start_marked_by,
+                end_marked_by=s.end_marked_by,
+            )
+            for s in self.sessions
+        ]
+        return format_sessions_display(slices, open_suffix="...", separator="; ")
+
+    @property
+    def has_multiple_sessions(self) -> bool:
+        return len(self.sessions) > 1
+
+    @property
     def is_checked_in(self) -> bool:
-        return bool(self.arrival_time)
+        return bool(self.arrival_time) or bool(self.sessions)
 
     @property
     def is_departed(self) -> bool:
@@ -238,6 +265,7 @@ class TimesheetService:
         ts: DailyTimesheet | None,
         exits: list[OfficeExit] | tuple[OfficeExit, ...],
         *,
+        sessions: list[PresenceSession] | tuple[PresenceSession, ...] = (),
         now_dt: datetime | None = None,
         legacy_departure_hm: str | None = None,
         user_start_date: str | None = None,
@@ -246,13 +274,36 @@ class TimesheetService:
         is_weekend = d.weekday() >= 5
         std_min = self.settings.standard_work_minutes
         exits_tuple = tuple(exits)
+        sessions_tuple = tuple(sessions)
         open_exit = next((e for e in reversed(exits_tuple) if e.end_time is None), None)
-        today_str = (now_dt or self.settings.now()).date().isoformat()
+        eff_now = now_dt or self.settings.now()
+        today_str = eff_now.date().isoformat()
+        now_hm = eff_now.strftime("%H:%M")
         is_future_day = work_date > today_str
+
+        tz = self.settings.tz
+        session_slices = tuple(
+            SessionSlice(
+                start_time=s.start_time,
+                end_time=s.end_time,
+                start_marked_by=s.start_marked_by,
+                end_marked_by=s.end_marked_by,
+            )
+            for s in sessions_tuple
+        )
+        exit_slices = tuple(
+            ExitSlice(
+                is_deductible=bool(e.is_deductible),
+                start_hm=format_hm(e.start_time, tz) if e.start_time else None,
+                end_hm=format_hm(e.end_time, tz) if e.end_time else None,
+                duration_minutes=e.duration_minutes,
+            )
+            for e in exits_tuple
+        )
 
         if ts is None:
             # Без явных записей: не придумываем посещаемость ДО даты регистрации и НАПЕРЁД (в будущем)
-            if not exits_tuple and legacy_departure_hm is None:
+            if not exits_tuple and not sessions_tuple and legacy_departure_hm is None:
                 if is_future_day or (user_start_date and work_date < user_start_date):
                     return ResolvedDay(
                         user_id=user_id,
@@ -269,6 +320,7 @@ class TimesheetService:
                         exits=(),
                         open_exit=None,
                         departure_time=None,
+                        sessions=(),
                     )
 
             status = "day_off" if is_weekend else "present"
@@ -278,13 +330,33 @@ class TimesheetService:
                 for e in exits_tuple
                 if e.is_deductible and e.duration_minutes is not None
             )
-            worked = max(0, base_min - deducted) if base_min > 0 else 0
+            sessions_worked = (
+                compute_sessions_worked_minutes(
+                    session_slices,
+                    status=status,
+                    std_minutes=std_min,
+                    deducted_minutes=deducted,
+                    work_end_hm=self.settings.work_end_str,
+                    work_date=work_date,
+                    today_date=today_str,
+                    now_hm=now_hm,
+                    exits=exit_slices,
+                )
+                if not is_future_day
+                else None
+            )
+            if sessions_worked is not None:
+                worked = sessions_worked
+            else:
+                worked = max(0, base_min - deducted) if base_min > 0 else 0
+
+            first_sess_arr = earliest_session_start(session_slices)
             return ResolvedDay(
                 user_id=user_id,
                 work_date=work_date,
                 status=status,
                 is_weekend=is_weekend,
-                is_default=(deducted == 0),
+                is_default=(deducted == 0 and not sessions_tuple),
                 is_manual_override=False,
                 base_minutes=base_min,
                 deducted_minutes=deducted,
@@ -293,7 +365,10 @@ class TimesheetService:
                 note="",
                 exits=exits_tuple,
                 open_exit=open_exit,
+                arrival_mode="exact" if first_sess_arr else None,
+                arrival_time=first_sess_arr,
                 departure_time=legacy_departure_hm,
+                sessions=sessions_tuple,
             )
 
         status = ts.status
@@ -302,11 +377,31 @@ class TimesheetService:
         deducted = max(0, ts.deducted_minutes)
         if ts.worked_minutes_override is not None:
             worked = max(0, ts.worked_minutes_override)
-        elif status in ("present", "remote") and not is_future_day:
-            worked = max(0, base_min - deducted)
+        elif not is_future_day:
+            sessions_worked = compute_sessions_worked_minutes(
+                session_slices,
+                status=status,
+                std_minutes=std_min,
+                deducted_minutes=deducted,
+                work_end_hm=self.settings.work_end_str,
+                work_date=work_date,
+                today_date=today_str,
+                now_hm=now_hm,
+                exits=exit_slices,
+                worked_minutes_override=ts.worked_minutes_override,
+                is_manual_override=ts.is_manual_override,
+            )
+            if sessions_worked is not None:
+                worked = sessions_worked
+            elif status in ("present", "remote"):
+                worked = max(0, base_min - deducted)
+            else:
+                worked = 0
         else:
             worked = 0
 
+        eff_arrival_time = ts.arrival_time or earliest_session_start(session_slices)
+        eff_arrival_mode = ts.arrival_mode or ("exact" if eff_arrival_time else None)
         return ResolvedDay(
             user_id=user_id,
             work_date=work_date,
@@ -321,14 +416,15 @@ class TimesheetService:
             note=ts.note,
             exits=exits_tuple,
             open_exit=open_exit,
-            arrival_mode=ts.arrival_mode,
-            arrival_time=ts.arrival_time,
+            arrival_mode=eff_arrival_mode,
+            arrival_time=eff_arrival_time,
             arrival_time_end=ts.arrival_time_end,
             arrival_marked_by=ts.arrival_marked_by,
             arrival_marked_by_id=ts.arrival_marked_by_id,
             departure_time=ts.departure_time or legacy_departure_hm,
             departure_marked_by=ts.departure_marked_by if ts.departure_time else None,
             departure_marked_by_id=ts.departure_marked_by_id if ts.departure_time else None,
+            sessions=sessions_tuple,
         )
 
     async def resolve_period(
@@ -354,6 +450,7 @@ class TimesheetService:
         timesheets = await self.db.get_timesheets_range(start_date, end_date, user_id=user_id)
         exits = await self.db.get_office_exits_range(start_date, end_date, user_id=user_id)
         leaves = await self.db.get_leave_events_range(start_date, end_date, user_id=user_id)
+        sessions_all = await self.db.get_presence_sessions_range(start_date, end_date, user_id=user_id)
         work_days = await self.db.get_work_days_range(start_date, end_date)
 
         ts_map: dict[tuple[int, str], DailyTimesheet] = {
@@ -362,6 +459,10 @@ class TimesheetService:
         exits_map: dict[tuple[int, str], list[OfficeExit]] = defaultdict(list)
         for ex in exits:
             exits_map[(ex.user_id, ex.work_date)].append(ex)
+
+        sessions_map: dict[tuple[int, str], list[PresenceSession]] = defaultdict(list)
+        for sess in sessions_all:
+            sessions_map[(sess.user_id, sess.work_date)].append(sess)
 
         tz = self.settings.tz
         legacy_dep_map: dict[tuple[int, str], str] = {}
@@ -382,6 +483,7 @@ class TimesheetService:
                     d_str,
                     ts_map.get((u.id, d_str)),
                     exits_map.get((u.id, d_str), []),
+                    sessions=sessions_map.get((u.id, d_str), []),
                     now_dt=now_dt,
                     legacy_departure_hm=legacy_dep_map.get((u.id, d_str)),
                     user_start_date=u_start,
@@ -394,6 +496,7 @@ class TimesheetService:
         user = await self.db.get_user_by_id(user_id)
         ts = await self.db.get_timesheet(user_id, work_date)
         exits = await self.db.get_office_exits_range(work_date, work_date, user_id=user_id)
+        sessions = await self.db.get_presence_sessions(user_id, work_date)
         wd = await self.db.get_work_day(user_id, work_date)
         legacy_dep: str | None = None
         if wd is not None and wd.end_time:
@@ -405,6 +508,7 @@ class TimesheetService:
             work_date,
             ts,
             exits,
+            sessions=sessions,
             now_dt=self.settings.now(),
             legacy_departure_hm=legacy_dep,
             user_start_date=self._user_start_date(user),
@@ -502,6 +606,14 @@ class TimesheetService:
                 lines.append(f"🏁 Left workplace: <b>{resolved.departure_time}</b>{dep_tag}")
             else:
                 lines.append(f"🏁 Уход с работы: <b>{resolved.departure_time}</b>{dep_tag}")
+
+        if resolved.sessions_display and (resolved.has_multiple_sessions or resolved.departure_time):
+            if lc == "ro":
+                lines.append(f"🕒 Intervale în oficiu: <b>{resolved.sessions_display}</b>")
+            elif lc == "en":
+                lines.append(f"🕒 Office intervals: <b>{resolved.sessions_display}</b>")
+            else:
+                lines.append(f"🕒 Интервалы в офисе: <b>{resolved.sessions_display}</b>")
 
         if resolved.note:
             lines.append(f"💬 {html.escape(resolved.note)}")
@@ -1422,6 +1534,7 @@ class TimesheetService:
                 "Ora sosirii",
                 "Marcat de",
                 "Ora plecării",
+                "Intervale în oficiu",
                 "Ieșiri din oficiu",
                 "Deduceri (h)",
                 "Ore lucrate (h)",
@@ -1438,6 +1551,7 @@ class TimesheetService:
                     "Время прихода",
                     "Кем отмечено",
                     "Время ухода",
+                    "Интервалы в офисе",
                     "Выходы из офиса",
                     "Вычет (ч)",
                     "Отработано (ч)",
@@ -1453,6 +1567,7 @@ class TimesheetService:
                     "Arrival Time",
                     "Marked By",
                     "Departure Time",
+                    "Office Intervals",
                     "Office Exits",
                     "Deducted (h)",
                     "Worked (h)",
@@ -1497,6 +1612,11 @@ class TimesheetService:
                 dep_val = format_departure_str(
                     rd, self.settings, today_str=today_str, now_hm=now_hm, lang=lc
                 )
+                sessions_val = rd.sessions_display or (
+                    f"{rd.arrival_time}–{rd.departure_time}"
+                    if (rd.arrival_time and rd.departure_time)
+                    else "—"
+                )
                 ex_val = format_exits_summary(rd.exits, self.settings, lang=lc)
                 note_val = rd.note or ("—" if rd.status in ("present", "day_off") else ts_status_label(rd.status, lc))
 
@@ -1510,6 +1630,7 @@ class TimesheetService:
                         arr_val,
                         by_val,
                         dep_val,
+                        sessions_val,
                         ex_val,
                         rd.deducted_hours,
                         rd.worked_hours,
@@ -1520,10 +1641,10 @@ class TimesheetService:
                 fill_st = pal["status_fills"].get(rd.status)
                 for col_i in range(1, len(headers) + 1):
                     c = ws.cell(row=row_idx, column=col_i)
-                    c.font = pal["bold_font"] if col_i in (4, 11) else pal["body_font"]
+                    c.font = pal["bold_font"] if col_i in (4, 12) else pal["body_font"]
                     c.border = pal["border"]
-                    c.alignment = pal["align_left"] if col_i in (4, 9, 12) else pal["align_center"]
-                    if col_i in (10, 11):
+                    c.alignment = pal["align_left"] if col_i in (4, 9, 10, 13) else pal["align_center"]
+                    if col_i in (11, 12):
                         c.number_format = "0.##"
                     if col_i == 5 and fill_st is not None:
                         c.fill = fill_st
@@ -1532,7 +1653,7 @@ class TimesheetService:
                 row_idx += 1
 
         if row_idx == 2:
-            ws.merge_cells("A2:L2")
+            ws.merge_cells("A2:M2")
             c_empty = ws.cell(
                 row=2,
                 column=1,
@@ -1550,11 +1671,11 @@ class TimesheetService:
             c_empty.alignment = pal["align_center"]
             ws.row_dimensions[2].height = 24
 
-        widths = [13, 16, 7, 25, 18, 17, 15, 17, 34, 13, 14, 30]
+        widths = [13, 16, 7, 25, 18, 17, 15, 17, 28, 34, 13, 14, 30]
         for col_i, w in enumerate(widths, start=1):
             ws.column_dimensions[get_column_letter(col_i)].width = w
         ws.freeze_panes = "A2"
-        ws.auto_filter.ref = f"A1:L{max(1, row_idx - 1)}"
+        ws.auto_filter.ref = f"A1:M{max(1, row_idx - 1)}"
 
     # ------------------------------------------------------------------
     # Excel Format 1: Краткий отчет (Табель для печати и подписи)
@@ -1889,7 +2010,7 @@ class TimesheetService:
         for u in users:
             for d_str in dates:
                 rd = matrix[u.id][d_str]
-                if rd.arrival_display:
+                if rd.arrival_display or rd.sessions:
                     if rd.arrival_marked_by == "admin":
                         if rd.arrival_mode == "range":
                             arr_ev = (
@@ -1921,20 +2042,25 @@ class TimesheetService:
                                 else "Workplace Check-in (employee)"
                             )
                         )
+                    interval_disp = rd.sessions_display or rd.arrival_display
                     log_rows.append(
                         (
                             format_date_dmy(d_str),
                             u.full_name,
                             arr_ev,
-                            rd.arrival_display,
+                            interval_disp,
                             0.0,
                             rd.note,
                         )
                     )
                     mode_lbl = (
-                        ("Interval sosire" if lc == "ro" else ("Период прихода" if lc == "ru" else "Arrival window"))
-                        if rd.arrival_mode == "range"
-                        else ("Oră exactă" if lc == "ro" else ("Точное время" if lc == "ru" else "Exact time"))
+                        ("Intervale multiple" if lc == "ro" else ("Несколько визитов" if lc == "ru" else "Multiple intervals"))
+                        if rd.has_multiple_sessions
+                        else (
+                            ("Interval sosire" if lc == "ro" else ("Период прихода" if lc == "ru" else "Arrival window"))
+                            if rd.arrival_mode == "range"
+                            else ("Oră exactă" if lc == "ro" else ("Точное время" if lc == "ru" else "Exact time"))
+                        )
                     )
                     by_lbl = (
                         ("Administrator" if lc == "ro" else ("Администратор" if lc == "ru" else "Administrator"))
@@ -1948,7 +2074,7 @@ class TimesheetService:
                         (
                             format_date_dmy(d_str),
                             u.full_name,
-                            rd.arrival_display,
+                            interval_disp,
                             mode_lbl,
                             by_lbl,
                             dep_str,

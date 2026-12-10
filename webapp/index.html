@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="/app/style.css?v=10" />
+  <link rel="stylesheet" href="/app/style.css?v=11" />
 </head>
 <body>
   <div id="app" class="app-root">
@@ -72,10 +72,19 @@
     </header>
 
     <div class="app-body">
-      <!-- Баннер предпросмотра вне Telegram -->
-      <div id="demoBanner" class="demo-banner hidden" role="status">
-        <span id="demoBannerText">Демо-режим предпросмотра · откройте через Telegram для синхронизации</span>
-      </div>
+      <!-- Экран открытия вне Telegram -->
+      <main id="telegramOnlyView" class="view-stack hidden">
+        <section class="card tg-only-card animate-in">
+          <div class="tg-only-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 2L11 13" />
+              <polygon points="22 2 15 22 11 13 2 9 22 2" />
+            </svg>
+          </div>
+          <h2 class="tg-only-title" id="tgOnlyTitle">Откройте через Telegram</h2>
+          <p class="tg-only-desc" id="tgOnlyDesc">TimeTrack Mini App работает только внутри Telegram. Откройте бота и нажмите кнопку запуска приложения для синхронизации рабочего времени.</p>
+        </section>
+      </main>
 
       <!-- Скелетон загрузки -->
       <main id="loadingView" class="view-stack">
@@ -197,6 +206,12 @@
                 <line x1="21" y1="12" x2="9" y2="12" />
               </svg>
               <span id="todayDeparturePillText">Уход зафиксирован: 18:00</span>
+            </div>
+            <div class="status-arrival-pill sessions-pill hidden" id="todaySessionsPill">
+              <svg class="pill-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+              </svg>
+              <span id="todaySessionsPillText" class="mono">09:00–12:00; 15:00–18:00</span>
             </div>
             <div class="hero-presence-actions">
               <button type="button" class="checkin-hero-btn" id="btnCheckInOffice">
@@ -857,6 +872,26 @@
         </div>
       </div>
 
+      <div class="slider-card">
+        <label class="field-label" id="lblAdmAutoClearScope">Кому применять авто-сброс</label>
+        <div class="segmented-2" id="admAutoClearScopeToggle" data-pos="0">
+          <div class="segmented-thumb"></div>
+          <button type="button" class="seg-btn active" id="btnAdmAutoClearAll" data-scope="all">Все сотрудники</button>
+          <button type="button" class="seg-btn" id="btnAdmAutoClearSelected" data-scope="selected">Определённые</button>
+        </div>
+
+        <div id="admAutoClearEmpBox" class="ac-emp-box hidden">
+          <div class="ac-emp-head">
+            <span class="ac-emp-count" id="admAutoClearEmpCount">Выбрано: 0</span>
+            <div class="ac-emp-quick-btns">
+              <button type="button" class="ac-mini-btn" id="btnAdmAcSelectAll">Всех</button>
+              <button type="button" class="ac-mini-btn" id="btnAdmAcClearAll">Снять</button>
+            </div>
+          </div>
+          <div class="ac-emp-list" id="admAutoClearEmpList"></div>
+        </div>
+      </div>
+
       <p class="info-hint" id="admAutoClearHint">
         Те, кто работает после 18:00 и сам нажмёт «Я ушёл», сохранят своё точное время. В выбранное время авто-сброс уберёт только тех, кто забыл отметиться.
       </p>
@@ -887,6 +922,14 @@
     </div>
 
     <div class="sheet-body assistant-body">
+      <div class="assistant-lang-bar" id="assistantLangSwitch" role="tablist" aria-label="Assistant language">
+        <span class="assistant-lang-label" id="lblAssistantLang">Язык помощника:</span>
+        <div class="assistant-lang-pills">
+          <button type="button" class="assistant-lang-btn" data-lang="ro" role="tab">RO</button>
+          <button type="button" class="assistant-lang-btn" data-lang="ru" role="tab">RU</button>
+          <button type="button" class="assistant-lang-btn" data-lang="en" role="tab">EN</button>
+        </div>
+      </div>
       <div class="assistant-examples" id="assistantExamples"></div>
       <div class="assistant-messages" id="assistantMessages" aria-live="polite"></div>
       <form class="assistant-composer" id="assistantForm">
@@ -922,6 +965,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/app/app.js?v=10"></script>
+  <script src="/app/app.js?v=11"></script>
 </body>
 </html>

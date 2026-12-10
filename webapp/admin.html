@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="/admin/style.css?v=9" />
+  <link rel="stylesheet" href="/admin/style.css?v=11" />
 </head>
 <body>
   <div class="admin-shell">
@@ -336,6 +336,11 @@
           <input type="text" id="modalNote" class="input" maxlength="250" placeholder="Причина правки или примечание..." />
         </div>
 
+        <div id="modalSessionsSection" class="form-group hidden">
+          <label class="form-label" id="lblModalSessions">Интервалы присутствия в офисе</label>
+          <div id="modalSessionsList" class="modal-sessions-list"></div>
+        </div>
+
         <div id="modalExitsSection" class="form-group hidden">
           <label class="form-label" id="lblModalExits">Логи выходов за этот день</label>
           <div id="modalExitsList" class="modal-exits-list"></div>
@@ -429,6 +434,25 @@
           </div>
         </div>
 
+        <div class="form-group">
+          <label class="form-label" id="lblAutoClearScope">Кому применять авто-сброс</label>
+          <div class="ac-scope-grid" id="autoClearScopeGroup">
+            <button type="button" class="ac-scope-btn active" id="btnAcScopeAll" data-scope="all">Все сотрудники</button>
+            <button type="button" class="ac-scope-btn" id="btnAcScopeSelected" data-scope="selected">Определённые сотрудники</button>
+          </div>
+        </div>
+
+        <div id="autoClearEmpSection" class="form-group hidden">
+          <div class="ac-emp-head">
+            <span class="form-label" id="lblAutoClearEmpCount">Выбрано: 0</span>
+            <div class="ac-emp-actions">
+              <button type="button" class="q-min" id="btnAcEmpAll">Выбрать всех</button>
+              <button type="button" class="q-min" id="btnAcEmpNone">Снять всех</button>
+            </div>
+          </div>
+          <div id="autoClearEmpList" class="ac-emp-list"></div>
+        </div>
+
         <p class="add-user-hint" id="lblAutoClearHint">
           Рекомендуется ставить время позже 18:00 (например, 22:00 или 23:00), чтобы сотрудники, работающие после 18:00, могли спокойно сами отметить свой точный уход. У остальных в выбранное время присутствие снимется автоматически.
         </p>
@@ -446,6 +470,6 @@
 
   <div id="toast" class="toast" role="status"></div>
 
-  <script src="/admin/app.js?v=9"></script>
+  <script src="/admin/app.js?v=11"></script>
 </body>
 </html>

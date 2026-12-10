@@ -294,12 +294,25 @@ def build_romanian_html_report(
                 if (not arr_disp and rd.status in ("present", "remote") and d_str <= today_str)
                 else ""
             )
+            sess_list = [
+                {
+                    "s": s.start_time,
+                    "e": s.end_time or "",
+                    "sb": s.start_marked_by,
+                    "eb": s.end_marked_by or "",
+                }
+                for s in rd.sessions
+            ]
+            sess_disp = rd.sessions_display or ""
 
             if arr_disp:
                 u_arrivals += 1
                 kpi_arrivals_count += 1
-            if arr_disp or rd.departure_time:
-                if arr_disp:
+            if arr_disp or rd.departure_time or sess_list:
+                if rd.has_multiple_sessions:
+                    row_mode = "Intervale multiple"
+                    row_by = "Administrator" if rd.arrival_marked_by == "admin" else "Angajat"
+                elif arr_disp:
                     row_mode = "Interval sosire" if rd.arrival_mode == "range" else "Oră exactă"
                     row_by = "Administrator" if rd.arrival_marked_by == "admin" else "Angajat"
                 else:
@@ -319,7 +332,7 @@ def build_romanian_html_report(
                         "ym": ym,
                         "uid": u.id,
                         "name": u.full_name,
-                        "arr": arr_disp or arr_auto or "—",
+                        "arr": sess_disp or arr_disp or arr_auto or "—",
                         "mode": row_mode,
                         "by": row_by,
                         "st": rd.status,
@@ -341,6 +354,9 @@ def build_romanian_html_report(
                 cell["ab"] = rd.arrival_marked_by or "self"
             elif arr_auto:
                 cell["aa"] = arr_auto
+            if sess_list:
+                cell["ss"] = sess_list
+                cell["sd"] = sess_disp
             if dep_exact:
                 cell["de"] = 1
             if rd.is_manual_override:
@@ -1655,6 +1671,13 @@ def build_romanian_html_report(
       const arrVal = c.a
         ? `${{esc(c.a)}} <span class="pill pill-admin">${{c.ab === "admin" ? "Administrator" : "Angajat"}}</span>`
         : (c.aa ? esc(c.aa) : "—");
+      const sessionsHtml = (c.ss && c.ss.length)
+        ? `<div style="margin-top:10px"><strong style="font-size:12.5px">Intervale de prezență în oficiu:</strong>` +
+          c.ss.map((sess, idx) => {{
+            const endLbl = sess.e ? esc(sess.e) : "în desfășurare";
+            return `<div class="ex-item"><strong class="mono">#${{idx + 1}} · ${{esc(sess.s)}} – ${{endLbl}}</strong></div>`;
+          }}).join("") + `</div>`
+        : "";
       const exitsHtml = (c.ex && c.ex.length)
         ? `<div style="margin-top:10px"><strong style="font-size:12.5px">Ieșiri din oficiu:</strong>` +
           c.ex.map((e) => {{
@@ -1673,6 +1696,7 @@ def build_romanian_html_report(
           <div class="detail-box"><span class="detail-k">Ora plecării</span><span class="detail-v mono">${{esc(c.dep || "—")}}</span></div>
         </div>
         ${{c.ov ? '<span class="pill pill-admin">✎ Modificat manual de administrator</span>' : ''}}
+        ${{sessionsHtml}}
         ${{exitsHtml}}
         ${{noteHtml}}
       `;
@@ -1756,9 +1780,11 @@ def build_romanian_html_report(
       }}
       return rows.map((r) => {{
         const c = r.c;
-        const arrCell = c.a
-          ? `<strong class="mono">${{esc(c.a)}}</strong> <span class="pill pill-admin">${{c.ab === "admin" ? "admin" : "angajat"}}</span>`
-          : (c.aa ? `<span class="mono" style="color:var(--muted)">${{esc(c.aa)}}</span>` : "—");
+        const arrCell = c.sd && c.ss && c.ss.length > 1
+          ? `<strong class="mono">${{esc(c.sd)}}</strong> <span class="pill pill-present">${{c.ss.length}}×</span>`
+          : (c.a
+            ? `<strong class="mono">${{esc(c.a)}}</strong> <span class="pill pill-admin">${{c.ab === "admin" ? "admin" : "angajat"}}</span>`
+            : (c.aa ? `<span class="mono" style="color:var(--muted)">${{esc(c.aa)}}</span>` : "—"));
         const noteCell = `${{c.ov ? '<span class="pill pill-admin">✎ admin</span> ' : ''}}${{esc(c.n || "")}}`;
         return `<tr>
           <td class="mono">${{dmy(r.d)}}</td>

@@ -5,7 +5,8 @@
     ru: {
       pageTitle: "TimeTrack — Учёт рабочего времени",
       brandSub: "Учёт рабочего времени",
-      demoBanner: "Демо-режим предпросмотра · откройте через Telegram для синхронизации",
+      tgOnlyTitle: "Откройте через Telegram",
+      tgOnlyDesc: "TimeTrack Mini App работает только внутри Telegram. Откройте бота и нажмите кнопку запуска приложения для синхронизации рабочего времени.",
       greetPrefix: "Привет,",
       roleAdmin: "Администратор",
       roleEmployee: "Сотрудник",
@@ -101,6 +102,8 @@
       btnHeaderAssistant: "Помощник",
       assistantSheetTitle: "Помощник",
       assistantSheetSub: "Напишите своими словами — помощник сам оформит отпуск, удалёнку или выход",
+      lblAssistantLang: "Язык помощника:",
+      assistantLangSwitched: "Язык помощника переключён на русский. Чем могу помочь?",
       assistantInputPh: "Например: ухожу в отпуск с завтрашнего дня до следующего понедельника",
       assistantWelcome: "Привет! Напишите, что нужно отметить — например, отпуск на период, удалёнку, выход из офиса или возврат. Я всё выставлю за вас.",
       assistantThinking: "Выполняю запрос...",
@@ -174,14 +177,16 @@
       toastArrivalCleared: "Отметка прихода сброшена",
 
       btnCheckOutOffice: "Я ушёл (завершить день)",
-      btnUndoCheckOut: "Я ещё на работе (вернуть)",
+      btnUndoCheckOut: "Я вернулся в офис (продолжить)",
       departureSelfPill: "Уход зафиксирован: {time}",
       departureAdminPill: "Уход отмечен админом: {time}",
       departureAutoPill: "Авто-завершение: {time}",
+      todaySessionsLabel: "Интервалы: {intervals}",
+      dayDetailSessionsFmt: "Интервалы в офисе: {intervals}",
       statusDepartedSub: "Рабочий день завершён в {time} · засчитано {worked} ч",
       statusOvertimeSub: "Сверх нормы ({h} ч) · работает с {start}",
       celebCheckOut: "Хорошего отдыха! Уход зафиксирован",
-      toastPresenceRestored: "Присутствие восстановлено",
+      toastPresenceRestored: "Возврат в офис зафиксирован",
 
       filterDeparted: "Ушли",
       rosterBadgeDeparted: "Ушёл",
@@ -191,8 +196,10 @@
       rosterClearBtn: "Убрать ✕",
       rosterRestoreBtn: "Вернуть",
       btnRosterClearAll: "🧹 Убрать у всех",
-      btnRosterAutoClearOn: "⏰ Авто-сброс: {time}",
+      btnRosterAutoClearOn: "⏰ Авто-сброс: {time} ({scope})",
       btnRosterAutoClearOff: "⏰ Авто-сброс: выкл",
+      acScopeAllShort: "Все",
+      acScopeSelShort: "{n} сотр.",
       confirmRosterClearAll: "Убрать присутствие у всех ({count} сотр.)? Отработанные часы дня сохранятся.",
       toastAllCleared: "Присутствие снято у {count} сотр.",
       toastNoneActive: "Сейчас в офисе никого нет",
@@ -205,7 +212,14 @@
       admAutoClearTitle: "Авто-сброс присутствия",
       admAutoClearSub: "Ежедневное снятие присутствия для тех, кто забыл отметить уход",
       lblAdmAutoClearEnabled: "Автоматически каждый день",
-      lblAdmAutoClearTime: "Во сколько убирать всех",
+      lblAdmAutoClearTime: "Во сколько запускать авто-сброс",
+      lblAdmAutoClearScope: "Кому применять авто-сброс",
+      btnAdmAutoClearAll: "Все сотрудники",
+      btnAdmAutoClearSelected: "Определённые",
+      admAcEmpCountFmt: "Выбрано: {n}",
+      btnAdmAcSelectAll: "Всех",
+      btnAdmAcClearAll: "Снять",
+      errAcSelectEmployee: "Выберите хотя бы одного сотрудника",
       admAutoClearHint: "Те, кто работает после 18:00 и сам нажмёт «Я ушёл», сохранят своё точное время. В выбранное время авто-сброс уберёт только тех, кто забыл отметиться.",
       btnSubmitAdminAutoClear: "Сохранить расписание",
       toastAutoClearSaved: "Расписание авто-сброса сохранено!",
@@ -278,7 +292,8 @@
     ro: {
       pageTitle: "TimeTrack — Evidența timpului de lucru",
       brandSub: "Evidența timpului de lucru",
-      demoBanner: "Mod demo · deschideți din Telegram pentru sincronizare",
+      tgOnlyTitle: "Deschideți prin Telegram",
+      tgOnlyDesc: "Aplicația TimeTrack Mini App funcționează doar în interiorul Telegram. Deschideți botul și apăsați butonul aplicației pentru sincronizare.",
       greetPrefix: "Salut,",
       roleAdmin: "Administrator",
       roleEmployee: "Angajat",
@@ -374,6 +389,8 @@
       btnHeaderAssistant: "Asistent",
       assistantSheetTitle: "Asistent",
       assistantSheetSub: "Scrieți cu propriile cuvinte — asistentul setează concediul, distanța sau ieșirea",
+      lblAssistantLang: "Limba asistentului:",
+      assistantLangSwitched: "Limba asistentului a fost schimbată în română. Cu ce vă pot ajuta?",
       assistantInputPh: "De ex.: merg în concediu de mâine până lunea viitoare",
       assistantWelcome: "Salut! Scrieți-mi ce trebuie marcat — concediu pe o perioadă, lucru la distanță, ieșire din oficiu sau revenire. Fac totul pentru dvs.",
       assistantThinking: "Procesez cererea...",
@@ -447,14 +464,16 @@
       toastArrivalCleared: "Marcarea sosirii a fost ștearsă",
 
       btnCheckOutOffice: "Am plecat (încheie ziua)",
-      btnUndoCheckOut: "Încă lucrez (revino)",
+      btnUndoCheckOut: "Am revenit la oficiu (continuă)",
       departureSelfPill: "Plecare înregistrată: {time}",
       departureAdminPill: "Plecare marcată de admin: {time}",
       departureAutoPill: "Auto-încheiere: {time}",
+      todaySessionsLabel: "Intervale: {intervals}",
+      dayDetailSessionsFmt: "Intervale în oficiu: {intervals}",
       statusDepartedSub: "Ziua încheiată la {time} · calculat {worked} h",
       statusOvertimeSub: "Peste program ({h} h) · lucrează de la {start}",
       celebCheckOut: "Seară frumoasă! Plecare înregistrată",
-      toastPresenceRestored: "Prezența a fost restabilită",
+      toastPresenceRestored: "Revenirea la oficiu a fost înregistrată",
 
       filterDeparted: "Plecați",
       rosterBadgeDeparted: "Plecat",
@@ -464,8 +483,10 @@
       rosterClearBtn: "Elimină ✕",
       rosterRestoreBtn: "Revino",
       btnRosterClearAll: "🧹 Elimină toți",
-      btnRosterAutoClearOn: "⏰ Auto-reset: {time}",
+      btnRosterAutoClearOn: "⏰ Auto-reset: {time} ({scope})",
       btnRosterAutoClearOff: "⏰ Auto-reset: oprit",
+      acScopeAllShort: "Toți",
+      acScopeSelShort: "{n} ang.",
       confirmRosterClearAll: "Eliminați prezența pentru toți ({count} angajați)? Orele lucrate se păstrează.",
       toastAllCleared: "Prezența eliminată pentru {count} angajați",
       toastNoneActive: "Nimeni nu este activ acum",
@@ -479,6 +500,13 @@
       admAutoClearSub: "Curățare zilnică pentru cei care au uitat să marcheze plecarea",
       lblAdmAutoClearEnabled: "Automat în fiecare zi",
       lblAdmAutoClearTime: "Ora zilnică de resetare",
+      lblAdmAutoClearScope: "Pentru cine se aplică",
+      btnAdmAutoClearAll: "Toți angajații",
+      btnAdmAutoClearSelected: "Anumiți angajați",
+      admAcEmpCountFmt: "Selectați: {n}",
+      btnAdmAcSelectAll: "Toți",
+      btnAdmAcClearAll: "Nimeni",
+      errAcSelectEmployee: "Selectați cel puțin un angajat",
       admAutoClearHint: "Cei care lucrează după 18:00 și apasă singuri «Am plecat» își păstrează ora exactă. La ora setată vor fi curățați doar cei care au uitat.",
       btnSubmitAdminAutoClear: "Salvează programul",
       toastAutoClearSaved: "Programul auto-reset a fost salvat!",
@@ -551,7 +579,8 @@
     en: {
       pageTitle: "TimeTrack — Work Time Tracking",
       brandSub: "Work Time Tracking",
-      demoBanner: "Preview demo mode · open from Telegram bot to sync",
+      tgOnlyTitle: "Open via Telegram",
+      tgOnlyDesc: "TimeTrack Mini App works only inside Telegram. Open the bot and launch the app from there to sync your work hours.",
       greetPrefix: "Hi,",
       roleAdmin: "Administrator",
       roleEmployee: "Employee",
@@ -647,6 +676,8 @@
       btnHeaderAssistant: "Assistant",
       assistantSheetTitle: "Assistant",
       assistantSheetSub: "Type in plain words — the assistant schedules vacation, remote days, or exits for you",
+      lblAssistantLang: "Assistant language:",
+      assistantLangSwitched: "Assistant language switched to English. How can I help?",
       assistantInputPh: "e.g., I'm taking vacation from tomorrow until next Monday",
       assistantWelcome: "Hi! Tell me what you need — like vacation dates, remote work, stepping out, or returning to the office. I'll set it up for you.",
       assistantThinking: "Working on it...",
@@ -720,14 +751,16 @@
       toastArrivalCleared: "Arrival mark cleared",
 
       btnCheckOutOffice: "I'm Leaving (End Day)",
-      btnUndoCheckOut: "Still Working (Restore)",
+      btnUndoCheckOut: "Back in Office (Resume)",
       departureSelfPill: "Departure logged: {time}",
       departureAdminPill: "Departure marked by admin: {time}",
       departureAutoPill: "Auto-cleared: {time}",
+      todaySessionsLabel: "Intervals: {intervals}",
+      dayDetailSessionsFmt: "Office intervals: {intervals}",
       statusDepartedSub: "Workday finished at {time} · credited {worked} h",
       statusOvertimeSub: "Overtime (norm {h} h) · working since {start}",
       celebCheckOut: "Have a great evening! Departure logged",
-      toastPresenceRestored: "Presence restored",
+      toastPresenceRestored: "Return to office logged",
 
       filterDeparted: "Left",
       rosterBadgeDeparted: "Left",
@@ -737,8 +770,10 @@
       rosterClearBtn: "Remove ✕",
       rosterRestoreBtn: "Restore",
       btnRosterClearAll: "🧹 Clear Everyone",
-      btnRosterAutoClearOn: "⏰ Auto-clear: {time}",
+      btnRosterAutoClearOn: "⏰ Auto-clear: {time} ({scope})",
       btnRosterAutoClearOff: "⏰ Auto-clear: off",
+      acScopeAllShort: "All",
+      acScopeSelShort: "{n} emp.",
       confirmRosterClearAll: "Remove presence for everyone ({count} employees)? Worked hours remain saved.",
       toastAllCleared: "Presence cleared for {count} employees",
       toastNoneActive: "No one is currently active in the office",
@@ -752,6 +787,13 @@
       admAutoClearSub: "Daily cleanup for employees who forgot to check out",
       lblAdmAutoClearEnabled: "Run automatically every day",
       lblAdmAutoClearTime: "Daily reset time",
+      lblAdmAutoClearScope: "Applies to",
+      btnAdmAutoClearAll: "All Employees",
+      btnAdmAutoClearSelected: "Specific",
+      admAcEmpCountFmt: "Selected: {n}",
+      btnAdmAcSelectAll: "All",
+      btnAdmAcClearAll: "Clear",
+      errAcSelectEmployee: "Select at least one employee",
       admAutoClearHint: "Employees working past 18:00 who tap «I'm Leaving» themselves keep their exact departure time. At the scheduled hour, only those who forgot are cleared.",
       btnSubmitAdminAutoClear: "Save Schedule",
       toastAutoClearSaved: "Auto-clear schedule saved!",
@@ -833,7 +875,6 @@
 
   const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
   const INIT_DATA = tg && typeof tg.initData === "string" ? tg.initData : "";
-  const IS_DEMO = !INIT_DATA;
   const $ = (id) => document.getElementById(id);
 
   const nowInit = new Date();
@@ -871,6 +912,8 @@
     admClearTime: "18:00",
     admAutoClearEnabled: true,
     admAutoClearTime: "22:00",
+    admAutoClearScope: "all", // all | selected
+    admAutoClearUserIds: [],
 
     // Leave/Remote sheet picker
     leaveType: "concediu",
@@ -890,19 +933,6 @@
     // Assistant sheet
     assistantHistory: [],
     assistantSending: false,
-  };
-
-  const demoStore = {
-    full_name: "Максим Кистол",
-    is_admin: true,
-    lang: "ru",
-    timesheets: {},
-    leaves: [],
-    exits: [],
-    demoArrivals: {},
-    demoDepartures: {},
-    autoClear: { enabled: true, time: "22:00" },
-    nextId: 1,
   };
 
   function dict() {
@@ -1032,12 +1062,17 @@
     }
 
     const startLabel = hasArrival ? (dayObj.arrival_display || dayObj.arrival_time) : workStartLabel;
+    const sessions = Array.isArray(dayObj?.sessions) ? dayObj.sessions : [];
 
-    // Если уход уже зафиксирован (сотрудником, админом или авто-сбросом) — замораживаем таймер на времени ухода
+    // Если уход уже зафиксирован — замораживаем таймер на точном времени в офисе (сумме интервалов)
     if (dayObj?.departure_time) {
-      const depSec = parseHmSeconds(dayObj.departure_time);
-      const elapsedSec =
-        depSec != null ? Math.max(0, depSec - startSec - completedDedSec) : targetSec;
+      let elapsedSec = targetSec;
+      if (sessions.length > 0 && dayObj.worked_minutes != null) {
+        elapsedSec = Math.max(0, Math.round(Number(dayObj.worked_minutes) * 60));
+      } else {
+        const depSec = parseHmSeconds(dayObj.departure_time);
+        elapsedSec = depSec != null ? Math.max(0, depSec - startSec - completedDedSec) : targetSec;
+      }
       return {
         elapsedSec,
         targetSec,
@@ -1060,7 +1095,7 @@
       openPersonalSec = baseOpenSec + deltaSinceFetch;
     }
 
-    if (!hasArrival && nowSec < startSec) {
+    if (!hasArrival && sessions.length === 0 && nowSec < startSec) {
       return {
         elapsedSec: 0,
         targetSec,
@@ -1071,8 +1106,25 @@
       };
     }
 
-    // Не обрезаем счётчик на 9 часах, чтобы те, кто работает после 18:00, видели реальное время до ухода
-    const rawElapsed = Math.max(0, nowSec - startSec - completedDedSec - openPersonalSec);
+    // При нескольких интервалах (например 09:00–12:00, вернулся в 15:00) суммируем закрытые + текущий открытый интервал
+    let rawElapsed = 0;
+    if (sessions.length > 1 || (sessions.length === 1 && sessions[0].end_time)) {
+      let sumSec = 0;
+      for (const s of sessions) {
+        const sStart = parseHmSeconds(s.start_time);
+        if (sStart == null) continue;
+        if (s.end_time) {
+          const sEnd = parseHmSeconds(s.end_time);
+          if (sEnd != null && sEnd > sStart) sumSec += (sEnd - sStart);
+        } else if (nowSec > sStart) {
+          sumSec += (nowSec - sStart);
+        }
+      }
+      rawElapsed = Math.max(0, sumSec - completedDedSec - openPersonalSec);
+    } else {
+      rawElapsed = Math.max(0, nowSec - startSec - completedDedSec - openPersonalSec);
+    }
+
     let phase = "running";
     if (isPaused) {
       phase = "paused";
@@ -1182,791 +1234,10 @@
     else applyTheme("dark", false);
   }
 
-  // =========================================================================
-  // Demo Engine (browser preview outside Telegram)
-  // =========================================================================
-  function buildDemoPayload(monthParam = null) {
-    const now = new Date();
-    const todayIso = isoDate(now);
-    const y = monthParam ? Number(monthParam.slice(0, 4)) : state.calYear;
-    const m = monthParam ? Number(monthParam.slice(5, 7)) : state.calMonth;
-    const daysInMonth = new Date(y, m, 0).getDate();
-
-    const resolve = (dIso) => {
-      const dt = new Date(dIso + "T00:00:00");
-      const isWknd = dt.getDay() === 0 || dt.getDay() === 6;
-      const ov = demoStore.timesheets[dIso];
-      const dayExits = demoStore.exits.filter((e) => e.work_date === dIso);
-      const ded = dayExits
-        .filter((e) => e.is_deductible && e.duration_minutes != null)
-        .reduce((a, b) => a + b.duration_minutes, 0);
-      const status = ov ? ov.status : isWknd ? "day_off" : "present";
-      const base = status === "present" || status === "remote" ? 540 : 0;
-      const worked = base > 0 ? Math.max(0, base - ded) : 0;
-      const arrMode = ov?.arrival_mode || null;
-      const arrTime = ov?.arrival_time || null;
-      const arrEnd = ov?.arrival_time_end || null;
-      const arrDisp = arrTime ? (arrMode === "range" && arrEnd ? `${arrTime}–${arrEnd}` : arrTime) : "";
-      const depTime = ov?.departure_time || null;
-      const depBy = ov?.departure_marked_by || null;
-      return {
-        date: dIso,
-        status,
-        status_label: statusLabel(status),
-        code: statusCode(status),
-        is_weekend: isWknd,
-        is_future: dIso > todayIso,
-        is_default: !ov && ded === 0,
-        is_manual_override: false,
-        worked_minutes: worked,
-        worked_hours: Math.round((worked / 60) * 100) / 100,
-        worked_hours_str: fmtHours(worked),
-        deducted_minutes: ded,
-        deducted_hours: Math.round((ded / 60) * 100) / 100,
-        note: ov?.note || "",
-        exits: dayExits,
-        arrival_mode: arrMode,
-        arrival_time: arrTime,
-        arrival_time_end: arrEnd,
-        arrival_display: arrDisp,
-        arrival_marked_by: ov?.arrival_marked_by || null,
-        arrival_start_seconds:
-          typeof ov?.arrival_start_seconds === "number"
-            ? ov.arrival_start_seconds
-            : (arrTime ? parseHmSeconds(arrTime) : null),
-        is_checked_in: Boolean(arrTime),
-        departure_time: depTime,
-        departure_marked_by: depBy,
-        is_departed: Boolean(depTime),
-      };
-    };
-
-    const monthDays = [];
-    let totW = 0, attW = 0, cP = 0, cR = 0, cC = 0, cM = 0;
-    let totalWorkdays = 0, attOffice = 0, attRemote = 0;
-    const monthEndIso = `${y}-${String(m).padStart(2, "0")}-${String(daysInMonth).padStart(2, "0")}`;
-    for (let d = 1; d <= daysInMonth; d++) {
-      const dIso = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-      const r = resolve(dIso);
-      totW += r.worked_minutes;
-      if (!r.is_weekend) totalWorkdays++;
-      if (!r.is_future) attW += r.worked_minutes;
-      if (r.status === "present") { cP++; if (!r.is_future) attOffice++; }
-      else if (r.status === "remote") { cR++; if (!r.is_future) attRemote++; }
-      else if (r.status === "concediu") cC++;
-      else if (r.status === "medical") cM++;
-      monthDays.push(r);
-    }
-
-    const openExit = demoStore.exits.find((e) => e.is_open) || null;
-    const nowHm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-    const todayResolved = resolve(todayIso);
-    demoStore.demoArrivals = demoStore.demoArrivals || {};
-    demoStore.demoDepartures = demoStore.demoDepartures || {};
-
-    const demoRoster = demoStore.is_admin
-      ? (() => {
-          const selfBucket = todayResolved.is_departed
-            ? "departed"
-            : openExit
-              ? "out_now"
-              : todayResolved.status === "present"
-                ? "in_office"
-                : todayResolved.status === "remote"
-                  ? "remote"
-                  : "away";
-          const mkArr = (uid, fallback = {}) => {
-            const a = demoStore.demoArrivals[uid] || fallback;
-            const t1 = a.arrival_time || null;
-            const t2 = a.arrival_time_end || null;
-            const md = a.arrival_mode || null;
-            return {
-              arrival_mode: md,
-              arrival_time: t1,
-              arrival_time_end: t2,
-              arrival_display: t1 ? (md === "range" && t2 ? `${t1}–${t2}` : t1) : "",
-              arrival_marked_by: a.arrival_marked_by || null,
-              is_checked_in: Boolean(t1),
-            };
-          };
-          const mkDep = (uid, defaultBucket) => {
-            const dep = demoStore.demoDepartures[uid];
-            if (dep && dep.departure_time) {
-              return {
-                bucket: "departed",
-                departure_time: dep.departure_time,
-                departure_marked_by: dep.departure_marked_by || "admin",
-                is_departed: true,
-              };
-            }
-            return {
-              bucket: defaultBucket,
-              departure_time: null,
-              departure_marked_by: null,
-              is_departed: false,
-            };
-          };
-          const employees = [
-            {
-              id: 1,
-              telegram_id: 1,
-              full_name: demoStore.full_name,
-              is_admin: true,
-              bucket: selfBucket,
-              status: todayResolved.status,
-              status_label: statusLabel(todayResolved.status),
-              worked_minutes: todayResolved.worked_minutes,
-              worked_hours: todayResolved.worked_hours,
-              worked_hours_str: todayResolved.worked_hours_str,
-              deducted_minutes: todayResolved.deducted_minutes,
-              deducted_hours: todayResolved.deducted_hours,
-              note: todayResolved.note,
-              open_exit: openExit,
-              exits_count: todayResolved.exits.length,
-              arrival_mode: todayResolved.arrival_mode,
-              arrival_time: todayResolved.arrival_time,
-              arrival_time_end: todayResolved.arrival_time_end,
-              arrival_display: todayResolved.arrival_display,
-              arrival_marked_by: todayResolved.arrival_marked_by,
-              is_checked_in: todayResolved.is_checked_in,
-              departure_time: todayResolved.departure_time,
-              departure_marked_by: todayResolved.departure_marked_by,
-              is_departed: todayResolved.is_departed,
-            },
-            {
-              id: 2,
-              telegram_id: 2,
-              full_name: "Елена Морару",
-              is_admin: false,
-              status: "present",
-              status_label: statusLabel("present"),
-              worked_minutes: 540,
-              worked_hours: 9,
-              worked_hours_str: "9",
-              deducted_minutes: 0,
-              deducted_hours: 0,
-              note: "",
-              open_exit: null,
-              exits_count: 0,
-              ...mkArr(2, { arrival_mode: "exact", arrival_time: "09:05", arrival_marked_by: "self" }),
-              ...mkDep(2, "in_office"),
-            },
-            {
-              id: 3,
-              telegram_id: 3,
-              full_name: "Андрей Попеску",
-              is_admin: false,
-              status: "remote",
-              status_label: statusLabel("remote"),
-              worked_minutes: 540,
-              worked_hours: 9,
-              worked_hours_str: "9",
-              deducted_minutes: 0,
-              deducted_hours: 0,
-              note: "",
-              open_exit: null,
-              exits_count: 0,
-              ...mkArr(3),
-              ...mkDep(3, "remote"),
-            },
-            {
-              id: 4,
-              telegram_id: 4,
-              full_name: "Ольга Сырбу",
-              is_admin: false,
-              bucket: "away",
-              status: "concediu",
-              status_label: statusLabel("concediu"),
-              worked_minutes: 0,
-              worked_hours: 0,
-              worked_hours_str: "0",
-              deducted_minutes: 0,
-              deducted_hours: 0,
-              note: "",
-              open_exit: null,
-              exits_count: 0,
-              departure_time: null,
-              departure_marked_by: null,
-              is_departed: false,
-              ...mkArr(4),
-            },
-          ];
-          const counts = { in_office: 0, remote: 0, out_now: 0, departed: 0, away: 0, active_total: 0, total: employees.length };
-          for (const e of employees) counts[e.bucket] = (counts[e.bucket] || 0) + 1;
-          counts.active_total = counts.in_office + counts.remote + counts.out_now;
-          return {
-            date: todayIso,
-            date_dmy: dmy(todayIso),
-            now_hm: nowHm,
-            counts,
-            employees,
-            auto_clear: { ...demoStore.autoClear },
-          };
-        })()
-      : null;
-
-    return {
-      ok: true,
-      registered: true,
-      language: demoStore.lang,
-      user: { id: 1, telegram_id: 1, full_name: demoStore.full_name, role: "admin", is_admin: demoStore.is_admin, language: demoStore.lang },
-      schedule: {
-        work_start: "09:00",
-        work_end: "18:00",
-        work_start_seconds: 9 * 3600,
-        work_end_seconds: 18 * 3600,
-        standard_work_hours: 9,
-        standard_work_minutes: 540,
-        timezone: "Europe/Chisinau",
-        now_iso: now.toISOString(),
-        now_hm: nowHm,
-        now_seconds_of_day: now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds(),
-        today_date: todayIso,
-        today_dmy: dmy(todayIso),
-        weekday: (now.getDay() + 6) % 7,
-      },
-      today: todayResolved,
-      open_exit: openExit,
-      month: {
-        ym: `${y}-${String(m).padStart(2, "0")}`,
-        year: y,
-        month: m,
-        days: monthDays,
-        summary: {
-          worked_hours: Math.round((totW / 60) * 100) / 100,
-          worked_hours_str: fmtHours(totW),
-          attended_hours: Math.round((attW / 60) * 100) / 100,
-          attended_hours_str: fmtHours(attW),
-          present_days: cP,
-          remote_days: cR,
-          concediu_days: cC,
-          medical_days: cM,
-          total_workdays: totalWorkdays,
-          attended_office_days: attOffice,
-          attended_remote_days: attRemote,
-          is_past_month: monthEndIso < todayIso,
-        },
-      },
-      leaves: demoStore.leaves,
-      admin_link: "/admin",
-      office_roster: demoRoster,
-    };
-  }
-
-  async function demoCall(endpoint, body = {}) {
-    const now = new Date();
-    const hm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-    const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
-    const todayIso = isoDate(now);
-    if (endpoint === "state") return buildDemoPayload(body.month || null);
-    if (endpoint === "checkin") {
-      const prev = demoStore.timesheets[todayIso] || {};
-      demoStore.timesheets[todayIso] = {
-        ...prev,
-        status: "present",
-        arrival_mode: "exact",
-        arrival_time: hm,
-        arrival_time_end: null,
-        arrival_marked_by: "self",
-        arrival_start_seconds: nowSec,
-        departure_time: null,
-        departure_marked_by: null,
-      };
-      return buildDemoPayload();
-    }
-    if (endpoint === "checkout") {
-      const prev = demoStore.timesheets[todayIso] || { status: "present" };
-      demoStore.timesheets[todayIso] = {
-        ...prev,
-        departure_time: hm,
-        departure_marked_by: "self",
-      };
-      demoStore.exits.forEach((e) => { if (e.is_open) { e.is_open = false; e.end_hm = hm; } });
-      return buildDemoPayload();
-    }
-    if (endpoint === "checkout/undo") {
-      const prev = demoStore.timesheets[todayIso];
-      if (prev) {
-        prev.departure_time = null;
-        prev.departure_marked_by = null;
-      }
-      return buildDemoPayload();
-    }
-    if (endpoint === "admin/mark-arrival") {
-      demoStore.demoArrivals = demoStore.demoArrivals || {};
-      const uid = Number(body.user_id) || 1;
-      const isClear = body.mode === "clear";
-      const val = isClear
-        ? {}
-        : {
-            arrival_mode: body.mode || "exact",
-            arrival_time: body.arrival_time || hm,
-            arrival_time_end: body.mode === "range" ? body.arrival_time_end : null,
-            arrival_marked_by: "admin",
-          };
-      if (uid === 1) {
-        const dKey = body.work_date || todayIso;
-        demoStore.timesheets[dKey] = { ...(demoStore.timesheets[dKey] || { status: "present" }), status: "present", ...val };
-      } else {
-        demoStore.demoArrivals[uid] = val;
-      }
-      return buildDemoPayload();
-    }
-    if (endpoint === "admin/clear-presence") {
-      const uid = Number(body.user_id) || 1;
-      const action = String(body.action || "clear").toLowerCase();
-      const depTime = body.departure_time || hm;
-      if (uid === 1) {
-        const prev = demoStore.timesheets[todayIso] || { status: "present" };
-        demoStore.timesheets[todayIso] =
-          action === "restore"
-            ? { ...prev, departure_time: null, departure_marked_by: null }
-            : { ...prev, departure_time: depTime, departure_marked_by: "admin" };
-      } else {
-        if (action === "restore") delete demoStore.demoDepartures[uid];
-        else demoStore.demoDepartures[uid] = { departure_time: depTime, departure_marked_by: "admin" };
-      }
-      return buildDemoPayload();
-    }
-    if (endpoint === "admin/clear-all-presence") {
-      const depTime = body.departure_time || hm;
-      let cnt = 0;
-      const prev1 = demoStore.timesheets[todayIso] || { status: "present" };
-      if ((prev1.status === "present" || prev1.status === "remote") && !prev1.departure_time) {
-        demoStore.timesheets[todayIso] = { ...prev1, departure_time: depTime, departure_marked_by: "admin" };
-        cnt++;
-      }
-      for (const uid of [2, 3]) {
-        if (!demoStore.demoDepartures[uid]?.departure_time) {
-          demoStore.demoDepartures[uid] = { departure_time: depTime, departure_marked_by: "admin" };
-          cnt++;
-        }
-      }
-      const res = buildDemoPayload();
-      res.cleared_count = cnt;
-      return res;
-    }
-    if (endpoint === "admin/auto-clear") {
-      if (body.enabled !== undefined) demoStore.autoClear.enabled = Boolean(body.enabled);
-      if (body.time) demoStore.autoClear.time = String(body.time);
-      const res = buildDemoPayload();
-      res.auto_clear = { ...demoStore.autoClear };
-      return res;
-    }
-    if (endpoint === "admin/roster") {
-      const p = buildDemoPayload();
-      return { ok: true, office_roster: p.office_roster };
-    }
-    if (endpoint === "language") { demoStore.lang = body.language || "ru"; return buildDemoPayload(); }
-    if (endpoint === "leave") {
-      const s = new Date(body.start_date + "T00:00:00");
-      const e = new Date(body.end_date + "T00:00:00");
-      const single = body.start_date === body.end_date;
-      for (let d = new Date(s); d <= e; d.setDate(d.getDate() + 1)) {
-        const isWk = d.getDay() === 0 || d.getDay() === 6;
-        if (single || !isWk) {
-          demoStore.timesheets[isoDate(d)] = { status: body.event_type, note: body.comment || "" };
-        }
-      }
-      demoStore.leaves.unshift({
-        id: demoStore.nextId++,
-        event_type: body.event_type,
-        title: leaveTitle(body.event_type),
-        start_date: body.start_date,
-        end_date: body.end_date,
-        start_dmy: dmy(body.start_date),
-        end_dmy: dmy(body.end_date),
-        comment: body.comment || "",
-      });
-      return buildDemoPayload();
-    }
-    if (endpoint === "leave/cancel") {
-      const idx = demoStore.leaves.findIndex((l) => l.id === body.event_id);
-      if (idx >= 0) {
-        const [lv] = demoStore.leaves.splice(idx, 1);
-        const s = new Date(lv.start_date + "T00:00:00");
-        const e = new Date(lv.end_date + "T00:00:00");
-        for (let d = new Date(s); d <= e; d.setDate(d.getDate() + 1)) {
-          delete demoStore.timesheets[isoDate(d)];
-        }
-      }
-      return buildDemoPayload();
-    }
-    if (endpoint === "exit") {
-      const isBus = body.reason_type === "business";
-      const isNow = isBus ? body.mode !== "closed" : body.mode === "now";
-      let dur = isNow ? null : isBus ? 0 : Number(body.duration_minutes) || 60;
-      let startHm = hm;
-      let endHm = isNow ? null : hm;
-      if (!isBus && !isNow && body.start_hm && body.end_hm) {
-        const sM = parseHmMinutes(body.start_hm);
-        const eM = parseHmMinutes(body.end_hm);
-        if (sM != null && eM != null && eM > sM) {
-          startHm = body.start_hm;
-          endHm = body.end_hm;
-          dur = eM - sM;
-        }
-      }
-      demoStore.exits.push({
-        id: demoStore.nextId++,
-        work_date: isoDate(now),
-        reason_type: body.reason_type,
-        is_deductible: !isBus,
-        start_hm: startHm,
-        end_hm: endHm,
-        returned_at: null,
-        returned_hm: null,
-        is_returned: false,
-        can_return: true,
-        duration_minutes: dur,
-        elapsed_minutes: dur || 0,
-        startedAtMs: Date.now(),
-        is_open: isNow,
-        comment: body.comment || "",
-      });
-      return buildDemoPayload();
-    }
-    if (endpoint === "exit/return") {
-      const reqId = body.exit_id ? Number(body.exit_id) : null;
-      let target = null;
-      if (reqId) {
-        target = demoStore.exits.find((e) => e.id === reqId) || null;
-      } else {
-        target =
-          [...demoStore.exits].reverse().find((e) => e.is_open) ||
-          [...demoStore.exits].reverse().find((e) => e.work_date === todayIso && !e.is_returned) ||
-          null;
-      }
-      if (target && !target.is_returned) {
-        const elapsedSinceStart = Math.max(
-          1,
-          Math.round((Date.now() - (target.startedAtMs || Date.now())) / 60000)
-        );
-        if (target.is_open) {
-          // Live open exit: save actual elapsed duration (for instant demo testing use at least 15m if < 1m)
-          const savedDur = elapsedSinceStart >= 2 ? elapsedSinceStart : Math.max(15, target.elapsed_minutes || 15);
-          target.duration_minutes = savedDur;
-          target.elapsed_minutes = savedDur;
-          target.end_hm = hm;
-        } else if (target.reason_type === "personal") {
-          // Planned personal exit: if actually delayed >= 2m since logging, update to actual; otherwise preserve planned duration
-          if (elapsedSinceStart >= 2) {
-            target.duration_minutes = elapsedSinceStart;
-            target.elapsed_minutes = elapsedSinceStart;
-            target.end_hm = hm;
-          } else {
-            target.duration_minutes = Math.max(5, Number(target.duration_minutes) || 60);
-            target.elapsed_minutes = target.duration_minutes;
-          }
-        }
-        target.is_open = false;
-        target.returned_at = now.toISOString();
-        target.returned_hm = hm;
-        target.is_returned = true;
-        target.can_return = false;
-      }
-      return buildDemoPayload();
-    }
-    if (endpoint === "exit/delete") {
-      demoStore.exits = demoStore.exits.filter((e) => e.id !== body.exit_id);
-      return buildDemoPayload();
-    }
-    if (endpoint === "assistant") {
-      return await demoAssistantCall(String(body.message || "").trim());
-    }
-    return buildDemoPayload();
-  }
-
-  function addDaysDate(baseDate, days) {
-    const d = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate());
-    d.setDate(d.getDate() + days);
-    return d;
-  }
-
-  function resolveDemoWeekday(anchorDate, targetPyWd, strictlyAfter) {
-    // targetPyWd: 0=Mon..6=Sun
-    const anchorPyWd = (anchorDate.getDay() + 6) % 7;
-    let diff = (targetPyWd - anchorPyWd + 7) % 7;
-    if (diff === 0 && strictlyAfter) diff = 7;
-    return addDaysDate(anchorDate, diff);
-  }
-
-  function extractDemoDateRange(text, todayDate) {
-    const lower = text.toLowerCase();
-    const tokens = [];
-    const addTok = (start, end, kind, val) => {
-      if (tokens.some((t) => !(end <= t.start || start >= t.end))) return;
-      tokens.push({ start, end, kind, val });
-    };
-
-    // YYYY-MM-DD
-    for (const m of lower.matchAll(/\b(20\d{2})-(\d{1,2})-(\d{1,2})\b/g)) {
-      addTok(m.index, m.index + m[0].length, "date", new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
-    }
-    // DD.MM(.YYYY)
-    for (const m of lower.matchAll(/\b(\d{1,2})[./](\d{1,2})(?:[./](20\d{2}|\d{2}))?\b/g)) {
-      const dd = Number(m[1]), mm = Number(m[2]);
-      if (dd < 1 || dd > 31 || mm < 1 || mm > 12) continue;
-      let yy = m[3] ? Number(m[3]) : todayDate.getFullYear();
-      if (yy < 100) yy += 2000;
-      const cand = new Date(yy, mm - 1, dd);
-      if (!m[3] && cand < addDaysDate(todayDate, -30)) cand.setFullYear(yy + 1);
-      addTok(m.index, m.index + m[0].length, "date", cand);
-    }
-    // Relative words
-    const rels = [
-      [/послезавтр\S*|poim[âa]ine\b|day\s+after\s+tomorrow\b/g, 2],
-      [/завтр\S*|завтреш\S*|m[âa]ine\b|tomorrow\b/g, 1],
-      [/сегодн\S*|azi\b|ast[ăa]zi\b|today\b/g, 0],
-    ];
-    for (const [rx, off] of rels) {
-      for (const m of lower.matchAll(rx)) {
-        addTok(m.index, m.index + m[0].length, "date", addDaysDate(todayDate, off));
-      }
-    }
-    // Weekdays
-    const wds = [
-      [0, /(?:(следующ\S*|ближайш\S*|viitor\S*|urm[ăa]tor\S*|next)\s+)?(?:понедельник\S*|luni\b|lunea\b|monday\b|mon\b)/g],
-      [1, /(?:(следующ\S*|ближайш\S*|viitor\S*|urm[ăa]tor\S*|next)\s+)?(?:вторник\S*|mar[țt]i\b|mar[țt]ea\b|tuesday\b|tue\b)/g],
-      [2, /(?:(следующ\S*|ближайш\S*|viitor\S*|urm[ăa]tor\S*|next)\s+)?(?:сред[уыаеё]\S*|miercuri\b|miercurea\b|wednesday\b|wed\b)/g],
-      [3, /(?:(следующ\S*|ближайш\S*|viitor\S*|urm[ăa]tor\S*|next)\s+)?(?:четверг\S*|joi\b|joia\b|thursday\b|thu\b)/g],
-      [4, /(?:(следующ\S*|ближайш\S*|viitor\S*|urm[ăa]tor\S*|next)\s+)?(?:пятниц\S*|vineri\b|vinerea\b|friday\b|fri\b)/g],
-      [5, /(?:(следующ\S*|ближайш\S*|viitor\S*|urm[ăa]tor\S*|next)\s+)?(?:суббот\S*|s[âa]mb[ăa]t[ăa]\b|saturday\b|sat\b)/g],
-      [6, /(?:(следующ\S*|ближайш\S*|viitor\S*|urm[ăa]tor\S*|next)\s+)?(?:воскресен\S*|duminic[ăa]\b|sunday\b|sun\b)/g],
-    ];
-    for (const [wdIdx, rx] of wds) {
-      for (const m of lower.matchAll(rx)) {
-        addTok(m.index, m.index + m[0].length, "weekday", { wd: wdIdx, hasNext: Boolean(m[1]) });
-      }
-    }
-    tokens.sort((a, b) => a.start - b.start);
-
-    let durDays = null;
-    const mW = lower.match(/(?:на|pe|for)\s+(\d+)\s*(?:недел|s[ăa]pt[ăa]m|week)/);
-    if (mW) durDays = Math.min(60, Math.max(1, Number(mW[1]) * 7));
-    else {
-      const mD = lower.match(/(?:на|pe|for)\s+(\d+)\s*(?:дн|день|zile|zi|day)/);
-      if (mD) durDays = Math.min(60, Math.max(1, Number(mD[1])));
-    }
-
-    const mat = (tok, anchor, strictly) =>
-      tok.kind === "date" ? tok.val : resolveDemoWeekday(anchor, tok.val.wd, strictly || tok.val.hasNext);
-
-    if (tokens.length === 0) {
-      return { start: todayDate, end: durDays ? addDaysDate(todayDate, durDays - 1) : todayDate };
-    }
-    if (tokens.length === 1) {
-      const hasUntil = /\b(?:до|по|p[âa]n[ăa]\s+la|until|to)\b/.test(lower);
-      const hasFrom = /\b(?:с|со|от|de\s+la|din|from|starting)\b/.test(lower);
-      if (hasUntil && !hasFrom) {
-        const endD = mat(tokens[0], todayDate, true);
-        return { start: endD < todayDate ? endD : todayDate, end: endD };
-      }
-      const startD = mat(tokens[0], todayDate, false);
-      return { start: startD, end: durDays ? addDaysDate(startD, durDays - 1) : startD };
-    }
-    const startD = mat(tokens[0], todayDate, false);
-    let endD = mat(tokens[1], startD, true);
-    if (endD < startD) {
-      endD = tokens[1].kind === "weekday" ? resolveDemoWeekday(startD, tokens[1].val.wd, true) : startD;
-    }
-    return { start: startD, end: endD };
-  }
-
-  async function demoAssistantCall(message) {
-    const now = new Date();
-    const todayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const hm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-    const lower = message.toLowerCase();
-    const lc = state.lang;
-
-    const replyLoc = (ru, ro, en) => (lc === "ro" ? ro : lc === "en" ? en : ru);
-
-    // 1. Return from exit
-    if (/(?:вернул|на месте уже|уже в офисе|am revenit|m-?am [îi]ntors|i['’]?m back|back in office|returned)/i.test(lower) &&
-        !/(?:отпуск|больнич|удал[ёе]н|concedi|medical|remote|vacation)/i.test(lower)) {
-      const openOrUnret = [...demoStore.exits].reverse().find((e) => e.is_open || !e.is_returned);
-      if (!openOrUnret) {
-        const st = buildDemoPayload();
-        st.assistant = {
-          reply: replyLoc(
-            "Сейчас нет открытого выхода из офиса.",
-            "Nu aveți nicio ieșire activă de închis acum.",
-            "You don't have an active office exit right now."
-          ),
-          action_taken: "none",
-          summary: "",
-          needs_clarification: false,
-        };
-        return st;
-      }
-      const st = await demoCall("exit/return", { exit_id: openOrUnret.id });
-      const durTxt = fmtDur(openOrUnret.duration_minutes || 15);
-      st.assistant = {
-        reply: replyLoc(
-          `С возвращением! Возврат в ${hm} зафиксирован, время отсутствия (${durTxt}) сохранено.`,
-          `Bine ați revenit! Revenirea la ${hm} a fost salvată (absență: ${durTxt}).`,
-          `Welcome back! Return at ${hm} saved (away: ${durTxt}).`
-        ),
-        action_taken: "return_exit",
-        summary: `${hm} · ${durTxt}`,
-        needs_clarification: false,
-      };
-      return st;
-    }
-
-    // 2. Check-out
-    if (/(?:уш[ёе]л(?:\s+домой|\s+с работы)?|заверш\S*\s+день|am plecat|check\s*-?\s*out|leaving work)/i.test(lower) &&
-        !/(?:отпуск|больнич|выход|врач|мед|клиент|банк)/i.test(lower)) {
-      const st = await demoCall("checkout");
-      st.assistant = {
-        reply: replyLoc(
-          `Зафиксировал уход в ${hm}. Хорошего отдыха!`,
-          `Ziua de lucru a fost încheiată la ${hm}. Seară frumoasă!`,
-          `Workday ended at ${hm}. Have a great evening!`
-        ),
-        action_taken: "check_out",
-        summary: `${hm}`,
-        needs_clarification: false,
-      };
-      return st;
-    }
-
-    // 3. Check-in
-    if (/(?:я приш[ёе]л|я пришла|я на работе|присутствую|sunt prezent|sunt la oficiu|check\s*-?\s*in)/i.test(lower) &&
-        !/(?:отпуск|больнич|удал[ёе]н|выход|вышел)/i.test(lower)) {
-      const st = await demoCall("checkin");
-      st.assistant = {
-        reply: replyLoc(
-          `Отметил ваш приход на рабочее место в ${hm}.`,
-          `Prezența confirmată! Sosirea la ${hm} a fost salvată.`,
-          `Checked in! Arrival at ${hm} saved.`
-        ),
-        action_taken: "check_in",
-        summary: `${hm}`,
-        needs_clarification: false,
-      };
-      return st;
-    }
-
-    // 4. Cancel leave
-    if (/(?:отмен|удали|убер|убрат|anuleaz|șterg|sterg|cancel|remove|delete)/i.test(lower) &&
-        /(?:отпуск|больнич|удал[ёе]н|concedi|medical|remote|vacation|запис|последн)/i.test(lower)) {
-      let evType = null;
-      if (/отпуск|concedi|vacation/.test(lower)) evType = "concediu";
-      else if (/больнич|medical|sick/.test(lower)) evType = "medical";
-      else if (/удал[ёе]н|distan|remote/.test(lower)) evType = "remote";
-      const found = demoStore.leaves.find((l) => !evType || l.event_type === evType);
-      if (!found) {
-        const st = buildDemoPayload();
-        st.assistant = {
-          reply: replyLoc("Активных записей для отмены не найдено.", "Nu am găsit nicio înregistrare activă.", "No matching leave entry found."),
-          action_taken: "none",
-          summary: "",
-          needs_clarification: false,
-        };
-        return st;
-      }
-      const st = await demoCall("leave/cancel", { event_id: found.id });
-      const per = found.start_date === found.end_date ? found.start_dmy : `${found.start_dmy} – ${found.end_dmy}`;
-      st.assistant = {
-        reply: replyLoc(`Отменил «${found.title}» (${per}).`, `Am anulat ${found.title} (${per}).`, `Cancelled ${found.title} (${per}).`),
-        action_taken: "cancel_leave",
-        summary: `${found.title} · ${per}`,
-        needs_clarification: false,
-      };
-      return st;
-    }
-
-    // 5. Office Exit
-    const hasLeaveKw = /(?:отпуск|concedi|vacation|больнич|sick\s*leave|удал[ёе]н|из дома|distan|remote|\bwfh\b)/i.test(lower);
-    if (!hasLeaveKw && /(?:выхож|вышел|вышла|выйду|отойд|отош[ёе]л|к врачу|мед\S*\s*причин|в банк|в поликлиник|клиент|по рабоч|по личн|ies din oficiu|la medic|step out|stepping out|doctor|medical appointment)/i.test(lower)) {
-      const isBus = /(?:по работ|рабоч\S* дел|клиент|serviciu|work business|client)/i.test(lower);
-      const hmMatches = [...message.matchAll(/\b([01]?\d|2[0-3])[:.]([0-5]\d)\b/g)];
-      const mHr = lower.match(/(\d+(?:[.,]\d+)?)\s*(?:час|ч\b|ore\b|or[ăa]\b|hours?|h\b)/);
-      const mMin = lower.match(/(\d+)\s*(?:мин|minute|min\b)/);
-      let durMin = 0;
-      if (mHr) durMin += Math.round(parseFloat(mHr[1].replace(",", ".")) * 60);
-      if (mMin) durMin += parseInt(mMin[1], 10);
-
-      const exitBody = {
-        reason_type: isBus ? "business" : "personal",
-        comment: message.slice(0, 140),
-      };
-      if (isBus) {
-        exitBody.mode = "now";
-      } else if (hmMatches.length >= 2) {
-        exitBody.mode = "hours";
-        exitBody.start_hm = `${String(hmMatches[0][1]).padStart(2, "0")}:${hmMatches[0][2]}`;
-        exitBody.end_hm = `${String(hmMatches[1][1]).padStart(2, "0")}:${hmMatches[1][2]}`;
-      } else if (durMin > 0) {
-        exitBody.mode = "hours";
-        exitBody.duration_minutes = durMin;
-      } else {
-        exitBody.mode = "now";
-      }
-      const st = await demoCall("exit", exitBody);
-      st.assistant = {
-        reply: replyLoc(
-          `Зафиксировал выход из офиса (${isBus ? "по рабочим делам" : "по личным делам"}) с ${hm}. Когда вернётесь — нажмите «Вернуться», и время отсутствия сохранится.`,
-          `Am înregistrat ieșirea din oficiu de la ${hm}. Când reveniți, apăsați «Revin» pentru a salva durata.`,
-          `Logged office exit from ${hm}. Tap «Return» when you're back to save the exact duration.`
-        ),
-        action_taken: "create_exit",
-        summary: `${isBus ? tr("titleExitBusiness") : tr("titleExitPersonal")} · ${hm}`,
-        needs_clarification: false,
-      };
-      return st;
-    }
-
-    // 6. Leave / Sick / Remote
-    let evType = null;
-    if (/(?:больнич|заболел|болею|concediu medical|medical|sick)/i.test(lower)) evType = "medical";
-    else if (/(?:удал[ёе]н|из дома|distan|de acas|remote|work from home|\bwfh\b)/i.test(lower)) evType = "remote";
-    else if (/(?:отпуск|отгул|concedi|vacation|holiday|day off|time off|\bpto\b)/i.test(lower)) evType = "concediu";
-
-    if (evType) {
-      const { start, end } = extractDemoDateRange(message, todayDate);
-      const sIso = isoDate(start);
-      const eIso = isoDate(end);
-      const st = await demoCall("leave", {
-        event_type: evType,
-        start_date: sIso,
-        end_date: eIso,
-        comment: "",
-      });
-      const title = leaveTitle(evType);
-      const period = sIso === eIso ? dmy(sIso) : `${dmy(sIso)} – ${dmy(eIso)}`;
-      st.assistant = {
-        reply: replyLoc(
-          `Готово! Оформил «${title}»: ${period}.`,
-          `Gata! Am înregistrat ${title}: ${period}.`,
-          `Done! Scheduled ${title}: ${period}.`
-        ),
-        action_taken: "record_leave",
-        summary: `${title} · ${period}`,
-        needs_clarification: false,
-      };
-      return st;
-    }
-
-    // 7. Clarify
-    const st = buildDemoPayload();
-    st.assistant = {
-      reply: replyLoc(
-        "Не совсем понял запрос. Напишите, например:\n• «Ухожу в отпуск с завтрашнего дня до следующего понедельника»\n• «Завтра работаю на удалёнке»\n• «Вышел по мед. причинам» или «Я вернулся»",
-        "Nu am înțeles complet cererea. Încercați:\n• «Merg în concediu de mâine până lunea viitoare»\n• «Mâine lucrez la distanță»\n• «Ies la medic» sau «Am revenit»",
-        "I didn't fully catch that. Try saying:\n• \"I'm taking vacation from tomorrow until next Monday\"\n• \"Working remote tomorrow\"\n• \"Stepping out for a doctor visit\" or \"I'm back\""
-      ),
-      action_taken: "clarify",
-      summary: "",
-      needs_clarification: true,
-    };
-    return st;
-  }
-
   async function apiCall(endpoint, body = {}) {
-    if (IS_DEMO) return await demoCall(endpoint, body);
+    if (!INIT_DATA) {
+      throw new Error(tr("tgOnlyTitle"));
+    }
     const res = await fetch(`/api/webapp/${endpoint}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Telegram-Init-Data": INIT_DATA },
@@ -2001,6 +1272,9 @@
     document.querySelectorAll("#headerLangSwitch .lang-btn").forEach((b) => {
       b.classList.toggle("active", b.dataset.lang === state.lang);
     });
+    document.querySelectorAll("#assistantLangSwitch .assistant-lang-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.lang === state.lang);
+    });
     document.querySelectorAll(".lang-card").forEach((c) => {
       c.classList.toggle("active", c.dataset.lang === state.lang);
     });
@@ -2024,7 +1298,8 @@
     const set = (id, key, vars) => { const el = $(id); if (el) el.textContent = tr(key, vars); };
 
     set("heroBrandSub", "brandSub");
-    set("demoBannerText", "demoBanner");
+    set("tgOnlyTitle", "tgOnlyTitle");
+    set("tgOnlyDesc", "tgOnlyDesc");
     set("greetingPrefix", "greetPrefix");
     set("navHomeLabel", "navHome");
     set("navCalLabel", "navCal");
@@ -2047,6 +1322,7 @@
     set("btnHeaderAssistantText", "btnHeaderAssistant");
     set("assistantSheetTitle", "assistantSheetTitle");
     set("assistantSheetSub", "assistantSheetSub");
+    set("lblAssistantLang", "lblAssistantLang");
     if ($("assistantInput")) $("assistantInput").placeholder = tr("assistantInputPh");
 
     set("todayStatusKicker", "todayKicker");
@@ -2121,6 +1397,11 @@
     set("admAutoClearSub", "admAutoClearSub");
     set("lblAdmAutoClearEnabled", "lblAdmAutoClearEnabled");
     set("lblAdmAutoClearTime", "lblAdmAutoClearTime");
+    set("lblAdmAutoClearScope", "lblAdmAutoClearScope");
+    set("btnAdmAutoClearAll", "btnAdmAutoClearAll");
+    set("btnAdmAutoClearSelected", "btnAdmAutoClearSelected");
+    set("btnAdmAcSelectAll", "btnAdmAcSelectAll");
+    set("btnAdmAcClearAll", "btnAdmAcClearAll");
     set("admAutoClearHint", "admAutoClearHint");
     set("btnSubmitAdminAutoClearText", "btnSubmitAdminAutoClear");
 
@@ -2240,6 +1521,21 @@
         depPill.classList.remove("hidden");
       } else {
         depPill.classList.add("hidden");
+      }
+    }
+    const sessPill = $("todaySessionsPill");
+    if (sessPill) {
+      const hasMultiOrClosed =
+        Boolean(today.sessions_display) &&
+        ((Array.isArray(today.sessions) && today.sessions.length > 1) ||
+          (Array.isArray(today.sessions) && today.sessions.length === 1 && Boolean(today.sessions[0].end_time)));
+      if (hasMultiOrClosed) {
+        $("todaySessionsPillText").textContent = tr("todaySessionsLabel", {
+          intervals: today.sessions_display,
+        });
+        sessPill.classList.remove("hidden");
+      } else {
+        sessPill.classList.add("hidden");
       }
     }
     if (checkInBtn) {
@@ -2364,7 +1660,10 @@
 
     const arrEl = $("dayDetailArrival");
     if (arrEl) {
-      if (dayObj.arrival_display) {
+      if (dayObj.sessions_display && Array.isArray(dayObj.sessions) && dayObj.sessions.length > 1) {
+        arrEl.textContent = tr("dayDetailSessionsFmt", { intervals: dayObj.sessions_display });
+        arrEl.classList.remove("hidden");
+      } else if (dayObj.arrival_display) {
         const key = dayObj.arrival_marked_by === "admin" ? "dayDetailArrivalAdminFmt" : "dayDetailArrivalFmt";
         arrEl.textContent = tr(key, { time: dayObj.arrival_display });
         arrEl.classList.remove("hidden");
@@ -2627,10 +1926,14 @@
     if (clearAllBtn) {
       clearAllBtn.disabled = activeTotal === 0;
     }
-    const autoCfg = roster?.auto_clear || { enabled: true, time: "22:00" };
+    const autoCfg = roster?.auto_clear || { enabled: true, time: "22:00", scope: "all", user_ids: [] };
     if ($("btnRosterAutoClearText")) {
+      const scopeTxt =
+        autoCfg.scope === "selected"
+          ? tr("acScopeSelShort", { n: Array.isArray(autoCfg.user_ids) ? autoCfg.user_ids.length : 0 })
+          : tr("acScopeAllShort");
       $("btnRosterAutoClearText").textContent = autoCfg.enabled
-        ? tr("btnRosterAutoClearOn", { time: autoCfg.time || "22:00" })
+        ? tr("btnRosterAutoClearOn", { time: autoCfg.time || "22:00", scope: scopeTxt })
         : tr("btnRosterAutoClearOff");
     }
 
@@ -2698,6 +2001,9 @@
             time: emp.arrival_display,
           })
         : "";
+      const sessMulti = emp.sessions_display && Array.isArray(emp.sessions) && emp.sessions.length > 1
+        ? emp.sessions_display
+        : "";
       if (emp.bucket === "departed") {
         const depKey =
           emp.departure_marked_by === "admin"
@@ -2709,7 +2015,7 @@
           ? tr(depKey, { time: emp.departure_time })
           : tr("rosterBadgeDeparted");
         subEl.textContent =
-          (arrText ? `${arrText} · ` : "") +
+          (sessMulti ? `${sessMulti} · ` : (arrText ? `${arrText} · ` : "")) +
           depText +
           (emp.note ? ` · ${emp.note}` : "");
       } else if (emp.bucket === "out_now" && emp.open_exit) {
@@ -2725,9 +2031,11 @@
         const empLive = computeWorkLiveState(emp, null);
         const liveStr = fmtDur(Math.floor(empLive.elapsedSec / 60));
         const dedTail = emp.deducted_minutes > 0 ? ` (−${fmtHours(emp.deducted_minutes)} ${tr("unitH")})` : "";
-        subEl.textContent = arrText
-          ? `${arrText} · ${liveStr}${dedTail}`
-          : `${tr("rosterNotMarked")} · ${liveStr}${dedTail}`;
+        subEl.textContent = sessMulti
+          ? `${sessMulti} · ${liveStr}${dedTail}`
+          : arrText
+            ? `${arrText} · ${liveStr}${dedTail}`
+            : `${tr("rosterNotMarked")} · ${liveStr}${dedTail}`;
         if (emp.note) subEl.textContent += ` · ${emp.note}`;
       } else if (emp.bucket === "remote") {
         const empLive = computeWorkLiveState(emp, null);
@@ -2738,7 +2046,7 @@
           (emp.note ? ` · ${emp.note}` : "");
       } else {
         subEl.textContent =
-          (arrText ? `${arrText} · ` : "") +
+          (sessMulti ? `${sessMulti} · ` : (arrText ? `${arrText} · ` : "")) +
           statusLabel(emp.status) +
           (emp.note ? ` · ${emp.note}` : "");
       }
@@ -2873,19 +2181,68 @@
 
   function openAdminAutoClearSheet() {
     if (!state.data?.user?.is_admin) return;
-    const cfg = state.data?.office_roster?.auto_clear || { enabled: true, time: "22:00" };
+    const cfg = state.data?.office_roster?.auto_clear || { enabled: true, time: "22:00", scope: "all", user_ids: [] };
     state.admAutoClearEnabled = Boolean(cfg.enabled);
     state.admAutoClearTime = cfg.time || "22:00";
+    state.admAutoClearScope = cfg.scope === "selected" ? "selected" : "all";
+    state.admAutoClearUserIds = Array.isArray(cfg.user_ids)
+      ? cfg.user_ids.map((x) => Number(x)).filter((x) => Number.isFinite(x) && x > 0)
+      : [];
     if ($("admAutoClearEnabled")) $("admAutoClearEnabled").checked = state.admAutoClearEnabled;
     if ($("admAutoClearTime")) $("admAutoClearTime").value = state.admAutoClearTime;
     updateAdminAutoClearUI();
     openSheet("adminAutoClearSheet");
   }
 
+  function renderAdminAutoClearEmployees() {
+    const listEl = $("admAutoClearEmpList");
+    if (!listEl) return;
+    listEl.textContent = "";
+    const employees = state.data?.office_roster?.employees || [];
+    const selectedSet = new Set(state.admAutoClearUserIds);
+
+    for (const emp of employees) {
+      const row = document.createElement("label");
+      row.className = "ac-emp-row";
+      const chk = document.createElement("input");
+      chk.type = "checkbox";
+      chk.value = String(emp.id);
+      chk.checked = selectedSet.has(Number(emp.id));
+      chk.addEventListener("change", () => {
+        const uid = Number(emp.id);
+        const nextSet = new Set(state.admAutoClearUserIds);
+        if (chk.checked) nextSet.add(uid);
+        else nextSet.delete(uid);
+        state.admAutoClearUserIds = Array.from(nextSet);
+        if ($("admAutoClearEmpCount")) {
+          $("admAutoClearEmpCount").textContent = tr("admAcEmpCountFmt", { n: state.admAutoClearUserIds.length });
+        }
+      });
+      const nameSpan = document.createElement("span");
+      nameSpan.textContent = emp.full_name;
+      row.appendChild(chk);
+      row.appendChild(nameSpan);
+      listEl.appendChild(row);
+    }
+
+    if ($("admAutoClearEmpCount")) {
+      $("admAutoClearEmpCount").textContent = tr("admAcEmpCountFmt", { n: state.admAutoClearUserIds.length });
+    }
+  }
+
   function updateAdminAutoClearUI() {
     document.querySelectorAll("#admAutoClearPresets .preset-btn").forEach((b) => {
       b.classList.toggle("active", b.dataset.ac === state.admAutoClearTime);
     });
+    const isSel = state.admAutoClearScope === "selected";
+    const scopeToggle = $("admAutoClearScopeToggle");
+    if (scopeToggle) scopeToggle.dataset.pos = isSel ? "1" : "0";
+    $("btnAdmAutoClearAll")?.classList.toggle("active", !isSel);
+    $("btnAdmAutoClearSelected")?.classList.toggle("active", isSel);
+    $("admAutoClearEmpBox")?.classList.toggle("hidden", !isSel);
+    if (isSel) {
+      renderAdminAutoClearEmployees();
+    }
   }
 
   async function refreshOfficeRoster(showSuccessToast = false) {
@@ -2926,8 +2283,9 @@
 
   function renderAll() {
     applyStaticTranslations();
-    $("demoBanner").classList.toggle("hidden", !IS_DEMO);
+    $("telegramOnlyView")?.classList.add("hidden");
     $("loadingView").classList.add("hidden");
+    $("btnHeaderAssistant")?.classList.remove("hidden");
 
     if (!state.data?.registered) {
       $("onboardingView").classList.remove("hidden");
@@ -3315,10 +2673,18 @@
       showToast(tr("invalidArrivalRange"), "error");
       return;
     }
+    const scope = state.admAutoClearScope === "selected" ? "selected" : "all";
+    const userIds = scope === "selected" ? [...state.admAutoClearUserIds] : [];
+    if (enabled && scope === "selected" && userIds.length === 0) {
+      showToast(tr("errAcSelectEmployee"), "error");
+      return;
+    }
     await runBusy($("btnSubmitAdminAutoClear"), async () => {
       const res = await apiCall("admin/auto-clear", {
         enabled,
         time: timeVal,
+        scope,
+        user_ids: userIds,
       });
       closeAllSheets(false);
       ingestState(res);
@@ -3401,8 +2767,19 @@
     } else if (state.openSheetId === "adminAutoClearSheet") {
       updateAdminAutoClearUI();
     } else if (state.openSheetId === "assistantSheet") {
+      if (state.assistantHistory.length > 0) {
+        state.assistantHistory.push({
+          role: "bot",
+          text: tr("assistantLangSwitched"),
+          summary: "",
+        });
+      }
       renderAssistantExamples();
       renderAssistantMessages();
+    }
+    if (!INIT_DATA) {
+      showToast(tr("toastLangUpdated"), "success");
+      return;
     }
     try {
       const updated = await apiCall("language", { language: newLang });
@@ -3545,10 +2922,11 @@
   }
 
   function openAssistantSheet() {
-    if (!state.data?.registered && !IS_DEMO) {
+    if (!state.data?.registered) {
       showToast(tr("onbSubtitle"), "error");
       return;
     }
+    syncLangSwitchers();
     renderAssistantExamples();
     renderAssistantMessages();
     openSheet("assistantSheet");
@@ -3573,7 +2951,7 @@
     if (sendBtn) sendBtn.disabled = true;
 
     try {
-      const res = await apiCall("assistant", { message: raw });
+      const res = await apiCall("assistant", { message: raw, language: state.lang });
       const info = res.assistant || {};
       const idx = state.assistantHistory.indexOf(thinkingEntry);
       const botEntry = {
@@ -3628,7 +3006,7 @@
   }
 
   function bindEvents() {
-    document.querySelectorAll("#headerLangSwitch .lang-btn, #onbLangGrid .lang-card, #profLangGrid .lang-card").forEach((el) => {
+    document.querySelectorAll("#headerLangSwitch .lang-btn, #assistantLangSwitch .assistant-lang-btn, #onbLangGrid .lang-card, #profLangGrid .lang-card").forEach((el) => {
       el.addEventListener("click", () => handleLanguageChange(el.dataset.lang));
     });
 
@@ -3716,6 +3094,27 @@
         haptic("selection");
         updateAdminAutoClearUI();
       });
+    });
+    $("btnAdmAutoClearAll")?.addEventListener("click", () => {
+      state.admAutoClearScope = "all";
+      haptic("selection");
+      updateAdminAutoClearUI();
+    });
+    $("btnAdmAutoClearSelected")?.addEventListener("click", () => {
+      state.admAutoClearScope = "selected";
+      haptic("selection");
+      updateAdminAutoClearUI();
+    });
+    $("btnAdmAcSelectAll")?.addEventListener("click", () => {
+      const emps = state.data?.office_roster?.employees || [];
+      state.admAutoClearUserIds = emps.map((e) => Number(e.id));
+      haptic("selection");
+      renderAdminAutoClearEmployees();
+    });
+    $("btnAdmAcClearAll")?.addEventListener("click", () => {
+      state.admAutoClearUserIds = [];
+      haptic("selection");
+      renderAdminAutoClearEmployees();
     });
     $("btnSubmitAdminAutoClear")?.addEventListener("click", handleSubmitAdminAutoClear);
 
@@ -4007,6 +3406,15 @@
     initTheme();
     bindEvents();
     applyStaticTranslations();
+    if (!INIT_DATA) {
+      $("loadingView")?.classList.add("hidden");
+      $("onboardingView")?.classList.add("hidden");
+      $("mainView")?.classList.add("hidden");
+      $("bottomNav")?.classList.add("hidden");
+      $("btnHeaderAssistant")?.classList.add("hidden");
+      $("telegramOnlyView")?.classList.remove("hidden");
+      return;
+    }
     try {
       const initial = await apiCall("state");
       ingestState(initial);
