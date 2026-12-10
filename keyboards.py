@@ -122,18 +122,12 @@ def main_menu_keyboard(
     """
     Главная клавиатура сотрудника (модель презумпции присутствия).
     Кнопки «Я пришел на работу / В офисе» нет — полный день засчитывается по умолчанию.
+    Кнопка «Открыть приложение» не добавляется в ReplyKeyboard, так как Telegram не передаёт
+    initData при открытии Mini App через ReplyKeyboardButton (вместо неё используется синяя
+    кнопка меню MenuButtonWebApp «📱 Приложение»).
     """
-    del work_day  # Параметр оставлен для обратной совместимости сигнатуры
+    del work_day, webapp_url  # Параметры оставлены для обратной совместимости сигнатуры
     builder = ReplyKeyboardBuilder()
-
-    resolved_webapp_url = webapp_url if webapp_url is not None else _DEFAULT_WEBAPP_URL
-    if resolved_webapp_url and resolved_webapp_url.startswith("https://"):
-        builder.row(
-            KeyboardButton(
-                text=t("btn_open_webapp", lang),
-                web_app=WebAppInfo(url=resolved_webapp_url),
-            )
-        )
 
     if has_open_exit:
         builder.row(KeyboardButton(text=t("btn_exit_return", lang)))

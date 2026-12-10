@@ -820,7 +820,7 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
             "✅ <b>Публичный адрес сохранён!</b>\n\n"
             "📱 Приложение: <code>{app_url}</code>\n"
             "📊 Веб-Админка: <code>{admin_url}</code>\n\n"
-            "Кнопка «✨ Открыть приложение», синяя кнопка меню и /admin теперь активны!"
+            "Синяя кнопка меню «📱 Приложение» и /admin теперь активны!"
         ),
         "adm_choose_report_format": "📥 <b>Выберите тип отчёта:</b>\n\n• <b>Краткий (Табель)</b> — матрица по дням со статусами и колонкой подписи для печати.\n• <b>Расширенный</b> — точные часы, приход/уход, выходы, отпуска и постраничные таблицы по месяцам и дням.",
         "adm_choose_file_type": "📥 <b>{format_title}</b>\n\nВыберите формат файла (все отчёты формируются на румынском языке — <b>RO</b>):",
@@ -1609,7 +1609,7 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
             "✅ <b>Public URL saved!</b>\n\n"
             "📱 App: <code>{app_url}</code>\n"
             "📊 Web Admin: <code>{admin_url}</code>\n\n"
-            "The «✨ Open App» button, Telegram Menu button, and /admin are now active!"
+            "The blue Telegram menu button «📱 App» and /admin are now active!"
         ),
         "adm_choose_report_format": "📥 <b>Choose Report Type:</b>\n\n• <b>Brief (Timesheet)</b> — daily status matrix with signature column ready for print.\n• <b>Detailed</b> — exact hours, arrival/departure, exits, leaves, and multi-page tables by month & day.",
         "adm_choose_file_type": "📥 <b>{format_title}</b>\n\nChoose file format (all reports are generated in Romanian — <b>RO</b>):",
@@ -2399,7 +2399,7 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
             "✅ <b>Adresa publică a fost salvată!</b>\n\n"
             "📱 Aplicație: <code>{app_url}</code>\n"
             "📊 Web Admin: <code>{admin_url}</code>\n\n"
-            "Butonul «✨ Deschide aplicația», butonul din meniul Telegram și /admin sunt acum active!"
+            "Butonul albastru din meniul Telegram «📱 Aplicație» și /admin sunt acum active!"
         ),
         "adm_choose_report_format": "📥 <b>Alegeți tipul raportului:</b>\n\n• <b>Scurt (Tabel pontaj)</b> — matrice pe zile cu statusuri și coloană de semnătură pentru tipărire.\n• <b>Extins</b> — ore exacte, sosire/plecare, ieșiri, concedii și pagini pe luni și zile.",
         "adm_choose_file_type": "📥 <b>{format_title}</b>\n\nAlegeți formatul fișierului (toate rapoartele sunt în limba română — <b>RO</b>):",
