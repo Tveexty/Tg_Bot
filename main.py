@@ -279,7 +279,6 @@ async def setup_bot_commands(bot: Bot) -> None:
             None,
             [
                 BotCommand(command="start", description="Главное меню / Регистрация"),
-                BotCommand(command="app", description="✨ Открыть мини-приложение"),
                 BotCommand(command="status", description="Мой статус за сегодня"),
                 BotCommand(command="language", description="Язык / Language / Limbă"),
                 BotCommand(command="help", description="Справка / Help / Ajutor"),
@@ -291,7 +290,6 @@ async def setup_bot_commands(bot: Bot) -> None:
             "ru",
             [
                 BotCommand(command="start", description="Главное меню / Регистрация"),
-                BotCommand(command="app", description="✨ Открыть мини-приложение"),
                 BotCommand(command="status", description="Мой статус за сегодня"),
                 BotCommand(command="language", description="Сменить язык"),
                 BotCommand(command="help", description="Справка и команды"),
@@ -303,7 +301,6 @@ async def setup_bot_commands(bot: Bot) -> None:
             "en",
             [
                 BotCommand(command="start", description="Main menu / Registration"),
-                BotCommand(command="app", description="✨ Open Mini App"),
                 BotCommand(command="status", description="My status today"),
                 BotCommand(command="language", description="Change language"),
                 BotCommand(command="help", description="Help & commands"),
@@ -315,7 +312,6 @@ async def setup_bot_commands(bot: Bot) -> None:
             "ro",
             [
                 BotCommand(command="start", description="Meniu principal / Înregistrare"),
-                BotCommand(command="app", description="✨ Deschide Mini App"),
                 BotCommand(command="status", description="Statusul meu azi"),
                 BotCommand(command="language", description="Schimbă limba"),
                 BotCommand(command="help", description="Ajutor și comenzi"),
