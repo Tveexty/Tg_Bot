@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="/app/style.css?v=8" />
+  <link rel="stylesheet" href="/app/style.css?v=9" />
 </head>
 <body>
   <div id="app" class="app-root">
@@ -180,12 +180,37 @@
               </svg>
               <span id="todayArrivalPillText">Приход зафиксирован: 09:00</span>
             </div>
-            <button type="button" class="checkin-hero-btn" id="btnCheckInOffice">
-              <svg class="pill-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polyline points="20 6 9 17 4 12" />
+            <div class="status-arrival-pill departure-pill hidden" id="todayDeparturePill">
+              <svg class="pill-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
               </svg>
-              <span id="btnCheckInOfficeText">Присутствую на рабочем месте</span>
-            </button>
+              <span id="todayDeparturePillText">Уход зафиксирован: 18:00</span>
+            </div>
+            <div class="hero-presence-actions">
+              <button type="button" class="checkin-hero-btn" id="btnCheckInOffice">
+                <svg class="pill-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+                <span id="btnCheckInOfficeText">Присутствую на рабочем месте</span>
+              </button>
+              <button type="button" class="checkout-hero-btn hidden" id="btnCheckOutOffice">
+                <svg class="pill-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                  <polyline points="16 17 21 12 16 7" />
+                  <line x1="21" y1="12" x2="9" y2="12" />
+                </svg>
+                <span id="btnCheckOutOfficeText">Я ушёл (завершить день)</span>
+              </button>
+              <button type="button" class="checkout-hero-btn restore-hero-btn hidden" id="btnUndoCheckOut">
+                <svg class="pill-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="1 4 1 10 7 10" />
+                  <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
+                </svg>
+                <span id="btnUndoCheckOutText">Я ещё на работе (вернуть)</span>
+              </button>
+            </div>
           </article>
 
           <!-- Баннер открытого выхода из офиса (если сотрудник сейчас вышел) -->
@@ -379,6 +404,10 @@
                 <span class="roster-chip-label" id="lblFilterOut">Вышли</span>
                 <strong class="roster-chip-count mono" id="cntOfficeOut">0</strong>
               </button>
+              <button type="button" class="roster-chip chip-departed" data-bucket="departed" role="tab">
+                <span class="roster-chip-label" id="lblFilterDeparted">Ушли</span>
+                <strong class="roster-chip-count mono" id="cntOfficeDeparted">0</strong>
+              </button>
               <button type="button" class="roster-chip chip-away" data-bucket="away" role="tab">
                 <span class="roster-chip-label" id="lblFilterAway">Отсутствуют</span>
                 <strong class="roster-chip-count mono" id="cntOfficeAway">0</strong>
@@ -391,6 +420,15 @@
                 <line x1="21" y1="21" x2="16.65" y2="16.65" />
               </svg>
               <input type="search" id="officeSearchInput" class="roster-search-input" maxlength="80" autocomplete="off" placeholder="Поиск по ФИО..." />
+            </div>
+
+            <div class="roster-admin-bar">
+              <button type="button" class="roster-bar-btn danger" id="btnRosterClearAll">
+                <span id="btnRosterClearAllText">🧹 Убрать у всех</span>
+              </button>
+              <button type="button" class="roster-bar-btn schedule" id="btnRosterAutoClear">
+                <span id="btnRosterAutoClearText">⏰ Авто-сброс: 22:00</span>
+              </button>
             </div>
           </article>
 
@@ -734,6 +772,81 @@
     </div>
   </div>
 
+  <!-- Bottom Sheet 4 (только для админов): Убрать присутствие конкретного сотрудника -->
+  <div id="adminClearOneSheet" class="bottom-sheet" role="dialog" aria-modal="true">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <div>
+        <h2 class="sheet-title" id="admClearOneTitle">Убрать присутствие</h2>
+        <p class="sheet-subtitle" id="admClearOneSub">Если сотрудник ушёл и забыл отметиться — укажите время ухода</p>
+      </div>
+      <button type="button" class="sheet-close" data-close-sheet aria-label="Close">✕</button>
+    </div>
+
+    <div class="sheet-body">
+      <div class="slider-card">
+        <label for="admClearOneTime" class="field-label" id="lblAdmClearOneTime">Во сколько ушёл сотрудник</label>
+        <input type="time" id="admClearOneTime" class="text-input mono time-input" value="18:00" />
+        <div class="arrival-presets-grid" id="admClearOnePresets">
+          <button type="button" class="preset-btn active" data-dep="now" id="btnAdmClearNowChip">Сейчас</button>
+          <button type="button" class="preset-btn" data-dep="17:30">17:30</button>
+          <button type="button" class="preset-btn" data-dep="18:00">18:00</button>
+          <button type="button" class="preset-btn" data-dep="18:30">18:30</button>
+          <button type="button" class="preset-btn" data-dep="19:00">19:00</button>
+          <button type="button" class="preset-btn" data-dep="20:00">20:00</button>
+        </div>
+      </div>
+
+      <p class="info-hint" id="admClearOneHint">
+        Сотрудник исчезнет из списка «В офисе», при этом его отработанные часы за день сохранятся в отчёте.
+      </p>
+
+      <button type="button" class="btn btn-danger-solid btn-full btn-lg" id="btnSubmitAdminClearOne">
+        <span id="btnSubmitAdminClearOneText">Убрать присутствие</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Bottom Sheet 5 (только для админов): Настройка ежедневного авто-сброса -->
+  <div id="adminAutoClearSheet" class="bottom-sheet" role="dialog" aria-modal="true">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <div>
+        <h2 class="sheet-title" id="admAutoClearTitle">Авто-сброс присутствия</h2>
+        <p class="sheet-subtitle" id="admAutoClearSub">Ежедневное снятие присутствия для тех, кто забыл отметить уход</p>
+      </div>
+      <button type="button" class="sheet-close" data-close-sheet aria-label="Close">✕</button>
+    </div>
+
+    <div class="sheet-body">
+      <label class="sheet-toggle-row" for="admAutoClearEnabled">
+        <span id="lblAdmAutoClearEnabled">Автоматически каждый день</span>
+        <input type="checkbox" id="admAutoClearEnabled" class="sheet-switch-input" checked />
+      </label>
+
+      <div class="slider-card">
+        <label for="admAutoClearTime" class="field-label" id="lblAdmAutoClearTime">Во сколько убирать всех</label>
+        <input type="time" id="admAutoClearTime" class="text-input mono time-input" value="22:00" />
+        <div class="arrival-presets-grid" id="admAutoClearPresets">
+          <button type="button" class="preset-btn" data-ac="19:00">19:00</button>
+          <button type="button" class="preset-btn" data-ac="20:00">20:00</button>
+          <button type="button" class="preset-btn" data-ac="21:00">21:00</button>
+          <button type="button" class="preset-btn active" data-ac="22:00">22:00</button>
+          <button type="button" class="preset-btn" data-ac="23:00">23:00</button>
+          <button type="button" class="preset-btn" data-ac="23:55">23:55</button>
+        </div>
+      </div>
+
+      <p class="info-hint" id="admAutoClearHint">
+        Те, кто работает после 18:00 и сам нажмёт «Я ушёл», сохранят своё точное время. В выбранное время авто-сброс уберёт только тех, кто забыл отметиться.
+      </p>
+
+      <button type="button" class="btn btn-gold btn-full btn-lg" id="btnSubmitAdminAutoClear">
+        <span id="btnSubmitAdminAutoClearText">Сохранить расписание</span>
+      </button>
+    </div>
+  </div>
+
   <!-- Анимация успеха -->
   <div id="celebrationOverlay" class="celebration-overlay hidden" aria-hidden="true">
     <div id="burstLayer" class="burst-layer"></div>
@@ -748,6 +861,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/app/app.js?v=8"></script>
+  <script src="/app/app.js?v=9"></script>
 </body>
 </html>

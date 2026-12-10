@@ -119,6 +119,35 @@
       btnSaveAddUser: "Добавить",
       errInvalidFullName: "Введите Имя и Фамилию (минимум два слова)",
 
+      thToday: "Сегодня",
+      presenceSummaryFmt: "🟢 Активных сейчас: {active} · 🏁 Ушли: {departed}",
+      autoClearBadgeOn: "⏰ Авто-сброс: {time} (Вкл)",
+      autoClearBadgeOff: "⏰ Авто-сброс: выкл ({time})",
+      btnAutoClearSettings: "⏰ Настроить авто-сброс",
+      btnClearAllPresence: "🧹 Убрать присутствие у всех",
+      confirmClearAllPresence: "Убрать активное присутствие у всех ({count} сотр.) с временем ухода {hm}? Отработанные часы сохранятся, а уже отмеченные уходы не изменятся.",
+      toastAllPresenceCleared: "Присутствие снято у {count} сотр.",
+      toastNoneActive: "Сейчас нет активных сотрудников",
+      btnClearOnePresence: "Убрать присутствие",
+      btnRestoreOnePresence: "Вернуть в офис",
+      promptClearOneTime: "Время ухода для {name} (ЧЧ:ММ):",
+      toastOnePresenceCleared: "Присутствие снято: {name} ({hm})",
+      toastOnePresenceRestored: "Присутствие восстановлено: {name}",
+      todayInOffice: "🟢 В офисе",
+      todayRemote: "🔵 Удалёнка",
+      todayOutNow: "🚪 Вышел",
+      todayDepartedFmt: "🏁 Ушёл {hm}",
+      todayDepartedAutoFmt: "🏁 Ушёл {hm} (авто)",
+      todayDepartedAdminFmt: "🏁 Ушёл {hm} (админ)",
+      chipDepNow: "Сейчас",
+
+      autoClearModalTitle: "Автоматическое снятие присутствия",
+      autoClearModalSub: "Ежедневно очищает список присутствующих для тех, кто забыл отметить уход.",
+      lblAutoClearToggle: "Автоматически убирать присутствие каждый день",
+      lblAutoClearTime: "Время ежедневного авто-сброса",
+      lblAutoClearHint: "Рекомендуется ставить время позже 18:00 (например, 22:00 или 23:00), чтобы сотрудники, работающие после 18:00, могли спокойно сами отметить свой точный уход. У остальных в выбранное время присутствие снимется автоматически.",
+      toastAutoClearSaved: "Авто-сброс обновлён!",
+
       unitH: "ч",
       statusLabels: {
         present: "Присутствует",
@@ -258,6 +287,35 @@
       btnSaveAddUser: "Adaugă",
       errInvalidFullName: "Introduceți Numele și Prenumele (minim două cuvinte)",
 
+      thToday: "Astăzi",
+      presenceSummaryFmt: "🟢 Activi acum: {active} · 🏁 Plecați: {departed}",
+      autoClearBadgeOn: "⏰ Auto-eliminare: {time} (Activ)",
+      autoClearBadgeOff: "⏰ Auto-eliminare: oprit ({time})",
+      btnAutoClearSettings: "⏰ Setări auto-eliminare",
+      btnClearAllPresence: "🧹 Elimină prezența tuturor",
+      confirmClearAllPresence: "Eliminați prezența activă pentru toți ({count} angajați) cu ora plecării {hm}? Orele lucrate rămân păstrate.",
+      toastAllPresenceCleared: "Prezența eliminată pentru {count} angajați",
+      toastNoneActive: "Nu există angajați activi acum",
+      btnClearOnePresence: "Elimină prezența",
+      btnRestoreOnePresence: "Restabilește",
+      promptClearOneTime: "Ora plecării pentru {name} (HH:MM):",
+      toastOnePresenceCleared: "Prezență eliminată: {name} ({hm})",
+      toastOnePresenceRestored: "Prezență restabilită: {name}",
+      todayInOffice: "🟢 În oficiu",
+      todayRemote: "🔵 La distanță",
+      todayOutNow: "🚪 Ieșit",
+      todayDepartedFmt: "🏁 Plecat {hm}",
+      todayDepartedAutoFmt: "🏁 Plecat {hm} (auto)",
+      todayDepartedAdminFmt: "🏁 Plecat {hm} (admin)",
+      chipDepNow: "Acum",
+
+      autoClearModalTitle: "Eliminare automată zilnică",
+      autoClearModalSub: "Curăță zilnic lista de prezență pentru cei care au uitat să marcheze plecarea.",
+      lblAutoClearToggle: "Elimină automat prezența în fiecare zi",
+      lblAutoClearTime: "Ora zilnică de auto-eliminare",
+      lblAutoClearHint: "Recomandăm o oră după 18:00 (ex. 22:00 sau 23:00), astfel încât angajații care lucrează după 18:00 să poată marca singuri ora exactă a plecării.",
+      toastAutoClearSaved: "Auto-eliminarea a fost actualizată!",
+
       unitH: "h",
       statusLabels: {
         present: "Prezent",
@@ -396,6 +454,35 @@
       lblAddUserHint: "Reports for this employee will start from the chosen date. When they register in the bot using the same first or last name, the bot will ask if this profile is theirs.",
       btnSaveAddUser: "Add Employee",
       errInvalidFullName: "Enter First and Last Name (at least two words)",
+
+      thToday: "Today",
+      presenceSummaryFmt: "🟢 Active now: {active} · 🏁 Departed: {departed}",
+      autoClearBadgeOn: "⏰ Auto-clear: {time} (ON)",
+      autoClearBadgeOff: "⏰ Auto-clear: OFF ({time})",
+      btnAutoClearSettings: "⏰ Auto-Clear Settings",
+      btnClearAllPresence: "🧹 Clear All Presence",
+      confirmClearAllPresence: "Clear active presence for all ({count} employee(s)) with departure at {hm}? Worked hours are preserved and already-recorded departures stay intact.",
+      toastAllPresenceCleared: "Presence cleared for {count} employee(s)",
+      toastNoneActive: "No employees are currently active",
+      btnClearOnePresence: "Clear Presence",
+      btnRestoreOnePresence: "Restore",
+      promptClearOneTime: "Departure time for {name} (HH:MM):",
+      toastOnePresenceCleared: "Presence cleared: {name} ({hm})",
+      toastOnePresenceRestored: "Presence restored: {name}",
+      todayInOffice: "🟢 In Office",
+      todayRemote: "🔵 Remote",
+      todayOutNow: "🚪 Stepped Out",
+      todayDepartedFmt: "🏁 Left {hm}",
+      todayDepartedAutoFmt: "🏁 Left {hm} (auto)",
+      todayDepartedAdminFmt: "🏁 Left {hm} (admin)",
+      chipDepNow: "Now",
+
+      autoClearModalTitle: "Automated Daily Presence Clear",
+      autoClearModalSub: "Automatically clears active presence every day for employees who forgot to check out.",
+      lblAutoClearToggle: "Automatically clear presence every day",
+      lblAutoClearTime: "Daily auto-clear time",
+      lblAutoClearHint: "We recommend setting a time after 18:00 (e.g. 22:00 or 23:00) so employees working overtime after 18:00 can record their own exact departure time.",
+      toastAutoClearSaved: "Auto-clear schedule saved!",
 
       unitH: "h",
       statusLabels: {
@@ -543,12 +630,16 @@
     set("thLeaveType", "thType");
     set("thLeaveComment", "thComment");
     set("thUserName", "thName");
+    set("thUserToday", "thToday");
     set("thUserTg", "thTgStatus");
     set("thUserRegDate", "thRegDate");
     set("thUserRole", "thRole");
     set("thUserLang", "thLang");
     set("thUserActions", "thActions");
     set("btnAddEmployee", "btnAddEmployee");
+    set("btnAutoClearSettings", "btnAutoClearSettings");
+    set("btnClearAllPresence", "btnClearAllPresence");
+    set("chipDepNow", "chipDepNow");
 
     set("addUserModalTitle", "addUserModalTitle");
     set("addUserModalSub", "addUserModalSub");
@@ -559,6 +650,14 @@
     set("lblAddUserHint", "lblAddUserHint");
     set("btnCancelAddUser", "btnModalCancel");
     set("btnSaveAddUser", "btnSaveAddUser");
+
+    set("autoClearModalTitle", "autoClearModalTitle");
+    set("autoClearModalSub", "autoClearModalSub");
+    set("lblAutoClearToggle", "lblAutoClearToggle");
+    set("lblAutoClearTime", "lblAutoClearTime");
+    set("lblAutoClearHint", "lblAutoClearHint");
+    set("btnCancelAutoClear", "btnModalCancel");
+    set("btnSaveAutoClear", "btnModalSave");
 
     set("lblModalStatus", "lblModalStatus");
     $("stChoicePresent").textContent = stLabel("present");
@@ -705,6 +804,28 @@
     renderDashboard();
   }
 
+  function renderPresenceBar() {
+    const data = state.data;
+    if (!data) return;
+    const active = data.kpi?.active_now ?? ((data.kpi?.present_today || 0) + (data.kpi?.remote_today || 0));
+    const departed = data.kpi?.departed_today || 0;
+    if ($("presenceLiveSummary")) {
+      $("presenceLiveSummary").textContent = tr("presenceSummaryFmt", { active, departed });
+    }
+    const ac = data.auto_clear || { enabled: true, time: "22:00" };
+    const badge = $("presenceAutoBadge");
+    if (badge) {
+      badge.textContent = tr(ac.enabled ? "autoClearBadgeOn" : "autoClearBadgeOff", {
+        time: ac.time || "22:00",
+      });
+      badge.classList.toggle("is-on", Boolean(ac.enabled));
+      badge.classList.toggle("is-off", !ac.enabled);
+    }
+    if ($("btnClearAllPresence")) {
+      $("btnClearAllPresence").disabled = active === 0;
+    }
+  }
+
   function renderDashboard() {
     const data = state.data;
     if (!data) return;
@@ -717,6 +838,7 @@
     $("kpiValDed").textContent = `${data.kpi.deducted_hours_period} ${unitH}`;
     $("kpiValEdits").textContent = String(data.kpi.manual_edits);
 
+    renderPresenceBar();
     renderMatrix();
     renderLogs();
     renderUsers();
@@ -972,6 +1094,7 @@
   function renderUsers() {
     const tbody = $("usersTableBody");
     tbody.textContent = "";
+    const nowHm = state.data?.period?.now_hm || new Date().toTimeString().slice(0, 5);
     for (const r of state.data.rows) {
       const u = r.user;
       const trRow = document.createElement("tr");
@@ -982,7 +1105,32 @@
       tdName.textContent = u.full_name;
       trRow.appendChild(tdName);
 
-      // 2. Telegram ID / Unlinked status
+      // 2. Today live presence status
+      const tdToday = document.createElement("td");
+      const bkt = u.today_bucket || "away";
+      const pill = document.createElement("span");
+      pill.className = `today-pill ${bkt}`;
+      if (bkt === "in_office") {
+        pill.textContent = tr("todayInOffice");
+      } else if (bkt === "remote") {
+        pill.textContent = tr("todayRemote");
+      } else if (bkt === "out_now") {
+        pill.textContent = tr("todayOutNow");
+      } else if (bkt === "departed") {
+        const depKey =
+          u.today_departure_by === "auto"
+            ? "todayDepartedAutoFmt"
+            : u.today_departure_by === "admin"
+              ? "todayDepartedAdminFmt"
+              : "todayDepartedFmt";
+        pill.textContent = tr(depKey, { hm: u.today_departure || "—" });
+      } else {
+        pill.textContent = stLabel(u.today_status || "no_data");
+      }
+      tdToday.appendChild(pill);
+      trRow.appendChild(tdToday);
+
+      // 3. Telegram ID / Unlinked status
       const tdTg = document.createElement("td");
       if (u.is_linked && u.telegram_id != null) {
         const span = document.createElement("span");
@@ -997,7 +1145,7 @@
       }
       trRow.appendChild(tdTg);
 
-      // 3. Tracking Start Date (editable)
+      // 4. Tracking Start Date (editable)
       const tdReg = document.createElement("td");
       const btnReg = document.createElement("button");
       btnReg.type = "button";
@@ -1020,7 +1168,7 @@
       tdReg.appendChild(btnReg);
       trRow.appendChild(tdReg);
 
-      // 4. Role & 5. Language
+      // 5. Role & 6. Language
       const tdRole = document.createElement("td");
       tdRole.textContent = u.is_admin ? tr("roleAdmin") : tr("roleEmployee");
       trRow.appendChild(tdRole);
@@ -1029,10 +1177,54 @@
       tdLang.textContent = (u.language || "ru").toUpperCase();
       trRow.appendChild(tdLang);
 
-      // 6. Actions
+      // 7. Actions
       const tdAct = document.createElement("td");
       tdAct.style.display = "flex";
+      tdAct.style.flexWrap = "wrap";
       tdAct.style.gap = "6px";
+
+      if (bkt === "in_office" || bkt === "remote" || bkt === "out_now") {
+        const btnClear = document.createElement("button");
+        btnClear.type = "button";
+        btnClear.className = "btn btn-danger-outline btn-sm";
+        btnClear.dataset.clearUserId = String(u.id);
+        btnClear.textContent = tr("btnClearOnePresence");
+        btnClear.addEventListener("click", async () => {
+          const picked = window.prompt(tr("promptClearOneTime", { name: u.full_name }), nowHm);
+          if (picked === null) return;
+          const hm = picked.trim() || nowHm;
+          try {
+            await adminFetch("/api/admin/presence/clear-one", {
+              method: "POST",
+              body: JSON.stringify({ user_id: u.id, action: "clear", departure_time: hm }),
+            });
+            showToast(tr("toastOnePresenceCleared", { name: u.full_name, hm }), "success");
+            await loadTimesheet();
+          } catch (err) {
+            showToast(err.message, "error");
+          }
+        });
+        tdAct.appendChild(btnClear);
+      } else if (bkt === "departed") {
+        const btnRestore = document.createElement("button");
+        btnRestore.type = "button";
+        btnRestore.className = "btn btn-outline btn-sm";
+        btnRestore.dataset.restoreUserId = String(u.id);
+        btnRestore.textContent = tr("btnRestoreOnePresence");
+        btnRestore.addEventListener("click", async () => {
+          try {
+            await adminFetch("/api/admin/presence/clear-one", {
+              method: "POST",
+              body: JSON.stringify({ user_id: u.id, action: "restore" }),
+            });
+            showToast(tr("toastOnePresenceRestored", { name: u.full_name }), "success");
+            await loadTimesheet();
+          } catch (err) {
+            showToast(err.message, "error");
+          }
+        });
+        tdAct.appendChild(btnRestore);
+      }
 
       const btnRename = document.createElement("button");
       btnRename.type = "button";
@@ -1071,6 +1263,56 @@
       tdAct.appendChild(btnDel);
       trRow.appendChild(tdAct);
       tbody.appendChild(trRow);
+    }
+  }
+
+  // =========================================================================
+  // Clear All Presence & Auto-Clear Daily Schedule Modal
+  // =========================================================================
+  async function clearAllPresence() {
+    const active = state.data?.kpi?.active_now || 0;
+    if (active <= 0) {
+      showToast(tr("toastNoneActive"));
+      return;
+    }
+    const hm = state.data?.period?.now_hm || new Date().toTimeString().slice(0, 5);
+    if (!window.confirm(tr("confirmClearAllPresence", { count: active, hm }))) return;
+    try {
+      const res = await adminFetch("/api/admin/presence/clear-all", {
+        method: "POST",
+        body: JSON.stringify({ departure_time: hm }),
+      });
+      showToast(tr("toastAllPresenceCleared", { count: res.cleared_count ?? active }), "success");
+      await loadTimesheet();
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  function openAutoClearModal() {
+    const ac = state.data?.auto_clear || { enabled: true, time: "22:00" };
+    if ($("chkAutoClearEnabled")) $("chkAutoClearEnabled").checked = Boolean(ac.enabled);
+    if ($("inpAutoClearTime")) $("inpAutoClearTime").value = ac.time || "22:00";
+    $("autoClearModalBackdrop")?.classList.remove("hidden");
+  }
+
+  function closeAutoClearModal() {
+    $("autoClearModalBackdrop")?.classList.add("hidden");
+  }
+
+  async function saveAutoClear() {
+    const enabled = Boolean($("chkAutoClearEnabled")?.checked);
+    const timeVal = ($("inpAutoClearTime")?.value || "22:00").trim();
+    try {
+      await adminFetch("/api/admin/auto-clear", {
+        method: "POST",
+        body: JSON.stringify({ enabled, time: timeVal }),
+      });
+      closeAutoClearModal();
+      showToast(tr("toastAutoClearSaved"), "success");
+      await loadTimesheet();
+    } catch (err) {
+      showToast(err.message, "error");
     }
   }
 
@@ -1433,7 +1675,13 @@
     });
     document.querySelectorAll("#modalDepChips .q-min").forEach((b) => {
       b.addEventListener("click", () => {
-        if ($("modalDepTime")) $("modalDepTime").value = b.dataset.dep || "";
+        if (!$("modalDepTime")) return;
+        const val = b.dataset.dep || "";
+        if (val === "now") {
+          $("modalDepTime").value = state.data?.period?.now_hm || new Date().toTimeString().slice(0, 5);
+        } else {
+          $("modalDepTime").value = val;
+        }
       });
     });
     document.querySelectorAll(".quick-mins .q-min[data-min]").forEach((b) => {
@@ -1449,6 +1697,21 @@
     $("btnModalSave")?.addEventListener("click", saveModalEdit);
     $("btnModalReset")?.addEventListener("click", resetModalDay);
     $("modalBackdrop")?.addEventListener("click", (e) => { if (e.target === $("modalBackdrop")) closeModal(); });
+
+    // Presence clear-all & auto-clear schedule modal controls
+    $("btnClearAllPresence")?.addEventListener("click", clearAllPresence);
+    $("btnAutoClearSettings")?.addEventListener("click", openAutoClearModal);
+    $("btnCloseAutoClear")?.addEventListener("click", closeAutoClearModal);
+    $("btnCancelAutoClear")?.addEventListener("click", closeAutoClearModal);
+    $("btnSaveAutoClear")?.addEventListener("click", saveAutoClear);
+    $("autoClearModalBackdrop")?.addEventListener("click", (e) => {
+      if (e.target === $("autoClearModalBackdrop")) closeAutoClearModal();
+    });
+    document.querySelectorAll("#autoClearTimeChips .q-min").forEach((b) => {
+      b.addEventListener("click", () => {
+        if ($("inpAutoClearTime")) $("inpAutoClearTime").value = b.dataset.actime || "22:00";
+      });
+    });
 
     // Add Employee modal controls
     $("btnAddEmployee")?.addEventListener("click", openAddUserModal);

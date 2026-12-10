@@ -571,6 +571,32 @@ def exit_comment_skip_keyboard(lang: str = DEFAULT_LANGUAGE) -> InlineKeyboardMa
 # ----------------------------------------------------------------------
 
 
+def user_status_actions_keyboard(
+    *,
+    can_checkout: bool = False,
+    is_departed: bool = False,
+    lang: str = DEFAULT_LANGUAGE,
+) -> InlineKeyboardMarkup | None:
+    if not can_checkout and not is_departed:
+        return None
+    builder = InlineKeyboardBuilder()
+    if is_departed:
+        builder.row(
+            InlineKeyboardButton(
+                text=t("ibtn_user_restore_presence", lang),
+                callback_data="usr:restore",
+            )
+        )
+    elif can_checkout:
+        builder.row(
+            InlineKeyboardButton(
+                text=t("ibtn_user_checkout", lang),
+                callback_data="usr:checkout",
+            )
+        )
+    return builder.as_markup()
+
+
 def admin_panel_keyboard(
     lang: str = DEFAULT_LANGUAGE,
     *,
@@ -596,6 +622,22 @@ def admin_panel_keyboard(
         InlineKeyboardButton(
             text=t("ibtn_adm_live", lang),
             callback_data="adm:live",
+        )
+    )
+    builder.row(
+        InlineKeyboardButton(
+            text=t("ibtn_adm_clear_all", lang),
+            callback_data="adm:clear_all_ask",
+        ),
+        InlineKeyboardButton(
+            text=t("ibtn_adm_clear_one", lang),
+            callback_data="adm:clear_one_list:0",
+        ),
+    )
+    builder.row(
+        InlineKeyboardButton(
+            text=t("ibtn_adm_autoclear", lang),
+            callback_data="adm:autoclear",
         )
     )
     builder.row(
@@ -710,7 +752,127 @@ def admin_export_period_keyboard(
 def admin_live_keyboard(lang: str = DEFAULT_LANGUAGE) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     builder.row(
+        InlineKeyboardButton(
+            text=t("ibtn_adm_clear_all", lang),
+            callback_data="adm:clear_all_ask",
+        )
+    )
+    builder.row(
+        InlineKeyboardButton(
+            text=t("ibtn_adm_clear_one", lang),
+            callback_data="adm:clear_one_list:0",
+        ),
+        InlineKeyboardButton(
+            text=t("ibtn_adm_autoclear", lang),
+            callback_data="adm:autoclear",
+        ),
+    )
+    builder.row(
         InlineKeyboardButton(text=t("ibtn_adm_refresh", lang), callback_data="adm:live"),
+        InlineKeyboardButton(text=t("ibtn_adm_menu", lang), callback_data="adm:menu"),
+    )
+    return builder.as_markup()
+
+
+def admin_clear_all_confirm_keyboard(lang: str = DEFAULT_LANGUAGE) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.row(
+        InlineKeyboardButton(
+            text=t("ibtn_adm_clear_all_yes", lang),
+            callback_data="adm:clear_all_yes",
+        ),
+        InlineKeyboardButton(
+            text=t("ibtn_cancel", lang),
+            callback_data="adm:live",
+        ),
+    )
+    return builder.as_markup()
+
+
+def admin_clear_one_list_keyboard(
+    active_users: list[tuple[User, str]],
+    page: int = 0,
+    page_size: int = 8,
+    *,
+    lang: str = DEFAULT_LANGUAGE,
+) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    total_pages = max(1, (len(active_users) + page_size - 1) // page_size)
+    page = max(0, min(page, total_pages - 1))
+    chunk = active_users[page * page_size : (page + 1) * page_size]
+
+    for u, icon in chunk:
+        builder.row(
+            InlineKeyboardButton(
+                text=f"🚪 {icon} {u.full_name}",
+                callback_data=f"adm:clear_one:{u.id}:{page}",
+            )
+        )
+
+    nav: list[InlineKeyboardButton] = []
+    if page > 0:
+        nav.append(
+            InlineKeyboardButton(
+                text=t("ibtn_adm_prev", lang),
+                callback_data=f"adm:clear_one_list:{page - 1}",
+            )
+        )
+    if total_pages > 1:
+        nav.append(InlineKeyboardButton(text=f"{page + 1}/{total_pages}", callback_data="adm:noop"))
+    if page + 1 < total_pages:
+        nav.append(
+            InlineKeyboardButton(
+                text=t("ibtn_adm_next", lang),
+                callback_data=f"adm:clear_one_list:{page + 1}",
+            )
+        )
+    if nav:
+        builder.row(*nav)
+
+    builder.row(
+        InlineKeyboardButton(text=t("ibtn_adm_live", lang), callback_data="adm:live"),
+        InlineKeyboardButton(text=t("ibtn_adm_menu", lang), callback_data="adm:menu"),
+    )
+    return builder.as_markup()
+
+
+def admin_autoclear_keyboard(
+    enabled: bool,
+    current_time: str,
+    lang: str = DEFAULT_LANGUAGE,
+) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.row(
+        InlineKeyboardButton(
+            text=t("ibtn_adm_ac_disable" if enabled else "ibtn_adm_ac_enable", lang),
+            callback_data="adm:ac_toggle",
+        )
+    )
+    presets = ("19:00", "20:00", "21:00", "22:00", "23:00", "23:55")
+    row1 = [
+        InlineKeyboardButton(
+            text=f"{'✓ ' if p == current_time else ''}{p}",
+            callback_data=f"adm:ac_time:{p.replace(':', '')}",
+        )
+        for p in presets[:3]
+    ]
+    row2 = [
+        InlineKeyboardButton(
+            text=f"{'✓ ' if p == current_time else ''}{p}",
+            callback_data=f"adm:ac_time:{p.replace(':', '')}",
+        )
+        for p in presets[3:]
+    ]
+    builder.row(*row1)
+    builder.row(*row2)
+    builder.row(
+        InlineKeyboardButton(
+            text=t("ibtn_adm_ac_custom", lang),
+            callback_data="adm:ac_custom",
+        )
+    )
+    builder.row(
+        InlineKeyboardButton(text=t("ibtn_adm_live", lang), callback_data="adm:live"),
         InlineKeyboardButton(text=t("ibtn_adm_menu", lang), callback_data="adm:menu"),
     )
     return builder.as_markup()
@@ -791,9 +953,25 @@ def admin_user_card_keyboard(
     back_page: int = 0,
     *,
     can_delete: bool = True,
+    today_presence_state: str = "none",  # active | departed | none
     lang: str = DEFAULT_LANGUAGE,
 ) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
+
+    if today_presence_state == "active":
+        builder.row(
+            InlineKeyboardButton(
+                text=t("ibtn_adm_card_clear_presence", lang),
+                callback_data=f"adm:card_clear:{user.id}:{back_page}",
+            )
+        )
+    elif today_presence_state == "departed":
+        builder.row(
+            InlineKeyboardButton(
+                text=t("ibtn_adm_card_restore_presence", lang),
+                callback_data=f"adm:card_restore:{user.id}:{back_page}",
+            )
+        )
 
     for info in open_days:
         wd = info.work_day

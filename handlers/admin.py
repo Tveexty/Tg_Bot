@@ -27,7 +27,7 @@ from config import (
     format_hm,
     set_runtime_public_base_url,
 )
-from database import Database, DomainError, User
+from database import Database, DomainError, User, normalize_arrival_hhmm
 from i18n import (
     DEFAULT_LANGUAGE,
     btn_texts,
@@ -38,6 +38,9 @@ from i18n import (
 )
 from keyboards import (
     admin_add_user_date_keyboard,
+    admin_autoclear_keyboard,
+    admin_clear_all_confirm_keyboard,
+    admin_clear_one_list_keyboard,
     admin_confirm_delete_keyboard,
     admin_export_file_keyboard,
     admin_export_period_keyboard,
@@ -67,6 +70,7 @@ class AdminStates(StatesGroup):
     waiting_new_full_name = State()
     waiting_new_user_name = State()
     waiting_new_user_date = State()
+    waiting_autoclear_time = State()
 
 
 def _err_text(exc: ValueError, lang: str) -> str:
@@ -488,6 +492,289 @@ async def cb_admin_live(
     await callback.answer(t("adm_updated_toast", lang))
 
 
+async def _get_active_today_users(
+    report_service: ReportService,
+    settings: Settings,
+) -> list[tuple[User, str]]:
+    """Возвращает сотрудников, которые сейчас активны на месте (офис / удалёнка / открытый выход)."""
+    today_str = settings.today_str()
+    users, _, matrix, _, _ = await report_service.timesheet.resolve_period(today_str, today_str)
+    active: list[tuple[User, str]] = []
+    for u in users:
+        rd = matrix[u.id][today_str]
+        if rd.open_exit is not None:
+            active.append((u, "🚪"))
+        elif rd.status == "present" and not rd.departure_time:
+            active.append((u, "🏢"))
+        elif rd.status == "remote" and not rd.departure_time:
+            active.append((u, "🏠"))
+    return active
+
+
+@router.callback_query(F.data == "adm:clear_all_ask")
+async def cb_admin_clear_all_ask(
+    callback: CallbackQuery,
+    db: Database,
+    settings: Settings,
+    report_service: ReportService,
+) -> None:
+    admin = await _ensure_admin_callback(callback, db, settings)
+    if admin is None:
+        return
+    lang = admin.language
+    active = await _get_active_today_users(report_service, settings)
+    if not active:
+        await callback.answer(t("adm_clear_all_none", lang), show_alert=True)
+        return
+    now_hm = settings.now().strftime("%H:%M")
+    if callback.message is not None:
+        await _safe_edit_text(
+            callback.message,
+            t("adm_clear_all_confirm", lang, count=len(active), hm=now_hm),
+            reply_markup=admin_clear_all_confirm_keyboard(lang),
+        )
+    await callback.answer()
+
+
+@router.callback_query(F.data == "adm:clear_all_yes")
+async def cb_admin_clear_all_yes(
+    callback: CallbackQuery,
+    db: Database,
+    settings: Settings,
+    report_service: ReportService,
+) -> None:
+    admin = await _ensure_admin_callback(callback, db, settings)
+    if admin is None:
+        return
+    lang = admin.language
+    now = settings.now()
+    now_hm = now.strftime("%H:%M")
+    cleared = await db.clear_all_active_presence(
+        work_date=now.date().isoformat(),
+        departure_time=now_hm,
+        marked_by="admin",
+        actor_telegram_id=admin.telegram_id,
+        now=now,
+    )
+    banner = (
+        t("adm_clear_all_done", lang, count=len(cleared), hm=now_hm)
+        if cleared
+        else t("adm_clear_all_none", lang)
+    )
+    live_text = await report_service.timesheet.build_live_status_text(lang=lang)
+    if callback.message is not None:
+        await _safe_edit_text(
+            callback.message,
+            f"{banner}\n\n{live_text}",
+            reply_markup=admin_live_keyboard(lang),
+        )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("adm:clear_one_list:"))
+async def cb_admin_clear_one_list(
+    callback: CallbackQuery,
+    db: Database,
+    settings: Settings,
+    report_service: ReportService,
+) -> None:
+    admin = await _ensure_admin_callback(callback, db, settings)
+    if admin is None:
+        return
+    lang = admin.language
+    page = int((callback.data or "adm:clear_one_list:0").split(":")[2])
+    active = await _get_active_today_users(report_service, settings)
+    if not active:
+        live_text = await report_service.timesheet.build_live_status_text(lang=lang)
+        if callback.message is not None:
+            await _safe_edit_text(
+                callback.message,
+                f"{t('adm_clear_one_empty', lang)}\n\n{live_text}",
+                reply_markup=admin_live_keyboard(lang),
+            )
+        await callback.answer()
+        return
+    if callback.message is not None:
+        await _safe_edit_text(
+            callback.message,
+            t("adm_clear_one_title", lang, count=len(active)),
+            reply_markup=admin_clear_one_list_keyboard(active, page=page, lang=lang),
+        )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("adm:clear_one:"))
+async def cb_admin_clear_one_exec(
+    callback: CallbackQuery,
+    db: Database,
+    settings: Settings,
+    report_service: ReportService,
+) -> None:
+    admin = await _ensure_admin_callback(callback, db, settings)
+    if admin is None:
+        return
+    lang = admin.language
+    parts = (callback.data or "").split(":")
+    target_id = int(parts[2])
+    page = int(parts[3]) if len(parts) > 3 else 0
+    target = await db.get_user_by_id(target_id)
+    if target is None:
+        await callback.answer(t("adm_user_not_found", lang), show_alert=True)
+        return
+    now = settings.now()
+    now_hm = now.strftime("%H:%M")
+    await db.record_departure(
+        target.id,
+        now.date().isoformat(),
+        departure_time=now_hm,
+        marked_by="admin",
+        actor_telegram_id=admin.telegram_id,
+        now=now,
+    )
+    banner = t("adm_clear_one_done", lang, name=html.escape(target.full_name), hm=now_hm)
+    active = await _get_active_today_users(report_service, settings)
+    if callback.message is not None:
+        if active:
+            await _safe_edit_text(
+                callback.message,
+                f"{banner}\n\n{t('adm_clear_one_title', lang, count=len(active))}",
+                reply_markup=admin_clear_one_list_keyboard(active, page=page, lang=lang),
+            )
+        else:
+            live_text = await report_service.timesheet.build_live_status_text(lang=lang)
+            await _safe_edit_text(
+                callback.message,
+                f"{banner}\n\n{live_text}",
+                reply_markup=admin_live_keyboard(lang),
+            )
+    await callback.answer()
+
+
+async def _render_autoclear_screen(
+    db: Database,
+    settings: Settings,
+    lang: str,
+) -> tuple[str, object]:
+    cfg = await db.get_auto_clear_settings()
+    enabled = bool(cfg.get("enabled", True))
+    time_val = str(cfg.get("time") or "22:00")
+    st_lbl = t("adm_autoclear_on" if enabled else "adm_autoclear_off", lang)
+    text = t(
+        "adm_autoclear_title",
+        lang,
+        status=st_lbl,
+        time=time_val,
+        tz=settings.timezone_name,
+    )
+    kb = admin_autoclear_keyboard(enabled, time_val, lang)
+    return text, kb
+
+
+@router.callback_query(F.data == "adm:autoclear")
+async def cb_admin_autoclear(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    await state.clear()
+    admin = await _ensure_admin_callback(callback, db, settings)
+    if admin is None:
+        return
+    text, kb = await _render_autoclear_screen(db, settings, admin.language)
+    if callback.message is not None:
+        await _safe_edit_text(callback.message, text, reply_markup=kb)
+    await callback.answer()
+
+
+@router.callback_query(F.data == "adm:ac_toggle")
+async def cb_admin_autoclear_toggle(
+    callback: CallbackQuery,
+    db: Database,
+    settings: Settings,
+) -> None:
+    admin = await _ensure_admin_callback(callback, db, settings)
+    if admin is None:
+        return
+    cfg = await db.get_auto_clear_settings()
+    await db.set_auto_clear_settings(enabled=not bool(cfg.get("enabled", True)))
+    text, kb = await _render_autoclear_screen(db, settings, admin.language)
+    if callback.message is not None:
+        await _safe_edit_text(callback.message, text, reply_markup=kb)
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("adm:ac_time:"))
+async def cb_admin_autoclear_time(
+    callback: CallbackQuery,
+    db: Database,
+    settings: Settings,
+) -> None:
+    admin = await _ensure_admin_callback(callback, db, settings)
+    if admin is None:
+        return
+    raw_hhmm = (callback.data or "").split(":")[2]
+    hhmm = f"{raw_hhmm[:2]}:{raw_hhmm[2:4]}" if len(raw_hhmm) == 4 else raw_hhmm
+    try:
+        await db.set_auto_clear_settings(enabled=True, time_hhmm=hhmm)
+    except ValueError:
+        await callback.answer(t("adm_autoclear_invalid_time", admin.language), show_alert=True)
+        return
+    text, kb = await _render_autoclear_screen(db, settings, admin.language)
+    if callback.message is not None:
+        await _safe_edit_text(callback.message, text, reply_markup=kb)
+    await callback.answer()
+
+
+@router.callback_query(F.data == "adm:ac_custom")
+async def cb_admin_autoclear_custom(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    admin = await _ensure_admin_callback(callback, db, settings)
+    if admin is None:
+        return
+    await state.set_state(AdminStates.waiting_autoclear_time)
+    if callback.message is not None:
+        await _safe_edit_text(
+            callback.message,
+            t("adm_autoclear_enter_time", admin.language),
+            reply_markup=cancel_input_keyboard(admin.language),
+        )
+    await callback.answer()
+
+
+@router.message(AdminStates.waiting_autoclear_time, F.text, ~F.text.startswith("/"))
+async def msg_admin_autoclear_time(
+    message: Message,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    admin = await _ensure_admin_message(message, db, settings)
+    if admin is None or not message.text:
+        return
+    lang = admin.language
+    try:
+        norm = normalize_arrival_hhmm(message.text)
+    except ValueError:
+        await _reply_clean_admin(
+            message,
+            db,
+            t("adm_autoclear_invalid_time", lang),
+            reply_markup=cancel_input_keyboard(lang),
+        )
+        return
+    await state.clear()
+    await db.set_auto_clear_settings(enabled=True, time_hhmm=norm)
+    text, kb = await _render_autoclear_screen(db, settings, lang)
+    st_lbl = t("adm_autoclear_on", lang)
+    banner = t("adm_autoclear_saved", lang, status=st_lbl, time=norm)
+    await _reply_clean_admin(message, db, f"{banner}\n\n{text}", reply_markup=kb)
+
+
 # ----------------------------------------------------------------------
 # Выгрузка Excel-отчётов в 2 форматах (Краткий Табель / Расширенный Почасовой)
 # ----------------------------------------------------------------------
@@ -740,15 +1027,105 @@ async def _render_user_card(
     else:
         lines.append(t("adm_card_no_open", lang))
 
+    today_str = settings.today_str()
+    today_ts = await db.get_timesheet(target_user.id, today_str)
+    today_open_exit = await db.get_open_office_exit(target_user.id, work_date=today_str)
+    is_weekend = date.fromisoformat(today_str).weekday() >= 5
+    before_start = bool(target_user.start_date and today_str < target_user.start_date)
+
+    today_presence_state = "none"
+    if today_open_exit is not None:
+        today_presence_state = "active"
+    elif today_ts is not None:
+        if today_ts.status in ("present", "remote"):
+            today_presence_state = "departed" if today_ts.departure_time else "active"
+    elif not is_weekend and not before_start:
+        today_presence_state = "active"
+
     can_delete = target_user.telegram_id != viewer_telegram_id
     kb = admin_user_card_keyboard(
         target_user,
         open_days,
         back_page=back_page,
         can_delete=can_delete,
+        today_presence_state=today_presence_state,
         lang=lang,
     )
     return "\n".join(lines), kb
+
+
+@router.callback_query(F.data.startswith("adm:card_clear:"))
+async def cb_admin_card_clear_presence(
+    callback: CallbackQuery,
+    db: Database,
+    settings: Settings,
+) -> None:
+    admin = await _ensure_admin_callback(callback, db, settings)
+    if admin is None:
+        return
+    lang = admin.language
+    parts = (callback.data or "").split(":")
+    user_id = int(parts[2])
+    back_page = int(parts[3]) if len(parts) > 3 else 0
+    target = await db.get_user_by_id(user_id)
+    if target is None:
+        await callback.answer(t("adm_user_not_found", lang), show_alert=True)
+        return
+    now = settings.now()
+    now_hm = now.strftime("%H:%M")
+    await db.record_departure(
+        target.id,
+        now.date().isoformat(),
+        departure_time=now_hm,
+        marked_by="admin",
+        actor_telegram_id=admin.telegram_id,
+        now=now,
+    )
+    banner = t("adm_clear_one_done", lang, name=html.escape(target.full_name), hm=now_hm)
+    text, kb = await _render_user_card(
+        target,
+        callback.from_user.id,
+        back_page,
+        db,
+        settings,
+        lang=lang,
+    )
+    if callback.message is not None:
+        await _safe_edit_text(callback.message, f"{banner}\n\n{text}", reply_markup=kb)
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("adm:card_restore:"))
+async def cb_admin_card_restore_presence(
+    callback: CallbackQuery,
+    db: Database,
+    settings: Settings,
+) -> None:
+    admin = await _ensure_admin_callback(callback, db, settings)
+    if admin is None:
+        return
+    lang = admin.language
+    parts = (callback.data or "").split(":")
+    user_id = int(parts[2])
+    back_page = int(parts[3]) if len(parts) > 3 else 0
+    target = await db.get_user_by_id(user_id)
+    if target is None:
+        await callback.answer(t("adm_user_not_found", lang), show_alert=True)
+        return
+    now = settings.now()
+    await db.clear_departure(target.id, now.date().isoformat(), now=now)
+    banner = t("adm_restore_one_done", lang, name=html.escape(target.full_name))
+    text, kb = await _render_user_card(
+        target,
+        callback.from_user.id,
+        back_page,
+        db,
+        settings,
+        lang=lang,
+    )
+    if callback.message is not None:
+        await _safe_edit_text(callback.message, f"{banner}\n\n{text}", reply_markup=kb)
+    await callback.answer()
 
 
 @router.callback_query(F.data.startswith("adm:users:"))

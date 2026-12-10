@@ -736,6 +736,52 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "adm_card_unlinked": "⏳ Не привязан (ожидает входа)",
         "adm_card_reg_date": "📅 В учёте с: <b>{date}</b>",
 
+        "ibtn_user_checkout": "🏁 Я ушёл (завершить день)",
+        "ibtn_user_restore_presence": "✅ Я ещё на работе (вернуть)",
+        "user_checkout_done": "🏁 Уход зафиксирован в <b>{hm}</b>. Хорошего отдыха!",
+        "user_presence_restored": "✅ Присутствие на рабочем месте восстановлено.",
+
+        "ibtn_adm_clear_all": "🧹 Убрать присутствие у всех",
+        "ibtn_adm_clear_one": "👤 Убрать у сотрудника",
+        "ibtn_adm_autoclear": "⏰ Авто-сброс присутствия",
+        "ibtn_adm_clear_all_yes": "✅ Да, убрать у всех",
+        "adm_clear_all_confirm": (
+            "🧹 <b>Убрать присутствие у всех сотрудников?</b>\n\n"
+            "Сейчас активных на месте / на связи: <b>{count}</b>.\n"
+            "Для всех них будет зафиксирован уход в <b>{hm}</b> (отработанные часы дня сохраняются).\n"
+            "Те, кто уже отметил уход ранее, останутся со своим временем."
+        ),
+        "adm_clear_all_done": "✅ Присутствие снято у <b>{count}</b> сотр. (уход: <b>{hm}</b>).",
+        "adm_clear_all_none": "ℹ️ Сейчас никто не числится активным в офисе / на удалёнке.",
+        "adm_clear_one_title": (
+            "👤 <b>Убрать присутствие у сотрудника</b>\n\n"
+            "Выберите сотрудника, который ушёл и забыл отметить уход ({count} активных):"
+        ),
+        "adm_clear_one_empty": "ℹ️ Сейчас нет сотрудников с активным присутствием.",
+        "adm_clear_one_done": "✅ У сотрудника <b>{name}</b> снято присутствие (уход: <b>{hm}</b>).",
+        "adm_restore_one_done": "✅ Присутствие сотрудника <b>{name}</b> восстановлено.",
+        "ibtn_adm_card_clear_presence": "🚪 Убрать присутствие сегодня",
+        "ibtn_adm_card_restore_presence": "↩️ Вернуть в офис сегодня",
+
+        "adm_autoclear_title": (
+            "⏰ <b>Автоматическое снятие присутствия</b>\n\n"
+            "Статус: <b>{status}</b>\n"
+            "Время ежедневного сброса: <b>{time}</b> ({tz})\n\n"
+            "Каждый день в <b>{time}</b> система автоматически снимает присутствие у тех, кто забыл отметить уход.\n"
+            "<i>Сотрудники, работающие после 18:00 и отметившие уход сами, сохраняют своё точное время.</i>"
+        ),
+        "adm_autoclear_on": "🟢 Включено",
+        "adm_autoclear_off": "⚪ Выключено",
+        "ibtn_adm_ac_disable": "⏸ Выключить авто-сброс",
+        "ibtn_adm_ac_enable": "▶️ Включить авто-сброс",
+        "ibtn_adm_ac_custom": "⌨️ Другое время (ЧЧ:ММ)",
+        "adm_autoclear_enter_time": (
+            "⌨️ Введите ежедневное время авто-снятия присутствия в формате <b>ЧЧ:ММ</b>\n"
+            "Например: <code>21:30</code>, <code>22:00</code> или <code>23:00</code>:"
+        ),
+        "adm_autoclear_invalid_time": "⚠️ Неверный формат времени. Введите <b>ЧЧ:ММ</b> (например, <code>22:00</code>):",
+        "adm_autoclear_saved": "✅ Авто-сброс обновлён: <b>{status}</b> · <b>{time}</b>.",
+
         "summary_presumption_header": "📋 <b>Мой статус за {date}</b>",
         "summary_presumption_body": (
             "👤 <b>{full_name}</b>\n"
@@ -1480,6 +1526,52 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "adm_card_unlinked": "⏳ Not linked (awaiting sign-in)",
         "adm_card_reg_date": "📅 Tracked since: <b>{date}</b>",
 
+        "ibtn_user_checkout": "🏁 I Left Work (Finish Day)",
+        "ibtn_user_restore_presence": "✅ Still Working (Restore)",
+        "user_checkout_done": "🏁 Departure recorded at <b>{hm}</b>. Have a great evening!",
+        "user_presence_restored": "✅ Workplace presence restored.",
+
+        "ibtn_adm_clear_all": "🧹 Clear All Presence",
+        "ibtn_adm_clear_one": "👤 Clear Employee",
+        "ibtn_adm_autoclear": "⏰ Auto-Clear Schedule",
+        "ibtn_adm_clear_all_yes": "✅ Yes, Clear Everyone",
+        "adm_clear_all_confirm": (
+            "🧹 <b>Clear active presence for all employees?</b>\n\n"
+            "Currently active at work: <b>{count}</b>.\n"
+            "Departure will be marked at <b>{hm}</b> (today's worked hours remain preserved).\n"
+            "Employees who already checked out earlier keep their exact departure time."
+        ),
+        "adm_clear_all_done": "✅ Presence cleared for <b>{count}</b> employee(s) (departure: <b>{hm}</b>).",
+        "adm_clear_all_none": "ℹ️ Nobody is currently active in the office or remote.",
+        "adm_clear_one_title": (
+            "👤 <b>Clear Employee Presence</b>\n\n"
+            "Select an employee who left and forgot to check out ({count} active):"
+        ),
+        "adm_clear_one_empty": "ℹ️ No employees are currently active.",
+        "adm_clear_one_done": "✅ Presence cleared for <b>{name}</b> (departure: <b>{hm}</b>).",
+        "adm_restore_one_done": "✅ Presence restored for <b>{name}</b>.",
+        "ibtn_adm_card_clear_presence": "🚪 Clear Presence Today",
+        "ibtn_adm_card_restore_presence": "↩️ Restore Presence Today",
+
+        "adm_autoclear_title": (
+            "⏰ <b>Automated Daily Presence Clear</b>\n\n"
+            "Status: <b>{status}</b>\n"
+            "Daily clear time: <b>{time}</b> ({tz})\n\n"
+            "Every day at <b>{time}</b>, the system automatically clears active presence for anyone who forgot to check out.\n"
+            "<i>Employees working after 18:00 who check out themselves keep their exact departure time.</i>"
+        ),
+        "adm_autoclear_on": "🟢 Enabled",
+        "adm_autoclear_off": "⚪ Disabled",
+        "ibtn_adm_ac_disable": "⏸ Disable Auto-Clear",
+        "ibtn_adm_ac_enable": "▶️ Enable Auto-Clear",
+        "ibtn_adm_ac_custom": "⌨️ Custom Time (HH:MM)",
+        "adm_autoclear_enter_time": (
+            "⌨️ Enter daily auto-clear time in <b>HH:MM</b> format\n"
+            "Example: <code>21:30</code>, <code>22:00</code> or <code>23:00</code>:"
+        ),
+        "adm_autoclear_invalid_time": "⚠️ Invalid time format. Enter <b>HH:MM</b> (e.g. <code>22:00</code>):",
+        "adm_autoclear_saved": "✅ Auto-clear updated: <b>{status}</b> · <b>{time}</b>.",
+
         "summary_presumption_header": "📋 <b>My Status for {date}</b>",
         "summary_presumption_body": (
             "👤 <b>{full_name}</b>\n"
@@ -2223,6 +2315,52 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         ),
         "adm_card_unlinked": "⏳ Neasociat (așteaptă autentificare)",
         "adm_card_reg_date": "📅 În evidență din: <b>{date}</b>",
+
+        "ibtn_user_checkout": "🏁 Am plecat (încheie ziua)",
+        "ibtn_user_restore_presence": "✅ Încă lucrez (revino)",
+        "user_checkout_done": "🏁 Plecarea a fost înregistrată la <b>{hm}</b>. Seară frumoasă!",
+        "user_presence_restored": "✅ Prezența la locul de muncă a fost restabilită.",
+
+        "ibtn_adm_clear_all": "🧹 Elimină prezența tuturor",
+        "ibtn_adm_clear_one": "👤 Elimină la un angajat",
+        "ibtn_adm_autoclear": "⏰ Auto-eliminare zilnică",
+        "ibtn_adm_clear_all_yes": "✅ Da, elimină la toți",
+        "adm_clear_all_confirm": (
+            "🧹 <b>Eliminați prezența activă pentru toți angajații?</b>\n\n"
+            "Activi acum la serviciu: <b>{count}</b>.\n"
+            "Plecarea va fi marcată la <b>{hm}</b> (orele lucrate ale zilei se păstrează).\n"
+            "Cei care au marcat deja plecarea își păstrează ora exactă."
+        ),
+        "adm_clear_all_done": "✅ Prezența a fost eliminată pentru <b>{count}</b> angajați (plecare: <b>{hm}</b>).",
+        "adm_clear_all_none": "ℹ️ Nimeni nu este activ acum în oficiu sau la distanță.",
+        "adm_clear_one_title": (
+            "👤 <b>Elimină prezența unui angajat</b>\n\n"
+            "Alegeți angajatul care a plecat și a uitat să marcheze ({count} activi):"
+        ),
+        "adm_clear_one_empty": "ℹ️ Nu există angajați activi acum.",
+        "adm_clear_one_done": "✅ Prezența pentru <b>{name}</b> a fost eliminată (plecare: <b>{hm}</b>).",
+        "adm_restore_one_done": "✅ Prezența pentru <b>{name}</b> a fost restabilită.",
+        "ibtn_adm_card_clear_presence": "🚪 Elimină prezența azi",
+        "ibtn_adm_card_restore_presence": "↩️ Restabilește prezența azi",
+
+        "adm_autoclear_title": (
+            "⏰ <b>Eliminare automată zilnică a prezenței</b>\n\n"
+            "Status: <b>{status}</b>\n"
+            "Ora zilnică de resetare: <b>{time}</b> ({tz})\n\n"
+            "În fiecare zi la <b>{time}</b>, sistemul elimină automat prezența celor care au uitat să marcheze plecarea.\n"
+            "<i>Angajații care lucrează după 18:00 și își marchează singuri plecarea își păstrează ora exactă.</i>"
+        ),
+        "adm_autoclear_on": "🟢 Activată",
+        "adm_autoclear_off": "⚪ Dezactivată",
+        "ibtn_adm_ac_disable": "⏸ Dezactivează auto-eliminarea",
+        "ibtn_adm_ac_enable": "▶️ Activează auto-eliminarea",
+        "ibtn_adm_ac_custom": "⌨️ Altă oră (HH:MM)",
+        "adm_autoclear_enter_time": (
+            "⌨️ Introduceți ora zilnică de auto-eliminare în format <b>HH:MM</b>\n"
+            "Exemplu: <code>21:30</code>, <code>22:00</code> sau <code>23:00</code>:"
+        ),
+        "adm_autoclear_invalid_time": "⚠️ Format invalid. Introduceți <b>HH:MM</b> (ex: <code>22:00</code>):",
+        "adm_autoclear_saved": "✅ Auto-eliminarea actualizată: <b>{status}</b> · <b>{time}</b>.",
 
         "summary_presumption_header": "📋 <b>Statusul meu pentru {date}</b>",
         "summary_presumption_body": (

@@ -388,7 +388,10 @@ async def _build_state_payload(
                 "arrival_time_end": rd.arrival_time_end,
                 "arrival_display": rd.arrival_display,
                 "arrival_marked_by": rd.arrival_marked_by,
+                "departure_time": rd.departure_time,
+                "departure_marked_by": rd.departure_marked_by,
                 "is_checked_in": rd.is_checked_in,
+                "is_departed": rd.is_departed,
             }
         )
 
@@ -449,7 +452,10 @@ async def _build_state_payload(
             "arrival_start_seconds": _arrival_start_seconds(
                 today_ts, today_rd.arrival_time, settings.tz
             ),
+            "departure_time": today_rd.departure_time,
+            "departure_marked_by": today_rd.departure_marked_by,
             "is_checked_in": today_rd.is_checked_in,
+            "is_departed": today_rd.is_departed,
         },
         "open_exit": _serialize_exit(open_exit, settings, now) if open_exit else None,
         "month": {
@@ -500,14 +506,25 @@ async def _build_office_roster_payload(
     now = settings.now()
     today_str = now.date().isoformat()
     users, _, matrix, _, _ = await report_service.timesheet.resolve_period(today_str, today_str)
+    auto_clear_cfg = await report_service.db.get_auto_clear_settings()
 
     employees: list[dict[str, Any]] = []
-    counts = {"in_office": 0, "remote": 0, "out_now": 0, "away": 0, "total": len(users)}
+    counts = {
+        "in_office": 0,
+        "remote": 0,
+        "out_now": 0,
+        "departed": 0,
+        "away": 0,
+        "active_total": 0,
+        "total": len(users),
+    }
 
     for u in users:
         rd = matrix[u.id][today_str]
         if rd.open_exit is not None:
             bucket = "out_now"
+        elif rd.status in ("present", "remote") and rd.departure_time:
+            bucket = "departed"
         elif rd.status == "present":
             bucket = "in_office"
         elif rd.status == "remote":
@@ -515,6 +532,8 @@ async def _build_office_roster_payload(
         else:
             bucket = "away"
         counts[bucket] += 1
+        if bucket in ("in_office", "remote", "out_now"):
+            counts["active_total"] += 1
 
         employees.append(
             {
@@ -540,11 +559,14 @@ async def _build_office_roster_payload(
                 "arrival_time_end": rd.arrival_time_end,
                 "arrival_display": rd.arrival_display,
                 "arrival_marked_by": rd.arrival_marked_by,
+                "departure_time": rd.departure_time,
+                "departure_marked_by": rd.departure_marked_by,
                 "is_checked_in": rd.is_checked_in,
+                "is_departed": rd.is_departed,
             }
         )
 
-    order = {"in_office": 0, "out_now": 1, "remote": 2, "away": 3}
+    order = {"in_office": 0, "out_now": 1, "remote": 2, "departed": 3, "away": 4}
     employees.sort(key=lambda e: (order.get(e["bucket"], 9), e["full_name"].lower()))
 
     return {
@@ -554,6 +576,7 @@ async def _build_office_roster_payload(
         "now_seconds_of_day": now.hour * 3600 + now.minute * 60 + now.second,
         "counts": counts,
         "employees": employees,
+        "auto_clear": auto_clear_cfg,
     }
 
 
@@ -929,6 +952,32 @@ def register_webapp_routes(
         state = await _build_state_payload(parsed, db, settings, report_service)
         return web.json_response(state, headers=_no_cache_headers())
 
+    async def api_checkout(request: web.Request) -> web.Response:
+        parsed, _ = await _get_authenticated_context(request, settings)
+        user = await _require_registered(parsed)
+        now = settings.now()
+        today_str = now.date().isoformat()
+        hm = now.strftime("%H:%M")
+
+        await db.record_departure(
+            user.id,
+            today_str,
+            departure_time=hm,
+            marked_by="self",
+            actor_telegram_id=user.telegram_id,
+            now=now,
+        )
+        state = await _build_state_payload(parsed, db, settings, report_service)
+        return web.json_response(state, headers=_no_cache_headers())
+
+    async def api_checkout_undo(request: web.Request) -> web.Response:
+        parsed, _ = await _get_authenticated_context(request, settings)
+        user = await _require_registered(parsed)
+        now = settings.now()
+        await db.clear_departure(user.id, now.date().isoformat(), now=now)
+        state = await _build_state_payload(parsed, db, settings, report_service)
+        return web.json_response(state, headers=_no_cache_headers())
+
     async def api_admin_mark_arrival(request: web.Request) -> web.Response:
         parsed, body = await _get_authenticated_context(request, settings)
         admin = await _require_registered(parsed)
@@ -975,6 +1024,90 @@ def register_webapp_routes(
         state = await _build_state_payload(parsed, db, settings, report_service)
         return web.json_response(state, headers=_no_cache_headers())
 
+    async def api_admin_webapp_clear_presence(request: web.Request) -> web.Response:
+        parsed, body = await _get_authenticated_context(request, settings)
+        admin = await _require_registered(parsed)
+        if not (admin.is_admin or settings.is_admin_id(admin.telegram_id)):
+            return web.json_response({"ok": False, "error": "Admin access required"}, status=403)
+
+        now = settings.now()
+        try:
+            target_user_id = int(body.get("user_id") or 0)
+        except (TypeError, ValueError):
+            return web.json_response({"ok": False, "error": "Invalid user_id"}, status=400)
+
+        target = await db.get_user_by_id(target_user_id)
+        if target is None:
+            return web.json_response({"ok": False, "error": "Employee not found"}, status=404)
+
+        work_date = str(body.get("work_date") or now.date().isoformat()).strip()
+        action = str(body.get("action") or "clear").strip().lower()
+        dep_time = str(body.get("departure_time") or "").strip() or now.strftime("%H:%M")
+        note = str(body.get("note") or "").strip()
+
+        try:
+            date.fromisoformat(work_date)
+            if action == "restore":
+                await db.clear_departure(target.id, work_date, now=now)
+            else:
+                await db.record_departure(
+                    target.id,
+                    work_date,
+                    departure_time=dep_time,
+                    marked_by="admin",
+                    actor_telegram_id=admin.telegram_id,
+                    note=note,
+                    now=now,
+                )
+        except ValueError as exc:
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
+
+        state = await _build_state_payload(parsed, db, settings, report_service)
+        return web.json_response(state, headers=_no_cache_headers())
+
+    async def api_admin_webapp_clear_all_presence(request: web.Request) -> web.Response:
+        parsed, body = await _get_authenticated_context(request, settings)
+        admin = await _require_registered(parsed)
+        if not (admin.is_admin or settings.is_admin_id(admin.telegram_id)):
+            return web.json_response({"ok": False, "error": "Admin access required"}, status=403)
+
+        now = settings.now()
+        work_date = str(body.get("work_date") or now.date().isoformat()).strip()
+        dep_time = str(body.get("departure_time") or "").strip() or now.strftime("%H:%M")
+        try:
+            cleared = await db.clear_all_active_presence(
+                work_date=work_date,
+                departure_time=dep_time,
+                marked_by="admin",
+                actor_telegram_id=admin.telegram_id,
+                now=now,
+            )
+        except ValueError as exc:
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
+
+        state = await _build_state_payload(parsed, db, settings, report_service)
+        state["cleared_count"] = len(cleared)
+        return web.json_response(state, headers=_no_cache_headers())
+
+    async def api_admin_webapp_auto_clear(request: web.Request) -> web.Response:
+        parsed, body = await _get_authenticated_context(request, settings)
+        admin = await _require_registered(parsed)
+        if not (admin.is_admin or settings.is_admin_id(admin.telegram_id)):
+            return web.json_response({"ok": False, "error": "Admin access required"}, status=403)
+
+        raw_en = body.get("enabled")
+        enabled = bool(raw_en) if raw_en is not None else None
+        raw_time = body.get("time")
+        time_hhmm = str(raw_time).strip() if raw_time not in (None, "") else None
+        try:
+            cfg = await db.set_auto_clear_settings(enabled=enabled, time_hhmm=time_hhmm)
+        except ValueError as exc:
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
+
+        state = await _build_state_payload(parsed, db, settings, report_service)
+        state["auto_clear"] = cfg
+        return web.json_response(state, headers=_no_cache_headers())
+
     # ------------------------------------------------------------------
     # Web Admin Panel API (/api/admin/*)
     # ------------------------------------------------------------------
@@ -1008,6 +1141,14 @@ def register_webapp_routes(
         users, dates, matrix, leaves, exits = await report_service.timesheet.resolve_period(
             start_str, end_str
         )
+        today_str = today.isoformat()
+        if start_str <= today_str <= end_str:
+            today_matrix = {u.id: matrix[u.id][today_str] for u in users}
+        else:
+            _, _, t_mat, _, _ = await report_service.timesheet.resolve_period(today_str, today_str)
+            today_matrix = {u.id: t_mat[u.id][today_str] for u in users if u.id in t_mat}
+
+        auto_clear_cfg = await db.get_auto_clear_settings()
         users_by_id = {u.id: u for u in users}
 
         rows_payload = []
@@ -1015,12 +1156,13 @@ def register_webapp_routes(
             "employees": len(users),
             "present_today": 0,
             "remote_today": 0,
+            "active_now": 0,
+            "departed_today": 0,
             "concediu_today": 0,
             "medical_today": 0,
             "deducted_hours_period": 0.0,
             "manual_edits": 0,
         }
-        today_str = today.isoformat()
         total_deducted_min_all = 0
 
         for u in users:
@@ -1034,15 +1176,6 @@ def register_webapp_routes(
                 total_deducted_min_all += rd.deducted_minutes
                 if rd.is_manual_override:
                     kpi["manual_edits"] += 1
-                if d_str == today_str:
-                    if rd.status == "present":
-                        kpi["present_today"] += 1
-                    elif rd.status == "remote":
-                        kpi["remote_today"] += 1
-                    elif rd.status == "concediu":
-                        kpi["concediu_today"] += 1
-                    elif rd.status == "medical":
-                        kpi["medical_today"] += 1
 
                 cells[d_str] = {
                     "status": rd.status,
@@ -1065,8 +1198,37 @@ def register_webapp_routes(
                     "arrival_display": rd.arrival_display,
                     "arrival_marked_by": rd.arrival_marked_by,
                     "departure_time": rd.departure_time,
+                    "departure_marked_by": rd.departure_marked_by,
                     "is_checked_in": rd.is_checked_in,
+                    "is_departed": rd.is_departed,
                 }
+
+            trd = today_matrix.get(u.id)
+            today_bucket = "away"
+            today_dep = None
+            today_dep_by = None
+            if trd is not None:
+                today_dep = trd.departure_time
+                today_dep_by = trd.departure_marked_by
+                if trd.open_exit is not None:
+                    today_bucket = "out_now"
+                    kpi["active_now"] += 1
+                elif trd.status in ("present", "remote") and trd.departure_time:
+                    today_bucket = "departed"
+                    kpi["departed_today"] += 1
+                elif trd.status == "present":
+                    today_bucket = "in_office"
+                    kpi["present_today"] += 1
+                    kpi["active_now"] += 1
+                elif trd.status == "remote":
+                    today_bucket = "remote"
+                    kpi["remote_today"] += 1
+                    kpi["active_now"] += 1
+                elif trd.status == "concediu":
+                    kpi["concediu_today"] += 1
+                elif trd.status == "medical":
+                    kpi["medical_today"] += 1
+
             rows_payload.append(
                 {
                     "user": {
@@ -1079,6 +1241,10 @@ def register_webapp_routes(
                         "role": u.role,
                         "is_admin": u.is_admin,
                         "language": u.language,
+                        "today_bucket": today_bucket,
+                        "today_status": trd.status if trd else "no_data",
+                        "today_departure": today_dep,
+                        "today_departure_by": today_dep_by,
                     },
                     "total_worked_hours": round(sum_worked_min / 60.0, 2),
                     "total_deducted_hours": round(sum_deduct_min / 60.0, 2),
@@ -1117,9 +1283,12 @@ def register_webapp_routes(
                     "start": start_str,
                     "end": end_str,
                     "today": today_str,
+                    "now_hm": now.strftime("%H:%M"),
+                    "timezone": settings.timezone_name,
                     "standard_work_hours": settings.standard_work_hours,
                     "standard_work_minutes": settings.standard_work_minutes,
                 },
+                "auto_clear": auto_clear_cfg,
                 "kpi": kpi,
                 "dates": [
                     {
@@ -1444,11 +1613,97 @@ def register_webapp_routes(
             },
         )
 
+    async def api_admin_clear_one_presence(request: web.Request) -> web.Response:
+        body = await _read_json_body(request)
+        admin_tg_id, _ = await _authenticate_admin(request, db, settings, body)
+        now = settings.now()
+        try:
+            user_id = int(body.get("user_id") or 0)
+        except (TypeError, ValueError):
+            return web.json_response({"ok": False, "error": "Invalid user_id"}, status=400)
+        target = await db.get_user_by_id(user_id)
+        if target is None:
+            return web.json_response({"ok": False, "error": "Employee not found"}, status=404)
+
+        work_date = str(body.get("work_date") or now.date().isoformat()).strip()
+        action = str(body.get("action") or "clear").strip().lower()
+        dep_time = str(body.get("departure_time") or "").strip() or now.strftime("%H:%M")
+        note = str(body.get("note") or "").strip()
+
+        try:
+            date.fromisoformat(work_date)
+            if action == "restore":
+                await db.clear_departure(target.id, work_date, now=now)
+            else:
+                await db.record_departure(
+                    target.id,
+                    work_date,
+                    departure_time=dep_time,
+                    marked_by="admin",
+                    actor_telegram_id=admin_tg_id,
+                    note=note,
+                    now=now,
+                )
+        except ValueError as exc:
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
+
+        return web.json_response(
+            {"ok": True, "user_id": target.id, "action": action, "departure_time": dep_time},
+            headers=_no_cache_headers(),
+        )
+
+    async def api_admin_clear_all_presence(request: web.Request) -> web.Response:
+        body = await _read_json_body(request)
+        admin_tg_id, _ = await _authenticate_admin(request, db, settings, body)
+        now = settings.now()
+        work_date = str(body.get("work_date") or now.date().isoformat()).strip()
+        dep_time = str(body.get("departure_time") or "").strip() or now.strftime("%H:%M")
+        try:
+            cleared = await db.clear_all_active_presence(
+                work_date=work_date,
+                departure_time=dep_time,
+                marked_by="admin",
+                actor_telegram_id=admin_tg_id,
+                now=now,
+            )
+        except ValueError as exc:
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
+
+        return web.json_response(
+            {
+                "ok": True,
+                "cleared_count": len(cleared),
+                "departure_time": dep_time,
+                "work_date": work_date,
+            },
+            headers=_no_cache_headers(),
+        )
+
+    async def api_admin_auto_clear(request: web.Request) -> web.Response:
+        if request.method == "GET":
+            await _authenticate_admin(request, db, settings)
+            cfg = await db.get_auto_clear_settings()
+            return web.json_response({"ok": True, "auto_clear": cfg}, headers=_no_cache_headers())
+
+        body = await _read_json_body(request)
+        await _authenticate_admin(request, db, settings, body)
+        raw_en = body.get("enabled")
+        enabled = bool(raw_en) if raw_en is not None else None
+        raw_time = body.get("time")
+        time_hhmm = str(raw_time).strip() if raw_time not in (None, "") else None
+        try:
+            cfg = await db.set_auto_clear_settings(enabled=enabled, time_hhmm=time_hhmm)
+        except ValueError as exc:
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
+        return web.json_response({"ok": True, "auto_clear": cfg}, headers=_no_cache_headers())
+
     # Employee routes
     app.router.add_post("/api/webapp/state", api_state)
     app.router.add_post("/api/webapp/register", api_register)
     app.router.add_post("/api/webapp/language", api_language)
     app.router.add_post("/api/webapp/checkin", api_checkin)
+    app.router.add_post("/api/webapp/checkout", api_checkout)
+    app.router.add_post("/api/webapp/checkout/undo", api_checkout_undo)
     app.router.add_post("/api/webapp/leave", api_leave)
     app.router.add_post("/api/webapp/leave/cancel", api_leave_cancel)
     app.router.add_post("/api/webapp/exit", api_exit)
@@ -1456,6 +1711,9 @@ def register_webapp_routes(
     app.router.add_post("/api/webapp/exit/delete", api_exit_delete)
     app.router.add_post("/api/webapp/admin/roster", api_admin_roster)
     app.router.add_post("/api/webapp/admin/mark-arrival", api_admin_mark_arrival)
+    app.router.add_post("/api/webapp/admin/clear-presence", api_admin_webapp_clear_presence)
+    app.router.add_post("/api/webapp/admin/clear-all-presence", api_admin_webapp_clear_all_presence)
+    app.router.add_post("/api/webapp/admin/auto-clear", api_admin_webapp_auto_clear)
 
     # Admin Web Panel routes
     app.router.add_get("/api/admin/timesheet", api_admin_timesheet)
@@ -1467,4 +1725,8 @@ def register_webapp_routes(
     app.router.add_post("/api/admin/user/start-date", api_admin_update_start_date)
     app.router.add_post("/api/admin/user/rename", api_admin_rename_user)
     app.router.add_post("/api/admin/user/delete", api_admin_delete_user)
+    app.router.add_post("/api/admin/presence/clear-one", api_admin_clear_one_presence)
+    app.router.add_post("/api/admin/presence/clear-all", api_admin_clear_all_presence)
+    app.router.add_get("/api/admin/auto-clear", api_admin_auto_clear)
+    app.router.add_post("/api/admin/auto-clear", api_admin_auto_clear)
     app.router.add_get("/api/admin/export", api_admin_export)

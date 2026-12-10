@@ -24,6 +24,9 @@ VALID_TIMESHEET_STATUSES: tuple[str, ...] = (
 VALID_LEAVE_TYPES: tuple[str, ...] = ("concediu", "medical", "remote")
 VALID_EXIT_REASONS: tuple[str, ...] = ("business", "personal")
 VALID_ARRIVAL_MODES: tuple[str, ...] = ("exact", "range")
+VALID_DEPARTURE_MARKERS: tuple[str, ...] = ("self", "admin", "auto")
+DEFAULT_AUTO_CLEAR_ENABLED: bool = True
+DEFAULT_AUTO_CLEAR_TIME: str = "22:00"
 
 
 def _normalize_name_tokens(raw: str) -> list[str]:
@@ -216,6 +219,8 @@ class DailyTimesheet:
     arrival_marked_by: str | None = None
     arrival_marked_by_id: int | None = None
     departure_time: str | None = None
+    departure_marked_by: str | None = None
+    departure_marked_by_id: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -368,6 +373,8 @@ class Database:
                     arrival_marked_by TEXT,
                     arrival_marked_by_id INTEGER,
                     departure_time TEXT,
+                    departure_marked_by TEXT,
+                    departure_marked_by_id INTEGER,
                     UNIQUE(user_id, work_date)
                 );
 
@@ -498,6 +505,8 @@ class Database:
                 ("arrival_marked_by", "TEXT"),
                 ("arrival_marked_by_id", "INTEGER"),
                 ("departure_time", "TEXT"),
+                ("departure_marked_by", "TEXT"),
+                ("departure_marked_by_id", "INTEGER"),
             ):
                 if col_name not in ts_cols:
                     await self.conn.execute(
@@ -1859,6 +1868,14 @@ class Database:
                 else None
             ),
             departure_time=(row["departure_time"] if "departure_time" in keys else None),
+            departure_marked_by=(
+                row["departure_marked_by"] if "departure_marked_by" in keys else None
+            ),
+            departure_marked_by_id=(
+                int(row["departure_marked_by_id"])
+                if ("departure_marked_by_id" in keys and row["departure_marked_by_id"] is not None)
+                else None
+            ),
         )
 
     @staticmethod
@@ -2710,13 +2727,17 @@ class Database:
                     ),
                 )
             if update_departure:
+                dep_marker = "admin" if norm_dep else None
+                dep_marker_id = admin_telegram_id if norm_dep else None
                 await self.conn.execute(
                     """
                     UPDATE daily_timesheets
-                    SET departure_time = ?
+                    SET departure_time = ?,
+                        departure_marked_by = ?,
+                        departure_marked_by_id = ?
                     WHERE user_id = ? AND work_date = ?
                     """,
-                    (norm_dep, user_id, work_date),
+                    (norm_dep, dep_marker, dep_marker_id, user_id, work_date),
                 )
             await self.conn.commit()
             cur = await self.conn.execute(
@@ -2726,6 +2747,346 @@ class Database:
             row = await cur.fetchone()
             assert row is not None
             return self._row_to_timesheet(row)
+
+    async def _close_open_exits_and_workdays_unlocked(
+        self,
+        user_id: int,
+        work_date: str,
+        close_dt: datetime,
+    ) -> None:
+        """Закрывает все открытые выходы из офиса и legacy-смены за указанную дату (под self._lock)."""
+        ex_cur = await self.conn.execute(
+            """
+            SELECT * FROM office_exits
+            WHERE user_id = ? AND work_date = ? AND end_time IS NULL
+            ORDER BY id ASC
+            """,
+            (user_id, work_date),
+        )
+        ex_rows = await ex_cur.fetchall()
+        for row in ex_rows:
+            ex = self._row_to_office_exit(row)
+            start_dt = parse_iso_dt(ex.start_time, self.settings.tz)
+            effective_end = max(close_dt, start_dt)
+            duration = max(1, calc_minutes(start_dt, effective_end))
+            await self.conn.execute(
+                """
+                UPDATE office_exits
+                SET end_time = ?, duration_minutes = ?
+                WHERE id = ?
+                """,
+                (effective_end.isoformat(), duration, ex.id),
+            )
+
+        wd_cur = await self.conn.execute(
+            """
+            SELECT * FROM work_days
+            WHERE user_id = ? AND work_date = ? AND current_status != 'finished'
+            """,
+            (user_id, work_date),
+        )
+        wd_rows = await wd_cur.fetchall()
+        for wrow in wd_rows:
+            wd_id = int(wrow["id"])
+            await self._close_open_segments_unlocked(wd_id, close_dt)
+            await self._close_open_absences_unlocked(wd_id, close_dt)
+            await self.conn.execute(
+                """
+                UPDATE work_days
+                SET current_status = 'finished',
+                    current_mode = NULL,
+                    end_time = ?
+                WHERE id = ?
+                """,
+                (close_dt.isoformat(), wd_id),
+            )
+
+    async def _upsert_departure_unlocked(
+        self,
+        user_id: int,
+        work_date: str,
+        *,
+        norm_dep: str,
+        marked_by: str,
+        actor_telegram_id: int | None,
+        cleaned_note: str,
+        now_dt: datetime,
+    ) -> DailyTimesheet:
+        now_iso = now_dt.isoformat()
+        await self._close_open_exits_and_workdays_unlocked(user_id, work_date, now_dt)
+
+        ded_cur = await self.conn.execute(
+            """
+            SELECT COALESCE(SUM(duration_minutes), 0) AS total_deducted
+            FROM office_exits
+            WHERE user_id = ? AND work_date = ?
+              AND is_deductible = 1 AND duration_minutes IS NOT NULL
+            """,
+            (user_id, work_date),
+        )
+        ded_row = await ded_cur.fetchone()
+        init_deducted = max(0, int(ded_row["total_deducted"] or 0)) if ded_row else 0
+
+        existing_cur = await self.conn.execute(
+            "SELECT * FROM daily_timesheets WHERE user_id = ? AND work_date = ?",
+            (user_id, work_date),
+        )
+        existing_row = await existing_cur.fetchone()
+
+        if existing_row is None:
+            await self.conn.execute(
+                """
+                INSERT INTO daily_timesheets (
+                    user_id, work_date, status, deducted_minutes,
+                    worked_minutes_override, note, is_manual_override,
+                    updated_by_telegram_id, updated_at,
+                    departure_time, departure_marked_by, departure_marked_by_id
+                )
+                VALUES (?, ?, 'present', ?, NULL, ?, 0, ?, ?, ?, ?, ?)
+                """,
+                (
+                    user_id,
+                    work_date,
+                    init_deducted,
+                    cleaned_note,
+                    actor_telegram_id,
+                    now_iso,
+                    norm_dep,
+                    marked_by,
+                    actor_telegram_id,
+                ),
+            )
+        else:
+            is_manual = bool(existing_row["is_manual_override"])
+            next_ded = (
+                int(existing_row["deducted_minutes"] or 0)
+                if is_manual
+                else init_deducted
+            )
+            next_note = cleaned_note if cleaned_note else str(existing_row["note"] or "")
+            await self.conn.execute(
+                """
+                UPDATE daily_timesheets
+                SET deducted_minutes = ?,
+                    note = ?,
+                    updated_by_telegram_id = COALESCE(?, updated_by_telegram_id),
+                    updated_at = ?,
+                    departure_time = ?,
+                    departure_marked_by = ?,
+                    departure_marked_by_id = ?
+                WHERE user_id = ? AND work_date = ?
+                """,
+                (
+                    next_ded,
+                    next_note,
+                    actor_telegram_id,
+                    now_iso,
+                    norm_dep,
+                    marked_by,
+                    actor_telegram_id,
+                    user_id,
+                    work_date,
+                ),
+            )
+
+        cur = await self.conn.execute(
+            "SELECT * FROM daily_timesheets WHERE user_id = ? AND work_date = ?",
+            (user_id, work_date),
+        )
+        row = await cur.fetchone()
+        assert row is not None
+        return self._row_to_timesheet(row)
+
+    async def record_departure(
+        self,
+        user_id: int,
+        work_date: str,
+        *,
+        departure_time: str | None = None,
+        marked_by: str = "self",
+        actor_telegram_id: int | None = None,
+        note: str = "",
+        now: datetime | None = None,
+    ) -> DailyTimesheet:
+        """Фиксирует уход сотрудника (убирает активное присутствие, сохраняя отработанный день)."""
+        if marked_by not in VALID_DEPARTURE_MARKERS:
+            raise ValueError(f"Invalid departure marked_by: {marked_by}")
+        date.fromisoformat(work_date)
+        now_dt = now or self.settings.now()
+        norm_dep = normalize_arrival_hhmm(departure_time or now_dt.strftime("%H:%M"))
+        cleaned_note = " ".join(note.split())[:250]
+
+        async with self._lock:
+            ts = await self._upsert_departure_unlocked(
+                user_id,
+                work_date,
+                norm_dep=norm_dep,
+                marked_by=marked_by,
+                actor_telegram_id=actor_telegram_id,
+                cleaned_note=cleaned_note,
+                now_dt=now_dt,
+            )
+            await self.conn.commit()
+            return ts
+
+    async def clear_departure(
+        self,
+        user_id: int,
+        work_date: str,
+        *,
+        now: datetime | None = None,
+    ) -> None:
+        """Снимает отметку ухода (возвращает сотрудника в статус активного присутствия)."""
+        date.fromisoformat(work_date)
+        now_iso = (now or self.settings.now()).isoformat()
+        async with self._lock:
+            await self.conn.execute(
+                """
+                UPDATE daily_timesheets
+                SET departure_time = NULL,
+                    departure_marked_by = NULL,
+                    departure_marked_by_id = NULL,
+                    updated_at = ?
+                WHERE user_id = ? AND work_date = ?
+                """,
+                (now_iso, user_id, work_date),
+            )
+            await self._recompute_day_deductions_unlocked(user_id, work_date, now_iso)
+            await self.conn.commit()
+
+    async def clear_all_active_presence(
+        self,
+        *,
+        work_date: str | None = None,
+        departure_time: str | None = None,
+        marked_by: str = "admin",
+        actor_telegram_id: int | None = None,
+        now: datetime | None = None,
+    ) -> list[User]:
+        """
+        Убирает активное присутствие у всех сотрудников, которые ещё числятся на месте
+        (в офисе / на удалёнке / в открытом выходе) и ещё не отметили уход.
+        Уже отмеченный уход (например, у тех, кто работал после 18:00 и ушёл сам) НЕ перезаписывается.
+        """
+        if marked_by not in VALID_DEPARTURE_MARKERS:
+            raise ValueError(f"Invalid departure marked_by: {marked_by}")
+        now_dt = now or self.settings.now()
+        today_str = now_dt.date().isoformat()
+        target_date = (
+            date.fromisoformat(work_date).isoformat() if work_date else today_str
+        )
+        is_weekend = date.fromisoformat(target_date).weekday() >= 5
+        base_dep = normalize_arrival_hhmm(departure_time or now_dt.strftime("%H:%M"))
+
+        users = await self.list_users()
+        cleared: list[User] = []
+
+        async with self._lock:
+            ts_cur = await self.conn.execute(
+                "SELECT * FROM daily_timesheets WHERE work_date = ?",
+                (target_date,),
+            )
+            ts_map = {
+                int(r["user_id"]): self._row_to_timesheet(r)
+                for r in await ts_cur.fetchall()
+            }
+
+            ex_cur = await self.conn.execute(
+                """
+                SELECT DISTINCT user_id FROM office_exits
+                WHERE work_date = ? AND end_time IS NULL
+                """,
+                (target_date,),
+            )
+            open_exit_uids = {int(r["user_id"]) for r in await ex_cur.fetchall()}
+
+            for u in users:
+                ts = ts_map.get(u.id)
+                has_open_exit = u.id in open_exit_uids
+
+                if ts is not None:
+                    if ts.departure_time and not has_open_exit:
+                        continue
+                    is_active = ts.status in ("present", "remote") or has_open_exit
+                else:
+                    if has_open_exit:
+                        is_active = True
+                    elif is_weekend or target_date > today_str:
+                        is_active = False
+                    elif u.start_date and target_date < u.start_date:
+                        is_active = False
+                    else:
+                        is_active = True
+
+                if not is_active:
+                    continue
+
+                eff_dep = base_dep
+                if ts is not None and ts.arrival_time and ts.arrival_time > eff_dep:
+                    eff_dep = ts.arrival_time
+
+                await self._upsert_departure_unlocked(
+                    u.id,
+                    target_date,
+                    norm_dep=eff_dep,
+                    marked_by=marked_by,
+                    actor_telegram_id=actor_telegram_id,
+                    cleaned_note="",
+                    now_dt=now_dt,
+                )
+                cleared.append(u)
+
+            await self.conn.commit()
+        return cleared
+
+    async def get_auto_clear_settings(self) -> dict[str, Any]:
+        """Возвращает настройки ежедневного автоматического снятия присутствия."""
+        raw_enabled = await self.get_app_setting("auto_clear_enabled")
+        raw_time = await self.get_app_setting("auto_clear_time")
+        last_run = await self.get_app_setting("auto_clear_last_run_date")
+
+        if raw_enabled is None:
+            enabled = DEFAULT_AUTO_CLEAR_ENABLED
+        else:
+            enabled = raw_enabled.strip().lower() in ("1", "true", "yes", "on")
+
+        time_val = DEFAULT_AUTO_CLEAR_TIME
+        if raw_time:
+            try:
+                time_val = normalize_arrival_hhmm(raw_time)
+            except ValueError:
+                time_val = DEFAULT_AUTO_CLEAR_TIME
+
+        return {
+            "enabled": enabled,
+            "time": time_val,
+            "last_run_date": last_run.strip() if last_run else None,
+        }
+
+    async def set_auto_clear_settings(
+        self,
+        *,
+        enabled: bool | None = None,
+        time_hhmm: str | None = None,
+        now: datetime | None = None,
+    ) -> dict[str, Any]:
+        """Обновляет настройки ежедневного авто-снятия присутствия."""
+        now_dt = now or self.settings.now()
+        today_str = now_dt.date().isoformat()
+        now_hm = now_dt.strftime("%H:%M")
+
+        if enabled is not None:
+            await self.set_app_setting("auto_clear_enabled", "1" if enabled else "0")
+
+        if time_hhmm is not None:
+            norm_time = normalize_arrival_hhmm(time_hhmm)
+            await self.set_app_setting("auto_clear_time", norm_time)
+            # Если новое время позже текущего сегодня, позволяем сработать сегодня повторно по новому графику
+            last_run = await self.get_app_setting("auto_clear_last_run_date")
+            if last_run == today_str and norm_time > now_hm:
+                await self.set_app_setting("auto_clear_last_run_date", "")
+
+        return await self.get_auto_clear_settings()
 
     async def admin_reset_timesheet(
         self,

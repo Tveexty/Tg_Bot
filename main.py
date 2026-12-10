@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+from datetime import datetime
 import html
 import ipaddress
 import logging
@@ -29,7 +30,7 @@ from config import (
     load_settings,
     set_runtime_public_base_url,
 )
-from database import Database, OverdueAbsence
+from database import Database, OverdueAbsence, User
 from handlers import admin_router, user_router
 from i18n import t
 from keyboards import set_default_webapp_url
@@ -189,24 +190,66 @@ async def send_overdue_reminders_once(
     return sent_count
 
 
+async def run_auto_clear_presence_if_due(
+    db: Database,
+    settings: Settings,
+    *,
+    now: datetime | None = None,
+) -> list[User]:
+    """
+    Ежедневное автоматическое снятие присутствия в заданное время (по умолчанию 22:00).
+    Снимает присутствие только у тех, кто забыл отметить уход; те, кто работал после 18:00
+    и сам отметил уход (или был отмечен админом), сохраняют своё точное время ухода.
+    """
+    cfg = await db.get_auto_clear_settings()
+    if not cfg.get("enabled", True):
+        return []
+
+    now_dt = now or settings.now()
+    today_str = now_dt.date().isoformat()
+    now_hm = now_dt.strftime("%H:%M")
+    scheduled_hm = str(cfg.get("time") or "22:00")
+    last_run = cfg.get("last_run_date")
+
+    if last_run == today_str or now_hm < scheduled_hm:
+        return []
+
+    cleared = await db.clear_all_active_presence(
+        work_date=today_str,
+        departure_time=scheduled_hm,
+        marked_by="auto",
+        actor_telegram_id=None,
+        now=now_dt,
+    )
+    await db.set_app_setting("auto_clear_last_run_date", today_str)
+    logger.info(
+        "Авто-сброс присутствия выполнен за %s (%s): снято присутствие у %s сотр.",
+        today_str,
+        scheduled_hm,
+        len(cleared),
+    )
+    return cleared
+
+
 async def reminder_loop(
     bot: Bot,
     db: Database,
     settings: Settings,
 ) -> None:
-    """Фоновая asyncio-задача для периодической проверки просроченных отлучек."""
+    """Фоновая asyncio-задача для напоминаний и ежедневного авто-снятия присутствия."""
     logger.info(
-        "Фоновая задача напоминаний запущена (интервал проверки: %s сек, запас: +%s мин).",
+        "Фоновая задача напоминаний и авто-сброса запущена (интервал: %s сек, запас: +%s мин).",
         settings.reminder_check_interval_seconds,
         settings.reminder_grace_minutes,
     )
     while True:
         try:
             await send_overdue_reminders_once(bot, db, settings)
+            await run_auto_clear_presence_if_due(db, settings)
         except asyncio.CancelledError:
             raise
         except Exception:
-            logger.exception("Непредвиденная ошибка в цикле фоновых напоминаний.")
+            logger.exception("Непредвиденная ошибка в цикле фоновых задач.")
         await asyncio.sleep(settings.reminder_check_interval_seconds)
 
 

@@ -102,6 +102,11 @@ def _resolve_departure_ro(
     """Возвращает (отображение ухода на румынском, is_exact_recorded)."""
     dep = getattr(rd, "departure_time", None)
     if dep:
+        marker = getattr(rd, "departure_marked_by", None)
+        if marker == "auto":
+            return f"{dep} (auto)", True
+        if marker == "admin":
+            return f"{dep} (admin)", True
         return str(dep), True
     if rd.status not in ("present", "remote"):
         return "—", False
@@ -293,6 +298,20 @@ def build_romanian_html_report(
             if arr_disp:
                 u_arrivals += 1
                 kpi_arrivals_count += 1
+            if arr_disp or rd.departure_time:
+                if arr_disp:
+                    row_mode = "Interval sosire" if rd.arrival_mode == "range" else "Oră exactă"
+                    row_by = "Administrator" if rd.arrival_marked_by == "admin" else "Angajat"
+                else:
+                    if rd.departure_marked_by == "auto":
+                        row_mode = "Auto-încheiere"
+                        row_by = "Auto"
+                    elif rd.departure_marked_by == "admin":
+                        row_mode = "Plecare (admin)"
+                        row_by = "Administrator"
+                    else:
+                        row_mode = "Plecare"
+                        row_by = "Angajat"
                 arrival_rows.append(
                     {
                         "d": d_str,
@@ -300,9 +319,9 @@ def build_romanian_html_report(
                         "ym": ym,
                         "uid": u.id,
                         "name": u.full_name,
-                        "arr": arr_disp,
-                        "mode": "Interval sosire" if rd.arrival_mode == "range" else "Oră exactă",
-                        "by": "Administrator" if rd.arrival_marked_by == "admin" else "Angajat",
+                        "arr": arr_disp or arr_auto or "—",
+                        "mode": row_mode,
+                        "by": row_by,
                         "st": rd.status,
                         "dep": dep_disp,
                         "wm": rd.worked_minutes,
@@ -788,12 +807,254 @@ def build_romanian_html_report(
     .grid-2 {{ display: grid; grid-template-columns: 1fr; gap: 16px; }}
     @media (min-width: 1080px) {{ .grid-2 {{ grid-template-columns: 1fr 1fr; }} }}
 
+    .sign-day-cell {{ border-left: 1px solid var(--border); padding: 5px 3px; font-weight: 700; text-align: center; }}
+    .sign-arr-sub {{ display: block; font-size: 9px; font-weight: 600; opacity: 0.85; white-space: nowrap; }}
+    .col-sign-head {{ min-width: 125px; }}
+    .col-sign-cell {{ border-left: 1px solid var(--border); }}
+    .print-full-deck {{ display: none; }}
+
     @media print {{
-      body {{ background: #fff; color: #000; }}
-      .page-nav, .hero-actions, .filters, .pager, .month-pills, .modal-bg {{ display: none !important; }}
-      .card, .hero {{ box-shadow: none; border-color: #cbd5e1; }}
-      .table-scroll {{ overflow: visible; border: 0; }}
-      @page {{ size: A4 landscape; margin: 10mm; }}
+      @page {{ size: A4 landscape; margin: 6mm 6mm 7mm 6mm; }}
+      :root, [data-theme="dark"] {{
+        --bg: #ffffff;
+        --surface: #ffffff;
+        --surface-2: #f8fafc;
+        --ink: #0f172a;
+        --ink-2: #334155;
+        --muted: #64748b;
+        --border: #94a3b8;
+        --gold: #b45309;
+        --gold-soft: #fef3c7;
+        --emerald: #047857;
+        --emerald-bg: #dcfce7;
+        --sky: #0369a1;
+        --sky-bg: #e0f2fe;
+        --amber: #92400e;
+        --amber-bg: #fef3c7;
+        --rose: #be123c;
+        --rose-bg: #ffe4e6;
+        --red: #b91c1c;
+        --red-bg: #fee2e2;
+        --gray-bg: #f1f5f9;
+        --shadow: none;
+      }}
+      * {{
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }}
+      html, body {{
+        background: #ffffff !important;
+        color: #0f172a !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        font-size: 8.5pt !important;
+      }}
+      .wrap {{
+        max-width: none !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }}
+      body.printing-full .wrap {{ display: none !important; }}
+      body.printing-full .print-full-deck {{ display: block !important; width: 100% !important; }}
+
+      .page-nav, .hero-actions, .filters, .pager, .month-pills, .modal-bg,
+      #sumSearch, #monthSearch {{ display: none !important; }}
+
+      .hero {{
+        padding: 8px 12px !important;
+        margin-bottom: 8px !important;
+        border-radius: 8px !important;
+        border: 1px solid #cbd5e1 !important;
+        box-shadow: none !important;
+        break-inside: avoid !important;
+      }}
+      .brand-icon {{ width: 30px !important; height: 30px !important; font-size: 13px !important; border-radius: 8px !important; }}
+      .brand h1 {{ font-size: 13pt !important; }}
+      .brand-meta {{ font-size: 8pt !important; gap: 8px !important; }}
+
+      .kpi-grid {{
+        grid-template-columns: repeat(6, 1fr) !important;
+        gap: 6px !important;
+        margin-bottom: 8px !important;
+        break-inside: avoid !important;
+      }}
+      .kpi-card {{
+        padding: 6px 8px !important;
+        border-radius: 6px !important;
+        border: 1px solid #cbd5e1 !important;
+        box-shadow: none !important;
+        break-inside: avoid !important;
+      }}
+      .kpi-lbl {{ font-size: 7pt !important; margin-bottom: 2px !important; }}
+      .kpi-val {{ font-size: 11.5pt !important; }}
+      .kpi-sub {{ font-size: 6.5pt !important; }}
+
+      .card {{
+        padding: 8px 10px !important;
+        margin-bottom: 8px !important;
+        border-radius: 8px !important;
+        border: 1px solid #cbd5e1 !important;
+        box-shadow: none !important;
+        background: #ffffff !important;
+      }}
+      .card-head {{ margin-bottom: 6px !important; gap: 6px !important; }}
+      .card-title {{ font-size: 10.5pt !important; }}
+      .card-sub {{ font-size: 7.5pt !important; }}
+      .legend {{ gap: 4px !important; margin-bottom: 6px !important; }}
+      .pill {{ font-size: 6.5pt !important; padding: 1.5px 5px !important; }}
+
+      .table-scroll {{
+        overflow: visible !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        width: 100% !important;
+      }}
+      table {{
+        width: 100% !important;
+        border-collapse: collapse !important;
+        font-size: 7.5pt !important;
+      }}
+      thead {{ display: table-header-group !important; }}
+      tfoot {{ display: table-footer-group !important; }}
+      tr {{
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+      }}
+      thead th, .sticky-col {{
+        position: static !important;
+        left: auto !important;
+        top: auto !important;
+        z-index: auto !important;
+      }}
+      thead th {{
+        background: #1e293b !important;
+        color: #ffffff !important;
+        border: 0.5pt solid #475569 !important;
+        padding: 3px 2px !important;
+        font-size: 6.5pt !important;
+        line-height: 1.15 !important;
+        white-space: normal !important;
+        word-break: break-word !important;
+      }}
+      thead th.wknd {{ background: #475569 !important; }}
+      tbody td {{
+        border: 0.5pt solid #cbd5e1 !important;
+        padding: 3px 3px !important;
+        color: #0f172a !important;
+      }}
+      .sticky-col {{
+        min-width: 0 !important;
+        white-space: normal !important;
+        word-break: break-word !important;
+        font-weight: 700 !important;
+        text-align: left !important;
+      }}
+      .emp-link {{
+        color: #0f172a !important;
+        font-size: inherit !important;
+        text-decoration: none !important;
+        white-space: normal !important;
+        word-break: break-word !important;
+      }}
+
+      /* Exact A4 Landscape fit for wide Summary table (up to 12 months + 10 stats) */
+      table.tbl-summary {{ table-layout: fixed !important; font-size: 6.6pt !important; }}
+      table.tbl-summary th {{ padding: 2.5px 1.5px !important; font-size: 5.9pt !important; white-space: nowrap !important; overflow: hidden !important; }}
+      table.tbl-summary td {{ padding: 2.5px 2px !important; font-size: 6.5pt !important; }}
+      table.tbl-summary .col-no {{ width: 2.2% !important; }}
+      table.tbl-summary .col-name {{ width: 13.0% !important; font-size: 6.9pt !important; }}
+      table.tbl-summary .col-reg {{ width: 5.8% !important; }}
+      table.tbl-summary .col-m {{ width: var(--m-w, 3.16%) !important; }}
+      table.tbl-summary .col-stat {{ width: 4.1% !important; }}
+
+      /* Exact A4 Landscape fit for 31-day Detailed Monthly Matrix */
+      table.tbl-month {{ table-layout: fixed !important; }}
+      table.tbl-month th, table.tbl-month td {{
+        min-width: 0 !important;
+        padding: 1.5px 1px !important;
+        font-size: 6pt !important;
+        line-height: 1.1 !important;
+        overflow: hidden !important;
+      }}
+      table.tbl-month .col-no {{ width: 2.2% !important; }}
+      table.tbl-month .col-name {{ width: 13.0% !important; font-size: 6.8pt !important; padding: 2px 3px !important; }}
+      table.tbl-month .col-day {{ width: var(--day-w, 2.19%) !important; }}
+      table.tbl-month .col-tot-h {{ width: 4.8% !important; }}
+      table.tbl-month .col-tot-d {{ width: 4.2% !important; }}
+      table.tbl-month .col-tot-c {{ width: 7.8% !important; }}
+      table.tbl-month .mc-code {{ font-size: 6.2pt !important; line-height: 1.08 !important; }}
+      table.tbl-month .mc-hrs {{ font-size: 5.4pt !important; line-height: 1.05 !important; }}
+      table.tbl-month .mc-arr {{
+        font-size: 4.4pt !important;
+        letter-spacing: -0.04em !important;
+        line-height: 1.0 !important;
+        white-space: normal !important;
+        word-break: break-word !important;
+        overflow-wrap: anywhere !important;
+        max-width: 100% !important;
+      }}
+      table.tbl-month .mc-dot {{ display: none !important; }}
+
+      /* Exact A4 Landscape fit for 31-day Signature Timesheet */
+      table.tbl-sign {{ table-layout: fixed !important; }}
+      table.tbl-sign th, table.tbl-sign td {{
+        min-width: 0 !important;
+        padding: 2px 1px !important;
+        font-size: 6.2pt !important;
+        line-height: 1.12 !important;
+        overflow: hidden !important;
+      }}
+      table.tbl-sign .col-no {{ width: 2.0% !important; }}
+      table.tbl-sign .col-name {{ width: 12.5% !important; font-size: 6.8pt !important; padding: 2.5px 3px !important; }}
+      table.tbl-sign .col-day {{ width: var(--day-w, 1.96%) !important; }}
+      table.tbl-sign .col-stat {{ width: 2.3% !important; }}
+      table.tbl-sign .col-tot-d {{ width: 3.2% !important; }}
+      table.tbl-sign .col-tot-h {{ width: 4.1% !important; }}
+      table.tbl-sign .col-sign-head, table.tbl-sign .col-sign-cell {{ width: 8.0% !important; min-width: 0 !important; }}
+      table.tbl-sign .sign-arr-sub {{
+        font-size: 4.3pt !important;
+        letter-spacing: -0.04em !important;
+        line-height: 1.0 !important;
+        white-space: normal !important;
+        word-break: break-word !important;
+        overflow-wrap: anywhere !important;
+        max-width: 100% !important;
+      }}
+
+      /* Fluid print fit for Daily, Arrivals & Events tables */
+      table.tbl-daily, table.tbl-arrivals, table.tbl-events {{ table-layout: auto !important; }}
+      table.tbl-daily th, table.tbl-daily td,
+      table.tbl-arrivals th, table.tbl-arrivals td,
+      table.tbl-events th, table.tbl-events td {{
+        padding: 3px 4px !important;
+        font-size: 7.2pt !important;
+        white-space: normal !important;
+        word-break: break-word !important;
+      }}
+
+      .grid-2 {{ display: block !important; }}
+      .sign-footer {{
+        margin-top: 12px !important;
+        padding-top: 8px !important;
+        gap: 16px !important;
+        font-size: 8.5pt !important;
+        break-inside: avoid !important;
+      }}
+      .sign-line {{ margin-top: 16px !important; }}
+      .print-section {{ margin-bottom: 10px !important; }}
+      .print-page-break {{ break-before: page !important; page-break-before: always !important; }}
+      .print-deck-meta {{
+        display: flex !important;
+        justify-content: space-between !important;
+        align-items: center !important;
+        border-bottom: 1.5pt solid #d97706 !important;
+        padding-bottom: 5px !important;
+        margin-bottom: 8px !important;
+      }}
+      .print-deck-meta h2 {{ margin: 0 !important; font-size: 12pt !important; }}
+      .print-deck-meta span {{ font-size: 7.8pt !important; color: #475569 !important; }}
     }}
   </style>
 </head>
@@ -813,7 +1074,8 @@ def build_romanian_html_report(
       </div>
       <div class="hero-actions">
         <button type="button" class="btn" id="btnTheme">🌙 Mod întunecat</button>
-        <button type="button" class="btn btn-gold" onclick="window.print()">🖨️ Tipărește / PDF</button>
+        <button type="button" class="btn" id="btnPrintCurrent">🖨️ PDF (Pagina curentă)</button>
+        <button type="button" class="btn btn-gold" id="btnPrintAll">📑 PDF Complet (Toți angajații)</button>
       </div>
     </header>
 
@@ -838,7 +1100,7 @@ def build_romanian_html_report(
           <input type="search" class="f-input" style="max-width:260px" id="sumSearch" placeholder="Caută angajat..." />
         </div>
         <div class="table-scroll">
-          <table id="summaryTable">
+          <table id="summaryTable" class="tbl-summary">
             <thead id="summaryHead"></thead>
             <tbody id="summaryBody"></tbody>
           </table>
@@ -866,7 +1128,7 @@ def build_romanian_html_report(
           <span class="pill pill-day_off">L — Liber</span>
         </div>
         <div class="table-scroll">
-          <table id="monthTable">
+          <table id="monthTable" class="tbl-month">
             <thead id="monthHead"></thead>
             <tbody id="monthBody"></tbody>
           </table>
@@ -902,7 +1164,7 @@ def build_romanian_html_report(
           <button type="button" class="btn" id="btnResetFilters">✕ Resetează</button>
         </div>
         <div class="table-scroll">
-          <table>
+          <table class="tbl-daily">
             <thead>
               <tr>
                 <th>Data</th>
@@ -939,7 +1201,7 @@ def build_romanian_html_report(
           <input type="search" class="f-input" id="arrFltQuery" placeholder="Caută în jurnalul sosirilor..." />
         </div>
         <div class="table-scroll">
-          <table>
+          <table class="tbl-arrivals">
             <thead>
               <tr>
                 <th>Data</th>
@@ -971,7 +1233,7 @@ def build_romanian_html_report(
             </div>
           </div>
           <div class="table-scroll">
-            <table>
+            <table class="tbl-events">
               <thead>
                 <tr>
                   <th>Perioada</th>
@@ -994,7 +1256,7 @@ def build_romanian_html_report(
             </div>
           </div>
           <div class="table-scroll">
-            <table>
+            <table class="tbl-events">
               <thead>
                 <tr>
                   <th>Data</th>
@@ -1023,7 +1285,7 @@ def build_romanian_html_report(
         </div>
         <div class="month-pills" id="signMonthPills"></div>
         <div class="table-scroll">
-          <table>
+          <table id="signTable" class="tbl-sign">
             <thead id="signHead"></thead>
             <tbody id="signBody"></tbody>
           </table>
@@ -1041,6 +1303,9 @@ def build_romanian_html_report(
       </div>
     </section>
   </div>
+
+  <!-- Deck complet pentru tipărire PDF (toți angajații și toate lunile) -->
+  <div id="printFullDeck" class="print-full-deck" aria-hidden="true"></div>
 
   <!-- Modal Detalii Zi -->
   <div class="modal-bg" id="dayModal" role="dialog" aria-modal="true">
@@ -1166,10 +1431,10 @@ def build_romanian_html_report(
       b.addEventListener("click", () => switchPage(b.dataset.page));
     }});
 
-    // Render KPIs + Summary Page
-    function renderSummary() {{
+    // Reusable HTML builders for both interactive screens and Full PDF print
+    function buildKpiCardsHtml() {{
       const k = DATA.kpis;
-      $("kpiGrid").innerHTML = `
+      return `
         <div class="kpi-card"><span class="kpi-lbl">Angajați</span><strong class="kpi-val mono">${{k.employees}}</strong><span class="kpi-sub">${{k.workdays}} zile lucrătoare active</span></div>
         <div class="kpi-card"><span class="kpi-lbl">Ore lucrate total</span><strong class="kpi-val mono c-emerald">${{fmtH(k.worked_m)}} h</strong><span class="kpi-sub">Normă: ${{fmtH(k.norm_m)}} h</span></div>
         <div class="kpi-card"><span class="kpi-lbl">Zile Prezent / Distanță</span><strong class="kpi-val mono c-sky">${{k.present_d}} / ${{k.remote_d}}</strong><span class="kpi-sub">Total zile active: ${{k.present_d + k.remote_d}}</span></div>
@@ -1177,31 +1442,85 @@ def build_romanian_html_report(
         <div class="kpi-card"><span class="kpi-lbl">Sosiri marcate</span><strong class="kpi-val mono">${{k.arrivals}}</strong><span class="kpi-sub">Confirmări angajat / admin</span></div>
         <div class="kpi-card"><span class="kpi-lbl">Deduceri personale</span><strong class="kpi-val mono c-rose">−${{fmtH(k.deduct_m)}} h</strong><span class="kpi-sub">Ieșiri din oficiu: ${{k.exits_cnt}}</span></div>
       `;
+    }}
+
+    function buildSummaryParts(queryStr, interactive) {{
+      const multiMonth = DATA.months.length > 1;
+      const mW = multiMonth ? (38.0 / DATA.months.length).toFixed(3) + "%" : "0%";
+      const mCols = multiMonth
+        ? DATA.months.map((m, idx) => `<th class="num col-m" ${{interactive ? 'style="cursor:pointer" data-jump-month="' + idx + '"' : ''}} title="Deschide luna ${{esc(m.label)}}">${{esc(m.short)}}</th>`).join("")
+        : "";
+      const headHtml = `<tr>
+        <th class="num col-no">№</th>
+        <th class="sticky-col col-name">Angajat</th>
+        <th class="num col-reg">Din data</th>
+        ${{mCols}}
+        <th class="num col-stat">Normă</th>
+        <th class="num col-stat">Lucrat</th>
+        <th class="num col-stat">Oficiu</th>
+        <th class="num col-stat">Dist.</th>
+        <th class="num col-stat">Deduc.</th>
+        <th class="num col-stat">Prez.</th>
+        <th class="num col-stat">Conc.</th>
+        <th class="num col-stat">Med.</th>
+        <th class="num col-stat">Sosiri</th>
+        <th class="num col-stat">Ieșiri</th>
+      </tr>`;
+
+      const q = (queryStr || "").trim().toLowerCase();
+      const rows = DATA.summary.filter((r) => !q || r.name.toLowerCase().includes(q));
+      if (!rows.length) {{
+        return {{
+          mW,
+          headHtml,
+          bodyHtml: `<tr><td colspan="26" class="empty-msg">Nu există date înregistrate pentru această perioadă.</td></tr>`,
+        }};
+      }}
+      const bodyHtml = rows.map((r, i) => {{
+        const mCells = multiMonth
+          ? DATA.months.map((m) => {{
+              const mv = r.months_m[m.ym];
+              return mv == null
+                ? `<td class="num mono col-m" style="color:var(--muted)">—</td>`
+                : `<td class="num mono col-m">${{fmtH(mv)}}</td>`;
+            }}).join("")
+          : "";
+        const nameCell = interactive
+          ? `<button type="button" class="emp-link" data-emp-jump="${{r.uid}}">${{esc(r.name)}}</button>`
+          : esc(r.name);
+        return `<tr>
+          <td class="num mono col-no">${{i + 1}}</td>
+          <td class="sticky-col col-name">${{nameCell}}</td>
+          <td class="num mono col-reg" style="color:var(--muted)">${{esc(r.reg_dmy || "—")}}</td>
+          ${{mCells}}
+          <td class="num mono col-stat">${{fmtH(r.norm_m)}}</td>
+          <td class="num mono col-stat"><strong>${{fmtH(r.worked_m)}}</strong></td>
+          <td class="num mono col-stat">${{fmtH(r.office_m)}}</td>
+          <td class="num mono col-stat">${{fmtH(r.remote_m)}}</td>
+          <td class="num mono col-stat ${{r.deduct_m > 0 ? 'c-rose' : ''}}">${{r.deduct_m > 0 ? '−' + fmtH(r.deduct_m) : '0'}}</td>
+          <td class="num mono col-stat">${{r.present_d}}</td>
+          <td class="num mono col-stat">${{r.concediu_d}}</td>
+          <td class="num mono col-stat">${{r.medical_d}}</td>
+          <td class="num mono col-stat">${{r.arrivals}}</td>
+          <td class="num mono col-stat">${{r.exits}}</td>
+        </tr>`;
+      }}).join("");
+      return {{ mW, headHtml, bodyHtml }};
+    }}
+
+    // Render KPIs + Summary Page
+    function renderSummary() {{
+      $("kpiGrid").innerHTML = buildKpiCardsHtml();
 
       const multiMonth = DATA.months.length > 1;
       $("summaryTitle").textContent = multiMonth
-        ? `Rezumat pe angajați (${{DATA.months.length}} luni cu date)`
-        : "Rezumat pe angajați";
+        ? `Rezumat pe angajați (${{DATA.months.length}} luni cu date · ${{DATA.summary.length}} angajați)`
+        : `Rezumat pe angajați (${{DATA.summary.length}} angajați)`;
 
-      const mCols = multiMonth
-        ? DATA.months.map((m, idx) => `<th class="num" style="cursor:pointer" data-jump-month="${{idx}}" title="Deschide luna ${{esc(m.label)}}">${{esc(m.short)}} (h)</th>`).join("")
-        : "";
-      $("summaryHead").innerHTML = `<tr>
-        <th class="num">№</th>
-        <th class="sticky-col">Angajat</th>
-        <th class="num">Din data</th>
-        ${{mCols}}
-        <th class="num">Normă (h)</th>
-        <th class="num">Lucrat (h)</th>
-        <th class="num">Oficiu (h)</th>
-        <th class="num">Distanță (h)</th>
-        <th class="num">Deduceri (h)</th>
-        <th class="num">Prezent (z)</th>
-        <th class="num">Concediu (z)</th>
-        <th class="num">Medical (z)</th>
-        <th class="num">Sosiri</th>
-        <th class="num">Ieșiri</th>
-      </tr>`;
+      const parts = buildSummaryParts(state.sumQuery, true);
+      $("summaryTable").style.setProperty("--m-w", parts.mW);
+      $("summaryHead").innerHTML = parts.headHtml;
+      $("summaryBody").innerHTML = parts.bodyHtml;
 
       $("summaryHead").querySelectorAll("[data-jump-month]").forEach((th) => {{
         th.addEventListener("click", () => {{
@@ -1209,39 +1528,6 @@ def build_romanian_html_report(
           switchPage("months");
         }});
       }});
-
-      const q = state.sumQuery.trim().toLowerCase();
-      const rows = DATA.summary.filter((r) => !q || r.name.toLowerCase().includes(q));
-      if (!rows.length) {{
-        $("summaryBody").innerHTML = `<tr><td colspan="26" class="empty-msg">Nu există date înregistrate pentru această perioadă.</td></tr>`;
-        return;
-      }}
-      $("summaryBody").innerHTML = rows.map((r, i) => {{
-        const mCells = multiMonth
-          ? DATA.months.map((m) => {{
-              const mv = r.months_m[m.ym];
-              return mv == null
-                ? `<td class="num mono" style="color:var(--muted)">—</td>`
-                : `<td class="num mono">${{fmtH(mv)}}</td>`;
-            }}).join("")
-          : "";
-        return `<tr>
-          <td class="num mono">${{i + 1}}</td>
-          <td class="sticky-col"><button type="button" class="emp-link" data-emp-jump="${{r.uid}}">${{esc(r.name)}}</button></td>
-          <td class="num mono" style="color:var(--muted)">${{esc(r.reg_dmy || "—")}}</td>
-          ${{mCells}}
-          <td class="num mono">${{fmtH(r.norm_m)}}</td>
-          <td class="num mono"><strong>${{fmtH(r.worked_m)}}</strong></td>
-          <td class="num mono">${{fmtH(r.office_m)}}</td>
-          <td class="num mono">${{fmtH(r.remote_m)}}</td>
-          <td class="num mono ${{r.deduct_m > 0 ? 'c-rose' : ''}}">${{r.deduct_m > 0 ? '−' + fmtH(r.deduct_m) : '0'}}</td>
-          <td class="num mono">${{r.present_d}}</td>
-          <td class="num mono">${{r.concediu_d}}</td>
-          <td class="num mono">${{r.medical_d}}</td>
-          <td class="num mono">${{r.arrivals}}</td>
-          <td class="num mono">${{r.exits}}</td>
-        </tr>`;
-      }}).join("");
 
       $("summaryBody").querySelectorAll("[data-emp-jump]").forEach((btn) => {{
         btn.addEventListener("click", () => {{
@@ -1268,50 +1554,42 @@ def build_romanian_html_report(
       }});
     }}
 
-    function renderMonthMatrix() {{
-      renderMonthPills("monthPills", state.monthIdx, (idx) => {{
-        state.monthIdx = idx;
-        renderMonthMatrix();
-      }});
-      const m = DATA.months[state.monthIdx] || DATA.months[0];
-      if (!m) {{
-        $("monthMatrixTitle").textContent = "Tabel zilnic";
-        $("monthHead").innerHTML = "";
-        $("monthBody").innerHTML = `<tr><td class="empty-msg">Nu există date înregistrate pentru această perioadă.</td></tr>`;
-        return;
-      }}
-      $("monthMatrixTitle").textContent = `Tabel zilnic — ${{m.label}} (${{m.dates.length}} zile)`;
-
+    function buildMonthMatrixParts(m, queryStr) {{
+      const dayW = (68.0 / Math.max(1, m.dates.length)).toFixed(3) + "%";
       const dayHeads = m.dates.map((d) =>
-        `<th class="num ${{isWknd(d) ? 'wknd' : ''}}">${{d.slice(8, 10)}}<br>${{wdOf(d)}}</th>`
+        `<th class="num col-day ${{isWknd(d) ? 'wknd' : ''}}">${{d.slice(8, 10)}}<br>${{wdOf(d)}}</th>`
       ).join("");
-      $("monthHead").innerHTML = `<tr>
-        <th class="num">№</th>
-        <th class="sticky-col">Angajat</th>
+      const headHtml = `<tr>
+        <th class="num col-no">№</th>
+        <th class="sticky-col col-name">Angajat</th>
         ${{dayHeads}}
-        <th class="num">Lucrat (h)</th>
-        <th class="num">Deduceri</th>
-        <th class="num">P / D / C / M</th>
+        <th class="num col-tot-h">Ore</th>
+        <th class="num col-tot-d">Ded.</th>
+        <th class="num col-tot-c">P/D/C/M</th>
       </tr>`;
 
       const todayIso = DATA.meta.today || "9999-12-31";
-      const q = state.monthQuery.trim().toLowerCase();
+      const q = (queryStr || "").trim().toLowerCase();
       const us = DATA.users.filter((u) => {{
         if (q && !u.name.toLowerCase().includes(q)) return false;
         const uMap = DATA.days[String(u.id)] || {{}};
         return m.dates.some((d) => Boolean(uMap[d]));
       }});
       if (!us.length) {{
-        $("monthBody").innerHTML = `<tr><td colspan="${{m.dates.length + 5}}" class="empty-msg">Nu există date pentru luna selectată.</td></tr>`;
-        return;
+        return {{
+          dayW,
+          count: 0,
+          headHtml,
+          bodyHtml: `<tr><td colspan="${{m.dates.length + 5}}" class="empty-msg">Nu există date pentru luna selectată.</td></tr>`,
+        }};
       }}
-      $("monthBody").innerHTML = us.map((u, idx) => {{
+      const bodyHtml = us.map((u, idx) => {{
         const uMap = DATA.days[String(u.id)] || {{}};
         let wm = 0, dm = 0, cp = 0, cd = 0, cc = 0, cm = 0;
         const cells = m.dates.map((d) => {{
           const c = uMap[d];
           if (!c || c.s === "no_data") {{
-            return `<td class="m-cell st-no_data"><span class="mc-code">—</span></td>`;
+            return `<td class="m-cell col-day st-no_data"><span class="mc-code">—</span></td>`;
           }}
           wm += c.wm || 0;
           dm += c.dm || 0;
@@ -1326,21 +1604,41 @@ def build_romanian_html_report(
             : `<span class="mc-hrs">—</span>`;
           const arrHtml = c.a ? `<span class="mc-arr mono">${{esc(c.a)}}</span>` : "";
           const dot = (c.ov || (c.ex && c.ex.length)) ? `<span class="mc-dot" title="Detalii / ieșiri / editare"></span>` : "";
-          return `<td class="m-cell st-${{esc(c.s)}}" data-uid="${{u.id}}" data-date="${{d}}">
+          return `<td class="m-cell col-day st-${{esc(c.s)}}" data-uid="${{u.id}}" data-date="${{d}}">
             <span class="mc-code">${{esc(code)}}${{c.dm > 0 ? '*' : ''}}${{dot}}</span>
             ${{hrsHtml}}${{arrHtml}}
           </td>`;
         }}).join("");
 
         return `<tr>
-          <td class="num mono">${{idx + 1}}</td>
-          <td class="sticky-col">${{esc(u.name)}}</td>
+          <td class="num mono col-no">${{idx + 1}}</td>
+          <td class="sticky-col col-name">${{esc(u.name)}}</td>
           ${{cells}}
-          <td class="num mono"><strong>${{fmtH(wm)}}</strong></td>
-          <td class="num mono ${{dm > 0 ? 'c-rose' : ''}}">${{dm > 0 ? '−' + fmtH(dm) + 'h' : '0'}}</td>
-          <td class="num mono">${{cp}} / ${{cd}} / ${{cc}} / ${{cm}}</td>
+          <td class="num mono col-tot-h"><strong>${{fmtH(wm)}}</strong></td>
+          <td class="num mono col-tot-d ${{dm > 0 ? 'c-rose' : ''}}">${{dm > 0 ? '−' + fmtH(dm) + 'h' : '0'}}</td>
+          <td class="num mono col-tot-c">${{cp}}/${{cd}}/${{cc}}/${{cm}}</td>
         </tr>`;
       }}).join("");
+      return {{ dayW, count: us.length, headHtml, bodyHtml }};
+    }}
+
+    function renderMonthMatrix() {{
+      renderMonthPills("monthPills", state.monthIdx, (idx) => {{
+        state.monthIdx = idx;
+        renderMonthMatrix();
+      }});
+      const m = DATA.months[state.monthIdx] || DATA.months[0];
+      if (!m) {{
+        $("monthMatrixTitle").textContent = "Tabel zilnic";
+        $("monthHead").innerHTML = "";
+        $("monthBody").innerHTML = `<tr><td class="empty-msg">Nu există date înregistrate pentru această perioadă.</td></tr>`;
+        return;
+      }}
+      const parts = buildMonthMatrixParts(m, state.monthQuery);
+      $("monthMatrixTitle").textContent = `Tabel zilnic — ${{m.label}} (${{m.dates.length}} zile · ${{parts.count}} angajați)`;
+      $("monthTable").style.setProperty("--day-w", parts.dayW);
+      $("monthHead").innerHTML = parts.headHtml;
+      $("monthBody").innerHTML = parts.bodyHtml;
 
       $("monthBody").querySelectorAll(".m-cell[data-uid]").forEach((td) => {{
         td.addEventListener("click", () => openDayModal(Number(td.dataset.uid), td.dataset.date));
@@ -1413,27 +1711,29 @@ def build_romanian_html_report(
     }}
 
     // Daily Detailed Page (with filters + pagination)
-    function getFilteredDailyRows() {{
+    function getFilteredDailyRows(ignoreFilters = false) {{
       const rows = [];
-      const q = state.dailyQuery.trim().toLowerCase();
-      const targetMonths = state.dailyMonth === "all"
+      const q = ignoreFilters ? "" : state.dailyQuery.trim().toLowerCase();
+      const targetMonths = (ignoreFilters || state.dailyMonth === "all")
         ? DATA.months
         : DATA.months.filter((m) => m.ym === state.dailyMonth);
-      const targetUsers = state.dailyEmp === "all"
+      const targetUsers = (ignoreFilters || state.dailyEmp === "all")
         ? DATA.users
         : DATA.users.filter((u) => String(u.id) === state.dailyEmp);
 
       for (const m of targetMonths) {{
         for (const d of m.dates) {{
-          if (state.dailyDay && d !== state.dailyDay) continue;
+          if (!ignoreFilters && state.dailyDay && d !== state.dailyDay) continue;
           const wknd = isWknd(d);
           for (const u of targetUsers) {{
             const c = (DATA.days[String(u.id)] || {{}})[d];
             if (!c || c.s === "no_data") continue;
-            if (state.dailyStatus === "workdays" && wknd && c.wm === 0 && c.s === "day_off") continue;
-            else if (state.dailyStatus === "has_arrival" && !c.a) continue;
-            else if (state.dailyStatus === "has_exits" && !(c.dm > 0 || (c.ex && c.ex.length))) continue;
-            else if (!["all", "workdays", "has_arrival", "has_exits"].includes(state.dailyStatus) && c.s !== state.dailyStatus) continue;
+            if (!ignoreFilters) {{
+              if (state.dailyStatus === "workdays" && wknd && c.wm === 0 && c.s === "day_off") continue;
+              else if (state.dailyStatus === "has_arrival" && !c.a) continue;
+              else if (state.dailyStatus === "has_exits" && !(c.dm > 0 || (c.ex && c.ex.length))) continue;
+              else if (!["all", "workdays", "has_arrival", "has_exits"].includes(state.dailyStatus) && c.s !== state.dailyStatus) continue;
+            }}
 
             const exText = (c.ex || []).map((e) =>
               `${{e.s}}–${{e.e}} (${{e.r === "business" ? "Serviciu" : "Personal, −" + fmtH(e.dm) + "h"}}${{e.c ? ": " + e.c : ""}})`
@@ -1450,36 +1750,39 @@ def build_romanian_html_report(
       return rows;
     }}
 
+    function renderDailyRowsHtml(rows) {{
+      if (!rows.length) {{
+        return `<tr><td colspan="10" class="empty-msg">Nu există înregistrări pentru filtrele selectate.</td></tr>`;
+      }}
+      return rows.map((r) => {{
+        const c = r.c;
+        const arrCell = c.a
+          ? `<strong class="mono">${{esc(c.a)}}</strong> <span class="pill pill-admin">${{c.ab === "admin" ? "admin" : "angajat"}}</span>`
+          : (c.aa ? `<span class="mono" style="color:var(--muted)">${{esc(c.aa)}}</span>` : "—");
+        const noteCell = `${{c.ov ? '<span class="pill pill-admin">✎ admin</span> ' : ''}}${{esc(c.n || "")}}`;
+        return `<tr>
+          <td class="mono">${{dmy(r.d)}}</td>
+          <td>${{wdOf(r.d)}}</td>
+          <td><strong>${{esc(r.u.name)}}</strong></td>
+          <td>${{statusPill(c.s)}}</td>
+          <td>${{arrCell}}</td>
+          <td class="mono">${{esc(c.dep || "—")}}</td>
+          <td>${{esc(r.exText || "—")}}</td>
+          <td class="num mono ${{c.dm > 0 ? 'c-rose' : ''}}">${{c.dm > 0 ? '−' + fmtH(c.dm) + ' h' : '—'}}</td>
+          <td class="num mono"><strong>${{fmtH(c.wm)}} h</strong></td>
+          <td>${{noteCell || "—"}}</td>
+        </tr>`;
+      }}).join("");
+    }}
+
     function renderDaily() {{
-      const allRows = getFilteredDailyRows();
+      const allRows = getFilteredDailyRows(false);
       const size = state.dailySize;
       const pages = size === 0 ? 1 : Math.max(1, Math.ceil(allRows.length / size));
       if (state.dailyPage > pages) state.dailyPage = pages;
       const slice = size === 0 ? allRows : allRows.slice((state.dailyPage - 1) * size, state.dailyPage * size);
 
-      if (!slice.length) {{
-        $("dailyBody").innerHTML = `<tr><td colspan="10" class="empty-msg">Nu există înregistrări pentru filtrele selectate.</td></tr>`;
-      }} else {{
-        $("dailyBody").innerHTML = slice.map((r) => {{
-          const c = r.c;
-          const arrCell = c.a
-            ? `<strong class="mono">${{esc(c.a)}}</strong> <span class="pill pill-admin">${{c.ab === "admin" ? "admin" : "angajat"}}</span>`
-            : (c.aa ? `<span class="mono" style="color:var(--muted)">${{esc(c.aa)}}</span>` : "—");
-          const noteCell = `${{c.ov ? '<span class="pill pill-admin">✎ admin</span> ' : ''}}${{esc(c.n || "")}}`;
-          return `<tr>
-            <td class="mono">${{dmy(r.d)}}</td>
-            <td>${{wdOf(r.d)}}</td>
-            <td><strong>${{esc(r.u.name)}}</strong></td>
-            <td>${{statusPill(c.s)}}</td>
-            <td>${{arrCell}}</td>
-            <td class="mono">${{esc(c.dep || "—")}}</td>
-            <td>${{esc(r.exText || "—")}}</td>
-            <td class="num mono ${{c.dm > 0 ? 'c-rose' : ''}}">${{c.dm > 0 ? '−' + fmtH(c.dm) + ' h' : '—'}}</td>
-            <td class="num mono"><strong>${{fmtH(c.wm)}} h</strong></td>
-            <td>${{noteCell || "—"}}</td>
-          </tr>`;
-        }}).join("");
-      }}
+      $("dailyBody").innerHTML = renderDailyRowsHtml(slice);
 
       renderPager($("dailyPager"), allRows.length, state.dailyPage, state.dailySize,
         (p) => {{ state.dailyPage = p; renderDaily(); }},
@@ -1488,6 +1791,23 @@ def build_romanian_html_report(
     }}
 
     // Arrivals Log Page
+    function renderArrivalsRowsHtml(rows) {{
+      if (!rows.length) {{
+        return `<tr><td colspan="9" class="empty-msg">Nu sunt înregistrate marcări de sosire pentru filtrul selectat.</td></tr>`;
+      }}
+      return rows.map((a) => `<tr>
+        <td class="mono">${{esc(a.dmy)}}</td>
+        <td><strong>${{esc(a.name)}}</strong></td>
+        <td class="mono"><strong>${{esc(a.arr)}}</strong></td>
+        <td>${{esc(a.mode)}}</td>
+        <td><span class="pill ${{a.by === 'Administrator' ? 'pill-admin' : 'pill-present'}}">${{esc(a.by)}}</span></td>
+        <td class="mono">${{esc(a.dep || "—")}}</td>
+        <td>${{statusPill(a.st)}}</td>
+        <td class="num mono"><strong>${{fmtH(a.wm)}} h</strong></td>
+        <td>${{esc(a.n || "—")}}</td>
+      </tr>`).join("");
+    }}
+
     function renderArrivals() {{
       const q = state.arrQuery.trim().toLowerCase();
       const rows = DATA.arrivals.filter((a) => {{
@@ -1501,21 +1821,7 @@ def build_romanian_html_report(
       if (state.arrPage > pages) state.arrPage = pages;
       const slice = size === 0 ? rows : rows.slice((state.arrPage - 1) * size, state.arrPage * size);
 
-      if (!slice.length) {{
-        $("arrivalsBody").innerHTML = `<tr><td colspan="9" class="empty-msg">Nu sunt înregistrate marcări de sosire pentru filtrul selectat.</td></tr>`;
-      }} else {{
-        $("arrivalsBody").innerHTML = slice.map((a) => `<tr>
-          <td class="mono">${{esc(a.dmy)}}</td>
-          <td><strong>${{esc(a.name)}}</strong></td>
-          <td class="mono"><strong>${{esc(a.arr)}}</strong></td>
-          <td>${{esc(a.mode)}}</td>
-          <td><span class="pill ${{a.by === 'Administrator' ? 'pill-admin' : 'pill-present'}}">${{esc(a.by)}}</span></td>
-          <td class="mono">${{esc(a.dep || "—")}}</td>
-          <td>${{statusPill(a.st)}}</td>
-          <td class="num mono"><strong>${{fmtH(a.wm)}} h</strong></td>
-          <td>${{esc(a.n || "—")}}</td>
-        </tr>`).join("");
-      }}
+      $("arrivalsBody").innerHTML = renderArrivalsRowsHtml(slice);
       renderPager($("arrivalsPager"), rows.length, state.arrPage, state.arrSize,
         (p) => {{ state.arrPage = p; renderArrivals(); }},
         (s) => {{ state.arrSize = s; state.arrPage = 1; renderArrivals(); }}
@@ -1523,34 +1829,104 @@ def build_romanian_html_report(
     }}
 
     // Leaves & Exits Page
-    function renderEvents() {{
+    function renderLeavesRowsHtml() {{
       if (!DATA.leaves.length) {{
-        $("leavesBody").innerHTML = `<tr><td colspan="5" class="empty-msg">Nu există concedii sau cereri în această perioadă.</td></tr>`;
-      }} else {{
-        $("leavesBody").innerHTML = DATA.leaves.map((l) => `<tr>
-          <td class="mono">${{esc(l.period)}}</td>
-          <td class="num mono"><strong>${{l.days}}</strong></td>
-          <td><strong>${{esc(l.name)}}</strong></td>
-          <td>${{statusPill(l.type)}}</td>
-          <td>${{esc(l.comment || "—")}}</td>
-        </tr>`).join("");
+        return `<tr><td colspan="5" class="empty-msg">Nu există concedii sau cereri în această perioadă.</td></tr>`;
       }}
+      return DATA.leaves.map((l) => `<tr>
+        <td class="mono">${{esc(l.period)}}</td>
+        <td class="num mono"><strong>${{l.days}}</strong></td>
+        <td><strong>${{esc(l.name)}}</strong></td>
+        <td>${{statusPill(l.type)}}</td>
+        <td>${{esc(l.comment || "—")}}</td>
+      </tr>`).join("");
+    }}
 
+    function renderExitsRowsHtml() {{
       if (!DATA.exits.length) {{
-        $("exitsBody").innerHTML = `<tr><td colspan="6" class="empty-msg">Nu există ieșiri din oficiu în această perioadă.</td></tr>`;
-      }} else {{
-        $("exitsBody").innerHTML = DATA.exits.map((e) => `<tr>
-          <td class="mono">${{esc(e.dmy)}}</td>
-          <td><strong>${{esc(e.name)}}</strong></td>
-          <td><span class="pill ${{e.ded ? 'pill-concediu' : 'pill-remote'}}">${{esc(e.label)}}</span></td>
-          <td class="mono"><strong>${{esc(e.interval)}}</strong></td>
-          <td class="num mono ${{e.ded && e.dur_m > 0 ? 'c-rose' : ''}}">${{e.ded && e.dur_m > 0 ? '−' + fmtH(e.dur_m) + ' h' : '0 h'}}</td>
-          <td>${{esc(e.comment || "—")}}</td>
-        </tr>`).join("");
+        return `<tr><td colspan="6" class="empty-msg">Nu există ieșiri din oficiu în această perioadă.</td></tr>`;
       }}
+      return DATA.exits.map((e) => `<tr>
+        <td class="mono">${{esc(e.dmy)}}</td>
+        <td><strong>${{esc(e.name)}}</strong></td>
+        <td><span class="pill ${{e.ded ? 'pill-concediu' : 'pill-remote'}}">${{esc(e.label)}}</span></td>
+        <td class="mono"><strong>${{esc(e.interval)}}</strong></td>
+        <td class="num mono ${{e.ded && e.dur_m > 0 ? 'c-rose' : ''}}">${{e.ded && e.dur_m > 0 ? '−' + fmtH(e.dur_m) + ' h' : '0 h'}}</td>
+        <td>${{esc(e.comment || "—")}}</td>
+      </tr>`).join("");
+    }}
+
+    function renderEvents() {{
+      $("leavesBody").innerHTML = renderLeavesRowsHtml();
+      $("exitsBody").innerHTML = renderExitsRowsHtml();
     }}
 
     // Printable Signature Timesheet Page
+    function buildSignTableParts(m) {{
+      const dayW = (61.0 / Math.max(1, m.dates.length)).toFixed(3) + "%";
+      const dHeads = m.dates.map((d) =>
+        `<th class="num col-day ${{isWknd(d) ? 'wknd' : ''}}">${{d.slice(8, 10)}}<br>${{wdOf(d)}}</th>`
+      ).join("");
+      const headHtml = `<tr>
+        <th class="num col-no">№</th>
+        <th class="sticky-col col-name">Angajat (Nume, Prenume)</th>
+        ${{dHeads}}
+        <th class="num col-stat">P</th>
+        <th class="num col-stat">D</th>
+        <th class="num col-stat">C</th>
+        <th class="num col-stat">M</th>
+        <th class="num col-tot-d">Zile</th>
+        <th class="num col-tot-h">Ore</th>
+        <th class="col-sign-head">Semnătura</th>
+      </tr>`;
+
+      const todayIso = DATA.meta.today || "9999-12-31";
+      const mUsers = DATA.users.filter((u) => {{
+        const uMap = DATA.days[String(u.id)] || {{}};
+        return m.dates.some((d) => Boolean(uMap[d]));
+      }});
+      if (!mUsers.length) {{
+        return {{
+          dayW,
+          count: 0,
+          headHtml,
+          bodyHtml: `<tr><td colspan="${{m.dates.length + 9}}" class="empty-msg">Nu există date pentru luna selectată.</td></tr>`,
+        }};
+      }}
+      const bodyHtml = mUsers.map((u, idx) => {{
+        const uMap = DATA.days[String(u.id)] || {{}};
+        let cp = 0, cd = 0, cc = 0, cm = 0, wm = 0;
+        const cells = m.dates.map((d) => {{
+          const c = uMap[d];
+          if (!c || c.s === "no_data") {{
+            return `<td class="num col-day sign-day-cell st-no_data">—</td>`;
+          }}
+          wm += c.wm || 0;
+          if (c.s === "present" && d <= todayIso) cp++;
+          else if (c.s === "remote" && d <= todayIso) cd++;
+          else if (c.s === "concediu") cc++;
+          else if (c.s === "medical") cm++;
+          const code = (ST_CODE[c.s] || c.s) + (c.dm > 0 && (c.s === "present" || c.s === "remote") ? "*" : "");
+          const arr = c.a ? `<span class="sign-arr-sub">${{esc(c.a)}}</span>` : "";
+          return `<td class="num col-day sign-day-cell st-${{esc(c.s)}}">${{esc(code)}}${{arr}}</td>`;
+        }}).join("");
+
+        return `<tr>
+          <td class="num mono col-no">${{idx + 1}}</td>
+          <td class="sticky-col col-name">${{esc(u.name)}}</td>
+          ${{cells}}
+          <td class="num mono col-stat">${{cp}}</td>
+          <td class="num mono col-stat">${{cd}}</td>
+          <td class="num mono col-stat">${{cc}}</td>
+          <td class="num mono col-stat">${{cm}}</td>
+          <td class="num mono col-tot-d"><strong>${{cp + cd}}</strong></td>
+          <td class="num mono col-tot-h"><strong>${{fmtH(wm)}}</strong></td>
+          <td class="col-sign-cell"></td>
+        </tr>`;
+      }}).join("");
+      return {{ dayW, count: mUsers.length, headHtml, bodyHtml }};
+    }}
+
     function renderSignTable() {{
       renderMonthPills("signMonthPills", state.signMonthIdx, (idx) => {{
         state.signMonthIdx = idx;
@@ -1563,61 +1939,199 @@ def build_romanian_html_report(
         $("signBody").innerHTML = `<tr><td class="empty-msg">Nu există date înregistrate pentru această perioadă.</td></tr>`;
         return;
       }}
-      $("signTitle").textContent = `Tabel de pontaj pentru semnătură — ${{m.label}}`;
-
-      const dHeads = m.dates.map((d) =>
-        `<th class="num ${{isWknd(d) ? 'wknd' : ''}}">${{d.slice(8, 10)}}<br>${{wdOf(d)}}</th>`
-      ).join("");
-      $("signHead").innerHTML = `<tr>
-        <th class="num">№</th>
-        <th class="sticky-col">Angajat (Nume, Prenume)</th>
-        ${{dHeads}}
-        <th class="num">P</th>
-        <th class="num">D</th>
-        <th class="num">C</th>
-        <th class="num">M</th>
-        <th class="num">Total zile</th>
-        <th class="num">Total ore</th>
-        <th style="min-width:135px">Semnătura</th>
-      </tr>`;
-
-      const todayIso = DATA.meta.today || "9999-12-31";
-      const mUsers = DATA.users.filter((u) => {{
-        const uMap = DATA.days[String(u.id)] || {{}};
-        return m.dates.some((d) => Boolean(uMap[d]));
-      }});
-      $("signBody").innerHTML = mUsers.map((u, idx) => {{
-        const uMap = DATA.days[String(u.id)] || {{}};
-        let cp = 0, cd = 0, cc = 0, cm = 0, wm = 0;
-        const cells = m.dates.map((d) => {{
-          const c = uMap[d];
-          if (!c || c.s === "no_data") {{
-            return `<td class="num st-no_data" style="border-left:1px solid var(--border);padding:5px 3px">—</td>`;
-          }}
-          wm += c.wm || 0;
-          if (c.s === "present" && d <= todayIso) cp++;
-          else if (c.s === "remote" && d <= todayIso) cd++;
-          else if (c.s === "concediu") cc++;
-          else if (c.s === "medical") cm++;
-          const code = (ST_CODE[c.s] || c.s) + (c.dm > 0 && (c.s === "present" || c.s === "remote") ? "*" : "");
-          const arr = c.a ? `<br><span style="font-size:9px">${{esc(c.a)}}</span>` : "";
-          return `<td class="num st-${{esc(c.s)}}" style="border-left:1px solid var(--border);padding:5px 3px;font-weight:700">${{esc(code)}}${{arr}}</td>`;
-        }}).join("");
-
-        return `<tr>
-          <td class="num mono">${{idx + 1}}</td>
-          <td class="sticky-col">${{esc(u.name)}}</td>
-          ${{cells}}
-          <td class="num mono">${{cp}}</td>
-          <td class="num mono">${{cd}}</td>
-          <td class="num mono">${{cc}}</td>
-          <td class="num mono">${{cm}}</td>
-          <td class="num mono"><strong>${{cp + cd}}</strong></td>
-          <td class="num mono"><strong>${{fmtH(wm)}}</strong></td>
-          <td style="border-left:1px solid var(--border)"></td>
-        </tr>`;
-      }}).join("");
+      const parts = buildSignTableParts(m);
+      $("signTitle").textContent = `Tabel de pontaj pentru semnătură — ${{m.label}} (${{parts.count}} angajați)`;
+      $("signTable").style.setProperty("--day-w", parts.dayW);
+      $("signHead").innerHTML = parts.headHtml;
+      $("signBody").innerHTML = parts.bodyHtml;
     }}
+
+    // Full PDF Print Deck (ALL employees & ALL active months cleanly fitted to A4 Landscape)
+    function buildFullPrintDeck() {{
+      const deck = $("printFullDeck");
+      const meta = DATA.meta;
+      const sections = [];
+
+      const sumParts = buildSummaryParts("", false);
+      sections.push(`
+        <section class="print-section">
+          <div class="print-deck-meta">
+            <h2>TimeTrack — ${{esc(meta.title)}} (Raport Complet · ${{DATA.users.length}} angajați)</h2>
+            <span>Perioada: <strong>${{esc(meta.badge)}}</strong> · Program: <strong>${{esc(meta.work_start)}}–${{esc(meta.work_end)}} (${{esc(meta.std_hours)}} h/zi)</strong> · Generat: <strong>${{esc(meta.generated_at)}}</strong></span>
+          </div>
+          <div class="kpi-grid">${{buildKpiCardsHtml()}}</div>
+          <div class="card">
+            <div class="card-head"><h3 class="card-title">1. Rezumat general — toți angajații (${{DATA.summary.length}})</h3></div>
+            <table class="tbl-summary" style="--m-w:${{sumParts.mW}}">
+              <thead>${{sumParts.headHtml}}</thead>
+              <tbody>${{sumParts.bodyHtml}}</tbody>
+            </table>
+          </div>
+        </section>
+      `);
+
+      for (const m of DATA.months) {{
+        const mp = buildMonthMatrixParts(m, "");
+        sections.push(`
+          <section class="print-section print-page-break">
+            <div class="print-deck-meta">
+              <h2>Tabel zilnic detaliat — ${{esc(m.label)}} (${{mp.count}} angajați)</h2>
+              <span>P=Prezent · D=Distanță · C=Concediu · M=Medical · A=Absent · L=Liber · —=Fără date</span>
+            </div>
+            <table class="tbl-month" style="--day-w:${{mp.dayW}}">
+              <thead>${{mp.headHtml}}</thead>
+              <tbody>${{mp.bodyHtml}}</tbody>
+            </table>
+          </section>
+        `);
+      }}
+
+      for (const m of DATA.months) {{
+        const sp = buildSignTableParts(m);
+        sections.push(`
+          <section class="print-section print-page-break">
+            <div class="print-deck-meta">
+              <h2>Tabel de pontaj pentru semnătură — ${{esc(m.label)}} (${{sp.count}} angajați)</h2>
+              <span>Perioada: ${{esc(meta.badge)}} · Program: ${{esc(meta.work_start)}}–${{esc(meta.work_end)}}</span>
+            </div>
+            <table class="tbl-sign" style="--day-w:${{sp.dayW}}">
+              <thead>${{sp.headHtml}}</thead>
+              <tbody>${{sp.bodyHtml}}</tbody>
+            </table>
+            <div class="sign-footer">
+              <div><strong>Întocmit (HR / Responsabil pontaj):</strong><div class="sign-line"></div></div>
+              <div><strong>Aprobat (Director):</strong><div class="sign-line"></div></div>
+            </div>
+          </section>
+        `);
+      }}
+
+      if (DATA.arrivals.length) {{
+        sections.push(`
+          <section class="print-section print-page-break">
+            <div class="print-deck-meta">
+              <h2>Jurnal sosiri la oficiu (${{DATA.arrivals.length}} înregistrări)</h2>
+              <span>${{esc(meta.badge)}}</span>
+            </div>
+            <table class="tbl-arrivals">
+              <thead><tr>
+                <th>Data</th><th>Angajat</th><th>Ora / Interval sosirii</th><th>Tip marcare</th>
+                <th>Marcat de</th><th>Ora plecării</th><th>Status zi</th><th class="num">Ore</th><th>Comentariu</th>
+              </tr></thead>
+              <tbody>${{renderArrivalsRowsHtml(DATA.arrivals)}}</tbody>
+            </table>
+          </section>
+        `);
+      }}
+
+      if (DATA.leaves.length || DATA.exits.length) {{
+        const leavesBlock = DATA.leaves.length ? `
+          <div class="card">
+            <div class="card-head"><h3 class="card-title">Concedii, Medical și Lucru la distanță (${{DATA.leaves.length}})</h3></div>
+            <table class="tbl-events">
+              <thead><tr><th>Perioada</th><th class="num">Zile</th><th>Angajat</th><th>Tip</th><th>Comentariu</th></tr></thead>
+              <tbody>${{renderLeavesRowsHtml()}}</tbody>
+            </table>
+          </div>` : "";
+        const exitsBlock = DATA.exits.length ? `
+          <div class="card">
+            <div class="card-head"><h3 class="card-title">Ieșiri din oficiu (${{DATA.exits.length}})</h3></div>
+            <table class="tbl-events">
+              <thead><tr><th>Data</th><th>Angajat</th><th>Motiv</th><th>Interval</th><th class="num">Deducere</th><th>Comentariu</th></tr></thead>
+              <tbody>${{renderExitsRowsHtml()}}</tbody>
+            </table>
+          </div>` : "";
+        sections.push(`
+          <section class="print-section print-page-break">
+            <div class="print-deck-meta">
+              <h2>Concedii și Ieșiri din oficiu</h2>
+              <span>${{esc(meta.badge)}}</span>
+            </div>
+            ${{leavesBlock}}${{exitsBlock}}
+          </section>
+        `);
+      }}
+
+      const allDaily = getFilteredDailyRows(true);
+      if (allDaily.length && (DATA.meta.is_single_day || allDaily.length <= 150)) {{
+        sections.push(`
+          <section class="print-section print-page-break">
+            <div class="print-deck-meta">
+              <h2>Detaliat pe fiecare zi (${{allDaily.length}} înregistrări)</h2>
+              <span>${{esc(meta.badge)}}</span>
+            </div>
+            <table class="tbl-daily">
+              <thead><tr>
+                <th>Data</th><th>Ziua</th><th>Angajat</th><th>Status</th><th>Ora sosirii</th>
+                <th>Ora plecării</th><th>Ieșiri din oficiu</th><th class="num">Deduceri</th>
+                <th class="num">Ore lucrate</th><th>Concediu / Notă</th>
+              </tr></thead>
+              <tbody>${{renderDailyRowsHtml(allDaily)}}</tbody>
+            </table>
+          </section>
+        `);
+      }}
+
+      deck.innerHTML = sections.join("");
+    }}
+
+    // Smart print hooks: never cut off paginated rows or search-hidden employees when printing!
+    let printSnapshot = null;
+    function expandForCurrentPrint() {{
+      if (document.body.classList.contains("printing-full")) return;
+      if (printSnapshot) return;
+      printSnapshot = {{
+        dailySize: state.dailySize,
+        arrSize: state.arrSize,
+        sumQuery: state.sumQuery,
+        monthQuery: state.monthQuery,
+      }};
+      state.dailySize = 0;
+      state.arrSize = 0;
+      state.sumQuery = "";
+      state.monthQuery = "";
+      if (state.page === "summary") renderSummary();
+      else if (state.page === "months") renderMonthMatrix();
+      else if (state.page === "daily") renderDaily();
+      else if (state.page === "arrivals") renderArrivals();
+      else if (state.page === "sign") renderSignTable();
+    }}
+
+    function restoreAfterPrint() {{
+      if (document.body.classList.contains("printing-full")) {{
+        document.body.classList.remove("printing-full");
+        $("printFullDeck").innerHTML = "";
+      }}
+      if (printSnapshot) {{
+        state.dailySize = printSnapshot.dailySize;
+        state.arrSize = printSnapshot.arrSize;
+        state.sumQuery = printSnapshot.sumQuery;
+        state.monthQuery = printSnapshot.monthQuery;
+        printSnapshot = null;
+        if (state.page === "summary") renderSummary();
+        else if (state.page === "months") renderMonthMatrix();
+        else if (state.page === "daily") renderDaily();
+        else if (state.page === "arrivals") renderArrivals();
+      }}
+    }}
+
+    window.addEventListener("beforeprint", expandForCurrentPrint);
+    window.addEventListener("afterprint", restoreAfterPrint);
+
+    $("btnPrintCurrent").addEventListener("click", () => {{
+      expandForCurrentPrint();
+      window.print();
+    }});
+    $("btnPrintAll").addEventListener("click", () => {{
+      buildFullPrintDeck();
+      document.body.classList.add("printing-full");
+      window.print();
+    }});
+    window.__buildFullPrintDeck = () => {{
+      buildFullPrintDeck();
+      document.body.classList.add("printing-full");
+    }};
+    window.__restoreAfterPrint = restoreAfterPrint;
 
     // Bind filter events
     $("sumSearch").addEventListener("input", (e) => {{ state.sumQuery = e.target.value; renderSummary(); }});

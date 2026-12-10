@@ -103,6 +103,13 @@ def format_departure_str(
     lang: str = "ro",
 ) -> str:
     if rd.departure_time:
+        marker = getattr(rd, "departure_marked_by", None)
+        if marker == "auto":
+            tag = "авто" if lang == "ru" else "auto"
+            return f"{rd.departure_time} ({tag})"
+        if marker == "admin":
+            tag = "админ" if lang == "ru" else "admin"
+            return f"{rd.departure_time} ({tag})"
         return rd.departure_time
     if rd.status not in ("present", "remote"):
         return "—"
@@ -165,6 +172,8 @@ class ResolvedDay:
     arrival_marked_by: str | None = None
     arrival_marked_by_id: int | None = None
     departure_time: str | None = None
+    departure_marked_by: str | None = None
+    departure_marked_by_id: int | None = None
 
     @property
     def has_data(self) -> bool:
@@ -185,6 +194,14 @@ class ResolvedDay:
     @property
     def is_checked_in(self) -> bool:
         return bool(self.arrival_time)
+
+    @property
+    def is_departed(self) -> bool:
+        return bool(self.departure_time)
+
+    @property
+    def is_currently_present(self) -> bool:
+        return self.status in ("present", "remote") and not self.departure_time and self.open_exit is None
 
 
 class TimesheetService:
@@ -306,6 +323,8 @@ class TimesheetService:
             arrival_marked_by=ts.arrival_marked_by,
             arrival_marked_by_id=ts.arrival_marked_by_id,
             departure_time=ts.departure_time or legacy_departure_hm,
+            departure_marked_by=ts.departure_marked_by if ts.departure_time else None,
+            departure_marked_by_id=ts.departure_marked_by_id if ts.departure_time else None,
         )
 
     async def resolve_period(
@@ -467,6 +486,19 @@ class TimesheetService:
             else:
                 lines.append(f"🕘 Приход на работу: <b>{resolved.arrival_display}</b>{src}")
 
+        if resolved.departure_time:
+            dep_tag = ""
+            if resolved.departure_marked_by == "admin":
+                dep_tag = " (админ)" if lc == "ru" else " (admin)"
+            elif resolved.departure_marked_by == "auto":
+                dep_tag = " (авто)" if lc == "ru" else " (auto)"
+            if lc == "ro":
+                lines.append(f"🏁 Plecare de la serviciu: <b>{resolved.departure_time}</b>{dep_tag}")
+            elif lc == "en":
+                lines.append(f"🏁 Left workplace: <b>{resolved.departure_time}</b>{dep_tag}")
+            else:
+                lines.append(f"🏁 Уход с работы: <b>{resolved.departure_time}</b>{dep_tag}")
+
         if resolved.note:
             lines.append(f"💬 {html.escape(resolved.note)}")
 
@@ -509,11 +541,13 @@ class TimesheetService:
         if not users:
             return t("live_no_users", lc)
 
+        ac_cfg = await self.db.get_auto_clear_settings()
         unit_h = "ч" if lc == "ru" else "h"
         groups: dict[str, list[str]] = {
             "present": [],
             "remote": [],
             "out_now": [],
+            "departed": [],
             "concediu": [],
             "medical": [],
             "other": [],
@@ -529,6 +563,13 @@ class TimesheetService:
                 icon = "💼" if rd.open_exit.reason_type == "business" else "👤"
                 note = f" ({html.escape(rd.open_exit.comment)})" if rd.open_exit.comment else ""
                 groups["out_now"].append(f"• {name} — {icon} {s_hm}{note}")
+            elif rd.status in ("present", "remote") and rd.departure_time:
+                dep_tag = ""
+                if rd.departure_marked_by == "auto":
+                    dep_tag = " (авто)" if lc == "ru" else " (auto)"
+                elif rd.departure_marked_by == "admin":
+                    dep_tag = " (админ)" if lc == "ru" else " (admin)"
+                groups["departed"].append(f"• {name} — 🏁 {rd.departure_time}{dep_tag}{arr_tag}")
             elif rd.status == "present":
                 ded = f" (−{format_hours_str(rd.deducted_minutes)} {unit_h})" if rd.deducted_minutes else ""
                 groups["present"].append(f"• {name} — {hrs} {unit_h}{ded}{arr_tag}")
@@ -543,42 +584,50 @@ class TimesheetService:
                 groups["other"].append(f"• {name} — {ts_status_label(rd.status, lc)}")
 
         std_h = format_hours_str(self.settings.standard_work_minutes)
+        ac_time = str(ac_cfg.get("time") or "22:00")
+        ac_on = bool(ac_cfg.get("enabled", True))
         if lc == "ro":
             title_line = f"👀 <b>Status live ({format_date_dmy(today_str)}, {now.strftime('%H:%M')})</b>"
-            sub_line = f"<i>Prezumția prezenței: {std_h} h/zi</i>"
+            ac_info = f"⏰ Auto-eliberare: {ac_time} ({'Activ' if ac_on else 'Oprit'})"
+            sub_line = f"<i>Prezumția prezenței: {std_h} h/zi · {ac_info}</i>"
             sec_labels = {
-                "present": "🏢 Prezent",
+                "present": "🏢 Prezent acum",
                 "remote": "🏠 Lucru la distanță",
                 "out_now": "🚪 Plecați din oficiu acum",
+                "departed": "🏁 Plecați (zi încheiată)",
                 "concediu": "🏖 Concediu",
                 "medical": "🏥 Concediu medical",
                 "other": "📅 Altele / Zi liberă",
             }
         elif lc == "en":
             title_line = f"👀 <b>Live Status ({format_date_dmy(today_str)}, {now.strftime('%H:%M')})</b>"
-            sub_line = f"<i>Presumption of presence: {std_h} h/day</i>"
+            ac_info = f"⏰ Auto-clear: {ac_time} ({'ON' if ac_on else 'OFF'})"
+            sub_line = f"<i>Presumption of presence: {std_h} h/day · {ac_info}</i>"
             sec_labels = {
-                "present": "🏢 Present",
+                "present": "🏢 Currently Present",
                 "remote": "🏠 Remote Work",
                 "out_now": "🚪 Currently Stepped Out",
+                "departed": "🏁 Departed (day finished)",
                 "concediu": "🏖 Vacation",
                 "medical": "🏥 Sick Leave",
                 "other": "📅 Other / Day Off",
             }
         else:
             title_line = f"👀 <b>Текущий статус ({format_date_dmy(today_str)}, {now.strftime('%H:%M')})</b>"
-            sub_line = f"<i>Презумпция присутствия: {std_h} ч/день</i>"
+            ac_info = f"⏰ Авто-сброс: {ac_time} ({'Вкл' if ac_on else 'Выкл'})"
+            sub_line = f"<i>Презумпция присутствия: {std_h} ч/день · {ac_info}</i>"
             sec_labels = {
-                "present": "🏢 Присутствуют",
+                "present": "🏢 Присутствуют сейчас",
                 "remote": "🏠 Удалённая работа",
                 "out_now": "🚪 Вышли из офиса сейчас",
+                "departed": "🏁 Ушли / Завершили день",
                 "concediu": "🏖 Отпуск",
                 "medical": "🏥 Больничный",
                 "other": "📅 Прочие / Выходной",
             }
 
         lines = [title_line, sub_line, ""]
-        for key in ("present", "remote", "out_now", "concediu", "medical", "other"):
+        for key in ("present", "remote", "out_now", "departed", "concediu", "medical", "other"):
             items = groups[key]
             if not items:
                 continue

@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="/admin/style.css?v=8" />
+  <link rel="stylesheet" href="/admin/style.css?v=9" />
 </head>
 <body>
   <div class="admin-shell">
@@ -126,6 +126,18 @@
         </div>
       </section>
 
+      <!-- Presence & Auto-Clear Control Bar -->
+      <section class="card presence-bar" id="presenceControlBar">
+        <div class="presence-bar-info">
+          <span class="presence-live-pill" id="presenceLiveSummary">🟢 Активных сейчас: 0 · 🏁 Ушли: 0</span>
+          <span class="presence-auto-pill" id="presenceAutoBadge">⏰ Авто-сброс: 22:00 (Вкл)</span>
+        </div>
+        <div class="presence-bar-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="btnAutoClearSettings">⏰ Настроить авто-сброс</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" id="btnClearAllPresence">🧹 Убрать присутствие у всех</button>
+        </div>
+      </section>
+
       <!-- Workspace Tabs -->
       <div class="view-tabs" id="adminTabs">
         <button type="button" class="view-tab active" data-view="viewMatrix" id="tabBtnMatrix">Табель (Редактирование)</button>
@@ -211,6 +223,7 @@
               <thead>
                 <tr>
                   <th id="thUserName">ФИО</th>
+                  <th id="thUserToday">Сегодня</th>
                   <th id="thUserTg">Telegram / Статус</th>
                   <th id="thUserRegDate">В учёте с</th>
                   <th id="thUserRole">Роль</th>
@@ -310,6 +323,9 @@
               <button type="button" class="q-min" data-dep="17:30">17:30</button>
               <button type="button" class="q-min" data-dep="18:00">18:00</button>
               <button type="button" class="q-min" data-dep="18:30">18:30</button>
+              <button type="button" class="q-min" data-dep="19:00">19:00</button>
+              <button type="button" class="q-min" data-dep="20:00">20:00</button>
+              <button type="button" class="q-min" data-dep="now" id="chipDepNow">Сейчас</button>
               <button type="button" class="q-min" data-dep="">✕</button>
             </div>
           </div>
@@ -383,8 +399,53 @@
     </div>
   </div>
 
+  <!-- Auto-Clear Daily Schedule Modal -->
+  <div id="autoClearModalBackdrop" class="modal-backdrop hidden">
+    <div class="modal-dialog modal-dialog-sm" role="dialog" aria-modal="true" aria-labelledby="autoClearModalTitle">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title" id="autoClearModalTitle">Автоматическое снятие присутствия</h2>
+          <p class="modal-subtitle" id="autoClearModalSub">Ежедневно очищает список присутствующих для тех, кто забыл отметить уход.</p>
+        </div>
+        <button type="button" class="modal-close" id="btnCloseAutoClear">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <label class="auto-clear-toggle-row" for="chkAutoClearEnabled">
+          <input type="checkbox" id="chkAutoClearEnabled" checked />
+          <span id="lblAutoClearToggle">Автоматически убирать присутствие каждый день</span>
+        </label>
+
+        <div class="form-group">
+          <label for="inpAutoClearTime" class="form-label" id="lblAutoClearTime">Время ежедневного авто-сброса</label>
+          <input type="time" id="inpAutoClearTime" class="input mono" value="22:00" />
+          <div class="quick-mins" id="autoClearTimeChips">
+            <button type="button" class="q-min" data-actime="19:00">19:00</button>
+            <button type="button" class="q-min" data-actime="20:00">20:00</button>
+            <button type="button" class="q-min" data-actime="21:00">21:00</button>
+            <button type="button" class="q-min" data-actime="22:00">22:00</button>
+            <button type="button" class="q-min" data-actime="23:00">23:00</button>
+            <button type="button" class="q-min" data-actime="23:55">23:55</button>
+          </div>
+        </div>
+
+        <p class="add-user-hint" id="lblAutoClearHint">
+          Рекомендуется ставить время позже 18:00 (например, 22:00 или 23:00), чтобы сотрудники, работающие после 18:00, могли спокойно сами отметить свой точный уход. У остальных в выбранное время присутствие снимется автоматически.
+        </p>
+      </div>
+
+      <div class="modal-footer">
+        <div></div>
+        <div class="modal-footer-right">
+          <button type="button" class="btn btn-secondary" id="btnCancelAutoClear">Отмена</button>
+          <button type="button" class="btn btn-gold" id="btnSaveAutoClear">Сохранить</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast" role="status"></div>
 
-  <script src="/admin/app.js?v=8"></script>
+  <script src="/admin/app.js?v=9"></script>
 </body>
 </html>

@@ -149,6 +149,43 @@
       celebAdminArrival: "Приход сотрудника отмечен!",
       toastArrivalCleared: "Отметка прихода сброшена",
 
+      btnCheckOutOffice: "Я ушёл (завершить день)",
+      btnUndoCheckOut: "Я ещё на работе (вернуть)",
+      departureSelfPill: "Уход зафиксирован: {time}",
+      departureAdminPill: "Уход отмечен админом: {time}",
+      departureAutoPill: "Авто-завершение: {time}",
+      statusDepartedSub: "Рабочий день завершён в {time} · засчитано {worked} ч",
+      statusOvertimeSub: "Сверх нормы ({h} ч) · работает с {start}",
+      celebCheckOut: "Хорошего отдыха! Уход зафиксирован",
+      toastPresenceRestored: "Присутствие восстановлено",
+
+      filterDeparted: "Ушли",
+      rosterBadgeDeparted: "Ушёл",
+      rosterDepTag: "Ушёл: {time}",
+      rosterDepAdminTag: "Ушёл: {time} (админ)",
+      rosterDepAutoTag: "Ушёл: {time} (авто)",
+      rosterClearBtn: "Убрать ✕",
+      rosterRestoreBtn: "Вернуть",
+      btnRosterClearAll: "🧹 Убрать у всех",
+      btnRosterAutoClearOn: "⏰ Авто-сброс: {time}",
+      btnRosterAutoClearOff: "⏰ Авто-сброс: выкл",
+      confirmRosterClearAll: "Убрать присутствие у всех ({count} сотр.)? Отработанные часы дня сохранятся.",
+      toastAllCleared: "Присутствие снято у {count} сотр.",
+      toastNoneActive: "Сейчас в офисе никого нет",
+      admClearOneSub: "Если сотрудник ушёл и забыл отметиться — укажите время ухода",
+      lblAdmClearOneTime: "Во сколько ушёл сотрудник",
+      admClearOneHint: "Сотрудник исчезнет из списка «В офисе», при этом его отработанные часы за день сохранятся в отчёте.",
+      btnSubmitAdminClearOne: "Убрать присутствие",
+      toastOneCleared: "Присутствие снято: {name}",
+      toastOneRestored: "Сотрудник возвращён: {name}",
+      admAutoClearTitle: "Авто-сброс присутствия",
+      admAutoClearSub: "Ежедневное снятие присутствия для тех, кто забыл отметить уход",
+      lblAdmAutoClearEnabled: "Автоматически каждый день",
+      lblAdmAutoClearTime: "Во сколько убирать всех",
+      admAutoClearHint: "Те, кто работает после 18:00 и сам нажмёт «Я ушёл», сохранят своё точное время. В выбранное время авто-сброс уберёт только тех, кто забыл отметиться.",
+      btnSubmitAdminAutoClear: "Сохранить расписание",
+      toastAutoClearSaved: "Расписание авто-сброса сохранено!",
+
       profLangTitle: "Язык интерфейса",
       profLangSub: "Мгновенно синхронизируется с Telegram-ботом",
       profNormTitle: "Правила учёта",
@@ -360,6 +397,43 @@
       celebCheckIn: "Prezență confirmată!",
       celebAdminArrival: "Sosirea angajatului a fost salvată!",
       toastArrivalCleared: "Marcarea sosirii a fost ștearsă",
+
+      btnCheckOutOffice: "Am plecat (încheie ziua)",
+      btnUndoCheckOut: "Încă lucrez (revino)",
+      departureSelfPill: "Plecare înregistrată: {time}",
+      departureAdminPill: "Plecare marcată de admin: {time}",
+      departureAutoPill: "Auto-încheiere: {time}",
+      statusDepartedSub: "Ziua încheiată la {time} · calculat {worked} h",
+      statusOvertimeSub: "Peste program ({h} h) · lucrează de la {start}",
+      celebCheckOut: "Seară frumoasă! Plecare înregistrată",
+      toastPresenceRestored: "Prezența a fost restabilită",
+
+      filterDeparted: "Plecați",
+      rosterBadgeDeparted: "Plecat",
+      rosterDepTag: "Plecat: {time}",
+      rosterDepAdminTag: "Plecat: {time} (admin)",
+      rosterDepAutoTag: "Plecat: {time} (auto)",
+      rosterClearBtn: "Elimină ✕",
+      rosterRestoreBtn: "Revino",
+      btnRosterClearAll: "🧹 Elimină toți",
+      btnRosterAutoClearOn: "⏰ Auto-reset: {time}",
+      btnRosterAutoClearOff: "⏰ Auto-reset: oprit",
+      confirmRosterClearAll: "Eliminați prezența pentru toți ({count} angajați)? Orele lucrate se păstrează.",
+      toastAllCleared: "Prezența eliminată pentru {count} angajați",
+      toastNoneActive: "Nimeni nu este activ acum",
+      admClearOneSub: "Dacă angajatul a plecat și a uitat să marcheze — alegeți ora plecării",
+      lblAdmClearOneTime: "La ce oră a plecat angajatul",
+      admClearOneHint: "Angajatul va fi scos din lista «În oficiu», iar orele lucrate ale zilei rămân în raport.",
+      btnSubmitAdminClearOne: "Elimină prezența",
+      toastOneCleared: "Prezență eliminată: {name}",
+      toastOneRestored: "Prezență restabilită: {name}",
+      admAutoClearTitle: "Auto-eliminare prezență",
+      admAutoClearSub: "Curățare zilnică pentru cei care au uitat să marcheze plecarea",
+      lblAdmAutoClearEnabled: "Automat în fiecare zi",
+      lblAdmAutoClearTime: "Ora zilnică de resetare",
+      admAutoClearHint: "Cei care lucrează după 18:00 și apasă singuri «Am plecat» își păstrează ora exactă. La ora setată vor fi curățați doar cei care au uitat.",
+      btnSubmitAdminAutoClear: "Salvează programul",
+      toastAutoClearSaved: "Programul auto-reset a fost salvat!",
 
       profLangTitle: "Limba interfeței",
       profLangSub: "Se sincronizează instant cu botul Telegram",
@@ -573,6 +647,43 @@
       celebAdminArrival: "Employee arrival saved!",
       toastArrivalCleared: "Arrival mark cleared",
 
+      btnCheckOutOffice: "I'm Leaving (End Day)",
+      btnUndoCheckOut: "Still Working (Restore)",
+      departureSelfPill: "Departure logged: {time}",
+      departureAdminPill: "Departure marked by admin: {time}",
+      departureAutoPill: "Auto-cleared: {time}",
+      statusDepartedSub: "Workday finished at {time} · credited {worked} h",
+      statusOvertimeSub: "Overtime (norm {h} h) · working since {start}",
+      celebCheckOut: "Have a great evening! Departure logged",
+      toastPresenceRestored: "Presence restored",
+
+      filterDeparted: "Left",
+      rosterBadgeDeparted: "Left",
+      rosterDepTag: "Left: {time}",
+      rosterDepAdminTag: "Left: {time} (admin)",
+      rosterDepAutoTag: "Left: {time} (auto)",
+      rosterClearBtn: "Remove ✕",
+      rosterRestoreBtn: "Restore",
+      btnRosterClearAll: "🧹 Clear Everyone",
+      btnRosterAutoClearOn: "⏰ Auto-clear: {time}",
+      btnRosterAutoClearOff: "⏰ Auto-clear: off",
+      confirmRosterClearAll: "Remove presence for everyone ({count} employees)? Worked hours remain saved.",
+      toastAllCleared: "Presence cleared for {count} employees",
+      toastNoneActive: "No one is currently active in the office",
+      admClearOneSub: "If an employee left and forgot to check out — pick departure time",
+      lblAdmClearOneTime: "When did the employee leave?",
+      admClearOneHint: "The employee is removed from the active «In Office» list while their worked hours for the day stay preserved in reports.",
+      btnSubmitAdminClearOne: "Remove Presence",
+      toastOneCleared: "Presence removed: {name}",
+      toastOneRestored: "Presence restored: {name}",
+      admAutoClearTitle: "Auto-Clear Presence",
+      admAutoClearSub: "Daily cleanup for employees who forgot to check out",
+      lblAdmAutoClearEnabled: "Run automatically every day",
+      lblAdmAutoClearTime: "Daily reset time",
+      admAutoClearHint: "Employees working past 18:00 who tap «I'm Leaving» themselves keep their exact departure time. At the scheduled hour, only those who forgot are cleared.",
+      btnSubmitAdminAutoClear: "Save Schedule",
+      toastAutoClearSaved: "Auto-clear schedule saved!",
+
       profLangTitle: "Interface language",
       profLangSub: "Synced immediately with Telegram bot",
       profNormTitle: "Tracking rules",
@@ -683,6 +794,12 @@
     admArrEnd: "10:00",
     admArrHasExisting: false,
 
+    // Admin clear presence (single) & auto-clear schedule sheets
+    admClearUser: null,
+    admClearTime: "18:00",
+    admAutoClearEnabled: true,
+    admAutoClearTime: "22:00",
+
     // Leave/Remote sheet picker
     leaveType: "concediu",
     leaveScope: "one",
@@ -706,6 +823,9 @@
     timesheets: {},
     leaves: [],
     exits: [],
+    demoArrivals: {},
+    demoDepartures: {},
+    autoClear: { enabled: true, time: "22:00" },
     nextId: 1,
   };
 
@@ -835,6 +955,24 @@
       }
     }
 
+    const startLabel = hasArrival ? (dayObj.arrival_display || dayObj.arrival_time) : workStartLabel;
+
+    // Если уход уже зафиксирован (сотрудником, админом или авто-сбросом) — замораживаем таймер на времени ухода
+    if (dayObj?.departure_time) {
+      const depSec = parseHmSeconds(dayObj.departure_time);
+      const elapsedSec =
+        depSec != null ? Math.max(0, depSec - startSec - completedDedSec) : targetSec;
+      return {
+        elapsedSec,
+        targetSec,
+        phase: "departed",
+        startLabel,
+        departureTime: dayObj.departure_time,
+        hasArrival,
+        isPaused: false,
+      };
+    }
+
     const isPaused = Boolean(openExitObj && openExitObj.is_deductible);
     let openPersonalSec = 0;
     if (isPaused) {
@@ -846,7 +984,6 @@
       openPersonalSec = baseOpenSec + deltaSinceFetch;
     }
 
-    const startLabel = hasArrival ? (dayObj.arrival_display || dayObj.arrival_time) : workStartLabel;
     if (!hasArrival && nowSec < startSec) {
       return {
         elapsedSec: 0,
@@ -858,16 +995,16 @@
       };
     }
 
+    // Не обрезаем счётчик на 9 часах, чтобы те, кто работает после 18:00, видели реальное время до ухода
     const rawElapsed = Math.max(0, nowSec - startSec - completedDedSec - openPersonalSec);
-    const elapsedSec = targetSec > 0 ? Math.min(targetSec, rawElapsed) : 0;
     let phase = "running";
-    if (targetSec > 0 && elapsedSec >= targetSec) {
-      phase = "completed";
-    } else if (isPaused) {
+    if (isPaused) {
       phase = "paused";
+    } else if (targetSec > 0 && rawElapsed > targetSec) {
+      phase = "overtime";
     }
     return {
-      elapsedSec,
+      elapsedSec: rawElapsed,
       targetSec,
       phase,
       startLabel,
@@ -994,6 +1131,8 @@
       const arrTime = ov?.arrival_time || null;
       const arrEnd = ov?.arrival_time_end || null;
       const arrDisp = arrTime ? (arrMode === "range" && arrEnd ? `${arrTime}–${arrEnd}` : arrTime) : "";
+      const depTime = ov?.departure_time || null;
+      const depBy = ov?.departure_marked_by || null;
       return {
         date: dIso,
         status,
@@ -1020,6 +1159,9 @@
             ? ov.arrival_start_seconds
             : (arrTime ? parseHmSeconds(arrTime) : null),
         is_checked_in: Boolean(arrTime),
+        departure_time: depTime,
+        departure_marked_by: depBy,
+        is_departed: Boolean(depTime),
       };
     };
 
@@ -1044,16 +1186,19 @@
     const nowHm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
     const todayResolved = resolve(todayIso);
     demoStore.demoArrivals = demoStore.demoArrivals || {};
+    demoStore.demoDepartures = demoStore.demoDepartures || {};
 
     const demoRoster = demoStore.is_admin
       ? (() => {
-          const selfBucket = openExit
-            ? "out_now"
-            : todayResolved.status === "present"
-              ? "in_office"
-              : todayResolved.status === "remote"
-                ? "remote"
-                : "away";
+          const selfBucket = todayResolved.is_departed
+            ? "departed"
+            : openExit
+              ? "out_now"
+              : todayResolved.status === "present"
+                ? "in_office"
+                : todayResolved.status === "remote"
+                  ? "remote"
+                  : "away";
           const mkArr = (uid, fallback = {}) => {
             const a = demoStore.demoArrivals[uid] || fallback;
             const t1 = a.arrival_time || null;
@@ -1066,6 +1211,23 @@
               arrival_display: t1 ? (md === "range" && t2 ? `${t1}–${t2}` : t1) : "",
               arrival_marked_by: a.arrival_marked_by || null,
               is_checked_in: Boolean(t1),
+            };
+          };
+          const mkDep = (uid, defaultBucket) => {
+            const dep = demoStore.demoDepartures[uid];
+            if (dep && dep.departure_time) {
+              return {
+                bucket: "departed",
+                departure_time: dep.departure_time,
+                departure_marked_by: dep.departure_marked_by || "admin",
+                is_departed: true,
+              };
+            }
+            return {
+              bucket: defaultBucket,
+              departure_time: null,
+              departure_marked_by: null,
+              is_departed: false,
             };
           };
           const employees = [
@@ -1091,13 +1253,15 @@
               arrival_display: todayResolved.arrival_display,
               arrival_marked_by: todayResolved.arrival_marked_by,
               is_checked_in: todayResolved.is_checked_in,
+              departure_time: todayResolved.departure_time,
+              departure_marked_by: todayResolved.departure_marked_by,
+              is_departed: todayResolved.is_departed,
             },
             {
               id: 2,
               telegram_id: 2,
               full_name: "Елена Морару",
               is_admin: false,
-              bucket: "in_office",
               status: "present",
               status_label: statusLabel("present"),
               worked_minutes: 540,
@@ -1109,13 +1273,13 @@
               open_exit: null,
               exits_count: 0,
               ...mkArr(2, { arrival_mode: "exact", arrival_time: "09:05", arrival_marked_by: "self" }),
+              ...mkDep(2, "in_office"),
             },
             {
               id: 3,
               telegram_id: 3,
               full_name: "Андрей Попеску",
               is_admin: false,
-              bucket: "remote",
               status: "remote",
               status_label: statusLabel("remote"),
               worked_minutes: 540,
@@ -1127,6 +1291,7 @@
               open_exit: null,
               exits_count: 0,
               ...mkArr(3),
+              ...mkDep(3, "remote"),
             },
             {
               id: 4,
@@ -1144,12 +1309,23 @@
               note: "",
               open_exit: null,
               exits_count: 0,
+              departure_time: null,
+              departure_marked_by: null,
+              is_departed: false,
               ...mkArr(4),
             },
           ];
-          const counts = { in_office: 0, remote: 0, out_now: 0, away: 0, total: employees.length };
+          const counts = { in_office: 0, remote: 0, out_now: 0, departed: 0, away: 0, active_total: 0, total: employees.length };
           for (const e of employees) counts[e.bucket] = (counts[e.bucket] || 0) + 1;
-          return { date: todayIso, date_dmy: dmy(todayIso), now_hm: nowHm, counts, employees };
+          counts.active_total = counts.in_office + counts.remote + counts.out_now;
+          return {
+            date: todayIso,
+            date_dmy: dmy(todayIso),
+            now_hm: nowHm,
+            counts,
+            employees,
+            auto_clear: { ...demoStore.autoClear },
+          };
         })()
       : null;
 
@@ -1217,7 +1393,27 @@
         arrival_time_end: null,
         arrival_marked_by: "self",
         arrival_start_seconds: nowSec,
+        departure_time: null,
+        departure_marked_by: null,
       };
+      return buildDemoPayload();
+    }
+    if (endpoint === "checkout") {
+      const prev = demoStore.timesheets[todayIso] || { status: "present" };
+      demoStore.timesheets[todayIso] = {
+        ...prev,
+        departure_time: hm,
+        departure_marked_by: "self",
+      };
+      demoStore.exits.forEach((e) => { if (e.is_open) { e.is_open = false; e.end_hm = hm; } });
+      return buildDemoPayload();
+    }
+    if (endpoint === "checkout/undo") {
+      const prev = demoStore.timesheets[todayIso];
+      if (prev) {
+        prev.departure_time = null;
+        prev.departure_marked_by = null;
+      }
       return buildDemoPayload();
     }
     if (endpoint === "admin/mark-arrival") {
@@ -1239,6 +1435,47 @@
         demoStore.demoArrivals[uid] = val;
       }
       return buildDemoPayload();
+    }
+    if (endpoint === "admin/clear-presence") {
+      const uid = Number(body.user_id) || 1;
+      const action = String(body.action || "clear").toLowerCase();
+      const depTime = body.departure_time || hm;
+      if (uid === 1) {
+        const prev = demoStore.timesheets[todayIso] || { status: "present" };
+        demoStore.timesheets[todayIso] =
+          action === "restore"
+            ? { ...prev, departure_time: null, departure_marked_by: null }
+            : { ...prev, departure_time: depTime, departure_marked_by: "admin" };
+      } else {
+        if (action === "restore") delete demoStore.demoDepartures[uid];
+        else demoStore.demoDepartures[uid] = { departure_time: depTime, departure_marked_by: "admin" };
+      }
+      return buildDemoPayload();
+    }
+    if (endpoint === "admin/clear-all-presence") {
+      const depTime = body.departure_time || hm;
+      let cnt = 0;
+      const prev1 = demoStore.timesheets[todayIso] || { status: "present" };
+      if ((prev1.status === "present" || prev1.status === "remote") && !prev1.departure_time) {
+        demoStore.timesheets[todayIso] = { ...prev1, departure_time: depTime, departure_marked_by: "admin" };
+        cnt++;
+      }
+      for (const uid of [2, 3]) {
+        if (!demoStore.demoDepartures[uid]?.departure_time) {
+          demoStore.demoDepartures[uid] = { departure_time: depTime, departure_marked_by: "admin" };
+          cnt++;
+        }
+      }
+      const res = buildDemoPayload();
+      res.cleared_count = cnt;
+      return res;
+    }
+    if (endpoint === "admin/auto-clear") {
+      if (body.enabled !== undefined) demoStore.autoClear.enabled = Boolean(body.enabled);
+      if (body.time) demoStore.autoClear.time = String(body.time);
+      const res = buildDemoPayload();
+      res.auto_clear = { ...demoStore.autoClear };
+      return res;
     }
     if (endpoint === "admin/roster") {
       const p = buildDemoPayload();
@@ -1405,6 +1642,8 @@
 
     set("todayStatusKicker", "todayKicker");
     set("btnCheckInOfficeText", "btnCheckInOffice");
+    set("btnCheckOutOfficeText", "btnCheckOutOffice");
+    set("btnUndoCheckOutText", "btnUndoCheckOut");
     set("openExitKicker", "openExitKicker");
     set("btnReturnOfficeText", "btnReturnOffice");
     set("lblActionsKicker", "lblActionsKicker");
@@ -1436,8 +1675,10 @@
     set("lblFilterInOffice", "filterInOffice");
     set("lblFilterRemote", "filterRemote");
     set("lblFilterOut", "filterOut");
+    set("lblFilterDeparted", "filterDeparted");
     set("lblFilterAway", "filterAway");
     if ($("officeSearchInput")) $("officeSearchInput").placeholder = tr("officeSearchPh");
+    set("btnRosterClearAllText", "btnRosterClearAll");
     set("btnOfficeOpenAdminText", "btnOpenAdmin");
 
     set("admArrSheetSub", "admArrSheetSub");
@@ -1452,6 +1693,19 @@
     if ($("admArrCommentInput")) $("admArrCommentInput").placeholder = tr("phAdmArrComment");
     set("btnSubmitAdminArrivalText", "btnSubmitAdminArrival");
     set("btnClearAdminArrivalText", "btnClearAdminArrival");
+
+    set("admClearOneSub", "admClearOneSub");
+    set("lblAdmClearOneTime", "lblAdmClearOneTime");
+    set("btnAdmClearNowChip", "btnAdmArrNowChip");
+    set("admClearOneHint", "admClearOneHint");
+    set("btnSubmitAdminClearOneText", "btnSubmitAdminClearOne");
+
+    set("admAutoClearTitle", "admAutoClearTitle");
+    set("admAutoClearSub", "admAutoClearSub");
+    set("lblAdmAutoClearEnabled", "lblAdmAutoClearEnabled");
+    set("lblAdmAutoClearTime", "lblAdmAutoClearTime");
+    set("admAutoClearHint", "admAutoClearHint");
+    set("btnSubmitAdminAutoClearText", "btnSubmitAdminAutoClear");
 
     set("profLangTitle", "profLangTitle");
     set("profLangSub", "profLangSub");
@@ -1537,10 +1791,16 @@
       }
     }
 
-    // Workplace Check-in button & confirmed arrival pill inside #todayStatusCard
+    // Workplace Check-in / Check-out pills & buttons inside #todayStatusCard
     const arrPill = $("todayArrivalPill");
+    const depPill = $("todayDeparturePill");
     const checkInBtn = $("btnCheckInOffice");
+    const checkOutBtn = $("btnCheckOutOffice");
+    const undoOutBtn = $("btnUndoCheckOut");
     const hasArrival = Boolean(today.arrival_display);
+    const isDeparted = Boolean(today.is_departed || today.departure_time);
+    const isWorkStatus = today.status === "present" || today.status === "remote";
+
     if (arrPill) {
       if (hasArrival) {
         const key = today.arrival_marked_by === "admin" ? "arrivalAdminPill" : "arrivalSelfPill";
@@ -1550,9 +1810,29 @@
         arrPill.classList.add("hidden");
       }
     }
+    if (depPill) {
+      if (isDeparted && today.departure_time) {
+        const depKey =
+          today.departure_marked_by === "admin"
+            ? "departureAdminPill"
+            : today.departure_marked_by === "auto"
+              ? "departureAutoPill"
+              : "departureSelfPill";
+        $("todayDeparturePillText").textContent = tr(depKey, { time: today.departure_time });
+        depPill.classList.remove("hidden");
+      } else {
+        depPill.classList.add("hidden");
+      }
+    }
     if (checkInBtn) {
-      const alreadyPresentCheckedIn = today.status === "present" && hasArrival;
-      checkInBtn.classList.toggle("hidden", alreadyPresentCheckedIn);
+      const hideCheckIn = isDeparted || (today.status === "present" && hasArrival);
+      checkInBtn.classList.toggle("hidden", hideCheckIn);
+    }
+    if (checkOutBtn) {
+      checkOutBtn.classList.toggle("hidden", !(isWorkStatus && !isDeparted));
+    }
+    if (undoOutBtn) {
+      undoOutBtn.classList.toggle("hidden", !(isWorkStatus && isDeparted));
     }
 
     // Open Exit Banner
@@ -1842,6 +2122,13 @@
     }
   }
 
+  function getCompanyNowHm() {
+    const sec = getCompanyNowSeconds();
+    const hh = Math.floor(sec / 3600) % 24;
+    const mm = Math.floor((sec % 3600) / 60);
+    return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+  }
+
   function renderOfficeRoster() {
     const isAdmin = Boolean(state.data?.user?.is_admin);
     const badge = $("navOfficeBadge");
@@ -1851,7 +2138,18 @@
     }
 
     const roster = state.data?.office_roster;
-    const counts = roster?.counts || { in_office: 0, remote: 0, out_now: 0, away: 0, total: 0 };
+    const counts = roster?.counts || {
+      in_office: 0,
+      remote: 0,
+      out_now: 0,
+      departed: 0,
+      away: 0,
+      active_total: 0,
+      total: 0,
+    };
+    const activeTotal =
+      counts.active_total ??
+      ((counts.in_office || 0) + (counts.remote || 0) + (counts.out_now || 0));
 
     if (badge) {
       badge.textContent = String(counts.in_office ?? 0);
@@ -1875,7 +2173,19 @@
     if ($("cntOfficeIn")) $("cntOfficeIn").textContent = String(counts.in_office ?? 0);
     if ($("cntOfficeRemote")) $("cntOfficeRemote").textContent = String(counts.remote ?? 0);
     if ($("cntOfficeOut")) $("cntOfficeOut").textContent = String(counts.out_now ?? 0);
+    if ($("cntOfficeDeparted")) $("cntOfficeDeparted").textContent = String(counts.departed ?? 0);
     if ($("cntOfficeAway")) $("cntOfficeAway").textContent = String(counts.away ?? 0);
+
+    const clearAllBtn = $("btnRosterClearAll");
+    if (clearAllBtn) {
+      clearAllBtn.disabled = activeTotal === 0;
+    }
+    const autoCfg = roster?.auto_clear || { enabled: true, time: "22:00" };
+    if ($("btnRosterAutoClearText")) {
+      $("btnRosterAutoClearText").textContent = autoCfg.enabled
+        ? tr("btnRosterAutoClearOn", { time: autoCfg.time || "22:00" })
+        : tr("btnRosterAutoClearOff");
+    }
 
     document.querySelectorAll("#officeFilterBar .roster-chip").forEach((chip) => {
       chip.classList.toggle("active", chip.dataset.bucket === state.officeFilter);
@@ -1936,13 +2246,26 @@
 
       const subEl = document.createElement("span");
       subEl.className = "roster-emp-sub";
-      const hrs = dayHoursStr(emp);
       const arrText = emp.arrival_display
         ? tr(emp.arrival_marked_by === "admin" ? "rosterArrAdminTag" : "rosterArrTag", {
             time: emp.arrival_display,
           })
         : "";
-      if (emp.bucket === "out_now" && emp.open_exit) {
+      if (emp.bucket === "departed") {
+        const depKey =
+          emp.departure_marked_by === "admin"
+            ? "rosterDepAdminTag"
+            : emp.departure_marked_by === "auto"
+              ? "rosterDepAutoTag"
+              : "rosterDepTag";
+        const depText = emp.departure_time
+          ? tr(depKey, { time: emp.departure_time })
+          : tr("rosterBadgeDeparted");
+        subEl.textContent =
+          (arrText ? `${arrText} · ` : "") +
+          depText +
+          (emp.note ? ` · ${emp.note}` : "");
+      } else if (emp.bucket === "out_now" && emp.open_exit) {
         const ex = emp.open_exit;
         const extraMin = Math.floor((Date.now() - state.fetchedAtMs) / 60000);
         const durStr = fmtDur((ex.elapsed_minutes || 0) + extraMin);
@@ -1985,7 +2308,11 @@
       stBadge.className = `roster-badge bucket-${emp.bucket}`;
       if (emp.bucket === "in_office") stBadge.textContent = tr("rosterBadgeInOffice");
       else if (emp.bucket === "out_now") stBadge.textContent = tr("rosterBadgeOut");
+      else if (emp.bucket === "departed") stBadge.textContent = tr("rosterBadgeDeparted");
       else stBadge.textContent = statusLabel(emp.status);
+
+      const btnRow = document.createElement("div");
+      btnRow.className = "roster-btn-row";
 
       const markBtn = document.createElement("button");
       markBtn.type = "button";
@@ -1995,9 +2322,28 @@
         ? `${emp.arrival_display} ✎`
         : tr("rosterMarkArrival");
       markBtn.addEventListener("click", () => openAdminArrivalSheet(emp));
+      btnRow.appendChild(markBtn);
+
+      if (emp.bucket === "in_office" || emp.bucket === "remote" || emp.bucket === "out_now") {
+        const clearBtn = document.createElement("button");
+        clearBtn.type = "button";
+        clearBtn.className = "roster-clear-btn";
+        clearBtn.dataset.empId = String(emp.id);
+        clearBtn.textContent = tr("rosterClearBtn");
+        clearBtn.addEventListener("click", () => openAdminClearOneSheet(emp));
+        btnRow.appendChild(clearBtn);
+      } else if (emp.bucket === "departed") {
+        const restoreBtn = document.createElement("button");
+        restoreBtn.type = "button";
+        restoreBtn.className = "roster-restore-btn";
+        restoreBtn.dataset.empId = String(emp.id);
+        restoreBtn.textContent = tr("rosterRestoreBtn");
+        restoreBtn.addEventListener("click", () => handleRosterRestoreOne(emp));
+        btnRow.appendChild(restoreBtn);
+      }
 
       rightCol.appendChild(stBadge);
-      rightCol.appendChild(markBtn);
+      rightCol.appendChild(btnRow);
 
       card.appendChild(left);
       card.appendChild(rightCol);
@@ -2057,6 +2403,41 @@
         "active",
         b.dataset.start === state.admArrStart && b.dataset.end === state.admArrEnd
       );
+    });
+  }
+
+  function openAdminClearOneSheet(emp) {
+    if (!emp || !state.data?.user?.is_admin) return;
+    state.admClearUser = { id: emp.id, full_name: emp.full_name };
+    state.admClearTime = getCompanyNowHm();
+    $("admClearOneTitle").textContent = emp.full_name;
+    if ($("admClearOneTime")) $("admClearOneTime").value = state.admClearTime;
+    updateAdminClearOneUI("now");
+    openSheet("adminClearOneSheet");
+  }
+
+  function updateAdminClearOneUI(activeChip = null) {
+    document.querySelectorAll("#admClearOnePresets .preset-btn").forEach((b) => {
+      const dep = b.dataset.dep;
+      const isAct = activeChip ? dep === activeChip : dep === state.admClearTime;
+      b.classList.toggle("active", isAct);
+    });
+  }
+
+  function openAdminAutoClearSheet() {
+    if (!state.data?.user?.is_admin) return;
+    const cfg = state.data?.office_roster?.auto_clear || { enabled: true, time: "22:00" };
+    state.admAutoClearEnabled = Boolean(cfg.enabled);
+    state.admAutoClearTime = cfg.time || "22:00";
+    if ($("admAutoClearEnabled")) $("admAutoClearEnabled").checked = state.admAutoClearEnabled;
+    if ($("admAutoClearTime")) $("admAutoClearTime").value = state.admAutoClearTime;
+    updateAdminAutoClearUI();
+    openSheet("adminAutoClearSheet");
+  }
+
+  function updateAdminAutoClearUI() {
+    document.querySelectorAll("#admAutoClearPresets .preset-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.ac === state.admAutoClearTime);
     });
   }
 
@@ -2142,10 +2523,17 @@
 
     if (subEl) {
       let nextSub = "";
-      if (live.phase === "before_start") {
+      if (live.phase === "departed") {
+        nextSub = tr("statusDepartedSub", {
+          time: live.departureTime || today.departure_time || "",
+          worked: dayHoursStr(today),
+        });
+      } else if (live.phase === "before_start") {
         nextSub = tr("statusBeforeStartSub", { start: live.startLabel, h: stdH });
       } else if (live.phase === "paused") {
         nextSub = tr("statusLivePausedSub", { h: stdH });
+      } else if (live.phase === "overtime") {
+        nextSub = tr("statusOvertimeSub", { h: stdH, start: live.startLabel });
       } else if (live.phase === "completed") {
         nextSub = tr("statusCompletedSub", { worked: dayHoursStr(today) });
       } else if (today.deducted_minutes > 0) {
@@ -2390,6 +2778,107 @@
     });
   }
 
+  async function handleCheckOutOffice() {
+    await runBusy($("btnCheckOutOffice"), async () => {
+      const res = await apiCall("checkout", {});
+      ingestState(res);
+      triggerCelebration(tr("celebCheckOut"));
+    });
+  }
+
+  async function handleUndoCheckOut() {
+    await runBusy($("btnUndoCheckOut"), async () => {
+      const res = await apiCall("checkout/undo", {});
+      ingestState(res);
+      showToast(tr("toastPresenceRestored"), "success");
+    });
+  }
+
+  function confirmDialog(message) {
+    if (tg && typeof tg.showConfirm === "function") {
+      return new Promise((resolve) => {
+        try {
+          tg.showConfirm(message, (ok) => resolve(Boolean(ok)));
+        } catch (_) {
+          resolve(window.confirm(message));
+        }
+      });
+    }
+    return Promise.resolve(window.confirm(message));
+  }
+
+  async function handleRosterClearAll() {
+    const counts = state.data?.office_roster?.counts || {};
+    const activeTotal =
+      counts.active_total ??
+      ((counts.in_office || 0) + (counts.remote || 0) + (counts.out_now || 0));
+    if (activeTotal <= 0) {
+      showToast(tr("toastNoneActive"), "default");
+      return;
+    }
+    const confirmed = await confirmDialog(tr("confirmRosterClearAll", { count: activeTotal }));
+    if (!confirmed) return;
+
+    await runBusy($("btnRosterClearAll"), async () => {
+      const res = await apiCall("admin/clear-all-presence", {
+        departure_time: getCompanyNowHm(),
+      });
+      const clearedCnt = res.cleared_count ?? activeTotal;
+      ingestState(res);
+      showToast(tr("toastAllCleared", { count: clearedCnt }), "success");
+    });
+  }
+
+  async function handleSubmitAdminClearOne() {
+    if (!state.admClearUser) return;
+    const depTime = ($("admClearOneTime")?.value || state.admClearTime || getCompanyNowHm()).trim();
+    if (parseHmMinutes(depTime) == null) {
+      showToast(tr("invalidArrivalRange"), "error");
+      return;
+    }
+    const targetName = state.admClearUser.full_name;
+    await runBusy($("btnSubmitAdminClearOne"), async () => {
+      const res = await apiCall("admin/clear-presence", {
+        user_id: state.admClearUser.id,
+        action: "clear",
+        departure_time: depTime,
+      });
+      closeAllSheets(false);
+      ingestState(res);
+      showToast(tr("toastOneCleared", { name: targetName }), "success");
+    });
+  }
+
+  async function handleRosterRestoreOne(emp) {
+    if (!emp) return;
+    await runBusy(null, async () => {
+      const res = await apiCall("admin/clear-presence", {
+        user_id: emp.id,
+        action: "restore",
+      });
+      ingestState(res);
+      showToast(tr("toastOneRestored", { name: emp.full_name }), "success");
+    });
+  }
+
+  async function handleSubmitAdminAutoClear() {
+    const enabled = Boolean($("admAutoClearEnabled")?.checked);
+    const timeVal = ($("admAutoClearTime")?.value || state.admAutoClearTime || "22:00").trim();
+    if (parseHmMinutes(timeVal) == null) {
+      showToast(tr("invalidArrivalRange"), "error");
+      return;
+    }
+    await runBusy($("btnSubmitAdminAutoClear"), async () => {
+      const res = await apiCall("admin/auto-clear", {
+        enabled,
+        time: timeVal,
+      });
+      closeAllSheets(false);
+      ingestState(res);
+      showToast(tr("toastAutoClearSaved"), "success");
+    });
+  }
+
   async function handleSubmitAdminArrival() {
     if (!state.admArrUser) return;
     const workDate = ($("admArrDate")?.value || state.data?.schedule?.today_date || isoDate(new Date())).trim();
@@ -2460,6 +2949,10 @@
       updateExitSheetUI();
     } else if (state.openSheetId === "adminArrivalSheet") {
       updateAdminArrivalUI();
+    } else if (state.openSheetId === "adminClearOneSheet") {
+      updateAdminClearOneUI();
+    } else if (state.openSheetId === "adminAutoClearSheet") {
+      updateAdminAutoClearUI();
     }
     try {
       const updated = await apiCall("language", { language: newLang });
@@ -2581,8 +3074,10 @@
       applyTheme(state.theme === "dark" ? "light" : "dark", true);
     });
 
-    // Workplace Check-in button on Home status card
+    // Workplace Check-in / Check-out / Restore buttons on Home status card
     $("btnCheckInOffice")?.addEventListener("click", handleCheckInOffice);
+    $("btnCheckOutOffice")?.addEventListener("click", handleCheckOutOffice);
+    $("btnUndoCheckOut")?.addEventListener("click", handleUndoCheckOut);
 
     // Bottom nav
     document.querySelectorAll("#bottomNav .nav-item").forEach((btn) => {
@@ -2614,6 +3109,43 @@
       refreshOfficeRoster(true);
     });
 
+    $("btnRosterClearAll")?.addEventListener("click", handleRosterClearAll);
+    $("btnRosterAutoClear")?.addEventListener("click", openAdminAutoClearSheet);
+
+    // Admin Clear Single Employee Sheet controls
+    $("admClearOneTime")?.addEventListener("input", (e) => {
+      state.admClearTime = e.target.value || getCompanyNowHm();
+      updateAdminClearOneUI();
+    });
+    document.querySelectorAll("#admClearOnePresets .preset-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        const dep = b.dataset.dep;
+        state.admClearTime = dep === "now" ? getCompanyNowHm() : (dep || "18:00");
+        if ($("admClearOneTime")) $("admClearOneTime").value = state.admClearTime;
+        haptic("selection");
+        updateAdminClearOneUI(dep === "now" ? "now" : null);
+      });
+    });
+    $("btnSubmitAdminClearOne")?.addEventListener("click", handleSubmitAdminClearOne);
+
+    // Admin Auto-Clear Schedule Sheet controls
+    $("admAutoClearEnabled")?.addEventListener("change", (e) => {
+      state.admAutoClearEnabled = Boolean(e.target.checked);
+    });
+    $("admAutoClearTime")?.addEventListener("input", (e) => {
+      state.admAutoClearTime = e.target.value || "22:00";
+      updateAdminAutoClearUI();
+    });
+    document.querySelectorAll("#admAutoClearPresets .preset-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        state.admAutoClearTime = b.dataset.ac || "22:00";
+        if ($("admAutoClearTime")) $("admAutoClearTime").value = state.admAutoClearTime;
+        haptic("selection");
+        updateAdminAutoClearUI();
+      });
+    });
+    $("btnSubmitAdminAutoClear")?.addEventListener("click", handleSubmitAdminAutoClear);
+
     // Admin Mark Arrival Sheet controls (exact time vs arrival window)
     $("admArrDate")?.addEventListener("change", (e) => {
       state.admArrDate = e.target.value || "";
@@ -2636,8 +3168,7 @@
       b.addEventListener("click", () => {
         let hm = b.dataset.hm;
         if (hm === "now") {
-          const now = new Date();
-          hm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+          hm = getCompanyNowHm();
         }
         state.admArrExact = hm || "09:00";
         if ($("admArrExactTime")) $("admArrExactTime").value = state.admArrExact;

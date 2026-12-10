@@ -37,6 +37,7 @@ from keyboards import (
     registration_claim_profile_keyboard,
     registration_confirm_name_keyboard,
     registration_enter_name_keyboard,
+    user_status_actions_keyboard,
 )
 from services.chat_cleaner import (
     replace_ui_message,
@@ -1579,6 +1580,7 @@ async def handle_my_status(
     message: Message,
     state: FSMContext,
     db: Database,
+    settings: Settings,
     report_service: ReportService,
 ) -> None:
     await state.clear()
@@ -1588,9 +1590,66 @@ async def handle_my_status(
     if user is None:
         await _send_unregistered_prompt(message, state, db)
         return
+    today_str = settings.today_str()
+    resolved = await report_service.timesheet.resolve_user_day(user.id, today_str)
     summary = await report_service.timesheet.build_user_today_summary(user)
-    kb = await _build_user_menu(user, db)
+    inline_kb = user_status_actions_keyboard(
+        can_checkout=(resolved.status in ("present", "remote") and not resolved.departure_time),
+        is_departed=bool(resolved.departure_time),
+        lang=user.language,
+    )
+    kb = inline_kb if inline_kb is not None else await _build_user_menu(user, db)
     await _reply_clean(message, db, summary, reply_markup=kb)
+
+
+@router.callback_query(F.data == "usr:checkout")
+async def cb_user_checkout(
+    callback: CallbackQuery,
+    db: Database,
+    settings: Settings,
+    report_service: ReportService,
+) -> None:
+    user = await _get_registered_user(callback.from_user.id, db)
+    if user is None:
+        await callback.answer()
+        return
+    now = settings.now()
+    now_hm = now.strftime("%H:%M")
+    await db.record_departure(
+        user.id,
+        now.date().isoformat(),
+        departure_time=now_hm,
+        marked_by="self",
+        actor_telegram_id=user.telegram_id,
+        now=now,
+    )
+    summary = await report_service.timesheet.build_user_today_summary(user)
+    banner = t("user_checkout_done", user.language, hm=now_hm)
+    kb = user_status_actions_keyboard(is_departed=True, lang=user.language)
+    if callback.message is not None:
+        await _safe_edit(callback.message, f"{banner}\n\n{summary}", reply_markup=kb)
+    await callback.answer()
+
+
+@router.callback_query(F.data == "usr:restore")
+async def cb_user_restore_presence(
+    callback: CallbackQuery,
+    db: Database,
+    settings: Settings,
+    report_service: ReportService,
+) -> None:
+    user = await _get_registered_user(callback.from_user.id, db)
+    if user is None:
+        await callback.answer()
+        return
+    now = settings.now()
+    await db.clear_departure(user.id, now.date().isoformat(), now=now)
+    summary = await report_service.timesheet.build_user_today_summary(user)
+    banner = t("user_presence_restored", user.language)
+    kb = user_status_actions_keyboard(can_checkout=True, lang=user.language)
+    if callback.message is not None:
+        await _safe_edit(callback.message, f"{banner}\n\n{summary}", reply_markup=kb)
+    await callback.answer()
 
 
 @router.message(StateFilter(None), F.text)
