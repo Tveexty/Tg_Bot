@@ -190,6 +190,7 @@ class Settings:
     webapp_url_override: str | None = None
     standard_work_hours: float = 9.0
     admin_web_password: str = ""
+    gemini_api_key: str = ""
 
     def now(self) -> datetime:
         return datetime.now(self.tz)
@@ -401,6 +402,7 @@ def load_settings(*, require_token: bool = True) -> Settings:
     if not (1.0 <= standard_work_hours <= 24.0):
         raise ValueError("WORK_DAY_HOURS должно быть в диапазоне от 1 до 24.")
     admin_web_password = (os.getenv("ADMIN_WEB_PASSWORD") or "").strip()
+    gemini_api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
 
     if bot_mode == "webhook" and not webhook_base_url:
         raise ValueError(
@@ -429,6 +431,7 @@ def load_settings(*, require_token: bool = True) -> Settings:
         webapp_url_override=webapp_url_override,
         standard_work_hours=standard_work_hours,
         admin_web_password=admin_web_password,
+        gemini_api_key=gemini_api_key,
     )
 
 

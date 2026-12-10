@@ -200,6 +200,8 @@ def _serialize_exit(ex: OfficeExit, settings: Settings, now: datetime) -> dict[s
         if ex.end_time is None
         else max(0, (ex.duration_minutes or 0) * 60)
     )
+    returned_at = getattr(ex, "returned_at", None)
+    is_returned = bool(returned_at)
     return {
         "id": ex.id,
         "user_id": ex.user_id,
@@ -210,6 +212,10 @@ def _serialize_exit(ex: OfficeExit, settings: Settings, now: datetime) -> dict[s
         "end_time": ex.end_time,
         "start_hm": format_hm(ex.start_time, tz),
         "end_hm": format_hm(ex.end_time, tz) if ex.end_time else None,
+        "returned_at": returned_at,
+        "returned_hm": format_hm(returned_at, tz) if returned_at else None,
+        "is_returned": is_returned,
+        "can_return": not is_returned,
         "duration_minutes": ex.duration_minutes,
         "elapsed_minutes": elapsed,
         "elapsed_seconds": elapsed_sec,
@@ -847,8 +853,12 @@ def register_webapp_routes(
         expected_minutes: int | None = None
 
         if reason_type == "business":
-            end_iso = now.isoformat()
-            duration_minutes = 0
+            if mode == "closed":
+                end_iso = now.isoformat()
+                duration_minutes = 0
+            else:
+                end_iso = None
+                duration_minutes = None
         elif mode == "now":
             end_iso = None
             duration_minutes = None
@@ -898,13 +908,20 @@ def register_webapp_routes(
         return web.json_response(state, headers=_no_cache_headers())
 
     async def api_exit_return(request: web.Request) -> web.Response:
-        parsed, _ = await _get_authenticated_context(request, settings)
+        parsed, body = await _get_authenticated_context(request, settings)
         user = await _require_registered(parsed)
         lang = user.language
         now = settings.now()
 
+        exit_id: int | None = None
+        if body.get("exit_id") not in (None, "", 0):
+            try:
+                exit_id = int(body.get("exit_id"))
+            except (TypeError, ValueError):
+                return web.json_response({"ok": False, "error": "Invalid exit_id"}, status=400)
+
         try:
-            await db.close_open_office_exit(user.id, now=now)
+            await db.close_open_office_exit(user.id, exit_id=exit_id, now=now)
         except ValueError as exc:
             return web.json_response({"ok": False, "error": _err_text(exc, lang)}, status=400)
 
@@ -922,6 +939,50 @@ def register_webapp_routes(
         if deleted is None:
             return web.json_response({"ok": False, "error": "Not found"}, status=404)
         state = await _build_state_payload(parsed, db, settings, report_service)
+        return web.json_response(state, headers=_no_cache_headers())
+
+    async def api_assistant(request: web.Request) -> web.Response:
+        from services.assistant_service import AssistantApiError, handle_assistant_message
+
+        parsed, body = await _get_authenticated_context(request, settings)
+        user = await _require_registered(parsed)
+        lang = user.language
+
+        raw_msg = str(body.get("message") or "").strip()
+        if not raw_msg:
+            return web.json_response({"ok": False, "error": "Message is required"}, status=400)
+        if len(raw_msg) > 500:
+            raw_msg = raw_msg[:500]
+
+        try:
+            result = await handle_assistant_message(
+                message=raw_msg,
+                user=user,
+                db=db,
+                settings=settings,
+                report_service=report_service,
+            )
+        except AssistantApiError as exc:
+            return web.json_response(
+                {"ok": False, "error": f"Assistant error: {exc}"},
+                status=502,
+            )
+        except ValueError as exc:
+            return web.json_response({"ok": False, "error": _err_text(exc, lang)}, status=400)
+
+        state = await _build_state_payload(
+            parsed,
+            db,
+            settings,
+            report_service,
+            month_param=result.get("month_param"),
+        )
+        state["assistant"] = {
+            "reply": result["reply"],
+            "action_taken": result["action_taken"],
+            "summary": result["summary"],
+            "needs_clarification": bool(result["needs_clarification"]),
+        }
         return web.json_response(state, headers=_no_cache_headers())
 
     async def api_admin_roster(request: web.Request) -> web.Response:
@@ -1709,6 +1770,7 @@ def register_webapp_routes(
     app.router.add_post("/api/webapp/exit", api_exit)
     app.router.add_post("/api/webapp/exit/return", api_exit_return)
     app.router.add_post("/api/webapp/exit/delete", api_exit_delete)
+    app.router.add_post("/api/webapp/assistant", api_assistant)
     app.router.add_post("/api/webapp/admin/roster", api_admin_roster)
     app.router.add_post("/api/webapp/admin/mark-arrival", api_admin_mark_arrival)
     app.router.add_post("/api/webapp/admin/clear-presence", api_admin_webapp_clear_presence)

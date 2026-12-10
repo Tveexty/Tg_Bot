@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="/app/style.css?v=9" />
+  <link rel="stylesheet" href="/app/style.css?v=10" />
 </head>
 <body>
   <div id="app" class="app-root">
@@ -23,15 +23,25 @@
           <button type="button" class="lang-btn" data-lang="en" role="tab">EN</button>
         </div>
 
-        <button type="button" class="hero-round-btn" id="btnHeaderTheme" aria-label="Toggle theme" title="Theme">
-          <svg id="themeIconSun" class="theme-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="4" />
-            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
-          </svg>
-          <svg id="themeIconMoon" class="theme-svg hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-          </svg>
-        </button>
+        <div class="hero-top-right">
+          <button type="button" class="hero-assist-btn" id="btnHeaderAssistant" aria-label="Assistant" title="Assistant">
+            <svg class="assist-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3l1.9 4.7L18.5 9.5l-4.6 1.8L12 16l-1.9-4.7L5.5 9.5l4.6-1.8L12 3z" />
+              <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z" />
+            </svg>
+            <span id="btnHeaderAssistantText">Помощник</span>
+          </button>
+
+          <button type="button" class="hero-round-btn" id="btnHeaderTheme" aria-label="Toggle theme" title="Theme">
+            <svg id="themeIconSun" class="theme-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+            </svg>
+            <svg id="themeIconMoon" class="theme-svg hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
+          </button>
+        </div>
       </div>
 
       <div class="hero-brand-center">
@@ -211,6 +221,7 @@
                 <span id="btnUndoCheckOutText">Я ещё на работе (вернуть)</span>
               </button>
             </div>
+            <p class="status-hero-tip" id="todayStatusHint">Отмечайте приход и уход здесь — время дня считается автоматически.</p>
           </article>
 
           <!-- Баннер открытого выхода из офиса (если сотрудник сейчас вышел) -->
@@ -229,6 +240,7 @@
                 <p class="open-exit-sub" id="openExitSub">С 14:10 · прошло 15 мин</p>
               </div>
             </div>
+            <p class="card-caption open-exit-tip" id="openExitHint">Нажмите «Вернуться», когда придёте обратно — фактическое время отсутствия сохранится.</p>
             <button type="button" class="btn btn-emerald btn-full btn-lg" id="btnReturnOffice">
               <span id="btnReturnOfficeText">Вернулся в офис</span>
             </button>
@@ -236,7 +248,10 @@
 
           <!-- 4 основные кнопки сотрудника (Сетка 2x2) -->
           <section class="actions-block">
-            <h2 class="block-kicker" id="lblActionsKicker">Отметить отсутствие или режим</h2>
+            <div class="block-head-stack">
+              <h2 class="block-kicker" id="lblActionsKicker">Отметить отсутствие или режим</h2>
+              <p class="block-sub-hint" id="lblActionsDesc">Выберите нужный пункт, чтобы отметить даты или выход в табеле.</p>
+            </div>
             <div class="actions-grid">
               <button type="button" class="menu-card card-concediu" id="btnOpenConcediu">
                 <span class="menu-card-icon" aria-hidden="true">
@@ -247,7 +262,7 @@
                   </svg>
                 </span>
                 <strong class="menu-card-title" id="titleConcediu">Отпуск</strong>
-                <span class="menu-card-sub" id="subConcediu">1 день или период</span>
+                <span class="menu-card-sub" id="subConcediu">Выберите день или период отдыха</span>
               </button>
 
               <button type="button" class="menu-card card-medical" id="btnOpenMedical">
@@ -258,7 +273,7 @@
                   </svg>
                 </span>
                 <strong class="menu-card-title" id="titleMedical">Больничный</strong>
-                <span class="menu-card-sub" id="subMedical">1 день или период</span>
+                <span class="menu-card-sub" id="subMedical">Отметьте дни болезни в табеле</span>
               </button>
 
               <button type="button" class="menu-card card-remote" id="btnOpenRemote">
@@ -270,7 +285,7 @@
                   </svg>
                 </span>
                 <strong class="menu-card-title" id="titleRemote">Удалёнка</strong>
-                <span class="menu-card-sub" id="subRemote">Работа из дома</span>
+                <span class="menu-card-sub" id="subRemote">Работа из дома — полный день</span>
               </button>
 
               <button type="button" class="menu-card card-exit" id="btnOpenExit">
@@ -282,7 +297,7 @@
                   </svg>
                 </span>
                 <strong class="menu-card-title" id="titleExit">Выход из офиса</strong>
-                <span class="menu-card-sub" id="subExit">По работе или личный</span>
+                <span class="menu-card-sub" id="subExit">Отметьте уход и возврат в офис</span>
               </button>
             </div>
           </section>
@@ -290,6 +305,7 @@
           <!-- Выходы из офиса сегодня -->
           <section class="card today-exits-card hidden" id="todayExitsCard">
             <h3 class="card-heading" id="lblTodayExits">Выходы из офиса сегодня</h3>
+            <p class="card-caption section-desc" id="todayExitsDesc">Когда вернётесь — нажмите «Вернуться», чтобы сохранить фактическое время отсутствия.</p>
             <div id="todayExitsList" class="records-list"></div>
           </section>
         </section>
@@ -340,6 +356,7 @@
           </div>
 
           <article class="card cal-card">
+            <p class="card-caption cal-tip" id="calGridHint">Нажмите на любой день, чтобы увидеть часы или быстро отметить статус.</p>
             <div class="cal-weekdays" id="personalCalWeekdays"></div>
             <div class="cal-grid" id="personalCalGrid"></div>
             <div class="cal-legend">
@@ -370,6 +387,7 @@
 
           <article class="card">
             <h3 class="card-heading" id="lblMyLeavesTitle">Мои записи и отпуска</h3>
+            <p class="card-caption section-desc" id="myLeavesDesc">Запланированные отпуска, больничные и удалёнка. Любую запись можно удалить.</p>
             <div id="myLeavesList" class="records-list"></div>
           </article>
         </section>
@@ -381,6 +399,7 @@
               <div class="roster-header-info">
                 <h2 class="roster-title" id="lblOfficeRosterTitle">Кто сейчас в офисе</h2>
                 <p class="roster-meta" id="officeRosterMeta">—</p>
+                <p class="card-caption roster-desc" id="officeRosterDesc">Переключайте статусы ниже, чтобы отметить приход или завершить день.</p>
               </div>
               <button type="button" class="roster-refresh-btn" id="btnRefreshRoster" aria-label="Refresh">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -493,6 +512,7 @@
 
           <article class="card settings-card">
             <h3 class="card-heading" id="profNormTitle">Правила учёта</h3>
+            <p class="card-caption" id="profNormDesc">В рабочие дни норма засчитывается автоматически, а личные выходы вычитаются.</p>
             <div class="info-rows">
               <div class="info-row">
                 <span id="profLblNorm">Норма по умолчанию</span>
@@ -847,6 +867,47 @@
     </div>
   </div>
 
+  <!-- Bottom Sheet 6: Умный помощник -->
+  <div id="assistantSheet" class="bottom-sheet assistant-sheet" role="dialog" aria-modal="true" aria-labelledby="assistantSheetTitle">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <div class="assistant-head-title-wrap">
+        <span class="assistant-head-badge" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3l1.9 4.7L18.5 9.5l-4.6 1.8L12 16l-1.9-4.7L5.5 9.5l4.6-1.8L12 3z" />
+            <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z" />
+          </svg>
+        </span>
+        <div>
+          <h2 class="sheet-title" id="assistantSheetTitle">Помощник</h2>
+          <p class="sheet-subtitle" id="assistantSheetSub">Напишите своими словами — помощник сам оформит отпуск, удалёнку или выход</p>
+        </div>
+      </div>
+      <button type="button" class="sheet-close" data-close-sheet aria-label="Close">✕</button>
+    </div>
+
+    <div class="sheet-body assistant-body">
+      <div class="assistant-examples" id="assistantExamples"></div>
+      <div class="assistant-messages" id="assistantMessages" aria-live="polite"></div>
+      <form class="assistant-composer" id="assistantForm">
+        <input
+          type="text"
+          id="assistantInput"
+          class="text-input assistant-input"
+          maxlength="500"
+          autocomplete="off"
+          placeholder="Например: ухожу в отпуск с завтрашнего дня до следующего понедельника"
+        />
+        <button type="submit" class="btn btn-gold assistant-send-btn" id="btnAssistantSend" aria-label="Send">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="22" y1="2" x2="11" y2="13" />
+            <polygon points="22 2 15 22 11 13 2 9 22 2" />
+          </svg>
+        </button>
+      </form>
+    </div>
+  </div>
+
   <!-- Анимация успеха -->
   <div id="celebrationOverlay" class="celebration-overlay hidden" aria-hidden="true">
     <div id="burstLayer" class="burst-layer"></div>
@@ -861,6 +922,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/app/app.js?v=9"></script>
+  <script src="/app/app.js?v=10"></script>
 </body>
 </html>

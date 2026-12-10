@@ -141,7 +141,11 @@ def format_exits_summary(
         e_hm = format_hm(ex.end_time, tz) if ex.end_time else t("end_now", lang)
         if ex.reason_type == "business":
             tag = "Serviciu" if lang == "ro" else ("Работа" if lang == "ru" else "Work")
-            info = f"{tag}, 0 {unit_h}"
+            if ex.duration_minutes and ex.duration_minutes > 0:
+                away_txt = format_duration_loc(ex.duration_minutes, lang)
+                info = f"{tag}, {away_txt}, 0 {unit_h}"
+            else:
+                info = f"{tag}, 0 {unit_h}"
         else:
             tag = "Personal" if lang == "ro" else ("Личный" if lang == "ru" else "Personal")
             dur = format_hours_str(ex.duration_minutes or 0)

@@ -71,21 +71,45 @@
       openExitPersonal: "По личным делам",
       openExitBusiness: "По рабочим делам",
       openExitMeta: "С {hm} · прошло {dur}",
+      openExitHint: "Нажмите «Вернуться», когда придёте обратно — фактическое время отсутствия сохранится.",
       btnReturnOffice: "Вернулся в офис",
 
+      todayStatusHint: "Отмечайте приход и уход здесь — рабочее время дня считается автоматически.",
       lblActionsKicker: "Отметить отсутствие или режим",
+      lblActionsDesc: "Выберите нужный пункт, чтобы быстро отметить даты или выход в табеле.",
       titleConcediu: "Отпуск",
-      subConcediu: "1 день или период",
+      subConcediu: "Выберите день или период отдыха",
       titleMedical: "Больничный",
-      subMedical: "1 день или период",
+      subMedical: "Отметьте дни болезни в табеле",
       titleRemote: "Удалёнка",
-      subRemote: "Работа из дома",
+      subRemote: "Работа из дома — полный день",
       titleExit: "Выход из офиса",
-      subExit: "По работе или личный",
+      subExit: "Отметьте уход и возврат в офис",
       lblTodayExits: "Выходы из офиса сегодня",
+      todayExitsDesc: "Когда вернётесь — нажмите «Вернуться», чтобы сохранить фактическое время отсутствия.",
       lblMyLeavesTitle: "Мои записи и отпуска",
+      myLeavesDesc: "Запланированные отпуска, больничные и удалёнка. Любую запись можно удалить.",
+      calGridHint: "Нажмите на любой день, чтобы увидеть часы или быстро отметить статус.",
+      officeRosterDesc: "Переключайте статусы ниже, чтобы отметить приход или завершить день.",
+      profNormDesc: "В рабочие дни норма засчитывается автоматически, а личные выходы вычитаются.",
       emptyLeaves: "Запланированных записей пока нет.",
       deleteBtn: "Удалить",
+      returnBtn: "Вернуться",
+      returnedPillFmt: "✓ {hm}",
+      exitAwayInProgress: "в процессе",
+
+      btnHeaderAssistant: "Помощник",
+      assistantSheetTitle: "Помощник",
+      assistantSheetSub: "Напишите своими словами — помощник сам оформит отпуск, удалёнку или выход",
+      assistantInputPh: "Например: ухожу в отпуск с завтрашнего дня до следующего понедельника",
+      assistantWelcome: "Привет! Напишите, что нужно отметить — например, отпуск на период, удалёнку, выход из офиса или возврат. Я всё выставлю за вас.",
+      assistantThinking: "Выполняю запрос...",
+      assistantExamples: [
+        "Ухожу в отпуск с завтрашнего дня до следующего понедельника",
+        "Завтра работаю на удалёнке",
+        "Вышел из офиса по мед. причинам",
+        "Я вернулся в офис",
+      ],
 
       kpiHours: "Часы",
       kpiConcediu: "Отпуск",
@@ -320,21 +344,45 @@
       openExitPersonal: "Motive personale",
       openExitBusiness: "În interes de serviciu",
       openExitMeta: "De la {hm} · au trecut {dur}",
+      openExitHint: "Apăsați «Revin» când vă întoarceți — durata reală a absenței se va salva.",
       btnReturnOffice: "Am revenit la oficiu",
 
+      todayStatusHint: "Marcați sosirea și plecarea aici — orele zilei se calculează automat.",
       lblActionsKicker: "Marchează absență sau regim",
+      lblActionsDesc: "Alegeți opțiunea dorită pentru a înregistra datele sau o ieșire din oficiu.",
       titleConcediu: "Concediu",
-      subConcediu: "O zi sau perioadă",
+      subConcediu: "Alegeți o zi sau o perioadă",
       titleMedical: "Concediu medical",
-      subMedical: "O zi sau perioadă",
+      subMedical: "Marcați zilele de boală în pontaj",
       titleRemote: "Lucru la distanță",
-      subRemote: "De acasă · zi / perioadă",
+      subRemote: "Lucru de acasă — zi completă",
       titleExit: "Ies din oficiu",
-      subExit: "Serviciu sau personal",
+      subExit: "Marcați plecarea și revenirea",
       lblTodayExits: "Ieșiri din oficiu azi",
+      todayExitsDesc: "Când reveniți, apăsați «Revin» pentru a păstra durata reală a absenței.",
       lblMyLeavesTitle: "Înregistrările mele",
+      myLeavesDesc: "Concedii, medicale și zile la distanță planificate. Orice intrare poate fi ștearsă.",
+      calGridHint: "Apăsați pe orice zi pentru detalii sau pentru a seta rapid statusul.",
+      officeRosterDesc: "Schimbați filtrele de mai jos pentru a marca sosirea sau a încheia ziua.",
+      profNormDesc: "În zilele lucrătoare norma se calculează automat, iar ieșirile personale se scad.",
       emptyLeaves: "Nu aveți înregistrări planificate.",
       deleteBtn: "Șterge",
+      returnBtn: "Revin",
+      returnedPillFmt: "✓ {hm}",
+      exitAwayInProgress: "în curs",
+
+      btnHeaderAssistant: "Asistent",
+      assistantSheetTitle: "Asistent",
+      assistantSheetSub: "Scrieți cu propriile cuvinte — asistentul setează concediul, distanța sau ieșirea",
+      assistantInputPh: "De ex.: merg în concediu de mâine până lunea viitoare",
+      assistantWelcome: "Salut! Scrieți-mi ce trebuie marcat — concediu pe o perioadă, lucru la distanță, ieșire din oficiu sau revenire. Fac totul pentru dvs.",
+      assistantThinking: "Procesez cererea...",
+      assistantExamples: [
+        "Merg în concediu de mâine până lunea viitoare",
+        "Mâine lucrez la distanță",
+        "Ies din oficiu la medic",
+        "Am revenit la oficiu",
+      ],
 
       kpiHours: "Ore",
       kpiConcediu: "Concediu",
@@ -569,21 +617,45 @@
       openExitPersonal: "Personal reasons",
       openExitBusiness: "Work business",
       openExitMeta: "Since {hm} · {dur} elapsed",
+      openExitHint: "Tap «Return» when you're back — your actual time away will be saved.",
       btnReturnOffice: "Back in Office",
 
+      todayStatusHint: "Check in and end your day here — daily work hours are tracked automatically.",
       lblActionsKicker: "Log leave, remote or exit",
+      lblActionsDesc: "Pick an option below to schedule dates or log an office exit.",
       titleConcediu: "Vacation",
-      subConcediu: "1 day or date range",
+      subConcediu: "Pick a day or vacation range",
       titleMedical: "Sick Leave",
-      subMedical: "1 day or date range",
+      subMedical: "Log sick days on your timesheet",
       titleRemote: "Remote Work",
-      subRemote: "Work from home",
+      subRemote: "Work from home — full workday",
       titleExit: "Step Out",
-      subExit: "Business or personal",
+      subExit: "Log stepping out & returning",
       lblTodayExits: "Office exits today",
+      todayExitsDesc: "Tap «Return» when you get back so your actual time away is preserved.",
       lblMyLeavesTitle: "My leaves & remote entries",
+      myLeavesDesc: "Scheduled vacation, sick leave, and remote days. You can remove any entry.",
+      calGridHint: "Tap any day to see hours or quickly log a leave/remote status.",
+      officeRosterDesc: "Switch status tabs below to mark arrivals or end someone's day.",
+      profNormDesc: "Workdays credit the standard norm automatically; personal exits are deducted.",
       emptyLeaves: "No entries scheduled yet.",
       deleteBtn: "Remove",
+      returnBtn: "Return",
+      returnedPillFmt: "✓ {hm}",
+      exitAwayInProgress: "away now",
+
+      btnHeaderAssistant: "Assistant",
+      assistantSheetTitle: "Assistant",
+      assistantSheetSub: "Type in plain words — the assistant schedules vacation, remote days, or exits for you",
+      assistantInputPh: "e.g., I'm taking vacation from tomorrow until next Monday",
+      assistantWelcome: "Hi! Tell me what you need — like vacation dates, remote work, stepping out, or returning to the office. I'll set it up for you.",
+      assistantThinking: "Working on it...",
+      assistantExamples: [
+        "I'm taking vacation from tomorrow until next Monday",
+        "Working remote tomorrow",
+        "Stepping out for a medical appointment",
+        "I'm back in the office",
+      ],
 
       kpiHours: "Hours",
       kpiConcediu: "Vacation",
@@ -814,6 +886,10 @@
     exitDurationMin: 60,
     exitStartHm: "14:00",
     exitEndHm: "15:30",
+
+    // Assistant sheet
+    assistantHistory: [],
+    assistantSending: false,
   };
 
   const demoStore = {
@@ -1518,8 +1594,8 @@
     }
     if (endpoint === "exit") {
       const isBus = body.reason_type === "business";
-      const isNow = !isBus && body.mode === "now";
-      let dur = isBus ? 0 : isNow ? null : Number(body.duration_minutes) || 60;
+      const isNow = isBus ? body.mode !== "closed" : body.mode === "now";
+      let dur = isNow ? null : isBus ? 0 : Number(body.duration_minutes) || 60;
       let startHm = hm;
       let endHm = isNow ? null : hm;
       if (!isBus && !isNow && body.start_hm && body.end_hm) {
@@ -1538,19 +1614,56 @@
         is_deductible: !isBus,
         start_hm: startHm,
         end_hm: endHm,
+        returned_at: null,
+        returned_hm: null,
+        is_returned: false,
+        can_return: true,
         duration_minutes: dur,
         elapsed_minutes: dur || 0,
+        startedAtMs: Date.now(),
         is_open: isNow,
         comment: body.comment || "",
       });
       return buildDemoPayload();
     }
     if (endpoint === "exit/return") {
-      const open = demoStore.exits.find((e) => e.is_open);
-      if (open) {
-        open.is_open = false;
-        open.end_hm = hm;
-        open.duration_minutes = Math.max(15, open.elapsed_minutes || 30);
+      const reqId = body.exit_id ? Number(body.exit_id) : null;
+      let target = null;
+      if (reqId) {
+        target = demoStore.exits.find((e) => e.id === reqId) || null;
+      } else {
+        target =
+          [...demoStore.exits].reverse().find((e) => e.is_open) ||
+          [...demoStore.exits].reverse().find((e) => e.work_date === todayIso && !e.is_returned) ||
+          null;
+      }
+      if (target && !target.is_returned) {
+        const elapsedSinceStart = Math.max(
+          1,
+          Math.round((Date.now() - (target.startedAtMs || Date.now())) / 60000)
+        );
+        if (target.is_open) {
+          // Live open exit: save actual elapsed duration (for instant demo testing use at least 15m if < 1m)
+          const savedDur = elapsedSinceStart >= 2 ? elapsedSinceStart : Math.max(15, target.elapsed_minutes || 15);
+          target.duration_minutes = savedDur;
+          target.elapsed_minutes = savedDur;
+          target.end_hm = hm;
+        } else if (target.reason_type === "personal") {
+          // Planned personal exit: if actually delayed >= 2m since logging, update to actual; otherwise preserve planned duration
+          if (elapsedSinceStart >= 2) {
+            target.duration_minutes = elapsedSinceStart;
+            target.elapsed_minutes = elapsedSinceStart;
+            target.end_hm = hm;
+          } else {
+            target.duration_minutes = Math.max(5, Number(target.duration_minutes) || 60);
+            target.elapsed_minutes = target.duration_minutes;
+          }
+        }
+        target.is_open = false;
+        target.returned_at = now.toISOString();
+        target.returned_hm = hm;
+        target.is_returned = true;
+        target.can_return = false;
       }
       return buildDemoPayload();
     }
@@ -1558,7 +1671,298 @@
       demoStore.exits = demoStore.exits.filter((e) => e.id !== body.exit_id);
       return buildDemoPayload();
     }
+    if (endpoint === "assistant") {
+      return await demoAssistantCall(String(body.message || "").trim());
+    }
     return buildDemoPayload();
+  }
+
+  function addDaysDate(baseDate, days) {
+    const d = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate());
+    d.setDate(d.getDate() + days);
+    return d;
+  }
+
+  function resolveDemoWeekday(anchorDate, targetPyWd, strictlyAfter) {
+    // targetPyWd: 0=Mon..6=Sun
+    const anchorPyWd = (anchorDate.getDay() + 6) % 7;
+    let diff = (targetPyWd - anchorPyWd + 7) % 7;
+    if (diff === 0 && strictlyAfter) diff = 7;
+    return addDaysDate(anchorDate, diff);
+  }
+
+  function extractDemoDateRange(text, todayDate) {
+    const lower = text.toLowerCase();
+    const tokens = [];
+    const addTok = (start, end, kind, val) => {
+      if (tokens.some((t) => !(end <= t.start || start >= t.end))) return;
+      tokens.push({ start, end, kind, val });
+    };
+
+    // YYYY-MM-DD
+    for (const m of lower.matchAll(/\b(20\d{2})-(\d{1,2})-(\d{1,2})\b/g)) {
+      addTok(m.index, m.index + m[0].length, "date", new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+    }
+    // DD.MM(.YYYY)
+    for (const m of lower.matchAll(/\b(\d{1,2})[./](\d{1,2})(?:[./](20\d{2}|\d{2}))?\b/g)) {
+      const dd = Number(m[1]), mm = Number(m[2]);
+      if (dd < 1 || dd > 31 || mm < 1 || mm > 12) continue;
+      let yy = m[3] ? Number(m[3]) : todayDate.getFullYear();
+      if (yy < 100) yy += 2000;
+      const cand = new Date(yy, mm - 1, dd);
+      if (!m[3] && cand < addDaysDate(todayDate, -30)) cand.setFullYear(yy + 1);
+      addTok(m.index, m.index + m[0].length, "date", cand);
+    }
+    // Relative words
+    const rels = [
+      [/послезавтр\S*|poim[âa]ine\b|day\s+after\s+tomorrow\b/g, 2],
+      [/завтр\S*|завтреш\S*|m[âa]ine\b|tomorrow\b/g, 1],
+      [/сегодн\S*|azi\b|ast[ăa]zi\b|today\b/g, 0],
+    ];
+    for (const [rx, off] of rels) {
+      for (const m of lower.matchAll(rx)) {
+        addTok(m.index, m.index + m[0].length, "date", addDaysDate(todayDate, off));
+      }
+    }
+    // Weekdays
+    const wds = [
+      [0, /(?:(следующ\S*|ближайш\S*|viitor\S*|urm[ăa]tor\S*|next)\s+)?(?:понедельник\S*|luni\b|lunea\b|monday\b|mon\b)/g],
+      [1, /(?:(следующ\S*|ближайш\S*|viitor\S*|urm[ăa]tor\S*|next)\s+)?(?:вторник\S*|mar[țt]i\b|mar[țt]ea\b|tuesday\b|tue\b)/g],
+      [2, /(?:(следующ\S*|ближайш\S*|viitor\S*|urm[ăa]tor\S*|next)\s+)?(?:сред[уыаеё]\S*|miercuri\b|miercurea\b|wednesday\b|wed\b)/g],
+      [3, /(?:(следующ\S*|ближайш\S*|viitor\S*|urm[ăa]tor\S*|next)\s+)?(?:четверг\S*|joi\b|joia\b|thursday\b|thu\b)/g],
+      [4, /(?:(следующ\S*|ближайш\S*|viitor\S*|urm[ăa]tor\S*|next)\s+)?(?:пятниц\S*|vineri\b|vinerea\b|friday\b|fri\b)/g],
+      [5, /(?:(следующ\S*|ближайш\S*|viitor\S*|urm[ăa]tor\S*|next)\s+)?(?:суббот\S*|s[âa]mb[ăa]t[ăa]\b|saturday\b|sat\b)/g],
+      [6, /(?:(следующ\S*|ближайш\S*|viitor\S*|urm[ăa]tor\S*|next)\s+)?(?:воскресен\S*|duminic[ăa]\b|sunday\b|sun\b)/g],
+    ];
+    for (const [wdIdx, rx] of wds) {
+      for (const m of lower.matchAll(rx)) {
+        addTok(m.index, m.index + m[0].length, "weekday", { wd: wdIdx, hasNext: Boolean(m[1]) });
+      }
+    }
+    tokens.sort((a, b) => a.start - b.start);
+
+    let durDays = null;
+    const mW = lower.match(/(?:на|pe|for)\s+(\d+)\s*(?:недел|s[ăa]pt[ăa]m|week)/);
+    if (mW) durDays = Math.min(60, Math.max(1, Number(mW[1]) * 7));
+    else {
+      const mD = lower.match(/(?:на|pe|for)\s+(\d+)\s*(?:дн|день|zile|zi|day)/);
+      if (mD) durDays = Math.min(60, Math.max(1, Number(mD[1])));
+    }
+
+    const mat = (tok, anchor, strictly) =>
+      tok.kind === "date" ? tok.val : resolveDemoWeekday(anchor, tok.val.wd, strictly || tok.val.hasNext);
+
+    if (tokens.length === 0) {
+      return { start: todayDate, end: durDays ? addDaysDate(todayDate, durDays - 1) : todayDate };
+    }
+    if (tokens.length === 1) {
+      const hasUntil = /\b(?:до|по|p[âa]n[ăa]\s+la|until|to)\b/.test(lower);
+      const hasFrom = /\b(?:с|со|от|de\s+la|din|from|starting)\b/.test(lower);
+      if (hasUntil && !hasFrom) {
+        const endD = mat(tokens[0], todayDate, true);
+        return { start: endD < todayDate ? endD : todayDate, end: endD };
+      }
+      const startD = mat(tokens[0], todayDate, false);
+      return { start: startD, end: durDays ? addDaysDate(startD, durDays - 1) : startD };
+    }
+    const startD = mat(tokens[0], todayDate, false);
+    let endD = mat(tokens[1], startD, true);
+    if (endD < startD) {
+      endD = tokens[1].kind === "weekday" ? resolveDemoWeekday(startD, tokens[1].val.wd, true) : startD;
+    }
+    return { start: startD, end: endD };
+  }
+
+  async function demoAssistantCall(message) {
+    const now = new Date();
+    const todayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const hm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    const lower = message.toLowerCase();
+    const lc = state.lang;
+
+    const replyLoc = (ru, ro, en) => (lc === "ro" ? ro : lc === "en" ? en : ru);
+
+    // 1. Return from exit
+    if (/(?:вернул|на месте уже|уже в офисе|am revenit|m-?am [îi]ntors|i['’]?m back|back in office|returned)/i.test(lower) &&
+        !/(?:отпуск|больнич|удал[ёе]н|concedi|medical|remote|vacation)/i.test(lower)) {
+      const openOrUnret = [...demoStore.exits].reverse().find((e) => e.is_open || !e.is_returned);
+      if (!openOrUnret) {
+        const st = buildDemoPayload();
+        st.assistant = {
+          reply: replyLoc(
+            "Сейчас нет открытого выхода из офиса.",
+            "Nu aveți nicio ieșire activă de închis acum.",
+            "You don't have an active office exit right now."
+          ),
+          action_taken: "none",
+          summary: "",
+          needs_clarification: false,
+        };
+        return st;
+      }
+      const st = await demoCall("exit/return", { exit_id: openOrUnret.id });
+      const durTxt = fmtDur(openOrUnret.duration_minutes || 15);
+      st.assistant = {
+        reply: replyLoc(
+          `С возвращением! Возврат в ${hm} зафиксирован, время отсутствия (${durTxt}) сохранено.`,
+          `Bine ați revenit! Revenirea la ${hm} a fost salvată (absență: ${durTxt}).`,
+          `Welcome back! Return at ${hm} saved (away: ${durTxt}).`
+        ),
+        action_taken: "return_exit",
+        summary: `${hm} · ${durTxt}`,
+        needs_clarification: false,
+      };
+      return st;
+    }
+
+    // 2. Check-out
+    if (/(?:уш[ёе]л(?:\s+домой|\s+с работы)?|заверш\S*\s+день|am plecat|check\s*-?\s*out|leaving work)/i.test(lower) &&
+        !/(?:отпуск|больнич|выход|врач|мед|клиент|банк)/i.test(lower)) {
+      const st = await demoCall("checkout");
+      st.assistant = {
+        reply: replyLoc(
+          `Зафиксировал уход в ${hm}. Хорошего отдыха!`,
+          `Ziua de lucru a fost încheiată la ${hm}. Seară frumoasă!`,
+          `Workday ended at ${hm}. Have a great evening!`
+        ),
+        action_taken: "check_out",
+        summary: `${hm}`,
+        needs_clarification: false,
+      };
+      return st;
+    }
+
+    // 3. Check-in
+    if (/(?:я приш[ёе]л|я пришла|я на работе|присутствую|sunt prezent|sunt la oficiu|check\s*-?\s*in)/i.test(lower) &&
+        !/(?:отпуск|больнич|удал[ёе]н|выход|вышел)/i.test(lower)) {
+      const st = await demoCall("checkin");
+      st.assistant = {
+        reply: replyLoc(
+          `Отметил ваш приход на рабочее место в ${hm}.`,
+          `Prezența confirmată! Sosirea la ${hm} a fost salvată.`,
+          `Checked in! Arrival at ${hm} saved.`
+        ),
+        action_taken: "check_in",
+        summary: `${hm}`,
+        needs_clarification: false,
+      };
+      return st;
+    }
+
+    // 4. Cancel leave
+    if (/(?:отмен|удали|убер|убрат|anuleaz|șterg|sterg|cancel|remove|delete)/i.test(lower) &&
+        /(?:отпуск|больнич|удал[ёе]н|concedi|medical|remote|vacation|запис|последн)/i.test(lower)) {
+      let evType = null;
+      if (/отпуск|concedi|vacation/.test(lower)) evType = "concediu";
+      else if (/больнич|medical|sick/.test(lower)) evType = "medical";
+      else if (/удал[ёе]н|distan|remote/.test(lower)) evType = "remote";
+      const found = demoStore.leaves.find((l) => !evType || l.event_type === evType);
+      if (!found) {
+        const st = buildDemoPayload();
+        st.assistant = {
+          reply: replyLoc("Активных записей для отмены не найдено.", "Nu am găsit nicio înregistrare activă.", "No matching leave entry found."),
+          action_taken: "none",
+          summary: "",
+          needs_clarification: false,
+        };
+        return st;
+      }
+      const st = await demoCall("leave/cancel", { event_id: found.id });
+      const per = found.start_date === found.end_date ? found.start_dmy : `${found.start_dmy} – ${found.end_dmy}`;
+      st.assistant = {
+        reply: replyLoc(`Отменил «${found.title}» (${per}).`, `Am anulat ${found.title} (${per}).`, `Cancelled ${found.title} (${per}).`),
+        action_taken: "cancel_leave",
+        summary: `${found.title} · ${per}`,
+        needs_clarification: false,
+      };
+      return st;
+    }
+
+    // 5. Office Exit
+    const hasLeaveKw = /(?:отпуск|concedi|vacation|больнич|sick\s*leave|удал[ёе]н|из дома|distan|remote|\bwfh\b)/i.test(lower);
+    if (!hasLeaveKw && /(?:выхож|вышел|вышла|выйду|отойд|отош[ёе]л|к врачу|мед\S*\s*причин|в банк|в поликлиник|клиент|по рабоч|по личн|ies din oficiu|la medic|step out|stepping out|doctor|medical appointment)/i.test(lower)) {
+      const isBus = /(?:по работ|рабоч\S* дел|клиент|serviciu|work business|client)/i.test(lower);
+      const hmMatches = [...message.matchAll(/\b([01]?\d|2[0-3])[:.]([0-5]\d)\b/g)];
+      const mHr = lower.match(/(\d+(?:[.,]\d+)?)\s*(?:час|ч\b|ore\b|or[ăa]\b|hours?|h\b)/);
+      const mMin = lower.match(/(\d+)\s*(?:мин|minute|min\b)/);
+      let durMin = 0;
+      if (mHr) durMin += Math.round(parseFloat(mHr[1].replace(",", ".")) * 60);
+      if (mMin) durMin += parseInt(mMin[1], 10);
+
+      const exitBody = {
+        reason_type: isBus ? "business" : "personal",
+        comment: message.slice(0, 140),
+      };
+      if (isBus) {
+        exitBody.mode = "now";
+      } else if (hmMatches.length >= 2) {
+        exitBody.mode = "hours";
+        exitBody.start_hm = `${String(hmMatches[0][1]).padStart(2, "0")}:${hmMatches[0][2]}`;
+        exitBody.end_hm = `${String(hmMatches[1][1]).padStart(2, "0")}:${hmMatches[1][2]}`;
+      } else if (durMin > 0) {
+        exitBody.mode = "hours";
+        exitBody.duration_minutes = durMin;
+      } else {
+        exitBody.mode = "now";
+      }
+      const st = await demoCall("exit", exitBody);
+      st.assistant = {
+        reply: replyLoc(
+          `Зафиксировал выход из офиса (${isBus ? "по рабочим делам" : "по личным делам"}) с ${hm}. Когда вернётесь — нажмите «Вернуться», и время отсутствия сохранится.`,
+          `Am înregistrat ieșirea din oficiu de la ${hm}. Când reveniți, apăsați «Revin» pentru a salva durata.`,
+          `Logged office exit from ${hm}. Tap «Return» when you're back to save the exact duration.`
+        ),
+        action_taken: "create_exit",
+        summary: `${isBus ? tr("titleExitBusiness") : tr("titleExitPersonal")} · ${hm}`,
+        needs_clarification: false,
+      };
+      return st;
+    }
+
+    // 6. Leave / Sick / Remote
+    let evType = null;
+    if (/(?:больнич|заболел|болею|concediu medical|medical|sick)/i.test(lower)) evType = "medical";
+    else if (/(?:удал[ёе]н|из дома|distan|de acas|remote|work from home|\bwfh\b)/i.test(lower)) evType = "remote";
+    else if (/(?:отпуск|отгул|concedi|vacation|holiday|day off|time off|\bpto\b)/i.test(lower)) evType = "concediu";
+
+    if (evType) {
+      const { start, end } = extractDemoDateRange(message, todayDate);
+      const sIso = isoDate(start);
+      const eIso = isoDate(end);
+      const st = await demoCall("leave", {
+        event_type: evType,
+        start_date: sIso,
+        end_date: eIso,
+        comment: "",
+      });
+      const title = leaveTitle(evType);
+      const period = sIso === eIso ? dmy(sIso) : `${dmy(sIso)} – ${dmy(eIso)}`;
+      st.assistant = {
+        reply: replyLoc(
+          `Готово! Оформил «${title}»: ${period}.`,
+          `Gata! Am înregistrat ${title}: ${period}.`,
+          `Done! Scheduled ${title}: ${period}.`
+        ),
+        action_taken: "record_leave",
+        summary: `${title} · ${period}`,
+        needs_clarification: false,
+      };
+      return st;
+    }
+
+    // 7. Clarify
+    const st = buildDemoPayload();
+    st.assistant = {
+      reply: replyLoc(
+        "Не совсем понял запрос. Напишите, например:\n• «Ухожу в отпуск с завтрашнего дня до следующего понедельника»\n• «Завтра работаю на удалёнке»\n• «Вышел по мед. причинам» или «Я вернулся»",
+        "Nu am înțeles complet cererea. Încercați:\n• «Merg în concediu de mâine până lunea viitoare»\n• «Mâine lucrez la distanță»\n• «Ies la medic» sau «Am revenit»",
+        "I didn't fully catch that. Try saying:\n• \"I'm taking vacation from tomorrow until next Monday\"\n• \"Working remote tomorrow\"\n• \"Stepping out for a doctor visit\" or \"I'm back\""
+      ),
+      action_taken: "clarify",
+      summary: "",
+      needs_clarification: true,
+    };
+    return st;
   }
 
   async function apiCall(endpoint, body = {}) {
@@ -1640,13 +2044,21 @@
     set("onbClaimCreateNewText", "onbClaimCreateNew");
     set("onbClaimBackText", "onbClaimBack");
 
+    set("btnHeaderAssistantText", "btnHeaderAssistant");
+    set("assistantSheetTitle", "assistantSheetTitle");
+    set("assistantSheetSub", "assistantSheetSub");
+    if ($("assistantInput")) $("assistantInput").placeholder = tr("assistantInputPh");
+
     set("todayStatusKicker", "todayKicker");
+    set("todayStatusHint", "todayStatusHint");
     set("btnCheckInOfficeText", "btnCheckInOffice");
     set("btnCheckOutOfficeText", "btnCheckOutOffice");
     set("btnUndoCheckOutText", "btnUndoCheckOut");
     set("openExitKicker", "openExitKicker");
+    set("openExitHint", "openExitHint");
     set("btnReturnOfficeText", "btnReturnOffice");
     set("lblActionsKicker", "lblActionsKicker");
+    set("lblActionsDesc", "lblActionsDesc");
     set("titleConcediu", "titleConcediu");
     set("subConcediu", "subConcediu");
     set("titleMedical", "titleMedical");
@@ -1656,7 +2068,12 @@
     set("titleExit", "titleExit");
     set("subExit", "subExit");
     set("lblTodayExits", "lblTodayExits");
+    set("todayExitsDesc", "todayExitsDesc");
     set("lblMyLeavesTitle", "lblMyLeavesTitle");
+    set("myLeavesDesc", "myLeavesDesc");
+    set("calGridHint", "calGridHint");
+    set("officeRosterDesc", "officeRosterDesc");
+    set("profNormDesc", "profNormDesc");
 
     set("lblAttendedKicker", "attendedKicker");
     set("kpiLblHours", "kpiHours");
@@ -1749,6 +2166,7 @@
 
     $("heroDatePillText").textContent = formatHeroDatePill();
     syncLangSwitchers();
+    renderAssistantExamples();
   }
 
   function renderHome() {
@@ -1855,7 +2273,7 @@
 
     for (const ex of exits) {
       const row = document.createElement("div");
-      row.className = "record-item";
+      row.className = "record-item exit-record-item";
       const left = document.createElement("div");
       left.className = "record-left";
       const badge = document.createElement("span");
@@ -1867,25 +2285,54 @@
       const info = document.createElement("div");
       const title = document.createElement("strong");
       title.className = "record-title";
-      title.textContent = ex.reason_type === "business"
-        ? `${tr("titleExitBusiness")} (${tr("exitBusinessTag")})`
-        : `${tr("titleExitPersonal")} (−${fmtDur(ex.duration_minutes || ex.elapsed_minutes || 0)})`;
+      const savedMin = ex.duration_minutes != null ? ex.duration_minutes : (ex.elapsed_minutes || 0);
+      if (ex.reason_type === "business") {
+        title.textContent = savedMin > 0
+          ? `${tr("titleExitBusiness")} (${fmtDur(savedMin)} · ${tr("exitBusinessTag")})`
+          : `${tr("titleExitBusiness")} (${tr("exitBusinessTag")})`;
+      } else {
+        title.textContent = ex.is_open && savedMin === 0
+          ? `${tr("titleExitPersonal")} (${tr("exitAwayInProgress")})`
+          : `${tr("titleExitPersonal")} (−${fmtDur(savedMin)})`;
+      }
       const sub = document.createElement("span");
       sub.className = "record-sub";
-      sub.textContent = `${ex.start_hm}${ex.end_hm ? " – " + ex.end_hm : ""}${ex.comment ? " · " + ex.comment : ""}`;
+      const timeRange = ex.end_hm
+        ? `${ex.start_hm} – ${ex.end_hm}`
+        : `${ex.start_hm} – ${tr("exitAwayInProgress")}`;
+      sub.textContent = `${timeRange}${ex.comment ? " · " + ex.comment : ""}`;
       info.appendChild(title);
       info.appendChild(sub);
       left.appendChild(badge);
       left.appendChild(info);
+
+      const actions = document.createElement("div");
+      actions.className = "record-actions";
+
+      const isReturned = Boolean(ex.is_returned || ex.returned_at);
+      if (!isReturned && ex.can_return !== false) {
+        const retBtn = document.createElement("button");
+        retBtn.type = "button";
+        retBtn.className = "record-return-btn";
+        retBtn.textContent = tr("returnBtn");
+        retBtn.addEventListener("click", () => handleReturnOffice(ex.id));
+        actions.appendChild(retBtn);
+      } else if (isReturned) {
+        const retPill = document.createElement("span");
+        retPill.className = "record-returned-pill mono";
+        retPill.textContent = tr("returnedPillFmt", { hm: ex.returned_hm || ex.end_hm || "" });
+        actions.appendChild(retPill);
+      }
 
       const delBtn = document.createElement("button");
       delBtn.type = "button";
       delBtn.className = "record-del-btn";
       delBtn.textContent = tr("deleteBtn");
       delBtn.addEventListener("click", () => handleDeleteExit(ex.id));
+      actions.appendChild(delBtn);
 
       row.appendChild(left);
-      row.appendChild(delBtn);
+      row.appendChild(actions);
       exitsList.appendChild(row);
     }
   }
@@ -2953,6 +3400,9 @@
       updateAdminClearOneUI();
     } else if (state.openSheetId === "adminAutoClearSheet") {
       updateAdminAutoClearUI();
+    } else if (state.openSheetId === "assistantSheet") {
+      renderAssistantExamples();
+      renderAssistantMessages();
     }
     try {
       const updated = await apiCall("language", { language: newLang });
@@ -3028,9 +3478,10 @@
     });
   }
 
-  async function handleReturnOffice() {
+  async function handleReturnOffice(exitId = null) {
+    const payload = exitId ? { exit_id: exitId } : {};
     await runBusy($("btnReturnOffice"), async () => {
-      const res = await apiCall("exit/return");
+      const res = await apiCall("exit/return", payload);
       ingestState(res);
       triggerCelebration(tr("celebReturn"));
     });
@@ -3042,6 +3493,118 @@
       ingestState(res);
       showToast(tr("toastDeleted"), "success");
     });
+  }
+
+  // =========================================================================
+  // Smart Assistant Bottom Sheet
+  // =========================================================================
+  function renderAssistantExamples() {
+    const wrap = $("assistantExamples");
+    if (!wrap) return;
+    wrap.textContent = "";
+    const examples = dict().assistantExamples || I18N.ru.assistantExamples;
+    for (const phrase of examples) {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "assistant-chip";
+      chip.textContent = phrase;
+      chip.addEventListener("click", () => {
+        const input = $("assistantInput");
+        if (input) input.value = phrase;
+        handleAssistantSubmit(phrase);
+      });
+      wrap.appendChild(chip);
+    }
+  }
+
+  function renderAssistantMessages() {
+    const box = $("assistantMessages");
+    if (!box) return;
+    box.textContent = "";
+
+    const items = state.assistantHistory.length
+      ? state.assistantHistory
+      : [{ role: "bot", text: tr("assistantWelcome"), summary: "" }];
+
+    for (const msg of items) {
+      const bubble = document.createElement("div");
+      bubble.className = `assist-msg ${msg.role}`;
+      const textNode = document.createElement("div");
+      textNode.textContent = msg.text;
+      bubble.appendChild(textNode);
+
+      if (msg.summary) {
+        const pill = document.createElement("span");
+        pill.className = "assist-summary-pill";
+        pill.textContent = `✓ ${msg.summary}`;
+        bubble.appendChild(pill);
+      }
+      box.appendChild(bubble);
+    }
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function openAssistantSheet() {
+    if (!state.data?.registered && !IS_DEMO) {
+      showToast(tr("onbSubtitle"), "error");
+      return;
+    }
+    renderAssistantExamples();
+    renderAssistantMessages();
+    openSheet("assistantSheet");
+    setTimeout(() => $("assistantInput")?.focus(), 160);
+  }
+
+  async function handleAssistantSubmit(explicitText = null) {
+    if (state.assistantSending) return;
+    const input = $("assistantInput");
+    const sendBtn = $("btnAssistantSend");
+    const raw = (explicitText != null ? explicitText : (input?.value || "")).trim();
+    if (!raw) return;
+
+    if (input) input.value = "";
+    state.assistantHistory.push({ role: "user", text: raw, summary: "" });
+    const thinkingEntry = { role: "bot", text: tr("assistantThinking"), summary: "" };
+    state.assistantHistory.push(thinkingEntry);
+    renderAssistantMessages();
+
+    state.assistantSending = true;
+    sendBtn?.classList.add("loading");
+    if (sendBtn) sendBtn.disabled = true;
+
+    try {
+      const res = await apiCall("assistant", { message: raw });
+      const info = res.assistant || {};
+      const idx = state.assistantHistory.indexOf(thinkingEntry);
+      const botEntry = {
+        role: "bot",
+        text: info.reply || tr("celebSaved"),
+        summary: info.summary || "",
+      };
+      if (idx >= 0) state.assistantHistory[idx] = botEntry;
+      else state.assistantHistory.push(botEntry);
+
+      ingestState(res);
+      renderAssistantMessages();
+      if (info.action_taken && info.action_taken !== "clarify" && info.action_taken !== "none" && info.action_taken !== "status_info") {
+        haptic("notify", "success");
+      }
+    } catch (err) {
+      const idx = state.assistantHistory.indexOf(thinkingEntry);
+      const errEntry = {
+        role: "error",
+        text: (err && err.message) || tr("toastNetError"),
+        summary: "",
+      };
+      if (idx >= 0) state.assistantHistory[idx] = errEntry;
+      else state.assistantHistory.push(errEntry);
+      renderAssistantMessages();
+      haptic("notify", "error");
+    } finally {
+      state.assistantSending = false;
+      sendBtn?.classList.remove("loading");
+      if (sendBtn) sendBtn.disabled = false;
+    }
   }
 
   async function loadMonth(year, month) {
@@ -3072,6 +3635,16 @@
     $("btnHeaderTheme")?.addEventListener("click", () => {
       haptic("selection");
       applyTheme(state.theme === "dark" ? "light" : "dark", true);
+    });
+
+    $("btnHeaderAssistant")?.addEventListener("click", () => {
+      haptic("impact", "light");
+      openAssistantSheet();
+    });
+
+    $("assistantForm")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      handleAssistantSubmit();
     });
 
     // Workplace Check-in / Check-out / Restore buttons on Home status card
@@ -3210,7 +3783,9 @@
       updateExitSheetUI();
       openSheet("exitSheet");
     });
-    $("btnReturnOffice")?.addEventListener("click", handleReturnOffice);
+    $("btnReturnOffice")?.addEventListener("click", () => {
+      handleReturnOffice(state.data?.open_exit?.id || null);
+    });
 
     // Quick actions from interactive Calendar Day Detail card
     $("btnDayQuickConcediu")?.addEventListener("click", () => openLeaveSheet("concediu", state.selectedCalDate));

@@ -1,0 +1,993 @@
+from __future__ import annotations
+
+from datetime import date, datetime, timedelta
+import json
+import logging
+import re
+from typing import Any
+
+logger = logging.getLogger(__name__)
+
+GEMINI_MODEL = "gemini-4-hydrogen"
+GEMINI_ENDPOINT = (
+    f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
+)
+
+ALLOWED_ACTIONS = frozenset(
+    {
+        "record_leave",
+        "cancel_leave",
+        "create_exit",
+        "return_exit",
+        "check_in",
+        "check_out",
+        "undo_check_out",
+        "status_info",
+        "clarify",
+    }
+)
+ALLOWED_LEAVE_TYPES = frozenset({"concediu", "medical", "remote"})
+ALLOWED_EXIT_REASONS = frozenset({"business", "personal"})
+ALLOWED_EXIT_MODES = frozenset({"now", "hours", "interval"})
+
+_WEEKDAY_PATTERNS: list[tuple[int, str]] = [
+    (0, r"понедельник\w*|пн\b|luni\b|lunea\b|monday\b|mon\b"),
+    (1, r"вторник\w*|вт\b|mar[țt]i\b|mar[țt]ea\b|tuesday\b|tue\b"),
+    (2, r"сред[уыаеё]\w*|ср\b|miercuri\b|miercurea\b|wednesday\b|wed\b"),
+    (3, r"четверг\w*|чт\b|joi\b|joia\b|thursday\b|thu\b"),
+    (4, r"пятниц\w*|пт\b|vineri\b|vinerea\b|friday\b|fri\b"),
+    (5, r"суббот\w*|сб\b|s[âa]mb[ăa]t[ăa]\b|saturday\b|sat\b"),
+    (6, r"воскресен\w*|вс\b|duminic[ăa]\b|sunday\b|sun\b"),
+]
+
+_MONTH_PATTERNS: list[tuple[int, str]] = [
+    (1, r"январ\w*|ianuari\w*|ian\b|january\b|jan\b"),
+    (2, r"феврал\w*|februari\w*|feb\b|february\b"),
+    (3, r"март\w*|marti\w*|mar\b|march\b"),
+    (4, r"апрел\w*|aprili\w*|apr\b|april\b"),
+    (5, r"ма[яйею]\b|mai\b|may\b"),
+    (6, r"июн\w*|iuni\w*|iun\b|june\b|jun\b"),
+    (7, r"июл\w*|iuli\w*|iul\b|july\b|jul\b"),
+    (8, r"август\w*|august\b|aug\b"),
+    (9, r"сентябр\w*|septembri\w*|sep\b|september\b"),
+    (10, r"октябр\w*|octombri\w*|oct\b|october\b"),
+    (11, r"ноябр\w*|noiembri\w*|nov\b|november\b"),
+    (12, r"декабр\w*|decembri\w*|dec\b|december\b"),
+]
+
+
+class AssistantApiError(RuntimeError):
+    """Raised when the configured Gemini API returns an upstream error."""
+
+
+def resolve_weekday_date(
+    anchor: date,
+    target_weekday: int,
+    *,
+    strictly_after: bool = False,
+) -> date:
+    """Resolve the next occurrence of target_weekday (0=Mon..6=Sun) from anchor."""
+    diff = (target_weekday - anchor.weekday()) % 7
+    if diff == 0 and strictly_after:
+        diff = 7
+    return anchor + timedelta(days=diff)
+
+
+def _format_dmy(iso_date: str) -> str:
+    try:
+        return date.fromisoformat(iso_date).strftime("%d.%m.%Y")
+    except ValueError:
+        return iso_date
+
+
+def _fmt_dur_simple(minutes: int, lang: str) -> str:
+    m = max(0, int(minutes))
+    h, rem = divmod(m, 60)
+    u_h = "ч" if lang == "ru" else "h"
+    u_m = "мин" if lang == "ru" else "min"
+    if h and rem:
+        return f"{h} {u_h} {rem} {u_m}"
+    if h:
+        return f"{h} {u_h}"
+    return f"{rem} {u_m}"
+
+
+def _extract_date_tokens(text: str, today: date) -> list[tuple[int, str, Any]]:
+    """
+    Extract ordered date mentions from natural text.
+    Returns list of (char_pos, kind, value):
+      - kind == 'date': value is datetime.date
+      - kind == 'weekday': value is tuple(weekday_int, is_next_hint)
+    """
+    lower = text.lower()
+    found: list[tuple[int, int, str, Any]] = []
+
+    def add_match(start: int, end: int, kind: str, val: Any) -> None:
+        for s, e, _, _ in found:
+            if not (end <= s or start >= e):
+                return
+        found.append((start, end, kind, val))
+
+    # 1. ISO dates YYYY-MM-DD
+    for m in re.finditer(r"\b(20\d{2})-(\d{1,2})-(\d{1,2})\b", lower):
+        try:
+            d = date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+            add_match(m.start(), m.end(), "date", d)
+        except ValueError:
+            pass
+
+    # 2. DD.MM.YYYY or DD.MM (also DD/MM)
+    for m in re.finditer(r"\b(\d{1,2})[./](\d{1,2})(?:[./](20\d{2}|\d{2}))?\b", lower):
+        day_i = int(m.group(1))
+        mon_i = int(m.group(2))
+        yr_raw = m.group(3)
+        if not (1 <= day_i <= 31 and 1 <= mon_i <= 12):
+            continue
+        if yr_raw:
+            yr_i = int(yr_raw)
+            if yr_i < 100:
+                yr_i += 2000
+        else:
+            yr_i = today.year
+            try:
+                cand = date(yr_i, mon_i, day_i)
+                if cand < today - timedelta(days=30):
+                    yr_i += 1
+            except ValueError:
+                continue
+        try:
+            add_match(m.start(), m.end(), "date", date(yr_i, mon_i, day_i))
+        except ValueError:
+            pass
+
+    # 3. "15 декабря" / "15 decembrie" / "Dec 15"
+    for mon_num, mon_rx in _MONTH_PATTERNS:
+        for m in re.finditer(rf"\b(\d{{1,2}})\s+(?:{mon_rx})(?:\s+(20\d{{2}}))?", lower):
+            day_i = int(m.group(1))
+            yr_i = int(m.group(2)) if m.group(2) else today.year
+            try:
+                cand = date(yr_i, mon_num, day_i)
+                if not m.group(2) and cand < today - timedelta(days=30):
+                    cand = date(yr_i + 1, mon_num, day_i)
+                add_match(m.start(), m.end(), "date", cand)
+            except ValueError:
+                pass
+        for m in re.finditer(rf"\b(?:{mon_rx})\s+(\d{{1,2}})(?:,?\s+(20\d{{2}}))?", lower):
+            day_i = int(m.group(1))
+            yr_i = int(m.group(2)) if m.group(2) else today.year
+            try:
+                cand = date(yr_i, mon_num, day_i)
+                if not m.group(2) and cand < today - timedelta(days=30):
+                    cand = date(yr_i + 1, mon_num, day_i)
+                add_match(m.start(), m.end(), "date", cand)
+            except ValueError:
+                pass
+
+    # 4. Relative words (handles common Russian typos like "завтрешнего", "послезавтрешнего")
+    rel_patterns = [
+        (r"послезавтр\w*|poim[âa]ine\b|day\s+after\s+tomorrow\b", 2),
+        (r"завтр\w*|завтреш\w*|m[âa]ine\b|tomorrow\b", 1),
+        (r"сегодн\w*|azi\b|ast[ăa]zi\b|today\b", 0),
+    ]
+    for rx, offset in rel_patterns:
+        for m in re.finditer(rx, lower):
+            add_match(m.start(), m.end(), "date", today + timedelta(days=offset))
+
+    # 5. Weekday names (with optional "следующего" / "viitor" / "next" prefix)
+    next_prefix = r"(?:следующ\w*|ближайш\w*|viitor\w*|urm[ăa]tor\w*|next)\s+"
+    for wd_idx, wd_rx in _WEEKDAY_PATTERNS:
+        for m in re.finditer(rf"(?:({next_prefix}))?(?:{wd_rx})", lower):
+            has_next = bool(m.group(1))
+            add_match(m.start(), m.end(), "weekday", (wd_idx, has_next))
+
+    found.sort(key=lambda item: item[0])
+    return [(pos, kind, val) for pos, _, kind, val in found]
+
+
+def _resolve_date_range(text: str, today: date) -> tuple[date, date, bool]:
+    """
+    Resolve (start_date, end_date, explicit_found) from natural language text.
+    Handles ranges like:
+      - "с завтрашнего дня до следующего понедельника"
+      - "с 12.12 по 16.12"
+      - "на 3 дня с завтра"
+      - "на следующую неделю"
+    """
+    lower = text.lower()
+    tokens = _extract_date_tokens(text, today)
+
+    # Check explicit duration phrases: "на 3 дня" / "на 2 недели" / "pe 3 zile" / "for 3 days"
+    dur_days: int | None = None
+    m_weeks = re.search(r"(?:на|pe|for)\s+(\d+)\s*(?:недел\w*|s[ăa]pt[ăa]m[âa]n\w*|weeks?)", lower)
+    if m_weeks:
+        dur_days = max(1, min(60, int(m_weeks.group(1)) * 7))
+    elif re.search(r"(?:на|pe|for)\s+(?:недел[юя]|o\s+s[ăa]pt[ăa]m[âa]n[ăa]|a\s+week|1\s+week)", lower):
+        dur_days = 7
+    else:
+        m_days = re.search(r"(?:на|pe|for)\s+(\d+)\s*(?:дн\w*|день|zile|zi|days?)", lower)
+        if m_days:
+            dur_days = max(1, min(60, int(m_days.group(1))))
+
+    if not tokens:
+        if dur_days is not None:
+            return today, today + timedelta(days=dur_days - 1), True
+        return today, today, False
+
+    def materialize(kind: str, val: Any, anchor: date, strictly_after: bool) -> date:
+        if kind == "date":
+            return val
+        wd_idx, has_next = val
+        return resolve_weekday_date(anchor, wd_idx, strictly_after=(strictly_after or has_next))
+
+    if len(tokens) == 1:
+        _, kind, val = tokens[0]
+        # Check if user said "до <date>" meaning from today until <date>
+        has_until = bool(re.search(r"\b(?:до|по|p[âa]n[ăa]\s+la|until|to)\b", lower))
+        has_from = bool(re.search(r"\b(?:с|со|от|de\s+la|din|from|starting)\b", lower))
+        if has_until and not has_from:
+            end_d = materialize(kind, val, today, strictly_after=True)
+            start_d = today
+            if end_d < start_d:
+                start_d = end_d
+            return start_d, end_d, True
+        start_d = materialize(kind, val, today, strictly_after=False)
+        if dur_days is not None:
+            return start_d, start_d + timedelta(days=dur_days - 1), True
+        return start_d, start_d, True
+
+    # Two or more date mentions -> take first as start, second as end
+    _, k1, v1 = tokens[0]
+    _, k2, v2 = tokens[1]
+    start_d = materialize(k1, v1, today, strictly_after=False)
+    end_d = materialize(k2, v2, start_d, strictly_after=True)
+    if end_d < start_d:
+        if k2 == "weekday":
+            end_d = resolve_weekday_date(start_d, v2[0], strictly_after=True)
+        else:
+            start_d, end_d = end_d, start_d
+    return start_d, end_d, True
+
+
+def _extract_hm_interval(text: str) -> tuple[str | None, str | None]:
+    matches = re.findall(r"\b([01]?\d|2[0-3])[:.]([0-5]\d)\b", text)
+    if len(matches) >= 2:
+        s_hm = f"{int(matches[0][0]):02d}:{int(matches[0][1]):02d}"
+        e_hm = f"{int(matches[1][0]):02d}:{int(matches[1][1]):02d}"
+        return s_hm, e_hm
+    return None, None
+
+
+def _extract_duration_minutes(text: str) -> int | None:
+    lower = text.lower()
+    # "1.5 часа" / "1,5 ч" / "2 часа" / "1 hour" / "2 ore"
+    m_hr = re.search(
+        r"(\d+(?:[.,]\d+)?)\s*(?:час\w*|ч\b|ore\b|or[ăa]\b|hours?\b|hrs?\b|h\b)",
+        lower,
+    )
+    m_min = re.search(
+        r"(\d+)\s*(?:минут\w*|мин\b|м\b|minute\b|min\b|minutes?\b)",
+        lower,
+    )
+    if re.search(r"полчаса|jum[ăa]tate\s+de\s+or[ăa]|half\s+an?\s+hour", lower):
+        return 30
+    total = 0
+    found = False
+    if m_hr:
+        total += int(round(float(m_hr.group(1).replace(",", ".")) * 60))
+        found = True
+    if m_min:
+        total += int(m_min.group(1))
+        found = True
+    if found and total > 0:
+        return max(5, min(16 * 60, total))
+    return None
+
+
+def _clean_comment(text: str) -> str:
+    cleaned = " ".join(text.strip().split())
+    return cleaned[:140]
+
+
+def parse_local_command(
+    message: str,
+    *,
+    today: date,
+    lang: str = "ru",
+    has_open_exit: bool = False,
+) -> dict[str, Any]:
+    """
+    Deterministic multi-language (RU / RO / EN) command parser.
+    Works offline / without GEMINI_API_KEY and in browser Demo mode.
+    """
+    raw = (message or "").strip()
+    lower = raw.lower()
+    if not raw:
+        return {"action": "clarify", "reason": "empty"}
+
+    # 1. Return from office exit ("вернулся", "я вернулся", "am revenit", "i'm back")
+    if re.search(
+        r"вернул\w*|на\s+месте\s+уже|уже\s+в\s+офисе|am\s+revenit|m-?am\s+[îi]ntors|"
+        r"\bi['’]?m\s+back\b|\bback\s+in\s+office\b|\breturned\b",
+        lower,
+    ) and not re.search(r"отпуск|больнич|удален|удалён|concedi|medical|remote|vacation", lower):
+        return {"action": "return_exit"}
+
+    # 2. Undo check-out ("ещё на работе", "вернуть присутствие", "still working")
+    if re.search(
+        r"ещ[ёе]\s+на\s+работе|не\s+уш[ёе]л|отмен\w*\s+уход|верн\w*\s+присутств|"
+        r"[îi]nc[ăa]\s+lucrez|still\s+working|undo\s+check\s*-?\s*out",
+        lower,
+    ):
+        return {"action": "undo_check_out"}
+
+    # 3. Check-out ("я ушёл домой", "завершить день", "am plecat acasă", "leaving for the day")
+    if re.search(
+        r"(?:я\s+)?уш[ёе]л\s*(?:домой|с\s+работы)?\b|ухожу\s+(?:домой|с\s+работы)|"
+        r"заверш\w*\s+(?:рабочий\s+)?день|закончил\w*\s+работ|"
+        r"am\s+plecat(?:\s+acas[ăa])?|[îi]nchei\w*\s+ziua|"
+        r"check\s*-?\s*out|end\s+(?:my\s+)?(?:work\s*)?day|leaving\s+(?:work|for\s+the\s+day)",
+        lower,
+    ) and not re.search(r"отпуск|больнич|выход\s+из\s+офис|врач|клиник|банк|мед|клиент|встреч", lower):
+        return {"action": "check_out"}
+
+    # 4. Check-in ("я пришёл", "я на работе", "присутствую", "sunt la oficiu", "check in")
+    if re.search(
+        r"я\s+(?:приш[ёе]л|пришла|на\s+работе|в\s+офисе|на\s+месте)|"
+        r"присутству\w*|отмет\w*\s+приход|"
+        r"sunt\s+(?:prezent|la\s+oficiu|la\s+munc[ăa])|am\s+venit\s+la|"
+        r"check\s*-?\s*in|i['’]?m\s+(?:at\s+work|in\s+the\s+office|here)",
+        lower,
+    ) and not re.search(r"отпуск|больнич|удален|удалён|выход|вышел", lower):
+        return {"action": "check_in"}
+
+    # 5. Cancel leave ("отмени отпуск", "удали больничный", "anulează concediul", "cancel vacation")
+    if re.search(r"отмен\w*|удали\w*|убер\w*|убрат\w*|anuleaz\w*|șterg\w*|sterg\w*|cancel\b|remove\b|delete\b", lower):
+        ev_type = None
+        if re.search(r"отпуск|concedi|vacation|leave", lower):
+            ev_type = "concediu"
+        elif re.search(r"больнич|medical|sick", lower):
+            ev_type = "medical"
+        elif re.search(r"удал[ёе]н|из\s+дома|distan[țt]|remote|wfh", lower):
+            ev_type = "remote"
+        if ev_type or re.search(r"запис|брон|вс[ёе]|last|последн", lower):
+            return {"action": "cancel_leave", "event_type": ev_type}
+
+    # 6. Status query ("сколько часов", "мой статус", "сводка", "status", "how many hours")
+    if re.search(
+        r"мой\s+статус|какой\s+статус|сколько\s+(?:часов|дней|отработал)|сводк|итого|"
+        r"statusul\s+meu|c[âa]te\s+ore|my\s+status|how\s+many\s+hours|summary",
+        lower,
+    ):
+        return {"action": "status_info"}
+
+    # 7. Office exit ("вышел", "выхожу", "отойду", "по делам", "к врачу", "step out")
+    is_exit_verb = bool(
+        re.search(
+            r"выхож\w*|вышел\b|вышла\b|выйти\b|выйду\b|отойд\w*|отош[ёе]л|отошла|"
+            r"отлуч\w*|ies\s+din\s+oficiu|plec\s+din\s+oficiu|step\s+out|stepping\s+out|"
+            r"pop\s+out|going\s+out\s+for",
+            lower,
+        )
+    )
+    is_short_errand = bool(
+        re.search(
+            r"к\s+врачу|в\s+банк|в\s+аптек|в\s+поликлиник|по\s+мед\w*\s+причин|"
+            r"к\s+клиент|на\s+встреч|по\s+рабоч\w*\s+дел|по\s+личн\w*\s+дел|"
+            r"interes\s+de\s+serviciu|motive\s+personale|work\s+business|personal\s+errand",
+            lower,
+        )
+    )
+    has_leave_keyword = bool(
+        re.search(
+            r"отпуск\w*|concedi\w*|vacation\b|pto\b|больнич\w*|sick\s*leave|concediu\s+medical|"
+            r"удал[ёе]н\w*|работа\w*\s+из\s+дома|из\s+дома|distan[țt]\w*|remote\b|work\s+from\s+home|\bwfh\b",
+            lower,
+        )
+    )
+
+    if (is_exit_verb or is_short_errand) and not has_leave_keyword:
+        is_business = bool(
+            re.search(
+                r"по\s+работ|рабоч\w*\s+дел|клиент|встреч\w*\s+с\s+клиент|документ|"
+                r"serviciu|work\s+business|client\s+meeting|for\s+work",
+                lower,
+            )
+        )
+        reason_type = "business" if is_business else "personal"
+        s_hm, e_hm = _extract_hm_interval(raw)
+        dur_min = _extract_duration_minutes(raw)
+        if reason_type == "business":
+            mode = "now"
+        elif s_hm and e_hm:
+            mode = "interval"
+        elif dur_min is not None:
+            mode = "hours"
+        else:
+            mode = "now"
+        return {
+            "action": "create_exit",
+            "reason_type": reason_type,
+            "mode": mode,
+            "duration_minutes": dur_min,
+            "start_hm": s_hm,
+            "end_hm": e_hm,
+            "comment": _clean_comment(raw),
+        }
+
+    # 8. Leave / Sick / Remote ("отпуск", "больничный", "удалёнка")
+    event_type: str | None = None
+    if re.search(r"больнич\w*|заболел\w*|болею|температур|concediu\s+medical|medical\b|sick\b", lower):
+        event_type = "medical"
+    elif re.search(
+        r"удал[ёе]н\w*|работа\w*\s+из\s+дома|из\s+дома|дома\s+работа|"
+        r"la\s+distan[țt]\w*|de\s+acas[ăa]|remote\b|work\s+from\s+home|\bwfh\b",
+        lower,
+    ):
+        event_type = "remote"
+    elif re.search(r"отпуск\w*|в\s+отгул|concedi\w*|vacation\b|holiday\b|day\s+off|time\s+off|\bpto\b", lower):
+        event_type = "concediu"
+
+    if event_type is not None:
+        start_d, end_d, _ = _resolve_date_range(raw, today)
+        return {
+            "action": "record_leave",
+            "event_type": event_type,
+            "start_date": start_d.isoformat(),
+            "end_date": end_d.isoformat(),
+            "comment": "",
+        }
+
+    return {"action": "clarify", "reason": "unknown"}
+
+
+def validate_assistant_plan(plan: dict[str, Any], *, today: date) -> dict[str, Any]:
+    """Strictly validate and sanitize any plan (from Gemini or local parser)."""
+    if not isinstance(plan, dict):
+        return {"action": "clarify"}
+    action = str(plan.get("action") or "clarify").strip()
+    if action not in ALLOWED_ACTIONS:
+        return {"action": "clarify"}
+
+    out: dict[str, Any] = {"action": action}
+    if plan.get("reply"):
+        out["reply"] = str(plan["reply"]).strip()[:400]
+
+    if action == "record_leave":
+        ev = str(plan.get("event_type") or "").strip().lower()
+        if ev not in ALLOWED_LEAVE_TYPES:
+            return {"action": "clarify"}
+        raw_s = str(plan.get("start_date") or today.isoformat()).strip()
+        raw_e = str(plan.get("end_date") or raw_s).strip()
+        try:
+            d_s = date.fromisoformat(raw_s)
+            d_e = date.fromisoformat(raw_e)
+        except ValueError:
+            return {"action": "clarify"}
+        if d_e < d_s:
+            d_s, d_e = d_e, d_s
+        if (d_e - d_s).days > 90:
+            d_e = d_s + timedelta(days=90)
+        out["event_type"] = ev
+        out["start_date"] = d_s.isoformat()
+        out["end_date"] = d_e.isoformat()
+        out["comment"] = _clean_comment(str(plan.get("comment") or ""))
+
+    elif action == "cancel_leave":
+        ev = str(plan.get("event_type") or "").strip().lower()
+        out["event_type"] = ev if ev in ALLOWED_LEAVE_TYPES else None
+        raw_id = plan.get("event_id")
+        try:
+            out["event_id"] = int(raw_id) if raw_id not in (None, "", 0) else None
+        except (TypeError, ValueError):
+            out["event_id"] = None
+
+    elif action == "create_exit":
+        reason = str(plan.get("reason_type") or "personal").strip().lower()
+        if reason not in ALLOWED_EXIT_REASONS:
+            reason = "personal"
+        mode = str(plan.get("mode") or "now").strip().lower()
+        if mode not in ALLOWED_EXIT_MODES:
+            mode = "now"
+        out["reason_type"] = reason
+        out["mode"] = mode
+        out["comment"] = _clean_comment(str(plan.get("comment") or ""))
+        if mode == "interval":
+            s_hm = str(plan.get("start_hm") or "").strip()
+            e_hm = str(plan.get("end_hm") or "").strip()
+            if re.match(r"^\d{2}:\d{2}$", s_hm) and re.match(r"^\d{2}:\d{2}$", e_hm):
+                out["start_hm"] = s_hm
+                out["end_hm"] = e_hm
+            else:
+                out["mode"] = "now"
+        elif mode == "hours":
+            try:
+                dur = int(plan.get("duration_minutes") or 60)
+            except (TypeError, ValueError):
+                dur = 60
+            out["duration_minutes"] = max(5, min(16 * 60, dur))
+
+    return out
+
+
+def _gemini_response_schema() -> dict[str, Any]:
+    return {
+        "type": "OBJECT",
+        "properties": {
+            "action": {
+                "type": "STRING",
+                "enum": sorted(ALLOWED_ACTIONS),
+            },
+            "event_type": {
+                "type": "STRING",
+                "enum": ["concediu", "medical", "remote"],
+            },
+            "start_date": {"type": "STRING"},
+            "end_date": {"type": "STRING"},
+            "reason_type": {
+                "type": "STRING",
+                "enum": ["business", "personal"],
+            },
+            "mode": {
+                "type": "STRING",
+                "enum": ["now", "hours", "interval"],
+            },
+            "duration_minutes": {"type": "INTEGER"},
+            "start_hm": {"type": "STRING"},
+            "end_hm": {"type": "STRING"},
+            "comment": {"type": "STRING"},
+            "reply": {"type": "STRING"},
+        },
+        "required": ["action"],
+    }
+
+
+async def call_gemini_assistant(
+    message: str,
+    *,
+    api_key: str,
+    today: date,
+    now_hm: str,
+    tz_name: str,
+    lang: str,
+    open_exit_info: str,
+    upcoming_leaves_info: str,
+) -> dict[str, Any]:
+    """Call Gemini 4 Hydrogen with structured JSON intent parsing."""
+    import aiohttp
+
+    wd_names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+    system_text = (
+        "You are the TimeTrack workplace assistant inside a Telegram Mini App. "
+        "Parse the employee's natural-language request into ONE structured action for THEIR OWN account.\n"
+        f"Current date: {today.isoformat()} ({wd_names[today.weekday()]}), time: {now_hm}, timezone: {tz_name}.\n"
+        f"Employee UI language: {lang} (reply in this language unless the user writes in another).\n"
+        f"Active open office exit: {open_exit_info}.\n"
+        f"Upcoming leave entries: {upcoming_leaves_info}.\n"
+        "Rules:\n"
+        "- For 'отпуск'/'concediu'/'vacation' -> action='record_leave', event_type='concediu'.\n"
+        "- For 'больничный'/'medical'/'sick leave' -> action='record_leave', event_type='medical'.\n"
+        "- For 'удалёнка'/'la distanță'/'remote'/'WFH' -> action='record_leave', event_type='remote'.\n"
+        "- Convert relative dates accurately to YYYY-MM-DD (e.g. 'с завтрашнего дня до следующего понедельника' -> "
+        "start_date = tomorrow, end_date = the Monday strictly after start_date).\n"
+        "- For stepping out of office -> action='create_exit', reason_type='business' (work/client) or 'personal' "
+        "(doctor/bank/personal). Use mode='now' if they are leaving now without a fixed duration, mode='hours' if "
+        "a duration is given, mode='interval' if HH:MM–HH:MM is given.\n"
+        "- For returning to office -> action='return_exit'.\n"
+        "- For arriving at work -> action='check_in'; leaving work for the day -> action='check_out'; "
+        "undoing departure -> action='undo_check_out'.\n"
+        "- For cancelling a leave/vacation/remote -> action='cancel_leave'.\n"
+        "- For asking about today's hours/status -> action='status_info'.\n"
+        "- If the request is ambiguous or unrelated to time tracking -> action='clarify' with a short, helpful reply.\n"
+        "- Never invent admin actions or modify other employees."
+    )
+
+    payload = {
+        "systemInstruction": {"parts": [{"text": system_text}]},
+        "contents": [{"role": "user", "parts": [{"text": message}]}],
+        "generationConfig": {
+            "temperature": 0.1,
+            "responseMimeType": "application/json",
+            "responseSchema": _gemini_response_schema(),
+        },
+    }
+
+    headers = {
+        "Content-Type": "application/json",
+        "x-goog-api-key": api_key,
+        "User-Agent": "aistudio-build",
+    }
+
+    timeout = aiohttp.ClientTimeout(total=18)
+    async with aiohttp.ClientSession(timeout=timeout) as session:
+        async with session.post(GEMINI_ENDPOINT, json=payload, headers=headers) as resp:
+            raw_text = await resp.text()
+            if resp.status >= 400:
+                logger.warning("Gemini API error %s: %s", resp.status, raw_text[:300])
+                raise AssistantApiError(f"Gemini API HTTP {resp.status}")
+            data = json.loads(raw_text)
+
+    try:
+        candidates = data.get("candidates") or []
+        parts = candidates[0]["content"]["parts"]
+        text_out = "".join(str(p.get("text") or "") for p in parts).strip()
+        parsed = json.loads(text_out)
+        if not isinstance(parsed, dict):
+            raise ValueError("Non-object JSON")
+        return parsed
+    except Exception as exc:
+        logger.warning("Gemini JSON parse failure: %s", exc)
+        raise AssistantApiError("Invalid response from Gemini assistant") from exc
+
+
+def format_clarify_reply(lang: str) -> str:
+    if lang == "ro":
+        return (
+            "Nu am înțeles complet cererea. Încercați, de exemplu:\n"
+            "• «Merg în concediu de mâine până lunea viitoare»\n"
+            "• «Lucrez la distanță mâine»\n"
+            "• «Ies din oficiu la medic» sau «Am revenit»"
+        )
+    if lang == "en":
+        return (
+            "I didn't fully catch that. Try saying, for example:\n"
+            "• \"I'm taking vacation from tomorrow until next Monday\"\n"
+            "• \"Working remote tomorrow\"\n"
+            "• \"Stepping out for a doctor visit\" or \"I'm back in the office\""
+        )
+    return (
+        "Не совсем понял запрос. Напишите, например:\n"
+        "• «Ухожу в отпуск с завтрашнего дня до следующего понедельника»\n"
+        "• «Завтра работаю на удалёнке»\n"
+        "• «Вышел по мед. причинам» или «Я вернулся»"
+    )
+
+
+async def handle_assistant_message(
+    *,
+    message: str,
+    user: Any,
+    db: Any,
+    settings: Any,
+    report_service: Any,
+) -> dict[str, Any]:
+    """
+    Interpret and execute an employee's natural-language command strictly on user.id.
+    Returns dict: {reply, action_taken, summary, needs_clarification, month_param}.
+    """
+    from config import calc_minutes
+    from i18n import t
+
+    lang = user.language or "ru"
+    now = settings.now()
+    today = now.date()
+    today_str = today.isoformat()
+    now_hm = now.strftime("%H:%M")
+
+    open_exit = await db.get_open_office_exit(user.id)
+    leaves = await db.list_user_leave_events(user.id, from_date=today_str, limit=10)
+
+    if settings.gemini_api_key:
+        open_info = (
+            f"yes, since {open_exit.start_time} ({open_exit.reason_type})"
+            if open_exit
+            else "none"
+        )
+        leaves_info = (
+            ", ".join(f"{lv.event_type} {lv.start_date}..{lv.end_date}" for lv in leaves[:5])
+            if leaves
+            else "none"
+        )
+        raw_plan = await call_gemini_assistant(
+            message,
+            api_key=settings.gemini_api_key,
+            today=today,
+            now_hm=now_hm,
+            tz_name=settings.timezone_name,
+            lang=lang,
+            open_exit_info=open_info,
+            upcoming_leaves_info=leaves_info,
+        )
+    else:
+        raw_plan = parse_local_command(
+            message,
+            today=today,
+            lang=lang,
+            has_open_exit=open_exit is not None,
+        )
+
+    plan = validate_assistant_plan(raw_plan, today=today)
+    action = plan["action"]
+
+    if action == "record_leave":
+        ev_type = plan["event_type"]
+        s_date = plan["start_date"]
+        e_date = plan["end_date"]
+        comment = plan.get("comment") or ""
+        await db.record_leave_or_remote(
+            user.id,
+            event_type=ev_type,
+            start_date=s_date,
+            end_date=e_date,
+            comment=comment,
+            actor_telegram_id=user.telegram_id,
+        )
+        title = t(f"leave_title_{ev_type}", lang)
+        period = (
+            _format_dmy(s_date)
+            if s_date == e_date
+            else f"{_format_dmy(s_date)} – {_format_dmy(e_date)}"
+        )
+        if lang == "ro":
+            reply = f"Gata! Am înregistrat {title}: {period}."
+        elif lang == "en":
+            reply = f"Done! Scheduled {title}: {period}."
+        else:
+            reply = f"Готово! Оформил «{title}»: {period}."
+        return {
+            "reply": reply,
+            "action_taken": "record_leave",
+            "summary": f"{title} · {period}",
+            "needs_clarification": False,
+            "month_param": s_date[:7],
+        }
+
+    if action == "cancel_leave":
+        all_leaves = await db.list_user_leave_events(user.id, limit=25)
+        target_ev = None
+        req_id = plan.get("event_id")
+        req_type = plan.get("event_type")
+        if req_id is not None:
+            target_ev = next((lv for lv in all_leaves if lv.id == req_id), None)
+        if target_ev is None and req_type:
+            target_ev = next((lv for lv in all_leaves if lv.event_type == req_type), None)
+        if target_ev is None and all_leaves:
+            target_ev = all_leaves[0]
+        if target_ev is None:
+            msg_none = (
+                "Nu am găsit nicio înregistrare activă de anulat."
+                if lang == "ro"
+                else ("No scheduled leave entries found to cancel." if lang == "en" else "Активных записей отпуска, больничного или удалёнки не найдено.")
+            )
+            return {
+                "reply": msg_none,
+                "action_taken": "none",
+                "summary": "",
+                "needs_clarification": False,
+                "month_param": None,
+            }
+        await db.cancel_leave_event(target_ev.id, user_id=user.id)
+        title = t(f"leave_title_{target_ev.event_type}", lang)
+        period = (
+            _format_dmy(target_ev.start_date)
+            if target_ev.start_date == target_ev.end_date
+            else f"{_format_dmy(target_ev.start_date)} – {_format_dmy(target_ev.end_date)}"
+        )
+        if lang == "ro":
+            reply = f"Am anulat {title} ({period})."
+        elif lang == "en":
+            reply = f"Cancelled {title} ({period})."
+        else:
+            reply = f"Отменил «{title}» ({period})."
+        return {
+            "reply": reply,
+            "action_taken": "cancel_leave",
+            "summary": f"{title} · {period}",
+            "needs_clarification": False,
+            "month_param": None,
+        }
+
+    if action == "create_exit":
+        reason_type = plan["reason_type"]
+        mode = plan["mode"]
+        comment = plan.get("comment") or ""
+        start_iso = now.isoformat()
+        end_iso: str | None = None
+        duration_minutes: int | None = None
+        expected_minutes: int | None = None
+
+        if reason_type == "business":
+            end_iso = None
+            duration_minutes = None
+        elif mode == "now":
+            end_iso = None
+            duration_minutes = None
+            expected_minutes = 60
+        elif mode == "interval" and plan.get("start_hm") and plan.get("end_hm"):
+            sh, sm = map(int, plan["start_hm"].split(":"))
+            eh, em = map(int, plan["end_hm"].split(":"))
+            dt1 = datetime(today.year, today.month, today.day, sh, sm, tzinfo=settings.tz)
+            dt2 = datetime(today.year, today.month, today.day, eh, em, tzinfo=settings.tz)
+            if dt2 > dt1:
+                start_iso = dt1.isoformat()
+                end_iso = dt2.isoformat()
+                duration_minutes = max(5, calc_minutes(dt1, dt2))
+            else:
+                mode = "now"
+        else:
+            duration_minutes = max(5, min(16 * 60, int(plan.get("duration_minutes") or 60)))
+
+        await db.create_office_exit(
+            user.id,
+            work_date=today_str,
+            reason_type=reason_type,
+            start_time=start_iso,
+            end_time=end_iso,
+            duration_minutes=duration_minutes,
+            expected_minutes=expected_minutes,
+            comment=comment,
+            now=now,
+        )
+
+        if reason_type == "business":
+            if lang == "ro":
+                reply = f"Am înregistrat ieșirea în interes de serviciu de la {now_hm}. Când reveniți, apăsați «Revin»."
+                summary = f"Serviciu · {now_hm}"
+            elif lang == "en":
+                reply = f"Logged work-business exit from {now_hm}. Tap «Return» when you're back."
+                summary = f"Work business · {now_hm}"
+            else:
+                reply = f"Зафиксировал выход по рабочим делам с {now_hm}. Когда вернётесь, нажмите «Вернуться»."
+                summary = f"По работе · {now_hm}"
+        elif duration_minutes is not None:
+            dur_txt = _fmt_dur_simple(duration_minutes, lang)
+            if lang == "ro":
+                reply = f"Am înregistrat ieșirea personală ({dur_txt}). Dacă vă rețineți, apăsați «Revin» la întoarcere."
+                summary = f"Personal · −{dur_txt}"
+            elif lang == "en":
+                reply = f"Logged personal exit ({dur_txt}). If you get delayed, tap «Return» when you're back."
+                summary = f"Personal · −{dur_txt}"
+            else:
+                reply = f"Зафиксировал личный выход ({dur_txt}). Когда вернётесь, можно нажать «Вернуться» — фактическое время сохранится."
+                summary = f"Личный выход · −{dur_txt}"
+        else:
+            if lang == "ro":
+                reply = f"Am înregistrat ieșirea personală de la {now_hm}. Apăsați «Revin» când vă întoarceți — durata se va salva."
+                summary = f"Personal · de la {now_hm}"
+            elif lang == "en":
+                reply = f"Logged personal exit from {now_hm}. Tap «Return» when you're back to save the exact duration."
+                summary = f"Personal · since {now_hm}"
+            else:
+                reply = f"Зафиксировал личный выход с {now_hm}. Когда вернётесь — нажмите «Вернуться», и время отсутствия сохранится."
+                summary = f"Личный выход · с {now_hm}"
+
+        return {
+            "reply": reply,
+            "action_taken": "create_exit",
+            "summary": summary,
+            "needs_clarification": False,
+            "month_param": None,
+        }
+
+    if action == "return_exit":
+        try:
+            closed = await db.close_open_office_exit(user.id, now=now)
+        except ValueError:
+            msg_no_open = (
+                "Nu aveți nicio ieșire activă de închis acum."
+                if lang == "ro"
+                else ("You don't have an active office exit to close right now." if lang == "en" else "Сейчас нет открытого выхода из офиса.")
+            )
+            return {
+                "reply": msg_no_open,
+                "action_taken": "none",
+                "summary": "",
+                "needs_clarification": False,
+                "month_param": None,
+            }
+        dur_txt = _fmt_dur_simple(closed.duration_minutes or 0, lang)
+        if lang == "ro":
+            reply = f"Bine ați revenit! Întoarcerea la {now_hm} a fost salvată (absență: {dur_txt})."
+            summary = f"Revenire {now_hm} · {dur_txt}"
+        elif lang == "en":
+            reply = f"Welcome back! Return at {now_hm} saved (away: {dur_txt})."
+            summary = f"Returned {now_hm} · {dur_txt}"
+        else:
+            reply = f"С возвращением! Возврат в {now_hm} зафиксирован, время отсутствия ({dur_txt}) сохранено."
+            summary = f"Возврат {now_hm} · {dur_txt}"
+        return {
+            "reply": reply,
+            "action_taken": "return_exit",
+            "summary": summary,
+            "needs_clarification": False,
+            "month_param": None,
+        }
+
+    if action == "check_in":
+        await db.record_arrival(
+            user.id,
+            today_str,
+            arrival_mode="exact",
+            arrival_time=now_hm,
+            marked_by="self",
+            actor_telegram_id=user.telegram_id,
+            force_present=True,
+            now=now,
+        )
+        if lang == "ro":
+            reply = f"Prezența confirmată! Sosirea la {now_hm} a fost salvată."
+            summary = f"Sosire · {now_hm}"
+        elif lang == "en":
+            reply = f"Checked in! Arrival at {now_hm} saved."
+            summary = f"Checked in · {now_hm}"
+        else:
+            reply = f"Отметил ваш приход на рабочее место в {now_hm}."
+            summary = f"Приход · {now_hm}"
+        return {
+            "reply": reply,
+            "action_taken": "check_in",
+            "summary": summary,
+            "needs_clarification": False,
+            "month_param": None,
+        }
+
+    if action == "check_out":
+        await db.record_departure(
+            user.id,
+            today_str,
+            departure_time=now_hm,
+            marked_by="self",
+            actor_telegram_id=user.telegram_id,
+            now=now,
+        )
+        if lang == "ro":
+            reply = f"Ziua de lucru a fost încheiată la {now_hm}. Seară frumoasă!"
+            summary = f"Plecare · {now_hm}"
+        elif lang == "en":
+            reply = f"Workday ended at {now_hm}. Have a great evening!"
+            summary = f"Checked out · {now_hm}"
+        else:
+            reply = f"Зафиксировал уход в {now_hm}. Хорошего отдыха!"
+            summary = f"Уход · {now_hm}"
+        return {
+            "reply": reply,
+            "action_taken": "check_out",
+            "summary": summary,
+            "needs_clarification": False,
+            "month_param": None,
+        }
+
+    if action == "undo_check_out":
+        await db.clear_departure(user.id, today_str, now=now)
+        if lang == "ro":
+            reply = "Prezența de azi a fost restabilită — sunteți din nou activ."
+        elif lang == "en":
+            reply = "Today's departure cleared — you are active at work again."
+        else:
+            reply = "Отметку ухода снял — вы снова в статусе присутствия."
+        return {
+            "reply": reply,
+            "action_taken": "undo_check_out",
+            "summary": "",
+            "needs_clarification": False,
+            "month_param": None,
+        }
+
+    if action == "status_info":
+        rd = await report_service.timesheet.resolve_user_day(user.id, today_str)
+        from i18n import ts_status_label
+        from services.timesheet_service import format_hours_str
+
+        st_lbl = ts_status_label(rd.status, lang)
+        hrs = format_hours_str(rd.worked_minutes)
+        ded = format_hours_str(rd.deducted_minutes)
+        if lang == "ro":
+            reply = f"Astăzi ({_format_dmy(today_str)}): {st_lbl}, {hrs} h" + (f" (deducere −{ded} h)." if rd.deducted_minutes else ".")
+        elif lang == "en":
+            reply = f"Today ({_format_dmy(today_str)}): {st_lbl}, {hrs} h" + (f" (deducted −{ded} h)." if rd.deducted_minutes else ".")
+        else:
+            reply = f"Сегодня ({_format_dmy(today_str)}): {st_lbl}, засчитано {hrs} ч" + (f" (вычет −{ded} ч)." if rd.deducted_minutes else ".")
+        return {
+            "reply": reply,
+            "action_taken": "status_info",
+            "summary": f"{st_lbl} · {hrs}",
+            "needs_clarification": False,
+            "month_param": None,
+        }
+
+    return {
+        "reply": plan.get("reply") or format_clarify_reply(lang),
+        "action_taken": "clarify",
+        "summary": "",
+        "needs_clarification": True,
+        "month_param": None,
+    }

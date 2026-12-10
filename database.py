@@ -249,6 +249,7 @@ class OfficeExit:
     comment: str
     reminded: bool
     created_at: str
+    returned_at: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -401,7 +402,8 @@ class Database:
                     expected_minutes INTEGER,
                     comment TEXT NOT NULL DEFAULT '',
                     reminded INTEGER NOT NULL DEFAULT 0,
-                    created_at TEXT NOT NULL
+                    created_at TEXT NOT NULL,
+                    returned_at TEXT
                 );
 
                 CREATE TABLE IF NOT EXISTS app_settings (
@@ -512,6 +514,14 @@ class Database:
                     await self.conn.execute(
                         f"ALTER TABLE daily_timesheets ADD COLUMN {col_name} {col_type};"
                     )
+
+            ex_cursor = await self.conn.execute("PRAGMA table_info(office_exits);")
+            ex_cols = {str(r["name"]) for r in await ex_cursor.fetchall()}
+            await ex_cursor.close()
+            if "returned_at" not in ex_cols:
+                await self.conn.execute(
+                    "ALTER TABLE office_exits ADD COLUMN returned_at TEXT;"
+                )
             await self.conn.commit()
 
     # ------------------------------------------------------------------
@@ -1918,6 +1928,7 @@ class Database:
             comment=str(row["comment"] or ""),
             reminded=bool(row["reminded"]),
             created_at=str(row["created_at"]),
+            returned_at=row["returned_at"] if "returned_at" in row.keys() else None,
         )
 
     @staticmethod
@@ -2310,7 +2321,7 @@ class Database:
                 cur = await self.conn.execute(
                     """
                     SELECT * FROM office_exits
-                    WHERE id = ? AND user_id = ? AND end_time IS NULL
+                    WHERE id = ? AND user_id = ?
                     """,
                     (exit_id, user_id),
                 )
@@ -2324,20 +2335,54 @@ class Database:
                     (user_id,),
                 )
             row = await cur.fetchone()
+            if row is None and exit_id is None:
+                # Фолбэк: если открытого нет, ищем последний невозвращённый выход за сегодня
+                today_str = now_dt.date().isoformat()
+                cur = await self.conn.execute(
+                    """
+                    SELECT * FROM office_exits
+                    WHERE user_id = ? AND work_date = ? AND returned_at IS NULL
+                    ORDER BY id DESC LIMIT 1
+                    """,
+                    (user_id, today_str),
+                )
+                row = await cur.fetchone()
             if row is None:
                 raise DomainError("err_no_open_exit")
             ex = self._row_to_office_exit(row)
+            if ex.returned_at is not None and ex.end_time is not None:
+                return ex
+
             start_dt = parse_iso_dt(ex.start_time, self.settings.tz)
             effective_end = max(now_dt, start_dt)
-            duration = max(1, calc_minutes(start_dt, effective_end))
+            elapsed_min = calc_minutes(start_dt, effective_end)
+
+            if ex.end_time is None:
+                # Живой открытый выход — фиксируем фактическое время возврата и длительность
+                next_end_iso = effective_end.isoformat()
+                duration = max(1, elapsed_min)
+            elif ex.reason_type == "business":
+                # Выход по рабочим делам — сохраняем фактическое время отсутствия (0ч вычет)
+                next_end_iso = effective_end.isoformat()
+                duration = max(1, elapsed_min) if elapsed_min >= 1 else (ex.duration_minutes or 0)
+            else:
+                # Запланированный личный выход (Часы / Интервал):
+                # если человек задержался или вернулся после >= 2 мин — сохраняем реальное N время;
+                # если нажал «Вернуться» мгновенно после ретро-записи — сохраняем указанные N минут.
+                if elapsed_min >= 2:
+                    next_end_iso = effective_end.isoformat()
+                    duration = elapsed_min
+                else:
+                    next_end_iso = ex.end_time
+                    duration = max(1, ex.duration_minutes or 1)
 
             await self.conn.execute(
                 """
                 UPDATE office_exits
-                SET end_time = ?, duration_minutes = ?
+                SET end_time = ?, duration_minutes = ?, returned_at = ?
                 WHERE id = ?
                 """,
-                (effective_end.isoformat(), duration, ex.id),
+                (next_end_iso, duration, effective_end.isoformat(), ex.id),
             )
             if ex.is_deductible:
                 await self._recompute_day_deductions_unlocked(
@@ -2772,10 +2817,10 @@ class Database:
             await self.conn.execute(
                 """
                 UPDATE office_exits
-                SET end_time = ?, duration_minutes = ?
+                SET end_time = ?, duration_minutes = ?, returned_at = ?
                 WHERE id = ?
                 """,
-                (effective_end.isoformat(), duration, ex.id),
+                (effective_end.isoformat(), duration, effective_end.isoformat(), ex.id),
             )
 
         wd_cur = await self.conn.execute(
