@@ -2,14 +2,26 @@ services:
   - type: web
     name: tg-attendance-bot
     runtime: python
-    plan: free
-    buildCommand: pip install -r requirements.txt
+    plan: starter
+    buildCommand: pip install -r python-requirements.txt
     startCommand: python main.py
     healthCheckPath: /health
+    disk:
+      name: timetrack-data
+      mountPath: /var/data
+      sizeGB: 1
     envVars:
       - key: BOT_TOKEN
         sync: false
+      - key: BOT_USERNAME
+        value: CroweTime_bot
       - key: ADMIN_IDS
+        sync: false
+      - key: ADMIN_WEB_PASSWORD
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: WEBHOOK_BASE_URL
         sync: false
       - key: WORK_START
         value: "09:00"
@@ -20,7 +32,7 @@ services:
       - key: TIMEZONE
         value: Europe/Chisinau
       - key: DB_PATH
-        value: attendance.db
+        value: /var/data/attendance.db
       - key: LUNCH_FREE_MINUTES
         value: "30"
       - key: REMINDER_GRACE_MINUTES

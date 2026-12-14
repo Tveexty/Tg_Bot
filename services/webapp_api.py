@@ -5,8 +5,11 @@ import calendar
 from datetime import date, datetime, timezone
 import hmac
 import html
+import json
 import logging
 from pathlib import Path
+import re
+import time
 from typing import Any
 
 from aiohttp import web
@@ -129,6 +132,57 @@ async def _get_authenticated_context(
     return parsed, body
 
 
+_AUTH_FAIL_WINDOW_SEC = 300.0
+_AUTH_FAIL_MAX = 10
+_AUTH_FAIL_BUCKETS: dict[str, list[float]] = {}
+
+
+def _client_ip_key(request: web.Request) -> str:
+    fwd = (request.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+    return fwd or (request.remote or "unknown")
+
+
+def _check_password_rate_limit(client_key: str) -> None:
+    now_mono = time.monotonic()
+    stamps = [t_val for t_val in _AUTH_FAIL_BUCKETS.get(client_key, []) if now_mono - t_val < _AUTH_FAIL_WINDOW_SEC]
+    _AUTH_FAIL_BUCKETS[client_key] = stamps
+    if len(stamps) >= _AUTH_FAIL_MAX:
+        raise web.HTTPTooManyRequests(
+            text=json.dumps({"ok": False, "error": "Too many failed login attempts. Try again later."}),
+            content_type="application/json",
+        )
+
+
+def _record_password_failure(client_key: str) -> None:
+    now_mono = time.monotonic()
+    stamps = [t_val for t_val in _AUTH_FAIL_BUCKETS.get(client_key, []) if now_mono - t_val < _AUTH_FAIL_WINDOW_SEC]
+    stamps.append(now_mono)
+    _AUTH_FAIL_BUCKETS[client_key] = stamps
+
+
+def _clear_password_failures(client_key: str) -> None:
+    _AUTH_FAIL_BUCKETS.pop(client_key, None)
+
+
+def _inject_asset_versions(html_text: str) -> str:
+    """Dynamically stamp ?v=<mtime> on local CSS/JS links so Telegram WebView never caches stale assets."""
+    asset_map = {
+        "/app/style.css": WEBAPP_DIR / "style.css",
+        "/app/app.js": WEBAPP_DIR / "app.js",
+        "/admin/style.css": WEBAPP_DIR / "admin.css",
+        "/admin/app.js": WEBAPP_DIR / "admin.js",
+    }
+    for asset_url, path in asset_map.items():
+        if path.is_file():
+            ver = str(int(path.stat().st_mtime))
+            html_text = re.sub(
+                re.escape(asset_url) + r"(?:\?v=[^\"'\s>]+)?",
+                f"{asset_url}?v={ver}",
+                html_text,
+            )
+    return html_text
+
+
 async def _authenticate_admin(
     request: web.Request,
     db: Database,
@@ -137,13 +191,16 @@ async def _authenticate_admin(
 ) -> tuple[int | None, str]:
     """
     Авторизация администратора для Веб-Админки (/api/admin/*):
-    1. Подписанный токен (заголовок X-Admin-Token или ?token=... из ссылки /admin в боте)
+    1. Подписанный токен (заголовок Authorization: Bearer / X-Admin-Token или ?token=...)
     2. Telegram WebApp initData (заголовок X-Telegram-Init-Data) с проверкой роли admin
-    3. Опциональный ADMIN_WEB_PASSWORD (если задан в окружении)
+    3. Опциональный ADMIN_WEB_PASSWORD (только через заголовок X-Admin-Password или JSON body, с rate-limit)
     Возвращает (admin_telegram_id, preferred_lang).
     """
+    auth_hdr = (request.headers.get("Authorization") or "").strip()
+    bearer_token = auth_hdr[7:].strip() if auth_hdr.lower().startswith("bearer ") else ""
     raw_token = (
-        request.headers.get("X-Admin-Token")
+        bearer_token
+        or request.headers.get("X-Admin-Token")
         or request.query.get("token")
         or (str(body.get("token") or "") if body else "")
     )
@@ -156,7 +213,6 @@ async def _authenticate_admin(
 
     raw_init_data = (
         request.headers.get("X-Telegram-Init-Data")
-        or request.query.get("initData")
         or (str(body.get("initData") or "") if body else "")
     )
     if raw_init_data:
@@ -176,11 +232,15 @@ async def _authenticate_admin(
     if settings.admin_web_password:
         raw_pw = (
             request.headers.get("X-Admin-Password")
-            or request.query.get("password")
             or (str(body.get("password") or "") if body else "")
         )
-        if raw_pw and hmac.compare_digest(raw_pw, settings.admin_web_password):
-            return None, "ru"
+        if raw_pw:
+            client_key = _client_ip_key(request)
+            _check_password_rate_limit(client_key)
+            if hmac.compare_digest(raw_pw, settings.admin_web_password):
+                _clear_password_failures(client_key)
+                return None, "ru"
+            _record_password_failure(client_key)
 
     raise web.HTTPUnauthorized(
         text='{"ok": false, "error": "Admin authorization required. Open the link from /admin in Telegram."}',
@@ -299,6 +359,8 @@ async def _build_state_payload(
         "work_end_seconds": settings.work_end.hour * 3600 + settings.work_end.minute * 60,
         "standard_work_hours": settings.standard_work_hours,
         "standard_work_minutes": settings.standard_work_minutes,
+        "lunch_free_minutes": settings.lunch_free_minutes,
+        "bot_username": settings.bot_username,
         "timezone": settings.timezone_name,
         "now_iso": now.isoformat(),
         "now_hm": now.strftime("%H:%M"),
@@ -316,6 +378,7 @@ async def _build_state_payload(
             "user": None,
             "telegram_user": {
                 "id": tg_user.id,
+                "username": tg_user.username or "",
                 "first_name": tg_user.first_name or "",
                 "last_name": tg_user.last_name or "",
                 "full_name": tg_full_name,
@@ -325,6 +388,7 @@ async def _build_state_payload(
             "today": None,
             "open_exit": None,
             "month": None,
+            "profile_stats": None,
             "leaves": [],
             "admin_link": None,
         }
@@ -357,6 +421,7 @@ async def _build_state_payload(
     tot_worked_min = 0
     tot_deducted_min = 0
     attended_worked_min = 0
+    expected_worked_to_date_min = 0
     count_present = 0
     count_remote = 0
     count_concediu = 0
@@ -364,6 +429,10 @@ async def _build_state_payload(
     count_total_workdays = 0
     count_attended_office = 0
     count_attended_remote = 0
+    month_exits_count = 0
+    month_personal_exits_count = 0
+    month_business_exits_count = 0
+    arrival_minutes_samples: list[int] = []
 
     user_start = user.start_date or ""
     for d_str in month_dates:
@@ -375,6 +444,8 @@ async def _build_state_payload(
             count_total_workdays += 1
         if not is_future and rd.has_data:
             attended_worked_min += rd.worked_minutes
+            if rd.status in ("present", "remote"):
+                expected_worked_to_date_min += settings.standard_work_minutes
         if rd.status == "present" and not is_future:
             count_present += 1
             count_attended_office += 1
@@ -386,6 +457,22 @@ async def _build_state_payload(
             count_concediu += 1
         elif rd.status == "medical":
             count_medical += 1
+
+        if rd.exits:
+            month_exits_count += len(rd.exits)
+            for ex in rd.exits:
+                if ex.is_deductible:
+                    month_personal_exits_count += 1
+                else:
+                    month_business_exits_count += 1
+
+        if not is_future and rd.arrival_time and ":" in rd.arrival_time:
+            try:
+                ah, am = rd.arrival_time.split(":", 1)
+                arrival_minutes_samples.append(int(ah) * 60 + int(am))
+            except ValueError:
+                pass
+
         month_days.append(
             {
                 "date": d_str,
@@ -418,6 +505,51 @@ async def _build_state_payload(
             }
         )
 
+    avg_arrival_hm: str | None = None
+    if arrival_minutes_samples:
+        avg_min = int(round(sum(arrival_minutes_samples) / len(arrival_minutes_samples)))
+        avg_arrival_hm = f"{(avg_min // 60) % 24:02d}:{avg_min % 60:02d}"
+
+    year_start = f"{today.year:04d}-01-01"
+    year_end = f"{today.year:04d}-12-31"
+    year_events = await db.get_leave_events_range(year_start, year_end, user_id=user.id)
+    year_days_by_type: dict[str, set[str]] = {
+        "concediu": set(),
+        "medical": set(),
+        "remote": set(),
+    }
+    for lv in year_events:
+        if lv.event_type not in year_days_by_type:
+            continue
+        cur_d = max(date.fromisoformat(lv.start_date), date(today.year, 1, 1))
+        end_d = min(date.fromisoformat(lv.end_date), date(today.year, 12, 31))
+        span_days: list[date] = []
+        while cur_d <= end_d:
+            span_days.append(cur_d)
+            cur_d = date.fromordinal(cur_d.toordinal() + 1)
+        weekdays = [d for d in span_days if d.weekday() < 5]
+        effective = weekdays if (len(span_days) > 1 and weekdays) else span_days
+        for d_obj in effective:
+            year_days_by_type[lv.event_type].add(d_obj.isoformat())
+
+    upcoming_leaves_count = sum(1 for lv in leaves if lv.end_date >= today_str)
+    profile_stats = {
+        "year": today.year,
+        "month_ym": f"{cal_year:04d}-{cal_month:02d}",
+        "avg_arrival_hm": avg_arrival_hm,
+        "arrival_samples_count": len(arrival_minutes_samples),
+        "month_exits_count": month_exits_count,
+        "month_personal_exits_count": month_personal_exits_count,
+        "month_business_exits_count": month_business_exits_count,
+        "month_deducted_minutes": tot_deducted_min,
+        "expected_worked_to_date_minutes": expected_worked_to_date_min,
+        "balance_minutes": attended_worked_min - expected_worked_to_date_min,
+        "year_concediu_days": len(year_days_by_type["concediu"]),
+        "year_medical_days": len(year_days_by_type["medical"]),
+        "year_remote_days": len(year_days_by_type["remote"]),
+        "upcoming_leaves_count": upcoming_leaves_count,
+    }
+
     admin_link = (
         settings.build_admin_magic_link(user.telegram_id)
         if (user.is_admin and user.telegram_id is not None)
@@ -446,6 +578,7 @@ async def _build_state_payload(
         },
         "telegram_user": {
             "id": tg_user.id,
+            "username": tg_user.username or "",
             "first_name": tg_user.first_name or "",
             "last_name": tg_user.last_name or "",
             "full_name": tg_full_name,
@@ -504,6 +637,7 @@ async def _build_state_payload(
                 "is_past_month": month_end < today_str,
             },
         },
+        "profile_stats": profile_stats,
         "leaves": [
             {
                 "id": lv.id,
@@ -660,8 +794,11 @@ def register_webapp_routes(
         file_path: Path = WEBAPP_DIR / filename
         if not file_path.is_file():
             raise web.HTTPNotFound(text=f"Asset {filename} not found")
+        text = file_path.read_text(encoding="utf-8")
+        if content_type == "text/html":
+            text = _inject_asset_versions(text)
         return web.Response(
-            text=file_path.read_text(encoding="utf-8"),
+            text=text,
             content_type=content_type,
             charset="utf-8",
             headers=_no_cache_headers(),
@@ -689,7 +826,7 @@ def register_webapp_routes(
         if user is None:
             lang = detect_lang(parsed.user.language_code)
             raise web.HTTPBadRequest(
-                text=f'{{"ok": false, "error": "{t("register_first_alert", lang)}"}}',
+                text=json.dumps({"ok": False, "error": t("register_first_alert", lang)}, ensure_ascii=False),
                 content_type="application/json",
             )
         return await db.sync_user_role(user)
@@ -978,6 +1115,16 @@ def register_webapp_routes(
         if len(raw_msg) > 500:
             raw_msg = raw_msg[:500]
 
+        raw_history = body.get("history")
+        history: list[dict[str, str]] = []
+        if isinstance(raw_history, list):
+            for item in raw_history[-8:]:
+                if isinstance(item, dict):
+                    role = str(item.get("role") or "user").strip().lower()
+                    txt = str(item.get("text") or "").strip()[:500]
+                    if txt and role in ("user", "bot", "model", "assistant"):
+                        history.append({"role": role, "text": txt})
+
         try:
             result = await handle_assistant_message(
                 message=raw_msg,
@@ -986,6 +1133,7 @@ def register_webapp_routes(
                 settings=settings,
                 report_service=report_service,
                 lang=lang,
+                history=history,
             )
         except AssistantApiError as exc:
             return web.json_response(
@@ -1135,7 +1283,7 @@ def register_webapp_routes(
         try:
             date.fromisoformat(work_date)
             if action == "restore":
-                await db.clear_departure(target.id, work_date, now=now)
+                await db.clear_departure(target.id, work_date, now=now, reopen_last=True)
             else:
                 await db.record_departure(
                     target.id,
@@ -1613,11 +1761,18 @@ def register_webapp_routes(
 
     async def api_admin_delete_user(request: web.Request) -> web.Response:
         body = await _read_json_body(request)
-        await _authenticate_admin(request, db, settings, body)
+        admin_tg_id, _ = await _authenticate_admin(request, db, settings, body)
         try:
             user_id = int(body.get("user_id") or 0)
         except (TypeError, ValueError):
             return web.json_response({"ok": False, "error": "Invalid user_id"}, status=400)
+        target = await db.get_user_by_id(user_id)
+        if target is None:
+            return web.json_response({"ok": False, "error": "Not found"}, status=404)
+        if admin_tg_id is not None and target.telegram_id == admin_tg_id:
+            return web.json_response({"ok": False, "error": "Cannot delete your own admin account"}, status=403)
+        if target.is_admin or (target.telegram_id is not None and settings.is_admin_id(target.telegram_id)):
+            return web.json_response({"ok": False, "error": "Cannot delete an administrator account"}, status=403)
         ok = await db.delete_user(user_id)
         if not ok:
             return web.json_response({"ok": False, "error": "Not found"}, status=404)

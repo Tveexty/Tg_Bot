@@ -41,7 +41,7 @@
     <section id="authGate" class="card auth-card hidden">
       <div class="auth-icon">🔐</div>
       <h2 id="authTitle">Требуется авторизация администратора</h2>
-      <p id="authDesc">Откройте эту страницу по персональной ссылке из команды /admin в Telegram-боте или введите пароль панели.</p>
+      <p id="authDesc">Откройте эту страницу по персональной ссылке из команды /admin в боте @CroweTime_bot или введите пароль панели.</p>
       <div class="auth-form">
         <input type="password" id="adminPasswordInput" class="input" placeholder="Пароль администратора..." />
         <button type="button" class="btn btn-gold" id="btnPasswordLogin">Войти</button>
@@ -464,6 +464,48 @@
           <button type="button" class="btn btn-secondary" id="btnCancelAutoClear">Отмена</button>
           <button type="button" class="btn btn-gold" id="btnSaveAutoClear">Сохранить</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reusable Custom Confirm / Prompt Dialog (replaces window.confirm & window.prompt) -->
+  <div id="adminDialogBackdrop" class="modal-backdrop hidden">
+    <div class="modal-dialog modal-dialog-sm" role="dialog" aria-modal="true" aria-labelledby="adminDialogTitle">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title" id="adminDialogTitle">Подтверждение</h2>
+        </div>
+        <button type="button" class="modal-close" id="btnCloseAdminDialog" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="dialog-message" id="adminDialogMessage"></p>
+        <div id="adminDialogInputWrap" class="form-group hidden">
+          <input type="text" id="adminDialogInput" class="input" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <div></div>
+        <div class="modal-footer-right">
+          <button type="button" class="btn btn-secondary" id="btnAdminDialogCancel">Отмена</button>
+          <button type="button" class="btn btn-gold" id="btnAdminDialogConfirm">Подтвердить</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Inline HTML Report Preview Modal (authenticated fetch -> iframe srcdoc, no URL token leaks) -->
+  <div id="reportPreviewBackdrop" class="modal-backdrop hidden">
+    <div class="modal-dialog modal-dialog-preview" role="dialog" aria-modal="true" aria-labelledby="reportPreviewTitle">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title" id="reportPreviewTitle">HTML-отчёт (RO)</h2>
+        </div>
+        <div class="preview-header-actions">
+          <button type="button" class="modal-close" id="btnCloseReportPreview" aria-label="Close">✕</button>
+        </div>
+      </div>
+      <div class="report-preview-body">
+        <iframe id="reportPreviewFrame" class="report-preview-frame" title="HTML Report Preview" sandbox="allow-scripts allow-modals"></iframe>
       </div>
     </div>
   </div>

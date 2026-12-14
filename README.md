@@ -48,7 +48,7 @@
 │   └── admin.html / admin.css / admin.js   # Веб-Админка табеля и отчётов
 ├── render.yaml
 ├── .python-version
-├── requirements.txt
+├── python-requirements.txt
 └── .env.example
 ```
 
@@ -57,7 +57,7 @@
 ### Windows (PowerShell)
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\pip.exe install -r requirements.txt
+.\.venv\Scripts\pip.exe install -r python-requirements.txt
 Copy-Item .env.example .env
 # Укажите BOT_TOKEN и ADMIN_IDS в файле .env
 .\.venv\Scripts\python.exe main.py
@@ -67,7 +67,7 @@ Copy-Item .env.example .env
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r python-requirements.txt
 cp .env.example .env
 # Укажите BOT_TOKEN и ADMIN_IDS в файле .env
 python main.py
@@ -76,7 +76,8 @@ python main.py
 ## Конфигурация (`.env`)
 
 Смотрите шаблон в [.env.example](.env.example):
-- `BOT_TOKEN` — токен бота от `@BotFather`
+- `BOT_TOKEN` — токен бота `@CroweTime_bot` от `@BotFather` (задаётся только в Environment / `.env`, не коммитится в Git)
+- `BOT_USERNAME` — username бота в Telegram (по умолчанию `CroweTime_bot`)
 - `ADMIN_IDS` — Telegram ID администраторов через запятую
 - `WORK_START` / `WORK_END` — график рабочего дня (по умолчанию `09:00` – `18:00`)
 - `TIMEZONE` — часовой пояс IANA (по умолчанию `Europe/Chisinau`)
@@ -89,7 +90,7 @@ python main.py
 На **Bot-Hosting.net** контейнер работает **24/7 без засыпания**, а диск **постоянный** — файл SQLite (`attendance.db`) сохраняется между перезапусками и попадает в бэкапы.
 
 ### Быстрая активация Mini App (`/app`) и Веб-Админки (`/admin`)
-1. В панели **Bot-Hosting.net** создайте/откройте Deployment (`Application` → `Python 3.12`), подключите GitHub-репозиторий и укажите `BOT_TOKEN` и `ADMIN_IDS` во вкладке **Environment**.
+1. В панели **Bot-Hosting.net** создайте/откройте Deployment (`Application` → `Python 3.12`), подключите GitHub-репозиторий и укажите `BOT_TOKEN` (от `@CroweTime_bot`) и `ADMIN_IDS` во вкладке **Environment**.
 2. Бот **автоматически запускает HTTP-сервер** на `0.0.0.0:$SERVER_PORT` — во вкладке **Domains** сразу отобразится `App responding`.
 3. Во вкладке **Domains** нажмите **Activate** (бесплатный HTTPS-поддомен `https://<имя>.apps.bot-hosting.cloud`) и выберите любой из двух способов:
    - **Способ А (1 клик):** просто нажмите **Open** рядом с доменом один раз — откроется Mini App, а бот **автоматически запомнит ваш HTTPS-домен в SQLite** и активирует `/app`, `/admin` и синюю кнопку меню Telegram.
@@ -105,16 +106,17 @@ python main.py
 
 ### Поля в Render Dashboard (New → Web Service)
 - **Language / Runtime:** `Python 3` (версия `3.12` зафиксирована в `.python-version`)
-- **Build Command:** `pip install -r requirements.txt`
+- **Build Command:** `pip install -r python-requirements.txt`
 - **Start Command:** `python main.py`
 - **Health Check Path (в Advanced / Settings):** `/health`
 
 ### Environment Variables на Render
 Обязательно добавьте:
-- `BOT_TOKEN` — токен бота от `@BotFather`
+- `BOT_TOKEN` — токен бота `@CroweTime_bot` от `@BotFather`
 - `ADMIN_IDS` — ваш Telegram ID (или несколько ID через запятую)
 
 Опционально (уже есть значения по умолчанию):
+- `BOT_USERNAME=CroweTime_bot`
 - `WORK_START=09:00`
 - `WORK_END=18:00`
 - `TIMEZONE=Europe/Chisinau`

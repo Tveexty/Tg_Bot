@@ -19,9 +19,9 @@ from aiogram.exceptions import (
     TelegramRetryAfter,
     TelegramUnauthorizedError,
 )
-from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import BotCommand, ErrorEvent, MenuButtonWebApp, WebAppInfo
 from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_application
+from services.fsm_storage import SqliteFSMStorage
 
 from config import (
     Settings,
@@ -52,11 +52,15 @@ _KNOWN_HTTPS_PAAS_SUFFIXES = (
 )
 
 
-def _extract_public_https_base_url(request: web.Request) -> str | None:
-    """Извлекает публичный HTTPS-домен из заголовков прокси (Bot-Hosting.net, Render и др.)."""
+def _extract_public_https_base_url(
+    request: web.Request,
+    *,
+    allowed_hosts: frozenset[str] = frozenset(),
+) -> str | None:
+    """Извлекает доверенный публичный HTTPS-домен из заголовка Host/прокси (защита от подмены Host)."""
     raw_host = (
-        request.headers.get("X-Forwarded-Host")
-        or request.headers.get("Host")
+        request.headers.get("Host")
+        or request.headers.get("X-Forwarded-Host")
         or ""
     )
     host = raw_host.split(",", 1)[0].strip().lower()
@@ -73,6 +77,14 @@ def _extract_public_https_base_url(request: web.Request) -> str | None:
         return None
     except ValueError:
         pass
+
+    # Доверяем только явно разрешённым доменам (ALLOWED_PUBLIC_HOSTS) или известным PaaS-суффиксам
+    is_trusted_host = (
+        host in allowed_hosts
+        or host.endswith(_KNOWN_HTTPS_PAAS_SUFFIXES)
+    )
+    if not is_trusted_host:
+        return None
 
     xf_proto = (request.headers.get("X-Forwarded-Proto") or "").split(",", 1)[0].strip().lower()
     is_https = (
@@ -421,13 +433,20 @@ def create_web_app(
         request: web.Request,
         handler,
     ) -> web.StreamResponse:
-        if settings.webhook_base_url is None and settings.webapp_url_override is None:
-            candidate = _extract_public_https_base_url(request)
-            if candidate and candidate != get_runtime_public_base_url():
+        if (
+            settings.webhook_base_url is None
+            and settings.webapp_url_override is None
+            and get_runtime_public_base_url() is None
+        ):
+            candidate = _extract_public_https_base_url(
+                request,
+                allowed_hosts=settings.allowed_public_hosts,
+            )
+            if candidate:
                 set_runtime_public_base_url(candidate)
                 set_default_webapp_url(settings.telegram_webapp_url)
                 logger.info(
-                    "Автоматически определён публичный HTTPS-адрес: %s "
+                    "Автоматически определён доверенный HTTPS-адрес: %s "
                     "(Mini App: %s, Веб-Админка: %s)",
                     candidate,
                     settings.telegram_webapp_url,
@@ -686,6 +705,11 @@ async def main() -> None:
     )
 
     settings = load_settings(require_token=True)
+    if not settings.admin_ids:
+        logger.warning(
+            "Переменная ADMIN_IDS не задана — никто не имеет прав администратора по умолчанию. "
+            "Добавьте Telegram ID администраторов в ADMIN_IDS."
+        )
     db = Database(settings)
     await db.connect()
 
@@ -703,7 +727,7 @@ async def main() -> None:
         token=settings.bot_token,
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
-    dp = Dispatcher(storage=MemoryStorage())
+    dp = Dispatcher(storage=SqliteFSMStorage(db))
     dp["settings"] = settings
     dp["db"] = db
     dp["report_service"] = report_service

@@ -941,35 +941,49 @@ class TimesheetService:
                 elif rd.status in ("concediu", "medical", "absent"):
                     counts[rd.status] += 1
 
+                has_multi_sess = bool(rd.sessions_display and len(rd.sessions) > 1)
+                is_work_or_partial = rd.status in ("present", "remote") or (
+                    rd.status in ("concediu", "medical") and rd.worked_minutes > 0
+                )
                 if compact:
                     val = ts_status_code(rd.status, lc)
                     if rd.deducted_minutes > 0 and rd.status in ("present", "remote"):
                         val = f"{val}*"
-                    if rd.arrival_display and rd.status in ("present", "remote"):
-                        val = f"{val}\n{rd.arrival_display}"
+                    if has_multi_sess and is_work_or_partial:
+                        val = f"{val}\n{rd.sessions_display}"
                         row_has_extra = True
                         has_any_arrival = True
-                        if rd.arrival_mode == "range":
-                            has_range_arrival = True
-                    if rd.departure_time and rd.status in ("present", "remote"):
-                        val = f"{val}\n→{rd.departure_time}"
-                        row_has_extra = True
-                        has_any_arrival = True
+                    else:
+                        if rd.arrival_display and is_work_or_partial:
+                            val = f"{val}\n{rd.arrival_display}"
+                            row_has_extra = True
+                            has_any_arrival = True
+                            if rd.arrival_mode == "range":
+                                has_range_arrival = True
+                        if rd.departure_time and is_work_or_partial:
+                            val = f"{val}\n→{rd.departure_time}"
+                            row_has_extra = True
+                            has_any_arrival = True
                 else:
                     val = ts_status_label(rd.status, lc)
                     if rd.deducted_minutes > 0 and rd.status in ("present", "remote"):
                         val = f"{val} (-{format_hours_str(rd.deducted_minutes)}{unit_h})"
-                    if rd.arrival_display and rd.status in ("present", "remote"):
-                        src_sfx = f" ({adm_short})" if rd.arrival_marked_by == "admin" else ""
-                        val = f"{val}\n{rd.arrival_display}{src_sfx}"
+                    if has_multi_sess and is_work_or_partial:
+                        val = f"{val}\n{rd.sessions_display}"
                         row_has_extra = True
                         has_any_arrival = True
-                        if rd.arrival_mode == "range":
-                            has_range_arrival = True
-                    if rd.departure_time and rd.status in ("present", "remote"):
-                        val = f"{val}\n→ {rd.departure_time}"
-                        row_has_extra = True
-                        has_any_arrival = True
+                    else:
+                        if rd.arrival_display and is_work_or_partial:
+                            src_sfx = f" ({adm_short})" if rd.arrival_marked_by == "admin" else ""
+                            val = f"{val}\n{rd.arrival_display}{src_sfx}"
+                            row_has_extra = True
+                            has_any_arrival = True
+                            if rd.arrival_mode == "range":
+                                has_range_arrival = True
+                        if rd.departure_time and is_work_or_partial:
+                            val = f"{val}\n→ {rd.departure_time}"
+                            row_has_extra = True
+                            has_any_arrival = True
                 c = ws.cell(row=r_idx, column=idx, value=val)
                 c.fill = pal["status_fills"].get(rd.status, pal["status_fills"]["present"])
                 c.font = pal["status_fonts"].get(rd.status, pal["body_font"])
@@ -1215,8 +1229,12 @@ class TimesheetService:
                     tot_remote += rd.worked_minutes
                 elif rd.status == "concediu":
                     days_concediu += 1
+                    if rd.worked_minutes > 0:
+                        tot_office += rd.worked_minutes
                 elif rd.status == "medical":
                     days_medical += 1
+                    if rd.worked_minutes > 0:
+                        tot_office += rd.worked_minutes
                 tot_deduct += rd.deducted_minutes
 
                 if rd.status == "day_off" and rd.worked_minutes == 0:
@@ -1267,7 +1285,9 @@ class TimesheetService:
             ]
             if is_single_day:
                 only_rd = matrix[u.id][dates[0]]
-                if only_rd.arrival_display:
+                if only_rd.sessions_display and len(only_rd.sessions) > 1:
+                    arr_str = only_rd.sessions_display
+                elif only_rd.arrival_display:
                     sfx = f" ({adm_short})" if only_rd.arrival_marked_by == "admin" else ""
                     arr_str = f"{only_rd.arrival_display}{sfx}"
                 elif only_rd.status in ("present", "remote") and dates[0] <= today_str:
@@ -1279,7 +1299,7 @@ class TimesheetService:
                 )
                 ex_str = format_exits_summary(only_rd.exits, self.settings, lang=lc)
                 sum_values.extend([arr_str, dep_str, ex_str])
-                if ex_str != "—":
+                if ex_str != "—" or (only_rd.sessions_display and len(only_rd.sessions) > 1):
                     ws.row_dimensions[r_idx].height = 30
 
             for offset, sval in enumerate(sum_values):
@@ -1452,8 +1472,12 @@ class TimesheetService:
                         tot_rem += rd.worked_minutes
                     elif rd.status == "concediu":
                         cnt_c += 1
+                        if rd.worked_minutes > 0 and d_str <= today_str:
+                            tot_off += rd.worked_minutes
                     elif rd.status == "medical":
                         cnt_m += 1
+                        if rd.worked_minutes > 0 and d_str <= today_str:
+                            tot_off += rd.worked_minutes
                     if rd.arrival_display:
                         cnt_arr += 1
                 month_vals.append(round(mw / 60.0, 2) if m_has_data else "—")
@@ -2072,15 +2096,18 @@ class TimesheetService:
                     )
                     arrival_sheet_rows.append(
                         (
-                            format_date_dmy(d_str),
-                            u.full_name,
-                            interval_disp,
-                            mode_lbl,
-                            by_lbl,
-                            dep_str,
-                            ts_status_label(rd.status, lc),
-                            rd.worked_hours,
-                            rd.note,
+                            d_str,
+                            (
+                                format_date_dmy(d_str),
+                                u.full_name,
+                                interval_disp,
+                                mode_lbl,
+                                by_lbl,
+                                dep_str,
+                                ts_status_label(rd.status, lc),
+                                rd.worked_hours,
+                                rd.note,
+                            ),
                         )
                     )
                 if rd.is_manual_override:
@@ -2166,8 +2193,8 @@ class TimesheetService:
             c.alignment = pal["align_center"]
             c.border = pal["border"]
 
-        arrival_sheet_rows.sort(key=lambda r: (r[0], r[1].lower()))
-        for idx, row_vals in enumerate(arrival_sheet_rows, start=2):
+        arrival_sheet_rows.sort(key=lambda item: (item[0], item[1][1].lower()))
+        for idx, (_, row_vals) in enumerate(arrival_sheet_rows, start=2):
             ws3.append(list(row_vals))
             ws3.row_dimensions[idx].height = 20
             for col_i in range(1, len(arr_headers) + 1):

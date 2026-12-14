@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from datetime import date, datetime, timedelta
 import json
 import logging
@@ -294,10 +295,11 @@ def parse_local_command(
     today: date,
     lang: str = "ru",
     has_open_exit: bool = False,
+    history: list[dict[str, str]] | None = None,
 ) -> dict[str, Any]:
     """
     Deterministic multi-language (RU / RO / EN) command parser.
-    Works offline / without GEMINI_API_KEY and in browser Demo mode.
+    Works offline / without GEMINI_API_KEY and supports simple multi-turn follow-ups.
     """
     raw = (message or "").strip()
     lower = raw.lower()
@@ -437,6 +439,32 @@ def parse_local_command(
             "comment": "",
         }
 
+    if history:
+        prev_user = next(
+            (
+                str(item.get("text") or "").strip()
+                for item in reversed(history)
+                if isinstance(item, dict) and item.get("role") == "user" and str(item.get("text") or "").strip()
+            ),
+            "",
+        )
+        if prev_user and prev_user.lower() != lower:
+            has_followup_detail = bool(
+                _extract_date_tokens(raw, today)
+                or _extract_hm_interval(raw)[0]
+                or _extract_duration_minutes(raw) is not None
+            )
+            if has_followup_detail:
+                combined = parse_local_command(
+                    f"{prev_user} {raw}",
+                    today=today,
+                    lang=lang,
+                    has_open_exit=has_open_exit,
+                    history=None,
+                )
+                if combined.get("action") != "clarify":
+                    return combined
+
     return {"action": "clarify", "reason": "unknown"}
 
 
@@ -551,8 +579,9 @@ async def call_gemini_assistant(
     lang: str,
     open_exit_info: str,
     upcoming_leaves_info: str,
+    history: list[dict[str, str]] | None = None,
 ) -> dict[str, Any]:
-    """Call Gemini 4 Hydrogen with structured JSON intent parsing."""
+    """Call Gemini 4 Hydrogen with structured JSON intent parsing, multi-turn context, and retry."""
     import aiohttp
 
     wd_names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -578,16 +607,27 @@ async def call_gemini_assistant(
         "undoing departure -> action='undo_check_out'.\n"
         "- For cancelling a leave/vacation/remote -> action='cancel_leave'.\n"
         "- For asking about today's hours/status -> action='status_info'.\n"
+        "- Use prior conversation turns when the user sends a short follow-up (e.g., clarifying dates or duration).\n"
         "- If the request is ambiguous or unrelated to time tracking -> action='clarify' with a short, helpful reply in "
         f"{lang_full}.\n"
         "- Never invent admin actions or modify other employees."
     )
 
+    contents: list[dict[str, Any]] = []
+    if history:
+        for item in history[-6:]:
+            if not isinstance(item, dict):
+                continue
+            role = "model" if item.get("role") in ("bot", "model", "assistant") else "user"
+            txt = str(item.get("text") or "").strip()[:500]
+            if txt:
+                contents.append({"role": role, "parts": [{"text": txt}]})
+    contents.append({"role": "user", "parts": [{"text": message}]})
+
     payload = {
         "systemInstruction": {"parts": [{"text": system_text}]},
-        "contents": [{"role": "user", "parts": [{"text": message}]}],
+        "contents": contents,
         "generationConfig": {
-            "temperature": 0.1,
             "responseMimeType": "application/json",
             "responseSchema": _gemini_response_schema(),
         },
@@ -600,13 +640,39 @@ async def call_gemini_assistant(
     }
 
     timeout = aiohttp.ClientTimeout(total=18)
+    retryable_statuses = {429, 500, 502, 503, 504}
+    data: dict[str, Any] | None = None
+    last_error: str = "Gemini request failed"
+
     async with aiohttp.ClientSession(timeout=timeout) as session:
-        async with session.post(GEMINI_ENDPOINT, json=payload, headers=headers) as resp:
-            raw_text = await resp.text()
-            if resp.status >= 400:
-                logger.warning("Gemini API error %s: %s", resp.status, raw_text[:300])
-                raise AssistantApiError(f"Gemini API HTTP {resp.status}")
-            data = json.loads(raw_text)
+        for attempt in range(3):
+            try:
+                async with session.post(GEMINI_ENDPOINT, json=payload, headers=headers) as resp:
+                    raw_text = await resp.text()
+                    if resp.status in retryable_statuses and attempt < 2:
+                        logger.warning(
+                            "Gemini transient HTTP %s (attempt %s/3): %s",
+                            resp.status,
+                            attempt + 1,
+                            raw_text[:200],
+                        )
+                        await asyncio.sleep(0.6 * (2 ** attempt))
+                        continue
+                    if resp.status >= 400:
+                        logger.warning("Gemini API error %s: %s", resp.status, raw_text[:300])
+                        raise AssistantApiError(f"Gemini API HTTP {resp.status}")
+                    data = json.loads(raw_text)
+                    break
+            except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
+                last_error = f"Gemini connection error: {exc}"
+                if attempt < 2:
+                    logger.warning("Gemini network error (attempt %s/3): %s", attempt + 1, exc)
+                    await asyncio.sleep(0.6 * (2 ** attempt))
+                    continue
+                raise AssistantApiError(last_error) from exc
+
+    if data is None:
+        raise AssistantApiError(last_error)
 
     try:
         candidates = data.get("candidates") or []
@@ -652,6 +718,7 @@ async def handle_assistant_message(
     settings: Any,
     report_service: Any,
     lang: str | None = None,
+    history: list[dict[str, str]] | None = None,
 ) -> dict[str, Any]:
     """
     Interpret and execute an employee's natural-language command strictly on user.id.
@@ -690,6 +757,7 @@ async def handle_assistant_message(
             lang=lang,
             open_exit_info=open_info,
             upcoming_leaves_info=leaves_info,
+            history=history,
         )
     else:
         raw_plan = parse_local_command(
@@ -697,6 +765,7 @@ async def handle_assistant_message(
             today=today,
             lang=lang,
             has_open_exit=open_exit is not None,
+            history=history,
         )
 
     plan = validate_assistant_plan(raw_plan, today=today)

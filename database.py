@@ -303,11 +303,26 @@ class Database:
     async def ping(self) -> bool:
         if self._conn is None:
             return False
+        row = await self._fetchone("SELECT 1;")
+        return row is not None
+
+    async def _fetchone(
+        self,
+        sql: str,
+        params: tuple[Any, ...] = (),
+    ) -> aiosqlite.Row | None:
         async with self._lock:
-            cursor = await self.conn.execute("SELECT 1;")
-            row = await cursor.fetchone()
-            await cursor.close()
-            return row is not None
+            async with self.conn.execute(sql, params) as cur:
+                return await cur.fetchone()
+
+    async def _fetchall(
+        self,
+        sql: str,
+        params: tuple[Any, ...] = (),
+    ) -> list[aiosqlite.Row]:
+        async with self._lock:
+            async with self.conn.execute(sql, params) as cur:
+                return list(await cur.fetchall())
 
     async def close(self) -> None:
         if self._conn is not None:
@@ -426,6 +441,12 @@ class Database:
                 CREATE TABLE IF NOT EXISTS app_settings (
                     key TEXT PRIMARY KEY,
                     value TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS fsm_states (
+                    key TEXT PRIMARY KEY,
+                    state TEXT,
+                    data TEXT NOT NULL DEFAULT '{}'
                 );
 
                 CREATE TABLE IF NOT EXISTS presence_sessions (
@@ -642,26 +663,23 @@ class Database:
     # ------------------------------------------------------------------
 
     async def get_user_by_telegram_id(self, telegram_id: int) -> User | None:
-        cursor = await self.conn.execute(
+        row = await self._fetchone(
             "SELECT * FROM users WHERE telegram_id = ?",
             (telegram_id,),
         )
-        row = await cursor.fetchone()
         return self._row_to_user(row) if row else None
 
     async def get_user_by_id(self, user_id: int) -> User | None:
-        cursor = await self.conn.execute(
+        row = await self._fetchone(
             "SELECT * FROM users WHERE id = ?",
             (user_id,),
         )
-        row = await cursor.fetchone()
         return self._row_to_user(row) if row else None
 
     async def list_users(self) -> list[User]:
-        cursor = await self.conn.execute(
+        rows = await self._fetchall(
             "SELECT * FROM users ORDER BY full_name COLLATE NOCASE ASC"
         )
-        rows = await cursor.fetchall()
         return [self._row_to_user(r) for r in rows]
 
     async def register_user(
@@ -2146,13 +2164,15 @@ class Database:
         user_id: int | None = None,
         now: datetime | None = None,
     ) -> LeaveEvent | None:
-        now_iso = (now or self.settings.now()).isoformat()
+        now_dt = now or self.settings.now()
+        now_iso = now_dt.isoformat()
+        today_str = now_dt.date().isoformat()
         async with self._lock:
-            cur = await self.conn.execute(
+            async with self.conn.execute(
                 "SELECT * FROM leave_events WHERE id = ?",
                 (event_id,),
-            )
-            row = await cur.fetchone()
+            ) as cur:
+                row = await cur.fetchone()
             if row is None:
                 return None
             ev = self._row_to_leave_event(row)
@@ -2164,20 +2184,20 @@ class Database:
             affected_dates = self._expand_dates(ev.start_date, ev.end_date)
             for d_str in affected_dates:
                 # Проверяем, нет ли другого leave_event на эту дату
-                other_cur = await self.conn.execute(
+                async with self.conn.execute(
                     """
                     SELECT event_type, comment FROM leave_events
                     WHERE user_id = ? AND start_date <= ? AND end_date >= ?
                     ORDER BY id DESC LIMIT 1
                     """,
                     (ev.user_id, d_str, d_str),
-                )
-                other_row = await other_cur.fetchone()
-                ts_cur = await self.conn.execute(
+                ) as other_cur:
+                    other_row = await other_cur.fetchone()
+                async with self.conn.execute(
                     "SELECT * FROM daily_timesheets WHERE user_id = ? AND work_date = ?",
                     (ev.user_id, d_str),
-                )
-                ts_row = await ts_cur.fetchone()
+                ) as ts_cur:
+                    ts_row = await ts_cur.fetchone()
                 if ts_row is None or bool(ts_row["is_manual_override"]):
                     continue
                 if other_row is not None:
@@ -2203,6 +2223,23 @@ class Database:
                         """,
                         (now_iso, int(ts_row["id"])),
                     )
+                    # Если сегодня отменяется больничный/отпуск, а уход не отмечен —
+                    # переоткрываем сессию присутствия, которая была закрыта при оформлении отпуска/больничного.
+                    if (
+                        ev.event_type in ("medical", "concediu")
+                        and d_str == today_str
+                        and not ts_row["departure_time"]
+                    ):
+                        sessions = await self._get_presence_sessions_unlocked(ev.user_id, d_str)
+                        if sessions and sessions[-1].end_time is not None:
+                            await self.conn.execute(
+                                """
+                                UPDATE presence_sessions
+                                SET end_time = NULL, end_marked_by = NULL
+                                WHERE id = ?
+                                """,
+                                (sessions[-1].id,),
+                            )
                     await self._recompute_day_deductions_unlocked(
                         ev.user_id, d_str, now_iso
                     )
@@ -2218,7 +2255,7 @@ class Database:
         limit: int = 30,
     ) -> list[LeaveEvent]:
         if from_date is not None:
-            cur = await self.conn.execute(
+            rows = await self._fetchall(
                 """
                 SELECT * FROM leave_events
                 WHERE user_id = ? AND end_date >= ?
@@ -2228,7 +2265,7 @@ class Database:
                 (user_id, from_date, limit),
             )
         else:
-            cur = await self.conn.execute(
+            rows = await self._fetchall(
                 """
                 SELECT * FROM leave_events
                 WHERE user_id = ?
@@ -2237,7 +2274,6 @@ class Database:
                 """,
                 (user_id, limit),
             )
-        rows = await cur.fetchall()
         return [self._row_to_leave_event(r) for r in rows]
 
     async def get_leave_events_range(
@@ -2248,7 +2284,7 @@ class Database:
         user_id: int | None = None,
     ) -> list[LeaveEvent]:
         if user_id is not None:
-            cur = await self.conn.execute(
+            rows = await self._fetchall(
                 """
                 SELECT * FROM leave_events
                 WHERE user_id = ? AND start_date <= ? AND end_date >= ?
@@ -2257,7 +2293,7 @@ class Database:
                 (user_id, end_date, start_date),
             )
         else:
-            cur = await self.conn.execute(
+            rows = await self._fetchall(
                 """
                 SELECT * FROM leave_events
                 WHERE start_date <= ? AND end_date >= ?
@@ -2265,7 +2301,6 @@ class Database:
                 """,
                 (end_date, start_date),
             )
-        rows = await cur.fetchall()
         return [self._row_to_leave_event(r) for r in rows]
 
     async def create_office_exit(
@@ -2411,14 +2446,15 @@ class Database:
                 duration = max(1, elapsed_min) if elapsed_min >= 1 else (ex.duration_minutes or 0)
             else:
                 # Запланированный личный выход (Часы / Интервал):
-                # если человек задержался или вернулся после >= 2 мин — сохраняем реальное N время;
-                # если нажал «Вернуться» мгновенно после ретро-записи — сохраняем указанные N минут.
-                if elapsed_min >= 2:
+                # если человек задержался дольше запланированного — сохраняем реальное большее время;
+                # иначе не уменьшаем заранее указанное N время (защита от случайного сброса ретро-записи).
+                planned_min = max(1, int(ex.duration_minutes or 1))
+                if elapsed_min > planned_min:
                     next_end_iso = effective_end.isoformat()
                     duration = elapsed_min
                 else:
                     next_end_iso = ex.end_time
-                    duration = max(1, ex.duration_minutes or 1)
+                    duration = planned_min
 
             await self.conn.execute(
                 """
@@ -2476,7 +2512,7 @@ class Database:
         work_date: str | None = None,
     ) -> OfficeExit | None:
         if work_date is not None:
-            cur = await self.conn.execute(
+            row = await self._fetchone(
                 """
                 SELECT * FROM office_exits
                 WHERE user_id = ? AND work_date = ? AND end_time IS NULL
@@ -2485,7 +2521,7 @@ class Database:
                 (user_id, work_date),
             )
         else:
-            cur = await self.conn.execute(
+            row = await self._fetchone(
                 """
                 SELECT * FROM office_exits
                 WHERE user_id = ? AND end_time IS NULL
@@ -2493,7 +2529,6 @@ class Database:
                 """,
                 (user_id,),
             )
-        row = await cur.fetchone()
         return self._row_to_office_exit(row) if row else None
 
     async def get_office_exits_range(
@@ -2504,7 +2539,7 @@ class Database:
         user_id: int | None = None,
     ) -> list[OfficeExit]:
         if user_id is not None:
-            cur = await self.conn.execute(
+            rows = await self._fetchall(
                 """
                 SELECT * FROM office_exits
                 WHERE user_id = ? AND work_date BETWEEN ? AND ?
@@ -2513,7 +2548,7 @@ class Database:
                 (user_id, start_date, end_date),
             )
         else:
-            cur = await self.conn.execute(
+            rows = await self._fetchall(
                 """
                 SELECT * FROM office_exits
                 WHERE work_date BETWEEN ? AND ?
@@ -2521,15 +2556,13 @@ class Database:
                 """,
                 (start_date, end_date),
             )
-        rows = await cur.fetchall()
         return [self._row_to_office_exit(r) for r in rows]
 
     async def get_timesheet(self, user_id: int, work_date: str) -> DailyTimesheet | None:
-        cur = await self.conn.execute(
+        row = await self._fetchone(
             "SELECT * FROM daily_timesheets WHERE user_id = ? AND work_date = ?",
             (user_id, work_date),
         )
-        row = await cur.fetchone()
         return self._row_to_timesheet(row) if row else None
 
     async def get_timesheets_range(
@@ -2540,7 +2573,7 @@ class Database:
         user_id: int | None = None,
     ) -> list[DailyTimesheet]:
         if user_id is not None:
-            cur = await self.conn.execute(
+            rows = await self._fetchall(
                 """
                 SELECT * FROM daily_timesheets
                 WHERE user_id = ? AND work_date BETWEEN ? AND ?
@@ -2549,7 +2582,7 @@ class Database:
                 (user_id, start_date, end_date),
             )
         else:
-            cur = await self.conn.execute(
+            rows = await self._fetchall(
                 """
                 SELECT * FROM daily_timesheets
                 WHERE work_date BETWEEN ? AND ?
@@ -2557,7 +2590,6 @@ class Database:
                 """,
                 (start_date, end_date),
             )
-        rows = await cur.fetchall()
         return [self._row_to_timesheet(r) for r in rows]
 
     @staticmethod
@@ -2579,22 +2611,22 @@ class Database:
         user_id: int,
         work_date: str,
     ) -> list[PresenceSession]:
-        cur = await self.conn.execute(
+        async with self.conn.execute(
             """
             SELECT * FROM presence_sessions
             WHERE user_id = ? AND work_date = ?
             ORDER BY id ASC
             """,
             (user_id, work_date),
-        )
-        return [self._row_to_presence_session(r) for r in await cur.fetchall()]
+        ) as cur:
+            return [self._row_to_presence_session(r) for r in await cur.fetchall()]
 
     async def get_presence_sessions(
         self,
         user_id: int,
         work_date: str,
     ) -> list[PresenceSession]:
-        cur = await self.conn.execute(
+        rows = await self._fetchall(
             """
             SELECT * FROM presence_sessions
             WHERE user_id = ? AND work_date = ?
@@ -2602,7 +2634,7 @@ class Database:
             """,
             (user_id, work_date),
         )
-        return [self._row_to_presence_session(r) for r in await cur.fetchall()]
+        return [self._row_to_presence_session(r) for r in rows]
 
     async def get_presence_sessions_range(
         self,
@@ -2612,7 +2644,7 @@ class Database:
         user_id: int | None = None,
     ) -> list[PresenceSession]:
         if user_id is not None:
-            cur = await self.conn.execute(
+            rows = await self._fetchall(
                 """
                 SELECT * FROM presence_sessions
                 WHERE user_id = ? AND work_date BETWEEN ? AND ?
@@ -2621,7 +2653,7 @@ class Database:
                 (user_id, start_date, end_date),
             )
         else:
-            cur = await self.conn.execute(
+            rows = await self._fetchall(
                 """
                 SELECT * FROM presence_sessions
                 WHERE work_date BETWEEN ? AND ?
@@ -2629,7 +2661,7 @@ class Database:
                 """,
                 (start_date, end_date),
             )
-        return [self._row_to_presence_session(r) for r in await cur.fetchall()]
+        return [self._row_to_presence_session(r) for r in rows]
 
     async def _close_open_sessions_on_leave_unlocked(
         self,
@@ -2959,14 +2991,75 @@ class Database:
                     actor_telegram_id,
                 ),
             )
+            # Если приход принудительно переводит день в 'present', убираем конфликтующий отпуск/больничный/удалёнку за эту дату
+            if force_present:
+                await self._exclude_date_from_leave_events_unlocked(user_id, work_date)
+
             await self.conn.commit()
-            cur = await self.conn.execute(
+            async with self.conn.execute(
                 "SELECT * FROM daily_timesheets WHERE user_id = ? AND work_date = ?",
                 (user_id, work_date),
-            )
-            row = await cur.fetchone()
+            ) as cur:
+                row = await cur.fetchone()
             assert row is not None
             return self._row_to_timesheet(row)
+
+    async def _exclude_date_from_leave_events_unlocked(
+        self,
+        user_id: int,
+        work_date: str,
+    ) -> None:
+        """Удаляет или аккуратно разрезает заявки leave_events, накрывающие work_date (под self._lock)."""
+        async with self.conn.execute(
+            """
+            SELECT * FROM leave_events
+            WHERE user_id = ? AND start_date <= ? AND end_date >= ?
+            """,
+            (user_id, work_date, work_date),
+        ) as cur:
+            rows = list(await cur.fetchall())
+        if not rows:
+            return
+        d_target = date.fromisoformat(work_date)
+        d_prev = (d_target - timedelta(days=1)).isoformat()
+        d_next = (d_target + timedelta(days=1)).isoformat()
+        for row in rows:
+            lv = self._row_to_leave_event(row)
+            if lv.start_date == work_date and lv.end_date == work_date:
+                await self.conn.execute("DELETE FROM leave_events WHERE id = ?", (lv.id,))
+            elif lv.start_date == work_date:
+                await self.conn.execute(
+                    "UPDATE leave_events SET start_date = ? WHERE id = ?",
+                    (d_next, lv.id),
+                )
+            elif lv.end_date == work_date:
+                await self.conn.execute(
+                    "UPDATE leave_events SET end_date = ? WHERE id = ?",
+                    (d_prev, lv.id),
+                )
+            else:
+                await self.conn.execute(
+                    "UPDATE leave_events SET end_date = ? WHERE id = ?",
+                    (d_prev, lv.id),
+                )
+                await self.conn.execute(
+                    """
+                    INSERT INTO leave_events (
+                        user_id, event_type, start_date, end_date,
+                        comment, created_by_telegram_id, created_at
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        lv.user_id,
+                        lv.event_type,
+                        d_next,
+                        lv.end_date,
+                        lv.comment,
+                        lv.created_by_telegram_id,
+                        lv.created_at,
+                    ),
+                )
 
     async def clear_arrival(
         self,
@@ -3139,14 +3232,138 @@ class Database:
                     """,
                     (norm_dep, dep_marker, dep_marker_id, user_id, work_date),
                 )
-            await self.conn.commit()
-            cur = await self.conn.execute(
+
+            # Синхронизируем presence_sessions с ручными правками админа (приход / уход / статус)
+            async with self.conn.execute(
                 "SELECT * FROM daily_timesheets WHERE user_id = ? AND work_date = ?",
                 (user_id, work_date),
-            )
-            row = await cur.fetchone()
-            assert row is not None
-            return self._row_to_timesheet(row)
+            ) as cur_after:
+                ts_after = await cur_after.fetchone()
+            assert ts_after is not None
+
+            if update_arrival or update_departure:
+                eff_arr = str(ts_after["arrival_time"]) if ts_after["arrival_time"] else None
+                eff_dep = str(ts_after["departure_time"]) if ts_after["departure_time"] else None
+                sessions = await self._get_presence_sessions_unlocked(user_id, work_date)
+
+                if update_arrival and eff_arr is None and (not update_departure or eff_dep is None):
+                    if eff_dep is None:
+                        await self.conn.execute(
+                            "DELETE FROM presence_sessions WHERE user_id = ? AND work_date = ?",
+                            (user_id, work_date),
+                        )
+                        sessions = []
+
+                if eff_arr is not None:
+                    if not sessions:
+                        s_end = eff_dep if (eff_dep and eff_dep >= eff_arr) else (eff_arr if eff_dep else None)
+                        await self.conn.execute(
+                            """
+                            INSERT INTO presence_sessions (
+                                user_id, work_date, start_time, end_time,
+                                start_marked_by, end_marked_by, note, created_at
+                            )
+                            VALUES (?, ?, ?, ?, 'admin', ?, ?, ?)
+                            """,
+                            (
+                                user_id,
+                                work_date,
+                                eff_arr,
+                                s_end,
+                                "admin" if s_end else None,
+                                cleaned_note,
+                                now_iso,
+                            ),
+                        )
+                    else:
+                        if update_arrival:
+                            first_s = sessions[0]
+                            upd_end = first_s.end_time
+                            if upd_end and upd_end < eff_arr:
+                                upd_end = eff_arr
+                            await self.conn.execute(
+                                """
+                                UPDATE presence_sessions
+                                SET start_time = ?, end_time = ?, start_marked_by = 'admin'
+                                WHERE id = ?
+                                """,
+                                (eff_arr, upd_end, first_s.id),
+                            )
+                        if update_departure:
+                            sessions = await self._get_presence_sessions_unlocked(user_id, work_date)
+                            if eff_dep is not None:
+                                open_s = [s for s in sessions if s.end_time is None]
+                                if open_s:
+                                    for s in open_s:
+                                        s_end = eff_dep if eff_dep >= s.start_time else s.start_time
+                                        await self.conn.execute(
+                                            """
+                                            UPDATE presence_sessions
+                                            SET end_time = ?, end_marked_by = 'admin'
+                                            WHERE id = ?
+                                            """,
+                                            (s_end, s.id),
+                                        )
+                                elif sessions:
+                                    last_s = sessions[-1]
+                                    s_end = eff_dep if eff_dep >= last_s.start_time else last_s.start_time
+                                    await self.conn.execute(
+                                        """
+                                        UPDATE presence_sessions
+                                        SET end_time = ?, end_marked_by = 'admin'
+                                        WHERE id = ?
+                                        """,
+                                        (s_end, last_s.id),
+                                    )
+                            else:
+                                # Уход очищен админом — переоткрываем последнюю сессию
+                                if sessions and sessions[-1].end_time is not None:
+                                    await self.conn.execute(
+                                        """
+                                        UPDATE presence_sessions
+                                        SET end_time = NULL, end_marked_by = NULL
+                                        WHERE id = ?
+                                        """,
+                                        (sessions[-1].id,),
+                                    )
+                elif update_departure:
+                    if eff_dep is not None:
+                        if not sessions:
+                            s_start = min(self.settings.work_start_str, eff_dep)
+                            await self.conn.execute(
+                                """
+                                INSERT INTO presence_sessions (
+                                    user_id, work_date, start_time, end_time,
+                                    start_marked_by, end_marked_by, note, created_at
+                                )
+                                VALUES (?, ?, ?, ?, 'auto', 'admin', ?, ?)
+                                """,
+                                (user_id, work_date, s_start, eff_dep, cleaned_note, now_iso),
+                            )
+                        else:
+                            last_s = sessions[-1]
+                            s_end = eff_dep if eff_dep >= last_s.start_time else last_s.start_time
+                            await self.conn.execute(
+                                """
+                                UPDATE presence_sessions
+                                SET end_time = ?, end_marked_by = 'admin'
+                                WHERE id = ?
+                                """,
+                                (s_end, last_s.id),
+                            )
+                    else:
+                        if sessions and sessions[-1].end_time is not None:
+                            await self.conn.execute(
+                                """
+                                UPDATE presence_sessions
+                                SET end_time = NULL, end_marked_by = NULL
+                                WHERE id = ?
+                                """,
+                                (sessions[-1].id,),
+                            )
+
+            await self.conn.commit()
+            return self._row_to_timesheet(ts_after)
 
     async def _close_open_exits_and_workdays_unlocked(
         self,
@@ -3613,6 +3830,12 @@ class Database:
         today_str = now_dt.date().isoformat()
         now_hm = now_dt.strftime("%H:%M")
 
+        prev_cfg = await self.get_auto_clear_settings()
+        prev_scope = str(prev_cfg.get("scope") or DEFAULT_AUTO_CLEAR_SCOPE)
+        prev_user_ids = set(prev_cfg.get("user_ids") or [])
+        last_run = prev_cfg.get("last_run_date")
+        should_reset_last_run = False
+
         if enabled is not None:
             await self.set_app_setting("auto_clear_enabled", "1" if enabled else "0")
 
@@ -3620,15 +3843,17 @@ class Database:
             norm_time = normalize_arrival_hhmm(time_hhmm)
             await self.set_app_setting("auto_clear_time", norm_time)
             # Если новое время позже текущего сегодня, позволяем сработать сегодня повторно по новому графику
-            last_run = await self.get_app_setting("auto_clear_last_run_date")
             if last_run == today_str and norm_time > now_hm:
-                await self.set_app_setting("auto_clear_last_run_date", "")
+                should_reset_last_run = True
 
+        norm_scope = prev_scope
         if scope is not None:
             norm_scope = str(scope).strip().lower()
             if norm_scope not in VALID_AUTO_CLEAR_SCOPES:
                 raise ValueError(f"Invalid auto_clear scope: {scope}")
             await self.set_app_setting("auto_clear_scope", norm_scope)
+            if last_run == today_str and prev_scope == "selected" and norm_scope == "all":
+                should_reset_last_run = True
 
         if user_ids is not None:
             cleaned_ids: list[int] = []
@@ -3642,6 +3867,11 @@ class Database:
                     seen.add(uid)
                     cleaned_ids.append(uid)
             await self.set_app_setting("auto_clear_user_ids", json.dumps(cleaned_ids))
+            if last_run == today_str and norm_scope == "selected" and (seen - prev_user_ids):
+                should_reset_last_run = True
+
+        if should_reset_last_run:
+            await self.set_app_setting("auto_clear_last_run_date", "")
 
         return await self.get_auto_clear_settings()
 
@@ -3673,7 +3903,7 @@ class Database:
         now_dt = now or self.settings.now()
         grace = self.settings.reminder_grace_minutes
         today_str = now_dt.date().isoformat()
-        cur = await self.conn.execute(
+        rows = await self._fetchall(
             """
             SELECT e.*, u.telegram_id AS u_telegram_id,
                    u.full_name AS u_full_name, u.language AS u_language
@@ -3687,7 +3917,6 @@ class Database:
             """,
             (today_str,),
         )
-        rows = await cur.fetchall()
         overdue: list[OverdueOfficeExit] = []
         for row in rows:
             ex = self._row_to_office_exit(row)
@@ -3715,11 +3944,10 @@ class Database:
             await self.conn.commit()
 
     async def get_app_setting(self, key: str) -> str | None:
-        cur = await self.conn.execute(
+        row = await self._fetchone(
             "SELECT value FROM app_settings WHERE key = ?",
             (key,),
         )
-        row = await cur.fetchone()
         return str(row["value"]) if row else None
 
     async def set_app_setting(self, key: str, value: str) -> None:
@@ -3731,6 +3959,42 @@ class Database:
                 ON CONFLICT(key) DO UPDATE SET value = excluded.value
                 """,
                 (key, value),
+            )
+            await self.conn.commit()
+
+    async def get_fsm_state(self, key: str) -> str | None:
+        row = await self._fetchone("SELECT state FROM fsm_states WHERE key = ?", (key,))
+        if row is None or row["state"] is None:
+            return None
+        return str(row["state"])
+
+    async def set_fsm_state(self, key: str, state: str | None) -> None:
+        async with self._lock:
+            await self.conn.execute(
+                """
+                INSERT INTO fsm_states (key, state, data)
+                VALUES (?, ?, '{}')
+                ON CONFLICT(key) DO UPDATE SET state = excluded.state
+                """,
+                (key, state),
+            )
+            await self.conn.commit()
+
+    async def get_fsm_data(self, key: str) -> str | None:
+        row = await self._fetchone("SELECT data FROM fsm_states WHERE key = ?", (key,))
+        if row is None or row["data"] is None:
+            return None
+        return str(row["data"])
+
+    async def set_fsm_data(self, key: str, data_json: str) -> None:
+        async with self._lock:
+            await self.conn.execute(
+                """
+                INSERT INTO fsm_states (key, state, data)
+                VALUES (?, NULL, ?)
+                ON CONFLICT(key) DO UPDATE SET data = excluded.data
+                """,
+                (key, data_json),
             )
             await self.conn.commit()
 

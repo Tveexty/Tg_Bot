@@ -190,6 +190,28 @@ class AssistantParserTests(unittest.TestCase):
 
         sig = inspect.signature(_MOD.handle_assistant_message)
         self.assertIn("lang", sig.parameters)
+        self.assertIn("history", sig.parameters)
+
+    def test_multi_turn_history_followup(self) -> None:
+        # Turn 1 had ambiguous leave request; Turn 2 provides dates
+        history = [
+            {"role": "user", "text": "хочу взять отпуск"},
+            {"role": "bot", "text": "Укажите даты"},
+        ]
+        plan = parse_local_command(
+            "с 15.12 по 18.12",
+            today=date(2026, 12, 10),
+            lang="ru",
+            history=history,
+        )
+        self.assertEqual(plan["action"], "record_leave")
+        self.assertEqual(plan["event_type"], "concediu")
+        self.assertEqual(plan["start_date"], "2026-12-15")
+        self.assertEqual(plan["end_date"], "2026-12-18")
+
+    def test_gemini_source_omits_deprecated_temperature(self) -> None:
+        src = _MOD_PATH.read_text(encoding="utf-8")
+        self.assertNotIn('"temperature"', src)
 
 
 if __name__ == "__main__":

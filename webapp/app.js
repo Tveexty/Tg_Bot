@@ -6,7 +6,8 @@
       pageTitle: "TimeTrack — Учёт рабочего времени",
       brandSub: "Учёт рабочего времени",
       tgOnlyTitle: "Откройте через Telegram",
-      tgOnlyDesc: "TimeTrack Mini App работает только внутри Telegram. Откройте бота и нажмите кнопку запуска приложения для синхронизации рабочего времени.",
+      tgOnlyDesc: "TimeTrack Mini App работает внутри Telegram-бота @CroweTime_bot. Откройте бота и нажмите кнопку запуска приложения для синхронизации рабочего времени.",
+      tgOnlyBotBtn: "Открыть @CroweTime_bot",
       greetPrefix: "Привет,",
       roleAdmin: "Администратор",
       roleEmployee: "Сотрудник",
@@ -224,12 +225,49 @@
       btnSubmitAdminAutoClear: "Сохранить расписание",
       toastAutoClearSaved: "Расписание авто-сброса сохранено!",
 
-      profLangTitle: "Язык интерфейса",
+      profMemberSince: "С {date}",
+      profTodayKicker: "Сегодня",
+      profGoHome: "На главную ›",
+      profTodayHoursFmt: "{worked} / {norm} ч",
+      profTodayDetailArrival: "Приход: {time}",
+      profTodayDetailDeparted: "Завершён в {time}",
+      profTodayDetailOut: "Вне офиса с {time}",
+      profTodayDetailAuto: "По графику с {start}",
+      profTodayDetailWeekend: "Выходной день",
+      profStatsTitle: "Моя статистика",
+      profProgressLabel: "Отработано за месяц",
+      profProgressValFmt: "{worked} ч / {total} ч ({pct}%)",
+      profBalanceOnTrack: "По норме",
+      profBalanceFmt: "{sign}{val} к норме",
+      profKpiOfficeLbl: "В офисе",
+      profKpiRemoteLbl: "Удалёнка",
+      profKpiRemoteSub: "за этот месяц",
+      profKpiLeaveLbl: "Отпуск / Больн.",
+      profKpiLeaveSub: "дн. в месяце",
+      profKpiAvgArrLbl: "Средний приход",
+      profKpiAvgArrSub: "по {n} отм.",
+      profKpiAvgArrEmpty: "нет отметок",
+      profLblExitsMonth: "Выходы из офиса (месяц)",
+      profExitsBreakdown: "{total} ({personal} личн. · {business} раб.)",
+      profLblDeductedMonth: "Вычеты за месяц",
+      profLblYearTotals: "За {year} год",
+      profYearTotalsFmt: "Отп. {vac} · Бол. {med} · Уд. {rem}",
+      profUpcomingTitle: "Ближайшие записи",
+      profUpcomingSub: "Отпуск, больничный и запланированная удалёнка",
+      profUpcomingEmpty: "На ближайшее время отсутствий не запланировано",
+      btnProfOpenCalendar: "Открыть календарь и записи",
+      profLangTitle: "Язык и оформление",
       profLangSub: "Мгновенно синхронизируется с Telegram-ботом",
-      profNormTitle: "Правила учёта",
+      profThemeLabel: "Тема приложения",
+      profThemeDark: "Тёмная",
+      profThemeLight: "Светлая",
+      profNormTitle: "График и правила учёта",
       profLblNorm: "Норма по умолчанию",
       profLblHours: "Рабочий график",
+      profLblLunch: "Обеденный перерыв",
+      profLunchFmt: "{min} мин",
       profLblTz: "Часовой пояс",
+      profLblBot: "Telegram-бот",
       adminPromoTitle: "Веб-Админка табеля",
       adminPromoSub: "Ручное редактирование дней/часов и выгрузка 2 форматов Excel",
       btnOpenAdmin: "Открыть Веб-Админку",
@@ -293,7 +331,8 @@
       pageTitle: "TimeTrack — Evidența timpului de lucru",
       brandSub: "Evidența timpului de lucru",
       tgOnlyTitle: "Deschideți prin Telegram",
-      tgOnlyDesc: "Aplicația TimeTrack Mini App funcționează doar în interiorul Telegram. Deschideți botul și apăsați butonul aplicației pentru sincronizare.",
+      tgOnlyDesc: "Aplicația TimeTrack Mini App funcționează în interiorul botului @CroweTime_bot. Deschideți botul și apăsați butonul aplicației pentru sincronizare.",
+      tgOnlyBotBtn: "Deschide @CroweTime_bot",
       greetPrefix: "Salut,",
       roleAdmin: "Administrator",
       roleEmployee: "Angajat",
@@ -511,12 +550,49 @@
       btnSubmitAdminAutoClear: "Salvează programul",
       toastAutoClearSaved: "Programul auto-reset a fost salvat!",
 
-      profLangTitle: "Limba interfeței",
+      profMemberSince: "Din {date}",
+      profTodayKicker: "Astăzi",
+      profGoHome: "Acasă ›",
+      profTodayHoursFmt: "{worked} / {norm} h",
+      profTodayDetailArrival: "Sosire: {time}",
+      profTodayDetailDeparted: "Plecat la {time}",
+      profTodayDetailOut: "Ieșit din oficiu de la {time}",
+      profTodayDetailAuto: "Conform programului de la {start}",
+      profTodayDetailWeekend: "Zi liberă",
+      profStatsTitle: "Statistica mea",
+      profProgressLabel: "Lucrat în această lună",
+      profProgressValFmt: "{worked} h / {total} h ({pct}%)",
+      profBalanceOnTrack: "Conform normei",
+      profBalanceFmt: "{sign}{val} față de normă",
+      profKpiOfficeLbl: "În oficiu",
+      profKpiRemoteLbl: "De acasă",
+      profKpiRemoteSub: "în această lună",
+      profKpiLeaveLbl: "Concediu / Med.",
+      profKpiLeaveSub: "zile în lună",
+      profKpiAvgArrLbl: "Sosire medie",
+      profKpiAvgArrSub: "din {n} marcaje",
+      profKpiAvgArrEmpty: "fără marcaje",
+      profLblExitsMonth: "Ieșiri din oficiu (lună)",
+      profExitsBreakdown: "{total} ({personal} pers. · {business} serv.)",
+      profLblDeductedMonth: "Deduceri în lună",
+      profLblYearTotals: "Total {year}",
+      profYearTotalsFmt: "Conc. {vac} · Med. {med} · Rem. {rem}",
+      profUpcomingTitle: "Înregistrări viitoare",
+      profUpcomingSub: "Concediu, medical și lucru de acasă planificat",
+      profUpcomingEmpty: "Nu aveți absențe planificate în perioada următoare",
+      btnProfOpenCalendar: "Deschide calendarul și înregistrările",
+      profLangTitle: "Limbă și aspect",
       profLangSub: "Se sincronizează instant cu botul Telegram",
-      profNormTitle: "Reguli de evidență",
+      profThemeLabel: "Tema aplicației",
+      profThemeDark: "Întunecată",
+      profThemeLight: "Luminoasă",
+      profNormTitle: "Program și reguli de evidență",
       profLblNorm: "Normă implicită",
       profLblHours: "Program",
+      profLblLunch: "Pauză de masă",
+      profLunchFmt: "{min} min",
       profLblTz: "Fus orar",
+      profLblBot: "Bot Telegram",
       adminPromoTitle: "Web Admin Pontaj",
       adminPromoSub: "Editare manuală zile/ore și descărcare 2 rapoarte Excel",
       btnOpenAdmin: "Deschide Web Admin",
@@ -580,7 +656,8 @@
       pageTitle: "TimeTrack — Work Time Tracking",
       brandSub: "Work Time Tracking",
       tgOnlyTitle: "Open via Telegram",
-      tgOnlyDesc: "TimeTrack Mini App works only inside Telegram. Open the bot and launch the app from there to sync your work hours.",
+      tgOnlyDesc: "TimeTrack Mini App runs inside @CroweTime_bot on Telegram. Open the bot and tap the app button to sync your work hours.",
+      tgOnlyBotBtn: "Open @CroweTime_bot",
       greetPrefix: "Hi,",
       roleAdmin: "Administrator",
       roleEmployee: "Employee",
@@ -798,12 +875,49 @@
       btnSubmitAdminAutoClear: "Save Schedule",
       toastAutoClearSaved: "Auto-clear schedule saved!",
 
-      profLangTitle: "Interface language",
+      profMemberSince: "Since {date}",
+      profTodayKicker: "Today",
+      profGoHome: "Home ›",
+      profTodayHoursFmt: "{worked} / {norm} h",
+      profTodayDetailArrival: "Arrived: {time}",
+      profTodayDetailDeparted: "Left at {time}",
+      profTodayDetailOut: "Out of office since {time}",
+      profTodayDetailAuto: "Scheduled from {start}",
+      profTodayDetailWeekend: "Day off",
+      profStatsTitle: "My Statistics",
+      profProgressLabel: "Worked this month",
+      profProgressValFmt: "{worked} h / {total} h ({pct}%)",
+      profBalanceOnTrack: "On target",
+      profBalanceFmt: "{sign}{val} vs norm",
+      profKpiOfficeLbl: "In office",
+      profKpiRemoteLbl: "Remote",
+      profKpiRemoteSub: "this month",
+      profKpiLeaveLbl: "Vacation / Sick",
+      profKpiLeaveSub: "days this month",
+      profKpiAvgArrLbl: "Avg arrival",
+      profKpiAvgArrSub: "from {n} check-ins",
+      profKpiAvgArrEmpty: "no check-ins yet",
+      profLblExitsMonth: "Office exits (month)",
+      profExitsBreakdown: "{total} ({personal} pers. · {business} work)",
+      profLblDeductedMonth: "Month deductions",
+      profLblYearTotals: "{year} total",
+      profYearTotalsFmt: "Vac. {vac} · Sick {med} · Rem. {rem}",
+      profUpcomingTitle: "Upcoming records",
+      profUpcomingSub: "Planned vacation, sick leave, and remote days",
+      profUpcomingEmpty: "No upcoming absences scheduled",
+      btnProfOpenCalendar: "Open calendar & records",
+      profLangTitle: "Language & Appearance",
       profLangSub: "Synced immediately with Telegram bot",
-      profNormTitle: "Tracking rules",
+      profThemeLabel: "App theme",
+      profThemeDark: "Dark",
+      profThemeLight: "Light",
+      profNormTitle: "Schedule & tracking rules",
       profLblNorm: "Default daily norm",
       profLblHours: "Work schedule",
+      profLblLunch: "Lunch allowance",
+      profLunchFmt: "{min} min",
       profLblTz: "Time zone",
+      profLblBot: "Telegram bot",
       adminPromoTitle: "Web Admin Panel",
       adminPromoSub: "Manual day/hour overrides & 2 Excel report formats",
       btnOpenAdmin: "Open Web Admin",
@@ -1125,10 +1239,11 @@
       rawElapsed = Math.max(0, nowSec - startSec - completedDedSec - openPersonalSec);
     }
 
+    const stdNormSec = Math.max(0, Math.round(stdMin * 60));
     let phase = "running";
     if (isPaused) {
       phase = "paused";
-    } else if (targetSec > 0 && rawElapsed > targetSec) {
+    } else if (stdNormSec > 0 && rawElapsed > stdNormSec) {
       phase = "overtime";
     }
     return {
@@ -1216,6 +1331,12 @@
     else document.documentElement.removeAttribute("data-theme");
     $("themeIconSun")?.classList.toggle("hidden", resolved !== "dark");
     $("themeIconMoon")?.classList.toggle("hidden", resolved === "dark");
+    const themeSwitch = $("profThemeSwitch");
+    if (themeSwitch) {
+      themeSwitch.dataset.pos = resolved === "dark" ? "0" : "1";
+      $("btnProfThemeDark")?.classList.toggle("active", resolved === "dark");
+      $("btnProfThemeLight")?.classList.toggle("active", resolved === "light");
+    }
     if (persist) {
       try { localStorage.setItem("tt_theme_v2", resolved); } catch (_) {}
     }
@@ -1234,15 +1355,28 @@
     else applyTheme("dark", false);
   }
 
-  async function apiCall(endpoint, body = {}) {
+  async function apiCall(endpoint, body = {}, timeoutMs = 20000) {
     if (!INIT_DATA) {
       throw new Error(tr("tgOnlyTitle"));
     }
-    const res = await fetch(`/api/webapp/${endpoint}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Telegram-Init-Data": INIT_DATA },
-      body: JSON.stringify(body),
-    });
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    let res;
+    try {
+      res = await fetch(`/api/webapp/${endpoint}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Telegram-Init-Data": INIT_DATA },
+        body: JSON.stringify(body),
+        signal: controller ? controller.signal : undefined,
+      });
+    } catch (err) {
+      if (err && err.name === "AbortError") {
+        throw new Error(tr("toastNetError"));
+      }
+      throw new Error(tr("toastNetError"));
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
     let data = null;
     try { data = await res.json(); } catch (_) { throw new Error(tr("toastNetError")); }
     if (!res.ok || !data || data.ok === false) {
@@ -1300,6 +1434,7 @@
     set("heroBrandSub", "brandSub");
     set("tgOnlyTitle", "tgOnlyTitle");
     set("tgOnlyDesc", "tgOnlyDesc");
+    set("tgOnlyBotBtnText", "tgOnlyBotBtn");
     set("greetingPrefix", "greetPrefix");
     set("navHomeLabel", "navHome");
     set("navCalLabel", "navCal");
@@ -1405,12 +1540,32 @@
     set("admAutoClearHint", "admAutoClearHint");
     set("btnSubmitAdminAutoClearText", "btnSubmitAdminAutoClear");
 
+    set("profTodayKicker", "profTodayKicker");
+    set("btnProfGoHome", "profGoHome");
+    set("profStatsTitle", "profStatsTitle");
+    set("profProgressLabel", "profProgressLabel");
+    set("profKpiOfficeLbl", "profKpiOfficeLbl");
+    set("profKpiRemoteLbl", "profKpiRemoteLbl");
+    set("profKpiRemoteSub", "profKpiRemoteSub");
+    set("profKpiLeaveLbl", "profKpiLeaveLbl");
+    set("profKpiLeaveSub", "profKpiLeaveSub");
+    set("profKpiAvgArrLbl", "profKpiAvgArrLbl");
+    set("profLblExitsMonth", "profLblExitsMonth");
+    set("profLblDeductedMonth", "profLblDeductedMonth");
+    set("profUpcomingTitle", "profUpcomingTitle");
+    set("profUpcomingSub", "profUpcomingSub");
+    set("btnProfOpenCalendarText", "btnProfOpenCalendar");
     set("profLangTitle", "profLangTitle");
     set("profLangSub", "profLangSub");
+    set("profThemeLabel", "profThemeLabel");
+    set("btnProfThemeDark", "profThemeDark");
+    set("btnProfThemeLight", "profThemeLight");
     set("profNormTitle", "profNormTitle");
     set("profLblNorm", "profLblNorm");
     set("profLblHours", "profLblHours");
+    set("profLblLunch", "profLblLunch");
     set("profLblTz", "profLblTz");
+    set("profLblBot", "profLblBot");
     set("adminPromoTitle", "adminPromoTitle");
     set("adminPromoSub", "adminPromoSub");
     set("btnOpenAdminPanelText", "btnOpenAdmin");
@@ -1581,7 +1736,12 @@
       const info = document.createElement("div");
       const title = document.createElement("strong");
       title.className = "record-title";
-      const savedMin = ex.duration_minutes != null ? ex.duration_minutes : (ex.elapsed_minutes || 0);
+      const extraMinNow = ex.is_open ? Math.floor((Date.now() - state.fetchedAtMs) / 60000) : 0;
+      const savedMin = ex.duration_minutes != null ? ex.duration_minutes : ((ex.elapsed_minutes || 0) + extraMinNow);
+      if (ex.is_open) {
+        title.dataset.liveExitReason = ex.reason_type;
+        title.dataset.liveExitBaseMin = String(ex.elapsed_minutes || 0);
+      }
       if (ex.reason_type === "business") {
         title.textContent = savedMin > 0
           ? `${tr("titleExitBusiness")} (${fmtDur(savedMin)} · ${tr("exitBusinessTag")})`
@@ -1830,7 +1990,31 @@
     }
   }
 
-  function syncBottomNav() {
+  function getVisibleTabs() {
+    return Array.from(document.querySelectorAll("#bottomNav .nav-item:not(.hidden)"))
+      .map((btn) => btn.dataset.tab)
+      .filter(Boolean);
+  }
+
+  function resolveSwipeTargetTab(tabs, currentTab, dx, dy, durationMs) {
+    if (!Array.isArray(tabs) || tabs.length < 2) return null;
+    const idx = tabs.indexOf(currentTab);
+    if (idx === -1) return null;
+    if (Math.abs(dx) <= Math.abs(dy) * 1.2) return null;
+    const absX = Math.abs(dx);
+    const velocity = durationMs > 0 ? absX / durationMs : 0;
+    const triggered = absX >= 52 || (absX >= 32 && velocity >= 0.35);
+    if (!triggered) return null;
+    if (dx < 0 && idx < tabs.length - 1) {
+      return { tab: tabs[idx + 1], direction: "left" };
+    }
+    if (dx > 0 && idx > 0) {
+      return { tab: tabs[idx - 1], direction: "right" };
+    }
+    return null;
+  }
+
+  function syncBottomNav(slideDirection = null) {
     const isAdmin = Boolean(state.data?.user?.is_admin);
     const nav = $("bottomNav");
     const officeBtn = $("navOfficeBtn");
@@ -1842,7 +2026,14 @@
     }
 
     document.querySelectorAll(".tab-panel").forEach((p) => {
-      p.classList.toggle("active", p.id === state.activeTab);
+      const isActive = p.id === state.activeTab;
+      p.classList.remove("slide-from-left", "slide-from-right", "is-swiping", "swipe-snap-back");
+      p.style.transform = "";
+      p.classList.toggle("active", isActive);
+      if (isActive && slideDirection) {
+        void p.offsetWidth;
+        p.classList.add(slideDirection === "left" ? "slide-from-right" : "slide-from-left");
+      }
     });
 
     const visibleBtns = Array.from(document.querySelectorAll("#bottomNav .nav-item:not(.hidden)"));
@@ -1857,16 +2048,185 @@
     if (ind) ind.style.transform = `translateX(${activeIdx * 100}%)`;
   }
 
-  function switchTab(tab) {
+  function switchTab(tab, explicitDirection = null) {
     if (!tab) return;
     if (tab === "tabOffice" && !state.data?.user?.is_admin) return;
+    if (tab === state.activeTab) return;
+    const tabs = getVisibleTabs();
+    const prevIdx = tabs.indexOf(state.activeTab);
+    const nextIdx = tabs.indexOf(tab);
+    let direction = explicitDirection;
+    if (!direction && prevIdx !== -1 && nextIdx !== -1 && prevIdx !== nextIdx) {
+      direction = nextIdx > prevIdx ? "left" : "right";
+    }
     state.activeTab = tab;
-    syncBottomNav();
+    syncBottomNav(direction);
     haptic("selection");
     if (tab === "tabOffice") {
       refreshOfficeRoster(false);
     }
+    if (tab === "tabProfile" && state.data?.registered) {
+      renderProfile();
+    }
   }
+
+  function isInsideHorizontalScrollOrControl(target, boundaryEl) {
+    let el = target && target.nodeType === 1 ? target : target?.parentElement;
+    while (el && el !== boundaryEl && el !== document.body) {
+      const tag = el.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.dataset?.noSwipe === "true") {
+        return true;
+      }
+      if (el.scrollWidth > el.clientWidth + 4) {
+        const ovX = window.getComputedStyle(el).overflowX;
+        if (ovX === "auto" || ovX === "scroll") return true;
+      }
+      el = el.parentElement;
+    }
+    return false;
+  }
+
+  function bindTabSwipeNavigation() {
+    const mainView = $("mainView");
+    if (!mainView) return;
+
+    let tracking = false;
+    let lockedAxis = null; // "x" | "y" | null
+    let startX = 0;
+    let startY = 0;
+    let lastX = 0;
+    let startTime = 0;
+    let activePanel = null;
+
+    const resetSwipe = (snapBack = false) => {
+      if (activePanel) {
+        activePanel.classList.remove("is-swiping");
+        if (snapBack) {
+          activePanel.classList.add("swipe-snap-back");
+          activePanel.style.transform = "translateX(0px)";
+          const panelRef = activePanel;
+          setTimeout(() => {
+            panelRef.classList.remove("swipe-snap-back");
+            panelRef.style.transform = "";
+          }, 230);
+        } else {
+          activePanel.classList.remove("swipe-snap-back");
+          activePanel.style.transform = "";
+        }
+      }
+      tracking = false;
+      lockedAxis = null;
+      activePanel = null;
+    };
+
+    mainView.addEventListener(
+      "touchstart",
+      (e) => {
+        if (!state.data?.registered || state.openSheetId || mainView.classList.contains("hidden")) return;
+        if (!e.touches || e.touches.length !== 1) return;
+        if (isInsideHorizontalScrollOrControl(e.target, mainView)) return;
+        const touch = e.touches[0];
+        tracking = true;
+        lockedAxis = null;
+        startX = touch.clientX;
+        startY = touch.clientY;
+        lastX = startX;
+        startTime = Date.now();
+        activePanel = mainView.querySelector(".tab-panel.active");
+      },
+      { passive: true }
+    );
+
+    mainView.addEventListener(
+      "touchmove",
+      (e) => {
+        if (!tracking || !e.touches || e.touches.length !== 1) return;
+        const touch = e.touches[0];
+        const dx = touch.clientX - startX;
+        const dy = touch.clientY - startY;
+        lastX = touch.clientX;
+
+        if (!lockedAxis) {
+          if (Math.hypot(dx, dy) < 10) return;
+          if (Math.abs(dx) > Math.abs(dy) * 1.25) {
+            lockedAxis = "x";
+            activePanel?.classList.remove("swipe-snap-back");
+            activePanel?.classList.add("is-swiping");
+          } else {
+            lockedAxis = "y";
+            tracking = false;
+            return;
+          }
+        }
+
+        if (lockedAxis === "x") {
+          if (e.cancelable) e.preventDefault();
+          if (activePanel) {
+            const tabs = getVisibleTabs();
+            const idx = tabs.indexOf(state.activeTab);
+            const atLeftEdge = idx <= 0 && dx > 0;
+            const atRightEdge = idx >= tabs.length - 1 && dx < 0;
+            const damped = (atLeftEdge || atRightEdge ? dx * 0.22 : dx * 0.55);
+            const clamped = Math.max(-110, Math.min(110, damped));
+            activePanel.style.transform = `translateX(${clamped.toFixed(1)}px)`;
+          }
+        }
+      },
+      { passive: false }
+    );
+
+    mainView.addEventListener(
+      "touchend",
+      (e) => {
+        if (!tracking) return;
+        if (lockedAxis !== "x") {
+          resetSwipe(false);
+          return;
+        }
+        const touch = (e.changedTouches && e.changedTouches[0]) || null;
+        const endX = touch ? touch.clientX : lastX;
+        const endY = touch ? touch.clientY : startY;
+        const dx = endX - startX;
+        const dy = endY - startY;
+        const duration = Math.max(1, Date.now() - startTime);
+        const tabs = getVisibleTabs();
+        const target = resolveSwipeTargetTab(tabs, state.activeTab, dx, dy, duration);
+        if (target) {
+          resetSwipe(false);
+          switchTab(target.tab, target.direction);
+        } else {
+          resetSwipe(true);
+        }
+      },
+      { passive: true }
+    );
+
+    mainView.addEventListener(
+      "touchcancel",
+      () => {
+        if (tracking) resetSwipe(true);
+      },
+      { passive: true }
+    );
+
+    document.addEventListener("keydown", (e) => {
+      if (!state.data?.registered || state.openSheetId || mainView.classList.contains("hidden")) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      const activeTag = document.activeElement?.tagName;
+      if (activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT") return;
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      const tabs = getVisibleTabs();
+      const idx = tabs.indexOf(state.activeTab);
+      if (idx === -1) return;
+      if (e.key === "ArrowRight" && idx < tabs.length - 1) {
+        switchTab(tabs[idx + 1], "left");
+      } else if (e.key === "ArrowLeft" && idx > 0) {
+        switchTab(tabs[idx - 1], "right");
+      }
+    });
+  }
+
+  window.__TimeTrackSwipe = { resolveSwipeTargetTab };
 
   function getCompanyNowHm() {
     const sec = getCompanyNowSeconds();
@@ -2269,15 +2629,220 @@
     }
   }
 
+  function formatSignedMinutes(minVal) {
+    const absMin = Math.abs(Math.round(Number(minVal) || 0));
+    if (absMin === 0) return null;
+    const sign = minVal > 0 ? "+" : "−";
+    const h = Math.floor(absMin / 60);
+    const m = absMin % 60;
+    const val = h > 0 ? (m > 0 ? `${h} ${tr("unitH")} ${m} ${tr("unitMin")}` : `${h} ${tr("unitH")}`) : `${m} ${tr("unitMin")}`;
+    return { sign, val };
+  }
+
   function renderProfile() {
+    if (!state.data?.user) return;
     const user = state.data.user;
-    const sched = state.data.schedule;
+    const tgUser = state.data.telegram_user || {};
+    const sched = state.data.schedule || {};
+    const today = state.data.today || {};
+    const openExit = state.data.open_exit || null;
+    const monthData = state.data.month || {};
+    const summary = monthData.summary || {};
+    const pstats = state.data.profile_stats || {};
+    const leaves = Array.isArray(state.data.leaves) ? state.data.leaves : [];
+    const stdH = sched.standard_work_hours || 9;
+    const botUsername = (sched.bot_username || "CroweTime_bot").replace(/^@/, "");
+
+    // Identity block
     $("profAvatar").textContent = initials(user.full_name);
     $("profName").textContent = user.full_name;
     $("profRole").textContent = user.is_admin ? tr("roleAdmin") : tr("roleEmployee");
-    $("profValNorm").textContent = tr("normDayFmt", { h: sched.standard_work_hours });
-    $("profValHours").textContent = `${sched.work_start} – ${sched.work_end}`;
-    $("profValTz").textContent = sched.timezone;
+    if ($("profMemberSince")) {
+      $("profMemberSince").textContent = user.registered_dmy && user.registered_dmy !== "—"
+        ? tr("profMemberSince", { date: user.registered_dmy })
+        : "—";
+    }
+    if ($("profHandle")) {
+      const parts = [];
+      if (tgUser.username) parts.push(`@${tgUser.username}`);
+      if (user.telegram_id) parts.push(`ID ${user.telegram_id}`);
+      $("profHandle").textContent = parts.join(" · ") || "—";
+    }
+
+    // Today snapshot inside Profile
+    const todayStatusEl = $("profTodayStatus");
+    if (todayStatusEl) {
+      todayStatusEl.textContent = today.status_label || "—";
+      todayStatusEl.dataset.status = today.status || "present";
+    }
+    if ($("profTodayDetail")) {
+      let detail = "—";
+      if (openExit) {
+        detail = tr("profTodayDetailOut", { time: openExit.start_hm || "" });
+      } else if (today.departure_time) {
+        detail = tr("profTodayDetailDeparted", { time: today.departure_time });
+      } else if (today.arrival_display || today.arrival_time) {
+        detail = tr("profTodayDetailArrival", { time: today.arrival_display || today.arrival_time });
+      } else if (today.is_weekend || today.status === "day_off") {
+        detail = tr("profTodayDetailWeekend");
+      } else if (today.status === "present" || today.status === "remote") {
+        detail = tr("profTodayDetailAuto", { start: sched.work_start || "09:00" });
+      } else if (today.note) {
+        detail = today.note;
+      }
+      $("profTodayDetail").textContent = detail;
+    }
+    if ($("profTodayHours")) {
+      $("profTodayHours").textContent = tr("profTodayHoursFmt", {
+        worked: dayHoursStr(today),
+        norm: stdH,
+      });
+    }
+
+    // Monthly performance & attendance summary
+    const mIdx = Math.max(0, (monthData.month || 1) - 1);
+    const mName = (dict().months || [])[mIdx] || "";
+    if ($("profStatsPeriod")) {
+      $("profStatsPeriod").textContent = mName && monthData.year ? `${mName} ${monthData.year}` : "—";
+    }
+
+    const totalWorkdays = summary.total_workdays || 0;
+    const totalExpectedH = Math.round(totalWorkdays * stdH * 10) / 10;
+    const attendedH = Number(summary.attended_hours || 0);
+    const pct = totalExpectedH > 0 ? Math.min(100, Math.round((attendedH / totalExpectedH) * 100)) : 0;
+    if ($("profProgressValue")) {
+      $("profProgressValue").textContent = tr("profProgressValFmt", {
+        worked: summary.attended_hours_str || String(attendedH),
+        total: totalExpectedH,
+        pct,
+      });
+    }
+    if ($("profProgressFill")) {
+      $("profProgressFill").style.width = `${pct}%`;
+    }
+
+    const balEl = $("profHoursBalance");
+    if (balEl) {
+      const balMin = Number(pstats.balance_minutes || 0);
+      balEl.classList.remove("pos", "neg");
+      const formattedBal = formatSignedMinutes(balMin);
+      if (!formattedBal) {
+        balEl.textContent = tr("profBalanceOnTrack");
+      } else {
+        balEl.textContent = tr("profBalanceFmt", formattedBal);
+        balEl.classList.add(balMin > 0 ? "pos" : "neg");
+      }
+    }
+
+    if ($("profKpiOfficeVal")) {
+      $("profKpiOfficeVal").textContent = tr("attendedDaysVal", { n: summary.attended_office_days ?? summary.present_days ?? 0 });
+    }
+    if ($("profKpiOfficeSub")) {
+      $("profKpiOfficeSub").textContent = tr("attendedOfPill", { total: totalWorkdays });
+    }
+    if ($("profKpiRemoteVal")) {
+      $("profKpiRemoteVal").textContent = tr("attendedDaysVal", { n: summary.remote_days ?? 0 });
+    }
+    if ($("profKpiLeaveVal")) {
+      $("profKpiLeaveVal").textContent = `${summary.concediu_days ?? 0} / ${summary.medical_days ?? 0}`;
+    }
+    if ($("profKpiAvgArrVal")) {
+      $("profKpiAvgArrVal").textContent = pstats.avg_arrival_hm || "—";
+    }
+    if ($("profKpiAvgArrSub")) {
+      const samples = Number(pstats.arrival_samples_count || 0);
+      $("profKpiAvgArrSub").textContent = samples > 0
+        ? tr("profKpiAvgArrSub", { n: samples })
+        : tr("profKpiAvgArrEmpty");
+    }
+
+    if ($("profValExitsMonth")) {
+      const totEx = Number(pstats.month_exits_count || 0);
+      $("profValExitsMonth").textContent = totEx > 0
+        ? tr("profExitsBreakdown", {
+            total: totEx,
+            personal: Number(pstats.month_personal_exits_count || 0),
+            business: Number(pstats.month_business_exits_count || 0),
+          })
+        : "0";
+    }
+    if ($("profValDeductedMonth")) {
+      const dedMin = Number(pstats.month_deducted_minutes || 0);
+      $("profValDeductedMonth").textContent = dedMin > 0 ? fmtDur(dedMin) : `0 ${tr("unitH")}`;
+    }
+    const yearNum = pstats.year || new Date().getFullYear();
+    if ($("profLblYearTotals")) {
+      $("profLblYearTotals").textContent = tr("profLblYearTotals", { year: yearNum });
+    }
+    if ($("profValYearTotals")) {
+      $("profValYearTotals").textContent = tr("profYearTotalsFmt", {
+        vac: Number(pstats.year_concediu_days || 0),
+        med: Number(pstats.year_medical_days || 0),
+        rem: Number(pstats.year_remote_days || 0),
+      });
+    }
+
+    // Upcoming leaves card
+    const todayIso = sched.today_date || "";
+    const upcoming = leaves
+      .filter((lv) => !todayIso || lv.end_date >= todayIso)
+      .sort((a, b) => String(a.start_date).localeCompare(String(b.start_date)));
+    if ($("profUpcomingCount")) {
+      $("profUpcomingCount").textContent = String(upcoming.length);
+    }
+    const upList = $("profUpcomingList");
+    if (upList) {
+      upList.textContent = "";
+      if (!upcoming.length) {
+        const empty = document.createElement("p");
+        empty.className = "empty-note";
+        empty.textContent = tr("profUpcomingEmpty");
+        upList.appendChild(empty);
+      } else {
+        for (const lv of upcoming.slice(0, 3)) {
+          const row = document.createElement("div");
+          row.className = "record-item";
+
+          const left = document.createElement("div");
+          left.className = "record-left";
+
+          const icon = document.createElement("span");
+          icon.className = "record-emoji";
+          icon.textContent = lv.event_type === "concediu" ? "🏖" : lv.event_type === "medical" ? "🏥" : "🏠";
+
+          const meta = document.createElement("div");
+          const titleEl = document.createElement("strong");
+          titleEl.className = "record-title";
+          titleEl.textContent = lv.title || lv.event_type;
+
+          const subEl = document.createElement("span");
+          subEl.className = "record-sub mono";
+          const period = lv.start_date === lv.end_date ? lv.start_dmy : `${lv.start_dmy} – ${lv.end_dmy}`;
+          const daysCnt = countWorkingDays(lv.start_date, lv.end_date);
+          subEl.textContent = `${period} · ${tr("attendedDaysVal", { n: daysCnt })}`;
+
+          meta.appendChild(titleEl);
+          meta.appendChild(subEl);
+          left.appendChild(icon);
+          left.appendChild(meta);
+          row.appendChild(left);
+          upList.appendChild(row);
+        }
+      }
+    }
+
+    // Rules & Bot link
+    $("profValNorm").textContent = tr("normDayFmt", { h: stdH });
+    $("profValHours").textContent = `${sched.work_start || "09:00"} – ${sched.work_end || "18:00"}`;
+    if ($("profValLunch")) {
+      $("profValLunch").textContent = tr("profLunchFmt", { min: sched.lunch_free_minutes ?? 30 });
+    }
+    $("profValTz").textContent = sched.timezone || "Europe/Chisinau";
+    const botLink = $("profValBot");
+    if (botLink) {
+      botLink.textContent = `@${botUsername}`;
+      botLink.href = `https://t.me/${botUsername}`;
+    }
     $("adminPromoCard").classList.toggle("hidden", !user.is_admin);
   }
 
@@ -2372,15 +2937,24 @@
   function tickLiveTimers() {
     updateClock();
     updateHomeLiveStatus();
+    const extraMin = Math.floor((Date.now() - state.fetchedAtMs) / 60000);
     const openExit = state.data?.open_exit;
     if (openExit && $("openExitSub")) {
-      const extraMin = Math.floor((Date.now() - state.fetchedAtMs) / 60000);
       const txt = tr("openExitMeta", {
         hm: openExit.start_hm,
         dur: fmtDur((openExit.elapsed_minutes || 0) + extraMin),
       });
       if ($("openExitSub").textContent !== txt) $("openExitSub").textContent = txt;
     }
+    document.querySelectorAll("#todayExitsList [data-live-exit-reason]").forEach((el) => {
+      const base = Number(el.dataset.liveExitBaseMin || 0);
+      const curMin = base + extraMin;
+      const reason = el.dataset.liveExitReason;
+      const nextTxt = reason === "business"
+        ? (curMin > 0 ? `${tr("titleExitBusiness")} (${fmtDur(curMin)} · ${tr("exitBusinessTag")})` : `${tr("titleExitBusiness")} (${tr("exitBusinessTag")})`)
+        : (curMin === 0 ? `${tr("titleExitPersonal")} (${tr("exitAwayInProgress")})` : `${tr("titleExitPersonal")} (−${fmtDur(curMin)})`);
+      if (el.textContent !== nextTxt) el.textContent = nextTxt;
+    });
   }
 
   // =========================================================================
@@ -2951,7 +3525,15 @@
     if (sendBtn) sendBtn.disabled = true;
 
     try {
-      const res = await apiCall("assistant", { message: raw, language: state.lang });
+      const recentHistory = state.assistantHistory
+        .filter((m) => m !== thinkingEntry && (m.role === "user" || m.role === "bot"))
+        .slice(-7, -1)
+        .map((m) => ({ role: m.role, text: String(m.text || "").slice(0, 300) }));
+      const res = await apiCall("assistant", {
+        message: raw,
+        language: state.lang,
+        history: recentHistory,
+      });
       const info = res.assistant || {};
       const idx = state.assistantHistory.indexOf(thinkingEntry);
       const botEntry = {
@@ -3030,9 +3612,22 @@
     $("btnCheckOutOffice")?.addEventListener("click", handleCheckOutOffice);
     $("btnUndoCheckOut")?.addEventListener("click", handleUndoCheckOut);
 
-    // Bottom nav
+    // Bottom nav & swipe navigation
     document.querySelectorAll("#bottomNav .nav-item").forEach((btn) => {
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+    bindTabSwipeNavigation();
+
+    // Profile quick actions & theme switch
+    $("btnProfGoHome")?.addEventListener("click", () => switchTab("tabHome", "right"));
+    $("btnProfOpenCalendar")?.addEventListener("click", () => switchTab("tabCalendar", "right"));
+    document.querySelectorAll("#profThemeSwitch .seg-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const choice = btn.dataset.themeChoice;
+        if (!choice || choice === state.theme) return;
+        haptic("selection");
+        applyTheme(choice, true);
+      });
     });
 
     // Admin Office Roster controls

@@ -781,6 +781,14 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         ),
         "adm_autoclear_invalid_time": "⚠️ Неверный формат времени. Введите <b>ЧЧ:ММ</b> (например, <code>22:00</code>):",
         "adm_autoclear_saved": "✅ Авто-сброс обновлён: <b>{status}</b> · <b>{time}</b>.",
+        "adm_autoclear_scope_all": "👥 Все сотрудники",
+        "adm_autoclear_scope_sel": "👤 Выбранные ({count})",
+        "adm_autoclear_scope_line": "Охват: <b>{scope}</b>",
+        "ibtn_adm_ac_scope_all": "👥 Все сотрудники",
+        "ibtn_adm_ac_scope_sel": "👤 Выбранные ({count})",
+        "ibtn_adm_ac_pick_users": "📋 Выбрать сотрудников ({count})",
+        "adm_autoclear_users_title": "📋 <b>Сотрудники для авто-сброса</b>\nВыбрано: <b>{count}</b>\n\nНажмите на сотрудника, чтобы включить или исключить его:",
+        "adm_autoclear_back": "⬅️ Назад к авто-сбросу",
 
         "summary_presumption_header": "📋 <b>Мой статус за {date}</b>",
         "summary_presumption_body": (
@@ -1571,6 +1579,14 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         ),
         "adm_autoclear_invalid_time": "⚠️ Invalid time format. Enter <b>HH:MM</b> (e.g. <code>22:00</code>):",
         "adm_autoclear_saved": "✅ Auto-clear updated: <b>{status}</b> · <b>{time}</b>.",
+        "adm_autoclear_scope_all": "👥 All employees",
+        "adm_autoclear_scope_sel": "👤 Selected ({count})",
+        "adm_autoclear_scope_line": "Scope: <b>{scope}</b>",
+        "ibtn_adm_ac_scope_all": "👥 All Employees",
+        "ibtn_adm_ac_scope_sel": "👤 Selected ({count})",
+        "ibtn_adm_ac_pick_users": "📋 Choose Employees ({count})",
+        "adm_autoclear_users_title": "📋 <b>Auto-Clear Employees</b>\nSelected: <b>{count}</b>\n\nTap an employee to include or exclude them:",
+        "adm_autoclear_back": "⬅️ Back to Auto-Clear",
 
         "summary_presumption_header": "📋 <b>My Status for {date}</b>",
         "summary_presumption_body": (
@@ -2361,6 +2377,14 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         ),
         "adm_autoclear_invalid_time": "⚠️ Format invalid. Introduceți <b>HH:MM</b> (ex: <code>22:00</code>):",
         "adm_autoclear_saved": "✅ Auto-eliminarea actualizată: <b>{status}</b> · <b>{time}</b>.",
+        "adm_autoclear_scope_all": "👥 Toți angajații",
+        "adm_autoclear_scope_sel": "👤 Selectați ({count})",
+        "adm_autoclear_scope_line": "Aplicare: <b>{scope}</b>",
+        "ibtn_adm_ac_scope_all": "👥 Toți angajații",
+        "ibtn_adm_ac_scope_sel": "👤 Selectați ({count})",
+        "ibtn_adm_ac_pick_users": "📋 Alege angajații ({count})",
+        "adm_autoclear_users_title": "📋 <b>Angajați pentru auto-eliminare</b>\nSelectați: <b>{count}</b>\n\nApăsați pe angajat pentru a-l include sau exclude:",
+        "adm_autoclear_back": "⬅️ Înapoi la auto-eliminare",
 
         "summary_presumption_header": "📋 <b>Statusul meu pentru {date}</b>",
         "summary_presumption_body": (

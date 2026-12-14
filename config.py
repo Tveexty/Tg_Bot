@@ -17,8 +17,17 @@ load_dotenv(BASE_DIR / ".env")
 
 _WEBHOOK_SECRET_RE = re.compile(r"^[A-Za-z0-9_-]{1,256}$")
 
-# Встроенные Telegram ID администраторов (объединяются с ADMIN_IDS из .env / окружения)
-DEFAULT_ADMIN_IDS: frozenset[int] = frozenset({9211827631, 9213284184})
+# Администраторы задаются исключительно через переменную окружения ADMIN_IDS
+DEFAULT_ADMIN_IDS: frozenset[int] = frozenset()
+
+
+def _parse_allowed_hosts(raw: str) -> frozenset[str]:
+    hosts: set[str] = set()
+    for part in re.split(r"[,;\s]+", raw or ""):
+        cleaned = part.strip().lower().removeprefix("https://").removeprefix("http://").rstrip("/")
+        if cleaned and ":" not in cleaned:
+            hosts.add(cleaned)
+    return frozenset(hosts)
 
 
 def _parse_admin_ids(raw: str) -> frozenset[int]:
@@ -191,6 +200,8 @@ class Settings:
     standard_work_hours: float = 9.0
     admin_web_password: str = ""
     gemini_api_key: str = ""
+    allowed_public_hosts: frozenset[str] = frozenset()
+    bot_username: str = "CroweTime_bot"
 
     def now(self) -> datetime:
         return datetime.now(self.tz)
@@ -342,7 +353,7 @@ def load_settings(*, require_token: bool = True) -> Settings:
             "(Bot-Hosting.net / Render)."
         )
 
-    admin_ids = DEFAULT_ADMIN_IDS | _parse_admin_ids(os.getenv("ADMIN_IDS", ""))
+    admin_ids = _parse_admin_ids(os.getenv("ADMIN_IDS", ""))
     work_start = _parse_hhmm(os.getenv("WORK_START", "09:00"), "WORK_START")
     work_end = _parse_hhmm(os.getenv("WORK_END", "18:00"), "WORK_END")
     timezone_name = os.getenv("TIMEZONE", "Europe/Chisinau").strip() or "Europe/Chisinau"
@@ -403,6 +414,8 @@ def load_settings(*, require_token: bool = True) -> Settings:
         raise ValueError("WORK_DAY_HOURS должно быть в диапазоне от 1 до 24.")
     admin_web_password = (os.getenv("ADMIN_WEB_PASSWORD") or "").strip()
     gemini_api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
+    allowed_public_hosts = _parse_allowed_hosts(os.getenv("ALLOWED_PUBLIC_HOSTS", ""))
+    bot_username = (os.getenv("BOT_USERNAME") or "CroweTime_bot").strip().lstrip("@") or "CroweTime_bot"
 
     if bot_mode == "webhook" and not webhook_base_url:
         raise ValueError(
@@ -432,6 +445,8 @@ def load_settings(*, require_token: bool = True) -> Settings:
         standard_work_hours=standard_work_hours,
         admin_web_password=admin_web_password,
         gemini_api_key=gemini_api_key,
+        allowed_public_hosts=allowed_public_hosts,
+        bot_username=bot_username,
     )
 
 

@@ -1246,8 +1246,8 @@ async def _save_business_exit(
         work_date=now.date().isoformat(),
         reason_type="business",
         start_time=now.isoformat(),
-        end_time=now.isoformat(),
-        duration_minutes=0,
+        end_time=None,
+        duration_minutes=None,
         comment=comment,
         now=now,
     )

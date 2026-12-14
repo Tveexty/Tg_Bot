@@ -834,6 +834,9 @@ def admin_autoclear_keyboard(
     enabled: bool,
     current_time: str,
     lang: str = DEFAULT_LANGUAGE,
+    *,
+    scope: str = "all",
+    selected_count: int = 0,
 ) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     builder.row(
@@ -865,9 +868,65 @@ def admin_autoclear_keyboard(
             callback_data="adm:ac_custom",
         )
     )
+    is_sel = scope == "selected"
+    builder.row(
+        InlineKeyboardButton(
+            text=f"{'✓ ' if not is_sel else ''}{t('ibtn_adm_ac_scope_all', lang)}",
+            callback_data="adm:ac_scope:all",
+        ),
+        InlineKeyboardButton(
+            text=f"{'✓ ' if is_sel else ''}{t('ibtn_adm_ac_scope_sel', lang, count=selected_count)}",
+            callback_data="adm:ac_scope:selected",
+        ),
+    )
+    if is_sel:
+        builder.row(
+            InlineKeyboardButton(
+                text=t("ibtn_adm_ac_pick_users", lang, count=selected_count),
+                callback_data="adm:ac_users:0",
+            )
+        )
     builder.row(
         InlineKeyboardButton(text=t("ibtn_adm_live", lang), callback_data="adm:live"),
         InlineKeyboardButton(text=t("ibtn_adm_menu", lang), callback_data="adm:menu"),
+    )
+    return builder.as_markup()
+
+
+def admin_autoclear_users_keyboard(
+    users: list[User],
+    selected_ids: set[int],
+    page: int = 0,
+    page_size: int = 8,
+    *,
+    lang: str = DEFAULT_LANGUAGE,
+) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    total_pages = max(1, (len(users) + page_size - 1) // page_size)
+    page = max(0, min(page, total_pages - 1))
+    chunk = users[page * page_size : (page + 1) * page_size]
+
+    for u in chunk:
+        mark = "☑️" if u.id in selected_ids else "⬜"
+        builder.row(
+            InlineKeyboardButton(
+                text=f"{mark} {u.full_name}",
+                callback_data=f"adm:ac_utoggle:{u.id}:{page}",
+            )
+        )
+
+    nav: list[InlineKeyboardButton] = []
+    if page > 0:
+        nav.append(InlineKeyboardButton(text=t("ibtn_adm_prev", lang), callback_data=f"adm:ac_users:{page - 1}"))
+    if total_pages > 1:
+        nav.append(InlineKeyboardButton(text=f"{page + 1}/{total_pages}", callback_data="adm:noop"))
+    if page + 1 < total_pages:
+        nav.append(InlineKeyboardButton(text=t("ibtn_adm_next", lang), callback_data=f"adm:ac_users:{page + 1}"))
+    if nav:
+        builder.row(*nav)
+
+    builder.row(
+        InlineKeyboardButton(text=t("adm_autoclear_back", lang), callback_data="adm:autoclear")
     )
     return builder.as_markup()
 

@@ -279,8 +279,12 @@ def build_romanian_html_report(
                     u_monthly_present[ym] += 1
             elif rd.status == "concediu":
                 u_concediu_d += 1
+                if rd.worked_minutes > 0 and d_str <= today_str:
+                    u_office += rd.worked_minutes
             elif rd.status == "medical":
                 u_medical_d += 1
+                if rd.worked_minutes > 0 and d_str <= today_str:
+                    u_office += rd.worked_minutes
             elif rd.status == "absent":
                 u_absent_d += 1
 
@@ -1618,7 +1622,10 @@ def build_romanian_html_report(
           const hrsHtml = (c.wm > 0)
             ? `<span class="mc-hrs mono">${{fmtH(c.wm)}}h</span>`
             : `<span class="mc-hrs">—</span>`;
-          const arrHtml = c.a ? `<span class="mc-arr mono">${{esc(c.a)}}</span>` : "";
+          const arrLabel = (c.sd && c.ss && c.ss.length > 1)
+            ? c.sd
+            : (c.a ? (c.dep_exact ? `${{c.a}}→${{c.dep_exact}}` : c.a) : (c.sd || ""));
+          const arrHtml = arrLabel ? `<span class="mc-arr mono" title="${{esc(arrLabel)}}">${{esc(arrLabel)}}</span>` : "";
           const dot = (c.ov || (c.ex && c.ex.length)) ? `<span class="mc-dot" title="Detalii / ieșiri / editare"></span>` : "";
           return `<td class="m-cell col-day st-${{esc(c.s)}}" data-uid="${{u.id}}" data-date="${{d}}">
             <span class="mc-code">${{esc(code)}}${{c.dm > 0 ? '*' : ''}}${{dot}}</span>
@@ -1754,7 +1761,7 @@ def build_romanian_html_report(
             if (!c || c.s === "no_data") continue;
             if (!ignoreFilters) {{
               if (state.dailyStatus === "workdays" && wknd && c.wm === 0 && c.s === "day_off") continue;
-              else if (state.dailyStatus === "has_arrival" && !c.a) continue;
+              else if (state.dailyStatus === "has_arrival" && !(c.a || c.sd || (c.ss && c.ss.length))) continue;
               else if (state.dailyStatus === "has_exits" && !(c.dm > 0 || (c.ex && c.ex.length))) continue;
               else if (!["all", "workdays", "has_arrival", "has_exits"].includes(state.dailyStatus) && c.s !== state.dailyStatus) continue;
             }}
@@ -1764,7 +1771,7 @@ def build_romanian_html_report(
             ).join("; ");
 
             if (q) {{
-              const hay = `${{u.name}} ${{dmy(d)}} ${{ST_LABEL[c.s] || ""}} ${{c.a || ""}} ${{c.n || ""}} ${{exText}}`.toLowerCase();
+              const hay = `${{u.name}} ${{dmy(d)}} ${{ST_LABEL[c.s] || ""}} ${{c.a || ""}} ${{c.sd || ""}} ${{c.dep || ""}} ${{c.n || ""}} ${{exText}}`.toLowerCase();
               if (!hay.includes(q)) continue;
             }}
             rows.push({{ d, u, c, exText }});
@@ -1933,7 +1940,10 @@ def build_romanian_html_report(
           else if (c.s === "concediu") cc++;
           else if (c.s === "medical") cm++;
           const code = (ST_CODE[c.s] || c.s) + (c.dm > 0 && (c.s === "present" || c.s === "remote") ? "*" : "");
-          const arr = c.a ? `<span class="sign-arr-sub">${{esc(c.a)}}</span>` : "";
+          const signTime = (c.sd && c.ss && c.ss.length > 1)
+            ? c.sd
+            : (c.a ? (c.dep_exact ? `${{c.a}}→${{c.dep_exact}}` : c.a) : (c.sd || ""));
+          const arr = signTime ? `<span class="sign-arr-sub">${{esc(signTime)}}</span>` : "";
           return `<td class="num col-day sign-day-cell st-${{esc(c.s)}}">${{esc(code)}}${{arr}}</td>`;
         }}).join("");
 
@@ -2094,6 +2104,15 @@ def build_romanian_html_report(
               </tr></thead>
               <tbody>${{renderDailyRowsHtml(allDaily)}}</tbody>
             </table>
+          </section>
+        `);
+      }} else if (allDaily.length > 150) {{
+        sections.push(`
+          <section class="print-section print-page-break">
+            <div class="print-deck-meta">
+              <h2>Detaliat pe fiecare zi (${{allDaily.length}} înregistrări)</h2>
+              <span>Notă: tabelul extins pe zile (${{allDaily.length}} rânduri) este omis din versiunea compactă PDF; utilizați fila „Detaliat pe zile” + „Printează fila curentă” pentru a-l tipări integral.</span>
+            </div>
           </section>
         `);
       }}

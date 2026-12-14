@@ -9,7 +9,7 @@
       pageTitle: "TimeTrack Admin — Управление табелем и отчётами",
       headerSub: "Презумпция присутствия · ручное редактирование табеля и экспорт Excel / HTML (RO)",
       authTitle: "Требуется авторизация администратора",
-      authDesc: "Откройте эту страницу по персональной ссылке из команды /admin в Telegram-боте или введите пароль панели.",
+      authDesc: "Откройте эту страницу по персональной ссылке из команды /admin в боте @CroweTime_bot или введите пароль панели.",
       authPlaceholder: "Пароль администратора...",
       authBtn: "Войти",
       authRequired: "Требуется авторизация администратора",
@@ -188,7 +188,7 @@
       pageTitle: "TimeTrack Admin — Pontaj și Rapoarte",
       headerSub: "Prezumția prezenței · editare manuală pontaj și export Excel / HTML (RO)",
       authTitle: "Autentificare administrator necesară",
-      authDesc: "Deschideți această pagină din linkul personal primit prin comanda /admin în Telegram sau introduceți parola panoului.",
+      authDesc: "Deschideți această pagină din linkul personal primit prin comanda /admin în botul @CroweTime_bot sau introduceți parola panoului.",
       authPlaceholder: "Parolă administrator...",
       authBtn: "Autentificare",
       authRequired: "Autentificare administrator necesară",
@@ -367,7 +367,7 @@
       pageTitle: "TimeTrack Admin — Timesheets & Reports",
       headerSub: "Presumption of presence · manual timesheet edits & Excel / HTML (RO) exports",
       authTitle: "Administrator Authorization Required",
-      authDesc: "Open this page via your personal /admin link from the Telegram bot, or sign in with the admin password.",
+      authDesc: "Open this page via your personal /admin link from @CroweTime_bot, or sign in with the admin password.",
       authPlaceholder: "Admin password...",
       authBtn: "Sign In",
       authRequired: "Administrator authorization required",
@@ -736,10 +736,61 @@
 
   function authHeaders() {
     const h = { "Content-Type": "application/json" };
-    if (state.token) h["X-Admin-Token"] = state.token;
+    if (state.token) {
+      h["Authorization"] = `Bearer ${state.token}`;
+      h["X-Admin-Token"] = state.token;
+    }
     if (state.initData) h["X-Telegram-Init-Data"] = state.initData;
     if (state.password) h["X-Admin-Password"] = state.password;
     return h;
+  }
+
+  let activeDialogResolve = null;
+
+  function closeAdminDialog(result) {
+    const backdrop = $("adminDialogBackdrop");
+    if (backdrop) backdrop.classList.add("hidden");
+    const resolver = activeDialogResolve;
+    activeDialogResolve = null;
+    if (resolver) resolver(result);
+  }
+
+  function openConfirmDialog({ title, message, confirmLabel, danger = false }) {
+    return new Promise((resolve) => {
+      if (activeDialogResolve) closeAdminDialog(false);
+      activeDialogResolve = resolve;
+      $("adminDialogTitle").textContent = title || tr("btnModalSave");
+      $("adminDialogMessage").textContent = message || "";
+      $("adminDialogInputWrap").classList.add("hidden");
+      $("btnAdminDialogCancel").textContent = tr("btnModalCancel");
+      const btnOk = $("btnAdminDialogConfirm");
+      btnOk.textContent = confirmLabel || tr("btnModalSave");
+      btnOk.className = danger ? "btn btn-danger-outline" : "btn btn-gold";
+      $("adminDialogBackdrop").classList.remove("hidden");
+      setTimeout(() => btnOk.focus(), 30);
+    });
+  }
+
+  function openPromptDialog({ title, message, initialValue = "", inputType = "text", placeholder = "", confirmLabel }) {
+    return new Promise((resolve) => {
+      if (activeDialogResolve) closeAdminDialog(null);
+      activeDialogResolve = resolve;
+      $("adminDialogTitle").textContent = title || tr("btnModalSave");
+      $("adminDialogMessage").textContent = message || "";
+      const wrap = $("adminDialogInputWrap");
+      const inp = $("adminDialogInput");
+      inp.type = inputType;
+      inp.value = initialValue;
+      inp.placeholder = placeholder;
+      inp.className = inputType === "date" || inputType === "time" ? "input mono" : "input";
+      wrap.classList.remove("hidden");
+      $("btnAdminDialogCancel").textContent = tr("btnModalCancel");
+      const btnOk = $("btnAdminDialogConfirm");
+      btnOk.textContent = confirmLabel || tr("btnModalSave");
+      btnOk.className = "btn btn-gold";
+      $("adminDialogBackdrop").classList.remove("hidden");
+      setTimeout(() => { inp.focus(); if (inputType === "text") inp.select(); }, 30);
+    });
   }
 
   async function adminFetch(url, options = {}) {
@@ -1206,7 +1257,12 @@
       btnReg.className = "reg-date-btn";
       btnReg.textContent = `${u.registered_dmy || dmy(u.registered_date)} ✎`;
       btnReg.addEventListener("click", async () => {
-        const nextDate = window.prompt(tr("promptStartDate"), u.registered_date || state.data?.period?.today || "");
+        const nextDate = await openPromptDialog({
+          title: tr("thRegDate"),
+          message: tr("promptStartDate"),
+          initialValue: u.registered_date || state.data?.period?.today || "",
+          inputType: "date",
+        });
         if (!nextDate || nextDate.trim() === u.registered_date) return;
         try {
           await adminFetch("/api/admin/user/start-date", {
@@ -1244,7 +1300,13 @@
         btnClear.dataset.clearUserId = String(u.id);
         btnClear.textContent = tr("btnClearOnePresence");
         btnClear.addEventListener("click", async () => {
-          const picked = window.prompt(tr("promptClearOneTime", { name: u.full_name }), nowHm);
+          const picked = await openPromptDialog({
+            title: tr("btnClearOnePresence"),
+            message: tr("promptClearOneTime", { name: u.full_name }),
+            initialValue: nowHm,
+            inputType: "time",
+            confirmLabel: tr("btnClearOnePresence"),
+          });
           if (picked === null) return;
           const hm = picked.trim() || nowHm;
           try {
@@ -1285,7 +1347,12 @@
       btnRename.className = "btn btn-secondary btn-sm";
       btnRename.textContent = tr("btnRename");
       btnRename.addEventListener("click", async () => {
-        const nextName = window.prompt(tr("promptRename"), u.full_name);
+        const nextName = await openPromptDialog({
+          title: tr("btnRename"),
+          message: tr("promptRename"),
+          initialValue: u.full_name,
+          inputType: "text",
+        });
         if (!nextName || nextName.trim() === u.full_name) return;
         try {
           await adminFetch("/api/admin/user/rename", {
@@ -1299,22 +1366,35 @@
         }
       });
 
-      const btnDel = document.createElement("button");
-      btnDel.type = "button";
-      btnDel.className = "btn btn-ghost-danger btn-sm";
-      btnDel.textContent = tr("btnDelete");
-      btnDel.addEventListener("click", async () => {
-        if (!window.confirm(tr("confirmDeleteUser", { name: u.full_name }))) return;
-        await adminFetch("/api/admin/user/delete", {
-          method: "POST",
-          body: JSON.stringify({ user_id: u.id }),
-        });
-        showToast(tr("toastUserDeleted"), "success");
-        await loadTimesheet();
-      });
-
       tdAct.appendChild(btnRename);
-      tdAct.appendChild(btnDel);
+
+      if (!u.is_admin) {
+        const btnDel = document.createElement("button");
+        btnDel.type = "button";
+        btnDel.className = "btn btn-ghost-danger btn-sm";
+        btnDel.textContent = tr("btnDelete");
+        btnDel.addEventListener("click", async () => {
+          const ok = await openConfirmDialog({
+            title: tr("btnDelete"),
+            message: tr("confirmDeleteUser", { name: u.full_name }),
+            confirmLabel: tr("btnDelete"),
+            danger: true,
+          });
+          if (!ok) return;
+          try {
+            await adminFetch("/api/admin/user/delete", {
+              method: "POST",
+              body: JSON.stringify({ user_id: u.id }),
+            });
+            showToast(tr("toastUserDeleted"), "success");
+            await loadTimesheet();
+          } catch (err) {
+            showToast(err.message, "error");
+          }
+        });
+        tdAct.appendChild(btnDel);
+      }
+
       trRow.appendChild(tdAct);
       tbody.appendChild(trRow);
     }
@@ -1330,7 +1410,13 @@
       return;
     }
     const hm = state.data?.period?.now_hm || new Date().toTimeString().slice(0, 5);
-    if (!window.confirm(tr("confirmClearAllPresence", { count: active, hm }))) return;
+    const ok = await openConfirmDialog({
+      title: tr("btnClearAllPresence"),
+      message: tr("confirmClearAllPresence", { count: active, hm }),
+      confirmLabel: tr("btnClearAllPresence"),
+      danger: true,
+    });
+    if (!ok) return;
     try {
       const res = await adminFetch("/api/admin/presence/clear-all", {
         method: "POST",
@@ -1473,6 +1559,12 @@
   // =========================================================================
   // Edit Cell Modal
   // =========================================================================
+  function parseHmToMin(hm) {
+    if (!hm || !/^\d{2}:\d{2}$/.test(hm)) return null;
+    const [h, m] = hm.split(":").map(Number);
+    return h * 60 + m;
+  }
+
   function updateModalPreview() {
     if (!state.editing) return;
     const stdMin = state.data?.period?.standard_work_minutes || 540;
@@ -1484,7 +1576,31 @@
     if (ovRaw !== "") {
       netMin = Math.max(0, Math.round(Number(ovRaw) * 60));
     } else if (st === "present" || st === "remote") {
-      netMin = Math.max(0, stdMin - ded);
+      const arrMode = state.editing.arrivalMode || "none";
+      const arrHm = arrMode === "exact" ? ($("modalArrExact")?.value || "").trim()
+        : arrMode === "range" ? ($("modalArrStart")?.value || "").trim() : "";
+      const depHm = ($("modalDepTime")?.value || "").trim();
+      const arrM = parseHmToMin(arrHm);
+      const depM = parseHmToMin(depHm);
+      const cell = state.editing.cell || {};
+      const sessions = Array.isArray(cell.sessions) ? cell.sessions : [];
+      const arrUnchanged = arrHm === (cell.arrival_time || "");
+      const depUnchanged = depHm === (cell.departure_time || "");
+
+      let grossMin = stdMin;
+      if (sessions.length > 1 && arrUnchanged && depUnchanged) {
+        const workEndMin = 18 * 60;
+        let sessSum = 0;
+        for (const s of sessions) {
+          const s1 = parseHmToMin(s.start_time);
+          const s2 = parseHmToMin(s.end_time) ?? workEndMin;
+          if (s1 != null && s2 > s1) sessSum += (s2 - s1);
+        }
+        if (sessSum > 0) grossMin = sessSum;
+      } else if (arrM != null && depM != null && depM > arrM) {
+        grossMin = depM - arrM;
+      }
+      netMin = Math.max(0, grossMin - ded);
     }
     $("modalNetPreview").textContent = tr("modalNetPreview", { net: fmtHours(netMin) });
   }
@@ -1667,8 +1783,6 @@
       end: state.endDate,
       lang: "ro",
     });
-    if (state.token) params.set("token", state.token);
-    if (state.password) params.set("password", state.password);
     return `/api/admin/export?${params.toString()}`;
   }
 
@@ -1678,6 +1792,10 @@
 
     try {
       const res = await fetch(url, { headers: authHeaders() });
+      if (res.status === 401 || res.status === 403) {
+        showAuthGate(tr("authRequired"));
+        return;
+      }
       if (!res.ok) throw new Error(tr("toastExcelErr"));
       const blob = await res.blob();
       const dlUrl = URL.createObjectURL(blob);
@@ -1704,9 +1822,30 @@
     }
   }
 
-  function previewHtmlReport() {
+  async function previewHtmlReport() {
     const url = buildExportUrl("detailed", "html", "inline");
-    window.open(url, "_blank", "noopener");
+    try {
+      const res = await fetch(url, { headers: authHeaders() });
+      if (res.status === 401 || res.status === 403) {
+        showAuthGate(tr("authRequired"));
+        return;
+      }
+      if (!res.ok) throw new Error(tr("toastExcelErr"));
+      const htmlText = await res.text();
+      const frame = $("reportPreviewFrame");
+      const title = $("reportPreviewTitle");
+      if (title) title.textContent = `${tr("previewHtml")} · ${state.startDate} – ${state.endDate}`;
+      if (frame) frame.srcdoc = htmlText;
+      $("reportPreviewBackdrop")?.classList.remove("hidden");
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  function closeReportPreview() {
+    $("reportPreviewBackdrop")?.classList.add("hidden");
+    const frame = $("reportPreviewFrame");
+    if (frame) frame.srcdoc = "";
   }
 
   function applyTheme(t) {
@@ -1787,17 +1926,20 @@
         if (!state.editing) return;
         state.editing.arrivalMode = b.dataset.amode || "none";
         syncModalArrivalUI();
+        updateModalPreview();
       });
     });
     document.querySelectorAll("#modalArrExactChips .q-min").forEach((b) => {
       b.addEventListener("click", () => {
         if ($("modalArrExact")) $("modalArrExact").value = b.dataset.hm || "09:00";
+        updateModalPreview();
       });
     });
     document.querySelectorAll("#modalArrRangeChips .q-min").forEach((b) => {
       b.addEventListener("click", () => {
         if ($("modalArrStart")) $("modalArrStart").value = b.dataset.start || "09:00";
         if ($("modalArrEnd")) $("modalArrEnd").value = b.dataset.end || "10:00";
+        updateModalPreview();
       });
     });
     document.querySelectorAll("#modalDepChips .q-min").forEach((b) => {
@@ -1809,6 +1951,7 @@
         } else {
           $("modalDepTime").value = val;
         }
+        updateModalPreview();
       });
     });
     document.querySelectorAll(".quick-mins .q-min[data-min]").forEach((b) => {
@@ -1819,11 +1962,43 @@
     });
     $("modalDeductedMin")?.addEventListener("input", updateModalPreview);
     $("modalWorkedOverride")?.addEventListener("input", updateModalPreview);
+    $("modalArrExact")?.addEventListener("input", updateModalPreview);
+    $("modalArrStart")?.addEventListener("input", updateModalPreview);
+    $("modalDepTime")?.addEventListener("input", updateModalPreview);
     $("btnCloseModal")?.addEventListener("click", closeModal);
     $("btnModalCancel")?.addEventListener("click", closeModal);
     $("btnModalSave")?.addEventListener("click", saveModalEdit);
     $("btnModalReset")?.addEventListener("click", resetModalDay);
     $("modalBackdrop")?.addEventListener("click", (e) => { if (e.target === $("modalBackdrop")) closeModal(); });
+
+    // Custom Confirm / Prompt Dialog controls
+    const cancelDialog = () => {
+      const isPrompt = !$("adminDialogInputWrap")?.classList.contains("hidden");
+      closeAdminDialog(isPrompt ? null : false);
+    };
+    const confirmDialog = () => {
+      const isPrompt = !$("adminDialogInputWrap")?.classList.contains("hidden");
+      closeAdminDialog(isPrompt ? ($("adminDialogInput")?.value ?? "") : true);
+    };
+    $("btnCloseAdminDialog")?.addEventListener("click", cancelDialog);
+    $("btnAdminDialogCancel")?.addEventListener("click", cancelDialog);
+    $("btnAdminDialogConfirm")?.addEventListener("click", confirmDialog);
+    $("adminDialogBackdrop")?.addEventListener("click", (e) => {
+      if (e.target === $("adminDialogBackdrop")) cancelDialog();
+    });
+    $("adminDialogInput")?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); confirmDialog(); }
+      else if (e.key === "Escape") { e.preventDefault(); cancelDialog(); }
+    });
+
+    // Inline HTML Report Preview Modal controls
+    $("btnCloseReportPreview")?.addEventListener("click", closeReportPreview);
+    $("reportPreviewBackdrop")?.addEventListener("click", (e) => {
+      if (e.target === $("reportPreviewBackdrop")) closeReportPreview();
+    });
+    $("btnPrintPreviewFrame")?.addEventListener("click", () => {
+      try { $("reportPreviewFrame")?.contentWindow?.print(); } catch (_) {}
+    });
 
     // Presence clear-all & auto-clear schedule modal controls
     $("btnClearAllPresence")?.addEventListener("click", clearAllPresence);
@@ -1867,12 +2042,16 @@
     });
 
     // Password login
-    $("btnPasswordLogin")?.addEventListener("click", async () => {
+    const doPasswordLogin = async () => {
       state.password = ($("adminPasswordInput")?.value || "").trim();
       if (!state.password) return;
       try {
         await loadTimesheet();
       } catch (_) {}
+    };
+    $("btnPasswordLogin")?.addEventListener("click", doPasswordLogin);
+    $("adminPasswordInput")?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); doPasswordLogin(); }
     });
   }
 
@@ -1889,9 +2068,13 @@
     const urlToken = params.get("token");
     if (urlToken) {
       state.token = urlToken;
-      try { sessionStorage.setItem("tt_admin_token", urlToken); } catch (_) {}
-    } else {
-      try { state.token = sessionStorage.getItem("tt_admin_token") || ""; } catch (_) {}
+      // Remove token from address bar & browser history immediately
+      try {
+        params.delete("token");
+        const cleanQs = params.toString();
+        const cleanUrl = window.location.pathname + (cleanQs ? `?${cleanQs}` : "") + window.location.hash;
+        window.history.replaceState(null, "", cleanUrl);
+      } catch (_) {}
     }
 
     initPeriodInputs();

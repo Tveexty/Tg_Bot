@@ -82,7 +82,10 @@
             </svg>
           </div>
           <h2 class="tg-only-title" id="tgOnlyTitle">Откройте через Telegram</h2>
-          <p class="tg-only-desc" id="tgOnlyDesc">TimeTrack Mini App работает только внутри Telegram. Откройте бота и нажмите кнопку запуска приложения для синхронизации рабочего времени.</p>
+          <p class="tg-only-desc" id="tgOnlyDesc">TimeTrack Mini App работает внутри Telegram-бота @CroweTime_bot. Откройте бота и нажмите кнопку запуска приложения для синхронизации рабочего времени.</p>
+          <a href="https://t.me/CroweTime_bot" target="_blank" rel="noopener noreferrer" class="btn btn-gold tg-only-link" id="tgOnlyBotLink">
+            <span id="tgOnlyBotBtnText">Открыть @CroweTime_bot</span>
+          </a>
         </section>
       </main>
 
@@ -477,14 +480,108 @@
           </button>
         </section>
 
-        <!-- Вкладка 4: Профиль и Админ-вход -->
+        <!-- Вкладка 4: Профиль сотрудника -->
         <section id="tabProfile" class="tab-panel" role="tabpanel">
+          <!-- Карточка сотрудника + статус на сегодня -->
           <article class="card profile-hero-card">
-            <div class="gold-avatar lg" id="profAvatar">TT</div>
-            <div>
-              <h2 class="prof-name" id="profName">—</h2>
-              <p class="prof-role" id="profRole">Сотрудник</p>
+            <div class="profile-hero-top">
+              <div class="gold-avatar lg" id="profAvatar">TT</div>
+              <div class="profile-hero-meta">
+                <h2 class="prof-name" id="profName">—</h2>
+                <p class="prof-role-line" id="profRoleLine">
+                  <span id="profRole">Сотрудник</span>
+                  <span class="meta-sep" aria-hidden="true">·</span>
+                  <span id="profMemberSince">—</span>
+                </p>
+                <p class="prof-handle mono" id="profHandle">—</p>
+              </div>
             </div>
+
+            <div class="prof-today-strip" id="profTodayStrip">
+              <div class="prof-today-left">
+                <span class="prof-today-kicker" id="profTodayKicker">Сегодня</span>
+                <strong class="prof-today-status" id="profTodayStatus">—</strong>
+                <span class="prof-today-detail" id="profTodayDetail">—</span>
+              </div>
+              <div class="prof-today-right">
+                <strong class="prof-today-hours mono" id="profTodayHours">0 / 9 ч</strong>
+                <button type="button" class="prof-link-btn" id="btnProfGoHome">На главную ›</button>
+              </div>
+            </div>
+          </article>
+
+          <!-- Личная статистика за месяц и год -->
+          <article class="card prof-stats-card">
+            <div class="prof-section-head">
+              <div>
+                <h3 class="card-heading" id="profStatsTitle">Моя статистика</h3>
+                <p class="card-caption" id="profStatsPeriod">—</p>
+              </div>
+              <span class="prof-balance mono" id="profHoursBalance">—</span>
+            </div>
+
+            <div class="prof-progress-wrap">
+              <div class="prof-progress-row">
+                <span id="profProgressLabel">Отработано за месяц</span>
+                <strong class="mono" id="profProgressValue">0 ч / 0 ч</strong>
+              </div>
+              <div class="attendance-bar-track" aria-hidden="true">
+                <div class="attendance-bar-fill" id="profProgressFill" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <div class="prof-kpi-grid">
+              <div class="prof-kpi-tile">
+                <span class="prof-kpi-label" id="profKpiOfficeLbl">В офисе</span>
+                <strong class="prof-kpi-val mono emerald" id="profKpiOfficeVal">0 дн.</strong>
+                <span class="prof-kpi-sub mono" id="profKpiOfficeSub">из 0 раб. дн.</span>
+              </div>
+              <div class="prof-kpi-tile">
+                <span class="prof-kpi-label" id="profKpiRemoteLbl">Удалёнка</span>
+                <strong class="prof-kpi-val mono sky" id="profKpiRemoteVal">0 дн.</strong>
+                <span class="prof-kpi-sub" id="profKpiRemoteSub">за этот месяц</span>
+              </div>
+              <div class="prof-kpi-tile">
+                <span class="prof-kpi-label" id="profKpiLeaveLbl">Отпуск / Больн.</span>
+                <strong class="prof-kpi-val mono amber" id="profKpiLeaveVal">0 / 0</strong>
+                <span class="prof-kpi-sub" id="profKpiLeaveSub">дн. в месяце</span>
+              </div>
+              <div class="prof-kpi-tile">
+                <span class="prof-kpi-label" id="profKpiAvgArrLbl">Средний приход</span>
+                <strong class="prof-kpi-val mono" id="profKpiAvgArrVal">—</strong>
+                <span class="prof-kpi-sub" id="profKpiAvgArrSub">по отметкам</span>
+              </div>
+            </div>
+
+            <div class="info-rows prof-detail-rows">
+              <div class="info-row">
+                <span id="profLblExitsMonth">Выходы из офиса (месяц)</span>
+                <strong class="mono" id="profValExitsMonth">0</strong>
+              </div>
+              <div class="info-row">
+                <span id="profLblDeductedMonth">Вычеты за месяц</span>
+                <strong class="mono" id="profValDeductedMonth">0 ч</strong>
+              </div>
+              <div class="info-row">
+                <span id="profLblYearTotals">Итого за год</span>
+                <strong class="mono" id="profValYearTotals">—</strong>
+              </div>
+            </div>
+          </article>
+
+          <!-- Ближайшие отпуска и записи -->
+          <article class="card prof-upcoming-card">
+            <div class="prof-section-head">
+              <div>
+                <h3 class="card-heading" id="profUpcomingTitle">Ближайшие записи</h3>
+                <p class="card-caption" id="profUpcomingSub">Отпуск, больничный и запланированная удалёнка</p>
+              </div>
+              <span class="prof-upcoming-count mono" id="profUpcomingCount">0</span>
+            </div>
+            <div id="profUpcomingList" class="records-list"></div>
+            <button type="button" class="btn btn-secondary btn-full" id="btnProfOpenCalendar">
+              <span id="btnProfOpenCalendarText">Открыть календарь и записи</span>
+            </button>
           </article>
 
           <!-- Кнопка перехода в Веб-Админку (видна только администраторам) -->
@@ -506,8 +603,9 @@
             </button>
           </article>
 
+          <!-- Настройки интерфейса: язык и тема -->
           <article class="card settings-card">
-            <h3 class="card-heading" id="profLangTitle">Язык интерфейса</h3>
+            <h3 class="card-heading" id="profLangTitle">Язык и оформление</h3>
             <p class="card-caption" id="profLangSub">Синхронизируется с Telegram-ботом</p>
             <div class="lang-grid-3" id="profLangGrid">
               <button type="button" class="lang-card" data-lang="ro">
@@ -523,10 +621,19 @@
                 <span class="lang-card-name">English</span>
               </button>
             </div>
+            <div class="prof-theme-row">
+              <span class="prof-theme-label" id="profThemeLabel">Тема приложения</span>
+              <div class="segmented-2 prof-theme-switch" id="profThemeSwitch" data-pos="0">
+                <div class="segmented-thumb"></div>
+                <button type="button" class="seg-btn active" data-theme-choice="dark" id="btnProfThemeDark">Тёмная</button>
+                <button type="button" class="seg-btn" data-theme-choice="light" id="btnProfThemeLight">Светлая</button>
+              </div>
+            </div>
           </article>
 
+          <!-- График и правила учёта -->
           <article class="card settings-card">
-            <h3 class="card-heading" id="profNormTitle">Правила учёта</h3>
+            <h3 class="card-heading" id="profNormTitle">График и правила учёта</h3>
             <p class="card-caption" id="profNormDesc">В рабочие дни норма засчитывается автоматически, а личные выходы вычитаются.</p>
             <div class="info-rows">
               <div class="info-row">
@@ -538,8 +645,16 @@
                 <strong class="mono" id="profValHours">09:00 – 18:00</strong>
               </div>
               <div class="info-row">
+                <span id="profLblLunch">Обеденный перерыв</span>
+                <strong class="mono" id="profValLunch">30 мин</strong>
+              </div>
+              <div class="info-row">
                 <span id="profLblTz">Часовой пояс</span>
                 <strong class="mono" id="profValTz">Europe/Chisinau</strong>
+              </div>
+              <div class="info-row">
+                <span id="profLblBot">Telegram-бот</span>
+                <a href="https://t.me/CroweTime_bot" target="_blank" rel="noopener noreferrer" class="prof-bot-link mono" id="profValBot">@CroweTime_bot</a>
               </div>
             </div>
           </article>

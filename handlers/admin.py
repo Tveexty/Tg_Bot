@@ -35,10 +35,12 @@ from i18n import (
     language_label,
     status_label,
     t,
+    ts_status_label,
 )
 from keyboards import (
     admin_add_user_date_keyboard,
     admin_autoclear_keyboard,
+    admin_autoclear_users_keyboard,
     admin_clear_all_confirm_keyboard,
     admin_clear_one_list_keyboard,
     admin_confirm_delete_keyboard,
@@ -658,15 +660,32 @@ async def _render_autoclear_screen(
     cfg = await db.get_auto_clear_settings()
     enabled = bool(cfg.get("enabled", True))
     time_val = str(cfg.get("time") or "22:00")
+    scope = str(cfg.get("scope") or "all")
+    user_ids = list(cfg.get("user_ids") or [])
     st_lbl = t("adm_autoclear_on" if enabled else "adm_autoclear_off", lang)
-    text = t(
-        "adm_autoclear_title",
-        lang,
-        status=st_lbl,
-        time=time_val,
-        tz=settings.timezone_name,
+    scope_lbl = (
+        t("adm_autoclear_scope_sel", lang, count=len(user_ids))
+        if scope == "selected"
+        else t("adm_autoclear_scope_all", lang)
     )
-    kb = admin_autoclear_keyboard(enabled, time_val, lang)
+    text = (
+        t(
+            "adm_autoclear_title",
+            lang,
+            status=st_lbl,
+            time=time_val,
+            tz=settings.timezone_name,
+        )
+        + "\n"
+        + t("adm_autoclear_scope_line", lang, scope=scope_lbl)
+    )
+    kb = admin_autoclear_keyboard(
+        enabled,
+        time_val,
+        lang,
+        scope=scope,
+        selected_count=len(user_ids),
+    )
     return text, kb
 
 
@@ -773,6 +792,87 @@ async def msg_admin_autoclear_time(
     st_lbl = t("adm_autoclear_on", lang)
     banner = t("adm_autoclear_saved", lang, status=st_lbl, time=norm)
     await _reply_clean_admin(message, db, f"{banner}\n\n{text}", reply_markup=kb)
+
+
+@router.callback_query(F.data.startswith("adm:ac_scope:"))
+async def cb_admin_autoclear_scope(
+    callback: CallbackQuery,
+    db: Database,
+    settings: Settings,
+) -> None:
+    admin = await _ensure_admin_callback(callback, db, settings)
+    if admin is None:
+        return
+    scope = (callback.data or "adm:ac_scope:all").split(":")[2]
+    if scope not in ("all", "selected"):
+        scope = "all"
+    await db.set_auto_clear_settings(scope=scope)
+    if scope == "selected":
+        cfg = await db.get_auto_clear_settings()
+        users = await db.list_users()
+        selected_ids = set(cfg.get("user_ids") or [])
+        if callback.message is not None:
+            await _safe_edit_text(
+                callback.message,
+                t("adm_autoclear_users_title", admin.language, count=len(selected_ids)),
+                reply_markup=admin_autoclear_users_keyboard(users, selected_ids, page=0, lang=admin.language),
+            )
+    else:
+        text, kb = await _render_autoclear_screen(db, settings, admin.language)
+        if callback.message is not None:
+            await _safe_edit_text(callback.message, text, reply_markup=kb)
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("adm:ac_users:"))
+async def cb_admin_autoclear_users_page(
+    callback: CallbackQuery,
+    db: Database,
+    settings: Settings,
+) -> None:
+    admin = await _ensure_admin_callback(callback, db, settings)
+    if admin is None:
+        return
+    page = int((callback.data or "adm:ac_users:0").split(":")[2])
+    cfg = await db.get_auto_clear_settings()
+    users = await db.list_users()
+    selected_ids = set(cfg.get("user_ids") or [])
+    if callback.message is not None:
+        await _safe_edit_text(
+            callback.message,
+            t("adm_autoclear_users_title", admin.language, count=len(selected_ids)),
+            reply_markup=admin_autoclear_users_keyboard(users, selected_ids, page=page, lang=admin.language),
+        )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("adm:ac_utoggle:"))
+async def cb_admin_autoclear_user_toggle(
+    callback: CallbackQuery,
+    db: Database,
+    settings: Settings,
+) -> None:
+    admin = await _ensure_admin_callback(callback, db, settings)
+    if admin is None:
+        return
+    parts = (callback.data or "").split(":")
+    uid = int(parts[2])
+    page = int(parts[3]) if len(parts) > 3 else 0
+    cfg = await db.get_auto_clear_settings()
+    selected_ids = set(cfg.get("user_ids") or [])
+    if uid in selected_ids:
+        selected_ids.remove(uid)
+    else:
+        selected_ids.add(uid)
+    await db.set_auto_clear_settings(scope="selected", user_ids=sorted(selected_ids))
+    users = await db.list_users()
+    if callback.message is not None:
+        await _safe_edit_text(
+            callback.message,
+            t("adm_autoclear_users_title", admin.language, count=len(selected_ids)),
+            reply_markup=admin_autoclear_users_keyboard(users, selected_ids, page=page, lang=admin.language),
+        )
+    await callback.answer()
 
 
 # ----------------------------------------------------------------------
@@ -991,16 +1091,37 @@ async def _render_user_card(
         "",
     ]
 
-    if today_wd is None:
+    today_str = settings.today_str()
+    today_ts = await db.get_timesheet(target_user.id, today_str)
+    today_sessions = await db.get_presence_sessions(target_user.id, today_str)
+    today_open_exit = await db.get_open_office_exit(target_user.id, work_date=today_str)
+    today_leaves = await db.get_leave_events_range(today_str, today_str, user_id=target_user.id)
+    is_weekend = date.fromisoformat(today_str).weekday() >= 5
+    before_start = bool(target_user.start_date and today_str < target_user.start_date)
+
+    eff_status: str | None = None
+    if today_ts is not None:
+        eff_status = today_ts.status
+    elif today_leaves:
+        eff_status = today_leaves[-1].event_type
+    elif not is_weekend and not before_start:
+        eff_status = "present"
+    elif is_weekend:
+        eff_status = "day_off"
+
+    if eff_status is None:
         lines.append(t("adm_card_status_none", lang))
     else:
-        lines.append(
-            t(
-                "adm_card_status_today",
-                lang,
-                status=status_label(today_wd.current_status, lang),
-            )
-        )
+        st_text = ts_status_label(eff_status, lang)
+        if today_open_exit is not None:
+            ex_hm = format_hm(today_open_exit.start_time, settings.tz)
+            st_text = f"{st_text} · 🚪 {ex_hm}–..."
+        elif today_sessions:
+            sess_parts = [f"{s.start_time}–{s.end_time or '...'}" for s in today_sessions]
+            st_text = f"{st_text} ({', '.join(sess_parts)})"
+        elif today_ts is not None and today_ts.departure_time:
+            st_text = f"{st_text} (🏁 {today_ts.departure_time})"
+        lines.append(t("adm_card_status_today", lang, status=st_text))
 
     if open_days:
         lines.append(t("adm_card_open_shifts", lang))
@@ -1027,22 +1148,18 @@ async def _render_user_card(
     else:
         lines.append(t("adm_card_no_open", lang))
 
-    today_str = settings.today_str()
-    today_ts = await db.get_timesheet(target_user.id, today_str)
-    today_open_exit = await db.get_open_office_exit(target_user.id, work_date=today_str)
-    is_weekend = date.fromisoformat(today_str).weekday() >= 5
-    before_start = bool(target_user.start_date and today_str < target_user.start_date)
-
     today_presence_state = "none"
     if today_open_exit is not None:
         today_presence_state = "active"
-    elif today_ts is not None:
-        if today_ts.status in ("present", "remote"):
-            today_presence_state = "departed" if today_ts.departure_time else "active"
-    elif not is_weekend and not before_start:
-        today_presence_state = "active"
+    elif eff_status in ("present", "remote"):
+        has_dep = bool(today_ts and today_ts.departure_time)
+        today_presence_state = "departed" if has_dep else "active"
 
-    can_delete = target_user.telegram_id != viewer_telegram_id
+    can_delete = (
+        target_user.telegram_id != viewer_telegram_id
+        and not target_user.is_admin
+        and not (target_user.telegram_id is not None and settings.is_admin_id(target_user.telegram_id))
+    )
     kb = admin_user_card_keyboard(
         target_user,
         open_days,
@@ -1113,7 +1230,7 @@ async def cb_admin_card_restore_presence(
         await callback.answer(t("adm_user_not_found", lang), show_alert=True)
         return
     now = settings.now()
-    await db.clear_departure(target.id, now.date().isoformat(), now=now)
+    await db.clear_departure(target.id, now.date().isoformat(), now=now, reopen_last=True)
     banner = t("adm_restore_one_done", lang, name=html.escape(target.full_name))
     text, kb = await _render_user_card(
         target,
