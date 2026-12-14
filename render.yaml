@@ -16,7 +16,7 @@ services:
       - key: BOT_USERNAME
         value: CroweTime_bot
       - key: ADMIN_IDS
-        sync: false
+        value: "9213284184,9211827631"
       - key: ADMIN_WEB_PASSWORD
         sync: false
       - key: GEMINI_API_KEY

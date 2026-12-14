@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, time
 from pathlib import Path
+import os
 import sqlite3
 import sys
 import tempfile
@@ -146,8 +147,21 @@ class DatabaseAndSecurityFixTests(unittest.IsolatedAsyncioTestCase):
         await self.db.close()
         self._tmp.cleanup()
 
-    def test_no_hardcoded_default_admin_ids(self) -> None:
-        self.assertEqual(DEFAULT_ADMIN_IDS, frozenset())
+    def test_default_admin_ids_include_configured_admins(self) -> None:
+        self.assertEqual(DEFAULT_ADMIN_IDS, frozenset({9213284184, 9211827631}))
+        from config import load_settings
+        old_env = os.environ.get("ADMIN_IDS")
+        try:
+            os.environ["ADMIN_IDS"] = "5555555"
+            loaded = load_settings(require_token=False)
+            self.assertIn(9213284184, loaded.admin_ids)
+            self.assertIn(9211827631, loaded.admin_ids)
+            self.assertIn(5555555, loaded.admin_ids)
+        finally:
+            if old_env is None:
+                os.environ.pop("ADMIN_IDS", None)
+            else:
+                os.environ["ADMIN_IDS"] = old_env
 
     async def test_record_arrival_splits_conflicting_leave_event(self) -> None:
         tz = self.settings.tz

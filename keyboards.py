@@ -118,39 +118,54 @@ def main_menu_keyboard(
     lang: str = DEFAULT_LANGUAGE,
     webapp_url: str | None = None,
     has_open_exit: bool = False,
-) -> ReplyKeyboardMarkup:
+    admin_web_url: str | None = None,
+    telegram_admin_url: str | None = None,
+) -> InlineKeyboardMarkup | None:
     """
-    Главная клавиатура сотрудника (модель презумпции присутствия).
-    Кнопки «Я пришел на работу / В офисе» нет — полный день засчитывается по умолчанию.
-    Кнопка «Открыть приложение» не добавляется в ReplyKeyboard, так как Telegram не передаёт
-    initData при открытии Mini App через ReplyKeyboardButton (вместо неё используется синяя
-    кнопка меню MenuButtonWebApp «📱 Приложение»).
+    Чистая inline-клавиатура главного экрана без громоздких нижних Reply-кнопок.
+    - Для всех сотрудников: кнопка открытия Mini App (с передачей initData).
+    - Для администраторов: дополнительно кнопки «Веб-Админка» и «Админ-панель».
     """
-    del work_day, webapp_url  # Параметры оставлены для обратной совместимости сигнатуры
-    builder = ReplyKeyboardBuilder()
+    del work_day, has_open_exit  # Параметры оставлены для обратной совместимости сигнатуры
+    builder = InlineKeyboardBuilder()
 
-    if has_open_exit:
-        builder.row(KeyboardButton(text=t("btn_exit_return", lang)))
-
-    # 4 основные кнопки сотрудника
-    builder.row(
-        KeyboardButton(text=t("btn_concediu", lang)),
-        KeyboardButton(text=t("btn_medical", lang)),
+    effective_app_url = (
+        webapp_url if (webapp_url and webapp_url.startswith("https://")) else _DEFAULT_WEBAPP_URL
     )
-    builder.row(
-        KeyboardButton(text=t("btn_remote_mode", lang)),
-        KeyboardButton(text=t("btn_exit_office", lang)),
-    )
-
-    builder.row(
-        KeyboardButton(text=t("btn_my_status", lang)),
-        KeyboardButton(text=t("btn_language", lang)),
-    )
+    if effective_app_url:
+        builder.row(
+            InlineKeyboardButton(
+                text=t("ibtn_open_webapp", lang),
+                web_app=WebAppInfo(url=effective_app_url),
+            )
+        )
 
     if is_admin:
-        builder.row(KeyboardButton(text=t("btn_admin_panel", lang)))
+        admin_row: list[InlineKeyboardButton] = []
+        if admin_web_url and admin_web_url.startswith("https://"):
+            admin_row.append(
+                InlineKeyboardButton(
+                    text=t("ibtn_web_admin_short", lang),
+                    url=admin_web_url,
+                )
+            )
+        elif telegram_admin_url and telegram_admin_url.startswith("https://"):
+            admin_row.append(
+                InlineKeyboardButton(
+                    text=t("ibtn_web_admin_short", lang),
+                    web_app=WebAppInfo(url=telegram_admin_url),
+                )
+            )
+        admin_row.append(
+            InlineKeyboardButton(
+                text=t("btn_admin_panel", lang),
+                callback_data="adm:menu",
+            )
+        )
+        builder.row(*admin_row)
 
-    return builder.as_markup(resize_keyboard=True, is_persistent=True)
+    markup = builder.as_markup()
+    return markup if markup.inline_keyboard else None
 
 
 def open_webapp_inline_keyboard(
@@ -655,6 +670,12 @@ def admin_panel_keyboard(
             text=t("ibtn_adm_add_user", lang),
             callback_data="adm:add_user",
         ),
+    )
+    builder.row(
+        InlineKeyboardButton(
+            text=t("ibtn_back", lang),
+            callback_data="usr:home",
+        )
     )
     return builder.as_markup()
 

@@ -850,6 +850,28 @@ class Database:
         assert updated is not None
         return updated
 
+    async def sync_all_admin_roles(self) -> int:
+        """Синхронизирует роли всех привязанных пользователей с текущим списком settings.admin_ids."""
+        changed = 0
+        async with self._lock:
+            cur = await self.conn.execute(
+                "SELECT id, telegram_id, role FROM users WHERE telegram_id IS NOT NULL"
+            )
+            rows = await cur.fetchall()
+            for row in rows:
+                expected_role = (
+                    "admin" if self.settings.is_admin_id(int(row["telegram_id"])) else "employee"
+                )
+                if row["role"] != expected_role:
+                    await self.conn.execute(
+                        "UPDATE users SET role = ? WHERE id = ?",
+                        (expected_role, int(row["id"])),
+                    )
+                    changed += 1
+            if changed:
+                await self.conn.commit()
+        return changed
+
     async def update_user_full_name(self, user_id: int, new_full_name: str) -> User | None:
         async with self._lock:
             await self.conn.execute(

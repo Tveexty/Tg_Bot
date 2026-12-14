@@ -187,9 +187,8 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
             "/seturl — привязать HTTPS-домен (для администраторов)"
         ),
         "fallback_use_buttons": (
-            "ℹ️ Я понимаю команды и нажатия кнопок.\n"
-            "Пожалуйста, используйте <b>кнопки меню внизу экрана</b> "
-            "(например, «{leave_btn}») или команду /help."
+            "ℹ️ Все действия — отпуск, больничный, удалёнка и выходы из офиса — "
+            "теперь удобно доступны в приложении TimeTrack по кнопке ниже."
         ),
 
         # --- Ошибки домена (Database) ---
@@ -582,6 +581,7 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "ibtn_cal_tomorrow": "Завтра",
         "ibtn_confirm_save": "✅ Сохранить",
         "ibtn_web_admin_link": "🌐 Открыть Веб-Админку (редактирование и Excel)",
+        "ibtn_web_admin_short": "🌐 Веб-Админка",
         "ibtn_adm_export_brief": "📄 Краткий отчёт (Табель для подписи)",
         "ibtn_adm_export_detailed": "📊 Расширенный отчёт (Почасовой)",
         "ibtn_adm_period_day": "📆 За 1 день (сегодня / дата)",
@@ -986,9 +986,8 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
             "/seturl — link HTTPS domain (administrators)"
         ),
         "fallback_use_buttons": (
-            "ℹ️ I respond to commands and menu buttons.\n"
-            "Please use the <b>menu buttons at the bottom</b> "
-            "(for example, «{leave_btn}») or send /help."
+            "ℹ️ All actions — vacation, sick leave, remote work, and office exits — "
+            "are now available inside the TimeTrack app using the button below."
         ),
 
         # --- Domain errors (Database) ---
@@ -1380,6 +1379,7 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "ibtn_cal_tomorrow": "Tomorrow",
         "ibtn_confirm_save": "✅ Save",
         "ibtn_web_admin_link": "🌐 Open Web Admin (Edit & Excel)",
+        "ibtn_web_admin_short": "🌐 Web Admin",
         "ibtn_adm_export_brief": "📄 Brief Report (Printable Timesheet)",
         "ibtn_adm_export_detailed": "📊 Detailed Report (Hourly)",
         "ibtn_adm_period_day": "📆 1 Day (Today / Date)",
@@ -1783,9 +1783,8 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
             "/seturl — conectare domeniu HTTPS (administratori)"
         ),
         "fallback_use_buttons": (
-            "ℹ️ Răspund la comenzi și la apăsarea butoanelor.\n"
-            "Vă rugăm să folosiți <b>butoanele din meniul de jos</b> "
-            "(de exemplu, «{leave_btn}») sau comanda /help."
+            "ℹ️ Toate acțiunile — concediu, medical, lucru de acasă și ieșiri din oficiu — "
+            "sunt acum disponibile direct în aplicația TimeTrack prin butonul de mai jos."
         ),
 
         # --- Erori de domeniu (Database) ---
@@ -2178,6 +2177,7 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "ibtn_cal_tomorrow": "Mâine",
         "ibtn_confirm_save": "✅ Salvează",
         "ibtn_web_admin_link": "🌐 Deschide Web Admin (editare și Excel)",
+        "ibtn_web_admin_short": "🌐 Web Admin",
         "ibtn_adm_export_brief": "📄 Raport scurt (Tabel pontaj pt. semnătură)",
         "ibtn_adm_export_detailed": "📊 Raport extins (Pe ore)",
         "ibtn_adm_period_day": "📆 Pentru 1 zi (azi / dată)",

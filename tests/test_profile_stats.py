@@ -42,6 +42,10 @@ if not hasattr(sys.modules["aiohttp"], "web"):
 if not hasattr(sys.modules["aiogram"], "Bot"):
     sys.modules["aiogram"].Bot = type("Bot", (), {})  # type: ignore[attr-defined]
 if not hasattr(sys.modules["aiogram.types"], "InlineKeyboardButton"):
+    class _ShimObj:
+        def __init__(self, **kwargs):
+            for k, v in kwargs.items():
+                setattr(self, k, v)
     for _cls in (
         "InlineKeyboardButton",
         "InlineKeyboardMarkup",
@@ -50,14 +54,22 @@ if not hasattr(sys.modules["aiogram.types"], "InlineKeyboardButton"):
         "MenuButtonWebApp",
         "Message",
         "ReplyKeyboardMarkup",
+        "ReplyKeyboardRemove",
         "WebAppInfo",
     ):
-        setattr(sys.modules["aiogram.types"], _cls, type(_cls, (), {}))
+        setattr(sys.modules["aiogram.types"], _cls, type(_cls, (_ShimObj,), {}))
 if not hasattr(sys.modules["aiogram.utils.web_app"], "WebAppInitData"):
     sys.modules["aiogram.utils.web_app"].WebAppInitData = type("WebAppInitData", (), {})  # type: ignore[attr-defined]
     sys.modules["aiogram.utils.web_app"].safe_parse_webapp_init_data = lambda *a, **kw: None  # type: ignore[attr-defined]
 if not hasattr(sys.modules["aiogram.utils.keyboard"], "InlineKeyboardBuilder"):
-    sys.modules["aiogram.utils.keyboard"].InlineKeyboardBuilder = type("InlineKeyboardBuilder", (), {})  # type: ignore[attr-defined]
+    class _ShimInlineKeyboardBuilder:
+        def __init__(self):
+            self._rows = []
+        def row(self, *btns):
+            self._rows.append(list(btns))
+        def as_markup(self):
+            return sys.modules["aiogram.types"].InlineKeyboardMarkup(inline_keyboard=self._rows)
+    sys.modules["aiogram.utils.keyboard"].InlineKeyboardBuilder = _ShimInlineKeyboardBuilder  # type: ignore[attr-defined]
     sys.modules["aiogram.utils.keyboard"].ReplyKeyboardBuilder = type("ReplyKeyboardBuilder", (), {})  # type: ignore[attr-defined]
 if not hasattr(sys.modules["openpyxl"], "Workbook"):
     sys.modules["openpyxl"].Workbook = type("Workbook", (), {})  # type: ignore[attr-defined]
@@ -154,6 +166,10 @@ class ProfileStatsAndBotConfigTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(payload["schedule"]["lunch_free_minutes"], 30)
         self.assertEqual(payload["telegram_user"]["username"], "maxim_k")
 
+        self.assertTrue(payload["user"]["is_admin"])
+        self.assertTrue(str(payload["admin_link"]).startswith("/admin?token="))
+        self.assertIsNotNone(payload["office_roster"])
+
         pstats = payload["profile_stats"]
         self.assertIsNotNone(pstats)
         self.assertEqual(pstats["avg_arrival_hm"], "09:10")
@@ -164,6 +180,43 @@ class ProfileStatsAndBotConfigTests(unittest.IsolatedAsyncioTestCase):
         self.assertGreaterEqual(pstats["month_deducted_minutes"], 60)
         self.assertEqual(pstats["year"], today.year)
         self.assertGreaterEqual(pstats["year_concediu_days"], 1)
+
+    def test_main_menu_keyboard_is_clean_inline_with_admin_window(self) -> None:
+        from keyboards import main_menu_keyboard
+        emp_kb = main_menu_keyboard(
+            is_admin=False,
+            lang="ru",
+            webapp_url="https://example.com/app",
+        )
+        self.assertIsNotNone(emp_kb)
+        emp_buttons = [b.text for row in emp_kb.inline_keyboard for b in row]
+        self.assertEqual(len(emp_buttons), 1)
+        for old_label in ("Отпуск", "Больничный", "Удалёнка", "Выйти из офиса", "Мой статус", "Язык"):
+            self.assertFalse(any(old_label in txt for txt in emp_buttons))
+
+        adm_kb = main_menu_keyboard(
+            is_admin=True,
+            lang="ru",
+            webapp_url="https://example.com/app",
+            admin_web_url="https://example.com/admin?token=abc",
+        )
+        self.assertIsNotNone(adm_kb)
+        adm_buttons = [b for row in adm_kb.inline_keyboard for b in row]
+        self.assertEqual(len(adm_buttons), 3)
+        self.assertTrue(any(getattr(b, "callback_data", None) == "adm:menu" for b in adm_buttons))
+        self.assertTrue(any(getattr(b, "url", None) == "https://example.com/admin?token=abc" for b in adm_buttons))
+
+    async def test_sync_all_admin_roles_promotes_existing_users(self) -> None:
+        user = await self.db.register_user(1001, "Admin User", language="ru")
+        # Simulate pre-existing user who was registered as 'employee' before admin ID was added
+        async with self.db._lock:
+            await self.db.conn.execute("UPDATE users SET role = 'employee' WHERE id = ?", (user.id,))
+            await self.db.conn.commit()
+        changed = await self.db.sync_all_admin_roles()
+        self.assertEqual(changed, 1)
+        refreshed = await self.db.get_user_by_id(user.id)
+        assert refreshed is not None
+        self.assertTrue(refreshed.is_admin)
 
 
 if __name__ == "__main__":

@@ -17,8 +17,8 @@ load_dotenv(BASE_DIR / ".env")
 
 _WEBHOOK_SECRET_RE = re.compile(r"^[A-Za-z0-9_-]{1,256}$")
 
-# Администраторы задаются исключительно через переменную окружения ADMIN_IDS
-DEFAULT_ADMIN_IDS: frozenset[int] = frozenset()
+# Администраторы по умолчанию (дополняются значениями из переменной окружения ADMIN_IDS)
+DEFAULT_ADMIN_IDS: frozenset[int] = frozenset({9213284184, 9211827631})
 
 
 def _parse_allowed_hosts(raw: str) -> frozenset[str]:
@@ -353,7 +353,7 @@ def load_settings(*, require_token: bool = True) -> Settings:
             "(Bot-Hosting.net / Render)."
         )
 
-    admin_ids = _parse_admin_ids(os.getenv("ADMIN_IDS", ""))
+    admin_ids = DEFAULT_ADMIN_IDS | _parse_admin_ids(os.getenv("ADMIN_IDS", ""))
     work_start = _parse_hhmm(os.getenv("WORK_START", "09:00"), "WORK_START")
     work_end = _parse_hhmm(os.getenv("WORK_END", "18:00"), "WORK_END")
     timezone_name = os.getenv("TIMEZONE", "Europe/Chisinau").strip() or "Europe/Chisinau"

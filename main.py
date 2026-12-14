@@ -298,45 +298,37 @@ async def setup_bot_commands(bot: Bot) -> None:
         (
             None,
             [
-                BotCommand(command="start", description="Главное меню / Регистрация"),
-                BotCommand(command="status", description="Мой статус за сегодня"),
-                BotCommand(command="language", description="Язык / Language / Limbă"),
-                BotCommand(command="help", description="Справка / Help / Ajutor"),
+                BotCommand(command="start", description="Открыть TimeTrack / Меню"),
+                BotCommand(command="app", description="Открыть приложение"),
                 BotCommand(command="admin", description="Админ-панель"),
-                BotCommand(command="cancel", description="Отменить текущий ввод"),
+                BotCommand(command="language", description="Язык / Language / Limbă"),
             ],
         ),
         (
             "ru",
             [
-                BotCommand(command="start", description="Главное меню / Регистрация"),
-                BotCommand(command="status", description="Мой статус за сегодня"),
-                BotCommand(command="language", description="Сменить язык"),
-                BotCommand(command="help", description="Справка и команды"),
+                BotCommand(command="start", description="Открыть TimeTrack / Меню"),
+                BotCommand(command="app", description="Открыть приложение"),
                 BotCommand(command="admin", description="Админ-панель"),
-                BotCommand(command="cancel", description="Отменить текущий ввод"),
+                BotCommand(command="language", description="Сменить язык"),
             ],
         ),
         (
             "en",
             [
-                BotCommand(command="start", description="Main menu / Registration"),
-                BotCommand(command="status", description="My status today"),
-                BotCommand(command="language", description="Change language"),
-                BotCommand(command="help", description="Help & commands"),
+                BotCommand(command="start", description="Open TimeTrack / Menu"),
+                BotCommand(command="app", description="Open Mini App"),
                 BotCommand(command="admin", description="Admin panel"),
-                BotCommand(command="cancel", description="Cancel current input"),
+                BotCommand(command="language", description="Change language"),
             ],
         ),
         (
             "ro",
             [
-                BotCommand(command="start", description="Meniu principal / Înregistrare"),
-                BotCommand(command="status", description="Statusul meu azi"),
-                BotCommand(command="language", description="Schimbă limba"),
-                BotCommand(command="help", description="Ajutor și comenzi"),
+                BotCommand(command="start", description="Deschide TimeTrack / Meniu"),
+                BotCommand(command="app", description="Deschide aplicația"),
                 BotCommand(command="admin", description="Panou admin"),
-                BotCommand(command="cancel", description="Anulează introducerea"),
+                BotCommand(command="language", description="Schimbă limba"),
             ],
         ),
     ]
@@ -712,6 +704,9 @@ async def main() -> None:
         )
     db = Database(settings)
     await db.connect()
+    synced_roles = await db.sync_all_admin_roles()
+    if synced_roles:
+        logger.info("Синхронизированы права администраторов для %s пользователей.", synced_roles)
 
     if settings.webhook_base_url is None and settings.webapp_url_override is None:
         saved_public_url = await db.get_app_setting("public_base_url")

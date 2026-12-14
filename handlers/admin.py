@@ -57,6 +57,7 @@ from keyboards import (
     set_default_webapp_url,
 )
 from services.chat_cleaner import (
+    clear_reply_keyboard_quietly,
     cleanup_previous_ui,
     delete_message_quietly,
     replace_ui_message,
@@ -286,16 +287,26 @@ async def _notify_employee_refresh(
     if employee.telegram_id is None:
         return
     try:
-        open_exit = await db.get_open_office_exit(employee.id)
+        settings = db.settings
+        is_emp_admin = bool(
+            employee.is_admin or settings.is_admin_id(employee.telegram_id)
+        )
+        magic_link = (
+            settings.build_admin_magic_link(employee.telegram_id)
+            if is_emp_admin
+            else None
+        )
         await replace_ui_message(
             bot,
             db,
             employee.telegram_id,
             text,
             reply_markup=main_menu_keyboard(
-                is_admin=employee.is_admin,
+                is_admin=is_emp_admin,
                 lang=employee.language,
-                has_open_exit=(open_exit is not None),
+                webapp_url=settings.telegram_webapp_url,
+                admin_web_url=magic_link,
+                telegram_admin_url=settings.telegram_admin_panel_url if is_emp_admin else None,
             ),
         )
     except Exception as exc:
@@ -334,6 +345,8 @@ async def open_admin_panel(
     if admin is None:
         return
 
+    if message.bot is not None:
+        await clear_reply_keyboard_quietly(message.bot, message.chat.id)
     lang = admin.language
     magic_link = settings.build_admin_magic_link(admin.telegram_id)
     header = (
@@ -408,12 +421,20 @@ async def cmd_set_public_url(
                 timeout=10.0,
             )
 
-    open_exit = await db.get_open_office_exit(admin.id)
+    is_adm = bool(
+        admin.is_admin or (admin.telegram_id is not None and settings.is_admin_id(admin.telegram_id))
+    )
+    magic_link = (
+        settings.build_admin_magic_link(admin.telegram_id)
+        if (is_adm and admin.telegram_id is not None)
+        else None
+    )
     kb = main_menu_keyboard(
-        is_admin=admin.is_admin,
+        is_admin=is_adm,
         lang=lang,
         webapp_url=webapp_url,
-        has_open_exit=(open_exit is not None),
+        admin_web_url=magic_link,
+        telegram_admin_url=settings.telegram_admin_panel_url if is_adm else None,
     )
     await _reply_clean_admin(
         message,

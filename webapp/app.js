@@ -271,6 +271,11 @@
       adminPromoTitle: "Веб-Админка табеля",
       adminPromoSub: "Ручное редактирование дней/часов и выгрузка 2 форматов Excel",
       btnOpenAdmin: "Открыть Веб-Админку",
+      homeAdminTitle: "Админ-панель",
+      homeAdminSubDefault: "Управление табелем и сотрудниками",
+      homeAdminLiveFmt: "В офисе сейчас: {inOffice} · Удалёнка: {remote}",
+      homeAdminOfficeBtn: "Кто в офисе",
+      homeAdminWebBtn: "Веб-Админка",
 
       leaveSheetSub: "Выберите один день или период дат",
       scopeOne: "Один день",
@@ -596,6 +601,11 @@
       adminPromoTitle: "Web Admin Pontaj",
       adminPromoSub: "Editare manuală zile/ore și descărcare 2 rapoarte Excel",
       btnOpenAdmin: "Deschide Web Admin",
+      homeAdminTitle: "Panou Admin",
+      homeAdminSubDefault: "Administrare pontaj și angajați",
+      homeAdminLiveFmt: "În oficiu acum: {inOffice} · Remote: {remote}",
+      homeAdminOfficeBtn: "În oficiu",
+      homeAdminWebBtn: "Web Admin",
 
       leaveSheetSub: "Alegeți o singură zi sau o perioadă",
       scopeOne: "O zi",
@@ -921,6 +931,11 @@
       adminPromoTitle: "Web Admin Panel",
       adminPromoSub: "Manual day/hour overrides & 2 Excel report formats",
       btnOpenAdmin: "Open Web Admin",
+      homeAdminTitle: "Admin Panel",
+      homeAdminSubDefault: "Manage timesheets & team attendance",
+      homeAdminLiveFmt: "In office now: {inOffice} · Remote: {remote}",
+      homeAdminOfficeBtn: "In Office",
+      homeAdminWebBtn: "Web Admin",
 
       leaveSheetSub: "Select a single day or date range",
       scopeOne: "One Day",
@@ -1569,6 +1584,9 @@
     set("adminPromoTitle", "adminPromoTitle");
     set("adminPromoSub", "adminPromoSub");
     set("btnOpenAdminPanelText", "btnOpenAdmin");
+    set("homeAdminTitle", "homeAdminTitle");
+    set("btnHomeGoOfficeText", "homeAdminOfficeBtn");
+    set("btnHomeOpenAdminText", "homeAdminWebBtn");
 
     set("leaveSheetSub", "leaveSheetSub");
     set("btnScopeOne", "scopeOne");
@@ -1613,6 +1631,23 @@
 
     $("userAvatar").textContent = initials(user.full_name);
     $("userDisplayName").textContent = user.full_name.split(" ")[0] || user.full_name;
+
+    const homeAdminBar = $("homeAdminBar");
+    if (homeAdminBar) {
+      const isAdmin = Boolean(user.is_admin);
+      homeAdminBar.classList.toggle("hidden", !isAdmin);
+      if (isAdmin && $("homeAdminSub")) {
+        const counts = state.data?.office_roster?.counts;
+        if (counts) {
+          $("homeAdminSub").textContent = tr("homeAdminLiveFmt", {
+            inOffice: counts.in_office ?? 0,
+            remote: counts.remote ?? 0,
+          });
+        } else {
+          $("homeAdminSub").textContent = tr("homeAdminSubDefault");
+        }
+      }
+    }
 
     const card = $("todayStatusCard");
     card.dataset.status = today.status;
@@ -3879,17 +3914,28 @@
       loadMonth(y, m);
     });
 
-    // Open Web Admin Panel (from Profile or Office Roster tab)
+    // Open Web Admin Panel (from Home, Profile, or Office Roster tab)
     const openAdminWebPanel = () => {
-      const url = state.data?.admin_link || "/admin";
-      if (tg && typeof tg.openLink === "function" && url.startsWith("https://")) {
-        tg.openLink(url);
+      const rawUrl = state.data?.admin_link || "/admin";
+      let resolvedUrl = rawUrl;
+      try {
+        resolvedUrl = new URL(rawUrl, window.location.origin).href;
+      } catch (_err) {
+        resolvedUrl = rawUrl;
+      }
+      if (tg && typeof tg.openLink === "function" && resolvedUrl.startsWith("https://")) {
+        tg.openLink(resolvedUrl);
       } else {
-        window.location.href = url;
+        window.location.href = resolvedUrl;
       }
     };
     $("btnOpenAdminPanel")?.addEventListener("click", openAdminWebPanel);
     $("btnOfficeOpenAdmin")?.addEventListener("click", openAdminWebPanel);
+    $("btnHomeOpenAdmin")?.addEventListener("click", openAdminWebPanel);
+    $("btnHomeGoOffice")?.addEventListener("click", () => {
+      haptic("selection");
+      switchTab("tabOffice");
+    });
 
     // Onboarding
     function showClaimStep(matches) {

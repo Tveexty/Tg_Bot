@@ -40,6 +40,7 @@ from keyboards import (
     user_status_actions_keyboard,
 )
 from services.chat_cleaner import (
+    clear_reply_keyboard_quietly,
     replace_ui_message,
     sync_chat_menu_button_for_user,
     track_ui_message,
@@ -147,11 +148,21 @@ async def _get_registered_user(telegram_id: int, db: Database) -> User | None:
 
 
 async def _build_user_menu(user: User, db: Database):
-    open_exit = await db.get_open_office_exit(user.id)
+    settings = db.settings
+    is_admin = bool(
+        user.is_admin or (user.telegram_id is not None and settings.is_admin_id(user.telegram_id))
+    )
+    magic_link = (
+        settings.build_admin_magic_link(user.telegram_id)
+        if (is_admin and user.telegram_id is not None)
+        else None
+    )
     return main_menu_keyboard(
-        is_admin=user.is_admin,
+        is_admin=is_admin,
         lang=user.language,
-        has_open_exit=(open_exit is not None),
+        webapp_url=settings.telegram_webapp_url,
+        admin_web_url=magic_link,
+        telegram_admin_url=settings.telegram_admin_panel_url if is_admin else None,
     )
 
 
@@ -260,6 +271,8 @@ async def cmd_start(
     if message.from_user is None:
         return
 
+    if message.bot is not None:
+        await clear_reply_keyboard_quietly(message.bot, message.chat.id)
     user = await _get_registered_user(message.from_user.id, db)
     if user is None:
         await state.set_state(UserStates.choosing_language)
@@ -274,6 +287,10 @@ async def cmd_start(
     summary = await report_service.timesheet.build_user_today_summary(user)
     kb = await _build_user_menu(user, db)
     await _reply_clean(message, db, summary, reply_markup=kb)
+    if message.bot is not None and user.telegram_id is not None:
+        await sync_chat_menu_button_for_user(
+            message.bot, db.settings, user.telegram_id, user.language
+        )
 
 
 @router.message(UserStates.choosing_language, F.text, ~F.text.startswith("/"))
@@ -448,6 +465,8 @@ async def _finish_registration(
         )
 
     if callback.message is not None:
+        if callback.bot is not None:
+            await clear_reply_keyboard_quietly(callback.bot, callback.message.chat.id)
         kb = await _build_user_menu(user, db)
         await _replace_from_callback(
             callback,
@@ -577,17 +596,24 @@ async def cmd_open_app(
 ) -> None:
     if message.from_user is None:
         return
+    if message.bot is not None:
+        await clear_reply_keyboard_quietly(message.bot, message.chat.id)
     user = await _get_registered_user(message.from_user.id, db)
     lang = user.language if user is not None else detect_lang(message.from_user.language_code)
     webapp_url = settings.telegram_webapp_url
     if not webapp_url:
         await _reply_clean(message, db, t("webapp_not_configured", lang))
         return
+    kb = (
+        await _build_user_menu(user, db)
+        if user is not None
+        else open_webapp_inline_keyboard(webapp_url, lang=lang)
+    )
     await _reply_clean(
         message,
         db,
         t("webapp_open_prompt", lang),
-        reply_markup=open_webapp_inline_keyboard(webapp_url, lang=lang),
+        reply_markup=kb,
     )
 
 
@@ -1649,6 +1675,25 @@ async def cb_user_restore_presence(
     kb = user_status_actions_keyboard(can_checkout=True, lang=user.language)
     if callback.message is not None:
         await _safe_edit(callback.message, f"{banner}\n\n{summary}", reply_markup=kb)
+    await callback.answer()
+
+
+@router.callback_query(F.data == "usr:home")
+async def cb_user_home(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+    report_service: ReportService,
+) -> None:
+    await state.clear()
+    user = await _get_registered_user(callback.from_user.id, db)
+    if user is None:
+        await callback.answer()
+        return
+    summary = await report_service.timesheet.build_user_today_summary(user)
+    kb = await _build_user_menu(user, db)
+    if callback.message is not None:
+        await _safe_edit(callback.message, summary, reply_markup=kb)
     await callback.answer()
 
 

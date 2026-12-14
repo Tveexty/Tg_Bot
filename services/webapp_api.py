@@ -550,14 +550,18 @@ async def _build_state_payload(
         "upcoming_leaves_count": upcoming_leaves_count,
     }
 
-    admin_link = (
-        settings.build_admin_magic_link(user.telegram_id)
-        if (user.is_admin and user.telegram_id is not None)
-        else None
+    is_admin = bool(
+        user.is_admin or (user.telegram_id is not None and settings.is_admin_id(user.telegram_id))
     )
+    admin_link: str | None = None
+    if is_admin and user.telegram_id is not None:
+        admin_link = settings.build_admin_magic_link(user.telegram_id)
+        if not admin_link:
+            token = settings.make_admin_web_token(user.telegram_id)
+            admin_link = f"/admin?token={token}"
     office_roster = (
         await _build_office_roster_payload(settings, report_service, lang)
-        if user.is_admin
+        if is_admin
         else None
     )
 
@@ -572,8 +576,8 @@ async def _build_state_payload(
             "registered_date": user.start_date,
             "registered_dmy": format_date_dmy(user.start_date) if user.start_date else "—",
             "full_name": user.full_name,
-            "role": user.role,
-            "is_admin": user.is_admin,
+            "role": "admin" if is_admin else user.role,
+            "is_admin": is_admin,
             "language": user.language,
         },
         "telegram_user": {
@@ -751,12 +755,14 @@ async def _schedule_chat_sync_task(
     if user.telegram_id is None:
         return
     try:
-        open_exit = await db.get_open_office_exit(user.id)
+        is_admin = bool(user.is_admin or settings.is_admin_id(user.telegram_id))
+        magic_link = settings.build_admin_magic_link(user.telegram_id) if is_admin else None
         kb = main_menu_keyboard(
-            is_admin=user.is_admin,
+            is_admin=is_admin,
             lang=user.language,
             webapp_url=settings.telegram_webapp_url,
-            has_open_exit=(open_exit is not None),
+            admin_web_url=magic_link,
+            telegram_admin_url=settings.telegram_admin_panel_url if is_admin else None,
         )
         await replace_ui_message(
             bot,

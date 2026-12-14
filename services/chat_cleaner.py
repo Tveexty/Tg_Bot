@@ -6,7 +6,7 @@ import logging
 from typing import Any
 
 from aiogram import Bot
-from aiogram.types import MenuButtonWebApp, Message, WebAppInfo
+from aiogram.types import MenuButtonWebApp, Message, ReplyKeyboardRemove, WebAppInfo
 
 from config import Settings
 from database import Database
@@ -105,6 +105,21 @@ async def replace_ui_message(
         await delete_message_quietly(bot, chat_id, mid)
 
     return sent
+
+
+async def clear_reply_keyboard_quietly(
+    bot: Bot,
+    chat_id: int,
+) -> None:
+    """Тихо убирает старую Reply-клавиатуру у пользователя без оставления мусорных сообщений."""
+    with contextlib.suppress(Exception):
+        tmp = await bot.send_message(
+            chat_id=chat_id,
+            text="⏳",
+            reply_markup=ReplyKeyboardRemove(),
+            disable_notification=True,
+        )
+        await delete_message_quietly(bot, chat_id, tmp.message_id)
 
 
 async def sync_chat_menu_button_for_user(
