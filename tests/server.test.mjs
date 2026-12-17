@@ -45,8 +45,9 @@ test('preview server responds to /, /app/app.js, /health, OPTIONS, and blocks tr
     assert.match(html, /profHoursBalance/);
     assert.match(html, /profUpcomingList/);
     assert.match(html, /profThemeSwitch/);
-    assert.match(html, /btnAssistantVoice/);
-    assert.match(html, /assistantVoiceStatus/);
+    assert.doesNotMatch(html, /btnAssistantVoice/);
+    assert.doesNotMatch(html, /assistantVoiceStatus/);
+    assert.doesNotMatch(html, /assistantVoicePreview/);
     assert.doesNotMatch(html, /id="homeAdminBar"/);
     assert.doesNotMatch(html, /id="assistantLangSwitch"/);
 

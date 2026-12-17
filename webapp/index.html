@@ -1050,23 +1050,6 @@
     <div class="sheet-body assistant-body">
       <div class="assistant-examples" id="assistantExamples"></div>
       <div class="assistant-messages" id="assistantMessages" aria-live="polite"></div>
-      <div class="assistant-voice-preview hidden" id="assistantVoicePreview" aria-live="polite">
-        <div class="voice-preview-head">
-          <span class="voice-preview-dot" aria-hidden="true"></span>
-          <span class="voice-preview-label" id="assistantVoicePreviewLabel">Вы говорите</span>
-          <span class="voice-preview-langs mono" id="assistantVoiceLangBadge">RU · RO · EN</span>
-        </div>
-        <div class="voice-preview-text is-placeholder" id="assistantVoicePreviewText">Говорите — слова появятся здесь…</div>
-      </div>
-      <div class="assistant-voice-status hidden" id="assistantVoiceStatus" role="status" aria-live="polite">
-        <span class="voice-status-dot" aria-hidden="true"></span>
-        <span class="voice-status-bars" aria-hidden="true">
-          <i></i><i></i><i></i><i></i>
-        </span>
-        <span class="voice-status-label" id="assistantVoiceStatusText">Слушаю… нажмите для отправки</span>
-        <span class="voice-status-timer mono" id="assistantVoiceTimer">00:00</span>
-        <button type="button" class="voice-status-cancel" id="btnAssistantVoiceCancel" aria-label="Отменить запись">✕</button>
-      </div>
       <form class="assistant-composer" id="assistantForm">
         <input
           type="text"
@@ -1076,23 +1059,6 @@
           autocomplete="off"
           placeholder="Например: ухожу в отпуск с завтрашнего дня до следующего понедельника"
         />
-        <button
-          type="button"
-          class="assistant-voice-btn"
-          id="btnAssistantVoice"
-          aria-label="Голосовой ввод"
-          aria-pressed="false"
-        >
-          <svg class="voice-icon-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="9" y="2.5" width="6" height="11" rx="3" />
-            <path d="M5 10.5a7 7 0 0 0 14 0" />
-            <line x1="12" y1="17.5" x2="12" y2="21.5" />
-            <line x1="8.5" y1="21.5" x2="15.5" y2="21.5" />
-          </svg>
-          <svg class="voice-icon-stop" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <rect x="6.5" y="6.5" width="11" height="11" rx="2.5" />
-          </svg>
-        </button>
         <button type="submit" class="btn btn-gold assistant-send-btn" id="btnAssistantSend" aria-label="Send">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <line x1="22" y1="2" x2="11" y2="13" />
@@ -1117,6 +1083,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/app/app.js?v=11"></script>
+  <script src="/app/app.js?v=16"></script>
 </body>
 </html>

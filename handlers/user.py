@@ -1,15 +1,12 @@
 from __future__ import annotations
 
-import base64
 import contextlib
 from datetime import date, datetime
 import html
-import io
 import logging
 import re
 
 from aiogram import F, Router
-from aiogram.enums import ChatAction
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command, CommandStart, StateFilter
 from aiogram.fsm.context import FSMContext
@@ -1704,10 +1701,6 @@ async def cb_user_home(
     await callback.answer()
 
 
-_MAX_VOICE_BYTES = 4_000_000
-_MAX_VOICE_DURATION_SEC = 120
-
-
 async def _run_chat_assistant_command(
     text: str,
     *,
@@ -1716,7 +1709,7 @@ async def _run_chat_assistant_command(
     settings: Settings,
     report_service: ReportService,
 ) -> dict:
-    """Execute a natural-language (text or transcribed voice) assistant command and persist history."""
+    """Execute a natural-language text assistant command and persist history."""
     from services.assistant_service import handle_assistant_message
 
     cleaned = text.strip()[:500]
@@ -1748,148 +1741,6 @@ async def _run_chat_assistant_command(
             action_taken=result.get("action_taken", ""),
         )
     return result
-
-
-@router.message(F.voice | F.audio)
-async def handle_voice_assistant_command(
-    message: Message,
-    state: FSMContext,
-    db: Database,
-    settings: Settings,
-    report_service: ReportService,
-) -> None:
-    """
-    Голосовой ввод команд помощнику прямо в Telegram-чате (RU / RO / EN):
-    работает из любого состояния, скачивает аудио -> переводит речь в текст -> передаёт текст помощнику и выполняет действие.
-    """
-    if message.from_user is None:
-        return
-    user = await _get_registered_user(message.from_user.id, db)
-    if user is None:
-        await _send_unregistered_prompt(message, state, db)
-        return
-    await state.clear()
-
-    kb = await _build_user_menu(user, db)
-    media = message.voice or message.audio
-    if media is None or message.bot is None:
-        return
-
-    file_size = getattr(media, "file_size", None) or 0
-    duration = getattr(media, "duration", None) or 0
-    if file_size > _MAX_VOICE_BYTES or duration > _MAX_VOICE_DURATION_SEC:
-        await _reply_clean(
-            message,
-            db,
-            t("voice_too_large", user.language),
-            reply_markup=kb,
-        )
-        return
-
-    if not settings.gemini_api_key:
-        await _reply_clean(
-            message,
-            db,
-            t("voice_requires_api_key", user.language),
-            reply_markup=kb,
-        )
-        return
-
-    with contextlib.suppress(Exception):
-        await message.bot.send_chat_action(chat_id=message.chat.id, action=ChatAction.TYPING)
-
-    from services.assistant_service import AssistantApiError, transcribe_voice_command
-
-    buf = io.BytesIO()
-    try:
-        await message.bot.download(media.file_id, destination=buf)
-        raw_bytes = buf.getvalue()
-        if len(raw_bytes) > _MAX_VOICE_BYTES:
-            await _reply_clean(
-                message,
-                db,
-                t("voice_too_large", user.language),
-                reply_markup=kb,
-            )
-            return
-        audio_b64 = base64.b64encode(raw_bytes).decode("ascii")
-        raw_mime = getattr(media, "mime_type", None) or "audio/ogg"
-        mime_type = str(raw_mime).split(";", 1)[0].strip().lower() or "audio/ogg"
-        transcript = await transcribe_voice_command(
-            audio_base64=audio_b64,
-            mime_type=mime_type,
-            api_key=settings.gemini_api_key,
-            lang=user.language,
-        )
-    except (ValueError, AssistantApiError) as exc:
-        logger.warning("Telegram voice transcription failed for user %s: %s", user.id, exc)
-        err_text = t("voice_error", user.language)
-        if user.is_admin or (user.telegram_id is not None and settings.is_admin_id(user.telegram_id)):
-            err_text = f"{err_text}\n<code>{html.escape(str(exc)[:160])}</code>"
-        await _reply_clean(
-            message,
-            db,
-            err_text,
-            reply_markup=kb,
-        )
-        return
-    except Exception as exc:
-        logger.exception("Unexpected error downloading/transcribing voice for user %s", user.id)
-        err_text = t("voice_error", user.language)
-        if user.is_admin or (user.telegram_id is not None and settings.is_admin_id(user.telegram_id)):
-            err_text = f"{err_text}\n<code>{html.escape(type(exc).__name__)}: {html.escape(str(exc)[:120])}</code>"
-        await _reply_clean(
-            message,
-            db,
-            err_text,
-            reply_markup=kb,
-        )
-        return
-
-    transcript = (transcript or "").strip()
-    if not transcript:
-        await _reply_clean(
-            message,
-            db,
-            t("voice_no_speech", user.language),
-            reply_markup=kb,
-        )
-        return
-
-    try:
-        result = await _run_chat_assistant_command(
-            transcript,
-            user=user,
-            db=db,
-            settings=settings,
-            report_service=report_service,
-        )
-    except (ValueError, AssistantApiError) as exc:
-        logger.warning("Assistant execution failed for voice transcript (user %s): %s", user.id, exc)
-        await _reply_clean(
-            message,
-            db,
-            t(
-                "voice_recognized_reply",
-                user.language,
-                transcript=html.escape(transcript),
-                reply=html.escape(t("voice_error", user.language)),
-            ),
-            reply_markup=kb,
-        )
-        return
-
-    await _reply_clean(
-        message,
-        db,
-        t(
-            "voice_recognized_reply",
-            user.language,
-            transcript=html.escape(transcript),
-            reply=html.escape(result["reply"]),
-        ),
-        reply_markup=kb,
-    )
 
 
 @router.message(StateFilter(None), F.text, ~F.text.startswith("/"))

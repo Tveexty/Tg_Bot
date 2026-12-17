@@ -188,17 +188,9 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         ),
         "fallback_use_buttons": (
             "ℹ️ Все действия — отпуск, больничный, удалёнка и выходы из офиса — "
-            "доступны в приложении TimeTrack по кнопке ниже, а также текстом или голосовым сообщением прямо здесь (RU / RO / EN)."
+            "доступны в приложении TimeTrack по кнопке ниже, а также текстом прямо здесь (RU / RO / EN)."
         ),
-        "voice_recognized_reply": "🎙 <i>«{transcript}»</i>\n\n✨ {reply}",
         "assistant_chat_reply": "✨ {reply}",
-        "voice_no_speech": "🎙 Не удалось расслышать речь. Попробуйте продиктовать команду чуть громче (RU / RO / EN).",
-        "voice_too_large": "🎙 Голосовое сообщение слишком длинное (максимум 2 минуты / 4 МБ).",
-        "voice_requires_api_key": (
-            "🎙 Распознавание голосовых сообщений в чате требует настроенного GEMINI_API_KEY на сервере.\n"
-            "Вы можете написать команду текстом или воспользоваться голосовым вводом в приложении TimeTrack."
-        ),
-        "voice_error": "🎙 Не удалось распознать голосовую команду. Попробуйте ещё раз или напишите текстом.",
 
         # --- Ошибки домена (Database) ---
         "err_day_already_started": "Рабочий день сегодня уже начат.",
@@ -996,17 +988,9 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         ),
         "fallback_use_buttons": (
             "ℹ️ All actions — vacation, sick leave, remote work, and office exits — "
-            "are available in the TimeTrack app below, or simply by text or voice message right here (RU / RO / EN)."
+            "are available in the TimeTrack app below, or simply by text message right here (RU / RO / EN)."
         ),
-        "voice_recognized_reply": "🎙 <i>“{transcript}”</i>\n\n✨ {reply}",
         "assistant_chat_reply": "✨ {reply}",
-        "voice_no_speech": "🎙 No speech detected. Please speak a bit louder and try again (RU / RO / EN).",
-        "voice_too_large": "🎙 Voice message is too long (maximum 2 minutes / 4 MB).",
-        "voice_requires_api_key": (
-            "🎙 Voice message transcription in chat requires GEMINI_API_KEY configured on the server.\n"
-            "You can type your command as text or use voice input inside the TimeTrack app."
-        ),
-        "voice_error": "🎙 Could not recognize your voice command. Please try again or send it as text.",
 
         # --- Domain errors (Database) ---
         "err_day_already_started": "Your workday has already started today.",
@@ -1802,17 +1786,9 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         ),
         "fallback_use_buttons": (
             "ℹ️ Toate acțiunile — concediu, medical, lucru de acasă și ieșiri din oficiu — "
-            "sunt disponibile în aplicația TimeTrack prin butonul de mai jos, dar și prin text sau mesaj vocal chiar aici (RO / RU / EN)."
+            "sunt disponibile în aplicația TimeTrack prin butonul de mai jos, dar și prin mesaj text chiar aici (RO / RU / EN)."
         ),
-        "voice_recognized_reply": "🎙 <i>«{transcript}»</i>\n\n✨ {reply}",
         "assistant_chat_reply": "✨ {reply}",
-        "voice_no_speech": "🎙 Nu s-a auzit nicio vorbire. Încercați să dictați comanda puțin mai tare (RO / RU / EN).",
-        "voice_too_large": "🎙 Mesajul vocal este prea lung (maxim 2 minute / 4 MB).",
-        "voice_requires_api_key": (
-            "🎙 Transcrierea mesajelor vocale în chat necesită GEMINI_API_KEY configurat pe server.\n"
-            "Puteți scrie comanda ca text sau folosi introducerea vocală din aplicația TimeTrack."
-        ),
-        "voice_error": "🎙 Nu am putut recunoaște comanda vocală. Încercați din nou sau trimiteți ca text.",
 
         # --- Erori de domeniu (Database) ---
         "err_day_already_started": "Ziua de lucru a început deja astăzi.",

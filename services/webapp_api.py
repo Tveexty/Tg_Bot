@@ -657,7 +657,6 @@ async def _build_state_payload(
         ],
         "admin_link": admin_link,
         "office_roster": office_roster,
-        "voice_server_enabled": bool(settings.gemini_api_key),
         "assistant_history": await db.get_assistant_messages(user.id, limit=30),
     }
 
@@ -1194,51 +1193,6 @@ def register_webapp_routes(
         await db.clear_assistant_messages(user.id)
         state = await _build_state_payload(parsed, db, settings, report_service)
         return web.json_response(state, headers=_no_cache_headers())
-
-    async def api_assistant_transcribe(request: web.Request) -> web.Response:
-        from services.assistant_service import AssistantApiError, transcribe_voice_command
-
-        parsed, body = await _get_authenticated_context(request, settings)
-        user = await _require_registered(parsed)
-        raw_lang = str(body.get("language") or "").strip().lower()
-        lang = normalize_lang(raw_lang) if raw_lang in ("ro", "ru", "en") else user.language
-
-        audio_b64 = str(body.get("audio_base64") or "").strip()
-        mime_type = str(body.get("mime_type") or "audio/webm").strip()
-        is_partial = bool(body.get("partial", False))
-
-        if not settings.gemini_api_key:
-            err_msg = (
-                "Transcrierea vocală server necesită GEMINI_API_KEY."
-                if lang == "ro"
-                else (
-                    "Server voice transcription requires GEMINI_API_KEY."
-                    if lang == "en"
-                    else "Для распознавания голоса на этом устройстве требуется GEMINI_API_KEY."
-                )
-            )
-            return web.json_response({"ok": False, "error": err_msg}, status=503)
-
-        try:
-            transcript = await transcribe_voice_command(
-                audio_base64=audio_b64,
-                mime_type=mime_type,
-                api_key=settings.gemini_api_key,
-                lang=lang,
-                is_partial=is_partial,
-            )
-        except ValueError as exc:
-            return web.json_response({"ok": False, "error": str(exc)}, status=400)
-        except AssistantApiError as exc:
-            return web.json_response(
-                {"ok": False, "error": f"Transcription error: {exc}"},
-                status=502,
-            )
-
-        return web.json_response(
-            {"ok": True, "transcript": transcript, "language": lang, "partial": is_partial},
-            headers=_no_cache_headers(),
-        )
 
     async def api_admin_roster(request: web.Request) -> web.Response:
         parsed, _ = await _get_authenticated_context(request, settings)
@@ -2054,7 +2008,6 @@ def register_webapp_routes(
     app.router.add_post("/api/webapp/exit/delete", api_exit_delete)
     app.router.add_post("/api/webapp/assistant", api_assistant)
     app.router.add_post("/api/webapp/assistant/clear", api_assistant_clear)
-    app.router.add_post("/api/webapp/assistant/transcribe", api_assistant_transcribe)
     app.router.add_post("/api/webapp/admin/roster", api_admin_roster)
     app.router.add_post("/api/webapp/admin/mark-arrival", api_admin_mark_arrival)
     app.router.add_post("/api/webapp/admin/clear-presence", api_admin_webapp_clear_presence)

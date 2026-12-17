@@ -209,72 +209,25 @@ class AssistantParserTests(unittest.TestCase):
         self.assertEqual(plan["start_date"], "2026-12-15")
         self.assertEqual(plan["end_date"], "2026-12-18")
 
-    def test_gemini_source_omits_deprecated_temperature(self) -> None:
+    def test_gemini_source_omits_deprecated_temperature_and_voice(self) -> None:
         src = _MOD_PATH.read_text(encoding="utf-8")
         self.assertNotIn('"temperature"', src)
-        self.assertEqual(_MOD.GEMINI_TRANSCRIBE_MODEL, "gemini-transcribe-1")
+        self.assertNotIn("transcribe_voice_command", src)
+        self.assertNotIn("diagnose_gemini_voice", src)
         self.assertEqual(_MOD.GEMINI_FAST_MODEL, "gemini-3.5-flash-lite")
-        self.assertIn("/v1beta/interactions", _MOD.GEMINI_INTERACTIONS_ENDPOINT)
 
-    def test_audio_payload_validation_and_extraction(self) -> None:
-        import base64
+        root = _MOD_PATH.resolve().parents[1]
+        html = (root / "webapp" / "index.html").read_text(encoding="utf-8")
+        app_js = (root / "webapp" / "app.js").read_text(encoding="utf-8")
+        api_py = (root / "services" / "webapp_api.py").read_text(encoding="utf-8")
+        user_py = (root / "handlers" / "user.py").read_text(encoding="utf-8")
+        self.assertNotIn("btnAssistantVoice", html)
+        self.assertNotIn("assistantVoiceStatus", html)
+        self.assertNotIn("assistant/transcribe", app_js)
+        self.assertNotIn("assistant/transcribe", api_py)
+        self.assertNotIn("F.voice", user_py)
 
-        raw_bytes = b"RIFF" + b"\x00" * 64
-        sample_b64 = base64.b64encode(raw_bytes).decode("ascii")
-
-        clean_b64, clean_mime = _MOD.validate_audio_payload(
-            f"data:audio/webm;codecs=opus;base64,{sample_b64}",
-            "audio/webm;codecs=opus",
-        )
-        self.assertEqual(clean_b64, sample_b64)
-        self.assertEqual(clean_mime, "audio/webm")
-
-        _, m4a_mime = _MOD.validate_audio_payload(sample_b64, "audio/x-m4a")
-        self.assertEqual(m4a_mime, "audio/mp4")
-        _, vmp4_mime = _MOD.validate_audio_payload(sample_b64, "video/mp4; codecs=mp4a.40.2")
-        self.assertEqual(vmp4_mime, "audio/mp4")
-        _, vwebm_mime = _MOD.validate_audio_payload(sample_b64, "video/webm")
-        self.assertEqual(vwebm_mime, "audio/webm")
-
-        with self.assertRaises(ValueError):
-            _MOD.validate_audio_payload("", "audio/webm")
-        with self.assertRaises(ValueError):
-            _MOD.validate_audio_payload(sample_b64, "application/javascript")
-        with self.assertRaises(ValueError):
-            _MOD.validate_audio_payload("not-valid-b64!!!", "audio/webm")
-
-        self.assertEqual(
-            _MOD._extract_interaction_text({"output_text": "Завтра работаю на удалёнке"}),
-            "Завтра работаю на удалёнке",
-        )
-        self.assertEqual(
-            _MOD._extract_interaction_text(
-                {"outputs": [{"type": "text", "text": "Ухожу в отпуск завтра"}]}
-            ),
-            "Ухожу в отпуск завтра",
-        )
-        self.assertEqual(
-            _MOD._extract_generate_content_text(
-                {
-                    "candidates": [
-                        {
-                            "content": {
-                                "parts": [
-                                    {"thought": True, "text": "Internal reasoning"},
-                                    {"text": "Mâine lucrez de acasă"},
-                                ]
-                            }
-                        }
-                    ]
-                }
-            ),
-            "Mâine lucrez de acasă",
-        )
-        self.assertEqual(_MOD._sanitize_transcript(' "Plec acasă" '), "Plec acasă")
-        self.assertEqual(_MOD._sanitize_transcript("[silence]"), "")
-        self.assertEqual(_MOD._sanitize_transcript("  (inaudible) "), "")
-
-    def test_spoken_romanian_english_russian_voice_commands(self) -> None:
+    def test_natural_romanian_english_russian_commands(self) -> None:
         # Romanian natural spoken phrases (with diacritics)
         ro_remote = parse_local_command(
             "Mâine lucrez de acasă",
@@ -385,8 +338,7 @@ class AssistantParserTests(unittest.TestCase):
         self.assertEqual(cancel_en["action"], "cancel_leave")
         self.assertEqual(cancel_en["event_type"], "remote")
 
-    def test_spoken_word_numbers_and_telegram_voice_formats(self) -> None:
-        import base64
+    def test_word_numbers_in_ru_ro_en(self) -> None:
 
         # Russian spoken word numbers
         p_ru_dur = parse_local_command(
@@ -475,23 +427,8 @@ class AssistantParserTests(unittest.TestCase):
         self.assertEqual(p_en_days["start_date"], "2026-12-11")
         self.assertEqual(p_en_days["end_date"], "2026-12-13")
 
-        # Interactions steps[*].content[*].text extraction
-        self.assertEqual(
-            _MOD._extract_interaction_text(
-                {"steps": [{"content": [{"text": "Ies la medic pentru două ore"}]}]}
-            ),
-            "Ies la medic pentru două ore",
-        )
 
-        # Telegram OGG/Opus audio validation
-        sample_b64 = base64.b64encode(b"OggS" + b"\x00" * 64).decode("ascii")
-        _, ogg_mime = _MOD.validate_audio_payload(sample_b64, "audio/ogg; codecs=opus")
-        self.assertEqual(ogg_mime, "audio/ogg")
-        _, opus_mime = _MOD.validate_audio_payload(sample_b64, "audio/opus")
-        self.assertEqual(opus_mime, "audio/opus")
-
-
-class TelegramVoiceAssistantTests(unittest.IsolatedAsyncioTestCase):
+class AssistantIntegrationTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
         import os
         import tempfile
@@ -550,238 +487,6 @@ class TelegramVoiceAssistantTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(res["action_taken"], "create_exit")
         self.assertIn("2 h", res["reply"])
-
-    async def test_telegram_voice_transcribe_to_text_and_execute_ru_ro_en(self) -> None:
-        from types import SimpleNamespace
-        from unittest.mock import AsyncMock, patch
-        import services.assistant_service as asst_svc
-
-        try:
-            import aiogram
-            if not hasattr(aiogram, "F"):
-                self.skipTest("Requires full aiogram environment")
-            import handlers.user as user_handlers
-            from services.reports import ReportService
-        except Exception as exc:
-            self.skipTest(f"Requires full aiogram environment: {exc}")
-
-        user = await self.db.register_user(
-            777001,
-            "Test Employee",
-            language="ru",
-        )
-        report_service = ReportService(self.db, self.settings)
-
-        sent_texts: list[str] = []
-
-        class _FakeBot:
-            async def send_chat_action(self, **_kwargs) -> None:
-                return None
-
-            async def download(self, _file_id, destination) -> None:
-                destination.write(b"OggS" + b"\x00" * 128)
-
-            async def send_message(self, chat_id, text, **_kwargs):
-                sent_texts.append(text)
-                return SimpleNamespace(message_id=len(sent_texts) + 10, chat=SimpleNamespace(id=chat_id))
-
-            async def delete_message(self, **_kwargs) -> None:
-                return None
-
-        fake_bot = _FakeBot()
-        fake_state = SimpleNamespace(clear=AsyncMock(), set_state=AsyncMock())
-
-        # Voice command in Romanian even when UI is Russian; Gemini intent fails -> resilient local fallback succeeds!
-        fake_msg = SimpleNamespace(
-            from_user=SimpleNamespace(id=user.telegram_id),
-            chat=SimpleNamespace(id=user.telegram_id),
-            message_id=101,
-            voice=SimpleNamespace(file_id="voice_file_1", file_size=256, duration=3, mime_type="audio/ogg"),
-            audio=None,
-            bot=fake_bot,
-        )
-
-        with (
-            patch.object(asst_svc, "transcribe_voice_command", AsyncMock(return_value="Mâine lucrez de acasă")),
-            patch.object(asst_svc, "call_gemini_assistant", AsyncMock(side_effect=asst_svc.AssistantApiError("HTTP 503"))),
-        ):
-            await user_handlers.handle_voice_assistant_command(
-                fake_msg,
-                fake_state,
-                self.db,
-                self.settings,
-                report_service,
-            )
-
-        self.assertEqual(len(sent_texts), 1)
-        self.assertIn("Mâine lucrez de acasă", sent_texts[0])
-        self.assertIn("🎙", sent_texts[0])
-        fake_state.clear.assert_awaited_once()
-
-        # Verify DB leave event was created and history was persisted
-        leaves = await self.db.list_user_leave_events(user.id, limit=10)
-        self.assertTrue(any(lv.event_type == "remote" for lv in leaves))
-        hist = await self.db.get_assistant_messages(user.id, limit=10)
-        self.assertGreaterEqual(len(hist), 2)
-        self.assertEqual(hist[0]["role"], "user")
-        self.assertEqual(hist[0]["text"], "Mâine lucrez de acasă")
-        self.assertEqual(hist[1]["role"], "bot")
-
-    async def test_transcribe_3tier_fallback_to_flash_lite(self) -> None:
-        import base64
-        import json
-        from unittest.mock import patch
-        import services.assistant_service as asst_svc
-
-        try:
-            import aiohttp  # noqa: F401
-        except Exception as exc:
-            self.skipTest(f"Requires aiohttp: {exc}")
-        if not hasattr(aiohttp, "ClientSession"):
-            self.skipTest("Requires real aiohttp")
-
-        called_urls: list[str] = []
-        sent_payloads: list[dict] = []
-
-        class _FakeResp:
-            def __init__(self, status: int, body: dict):
-                self.status = status
-                self._body = body
-
-            async def text(self) -> str:
-                return json.dumps(self._body)
-
-            async def __aenter__(self):
-                return self
-
-            async def __aexit__(self, *_a):
-                return False
-
-        class _FakeSession:
-            def __init__(self, **_kwargs):
-                pass
-
-            async def __aenter__(self):
-                return self
-
-            async def __aexit__(self, *_a):
-                return False
-
-            def post(self, url: str, json: dict, headers: dict):
-                called_urls.append(url)
-                sent_payloads.append(json)
-                if "interactions" in url:
-                    return _FakeResp(400, {"error": {"message": "simulated interactions error"}})
-                return _FakeResp(
-                    200,
-                    {
-                        "candidates": [
-                            {
-                                "content": {
-                                    "parts": [
-                                        {"thought": True, "text": "thinking..."},
-                                        {"text": "Завтра работаю из дома"},
-                                    ]
-                                }
-                            }
-                        ]
-                    },
-                )
-
-        sample_b64 = base64.b64encode(b"OggS" + b"\x00" * 64).decode("ascii")
-        with patch.object(aiohttp, "ClientSession", _FakeSession):
-            transcript = await asst_svc.transcribe_voice_command(
-                audio_base64=sample_b64,
-                mime_type="video/mp4; codecs=mp4a.40.2",
-                api_key="test-key",
-                lang="ru",
-            )
-
-        self.assertEqual(transcript, "Завтра работаю из дома")
-        self.assertGreaterEqual(len(called_urls), 2)
-        self.assertIn("/v1beta/interactions", called_urls[0])
-        # Verify Tier 1 sends audio-only verbatim input with audio/m4a (official Gemini Transcribe 1 MIME)
-        self.assertEqual(len(sent_payloads[0]["input"]), 1)
-        self.assertEqual(sent_payloads[0]["input"][0]["type"], "audio")
-        self.assertEqual(sent_payloads[0]["input"][0]["mime_type"], "audio/m4a")
-        self.assertNotIn("generation_config", sent_payloads[0])
-        # Verify Tier 2 hits fast gemini-3.5-flash-lite without risky thinkingConfig
-        self.assertIn("gemini-3.5-flash-lite", called_urls[1])
-        self.assertNotIn("generationConfig", sent_payloads[1])
-
-    async def test_transcribe_403_falls_through_to_compat_flash_lite(self) -> None:
-        """HTTP 403 on preview endpoints must fall through to gemini-2.5-flash-lite instead of aborting."""
-        import base64
-        import json
-        from unittest.mock import patch
-        import services.assistant_service as asst_svc
-
-        try:
-            import aiohttp
-        except ImportError:
-            self.skipTest("Requires aiohttp")
-        if not hasattr(aiohttp, "ClientSession"):
-            self.skipTest("Requires real aiohttp")
-
-        called_urls: list[str] = []
-
-        class _FakeResp:
-            def __init__(self, status: int, body: dict):
-                self.status = status
-                self._body = body
-
-            async def text(self) -> str:
-                return json.dumps(self._body)
-
-            async def __aenter__(self):
-                return self
-
-            async def __aexit__(self, *_a):
-                return False
-
-        class _FakeSession:
-            def __init__(self, **_kwargs):
-                pass
-
-            async def __aenter__(self):
-                return self
-
-            async def __aexit__(self, *_a):
-                return False
-
-            def post(self, url: str, json: dict, headers: dict):
-                called_urls.append(url)
-                if "interactions" in url or "gemini-3.5-flash-lite" in url:
-                    return _FakeResp(403, {"error": {"message": "model not enabled for project"}})
-                return _FakeResp(
-                    200,
-                    {
-                        "candidates": [
-                            {"content": {"parts": [{"text": "Mâine lucrez de acasă"}]}}
-                        ]
-                    },
-                )
-
-        sample_b64 = base64.b64encode(b"RIFF" + b"\x00" * 64).decode("ascii")
-        with patch.object(aiohttp, "ClientSession", _FakeSession):
-            transcript = await asst_svc.transcribe_voice_command(
-                audio_base64=sample_b64,
-                mime_type="audio/wav",
-                api_key="test-key",
-                lang="ro",
-            )
-
-        self.assertEqual(transcript, "Mâine lucrez de acasă")
-        self.assertEqual(len(called_urls), 3)
-        self.assertIn("/v1beta/interactions", called_urls[0])
-        self.assertIn("gemini-3.5-flash-lite", called_urls[1])
-        self.assertIn("gemini-2.5-flash-lite", called_urls[2])
-
-    async def test_diagnose_gemini_voice_missing_key(self) -> None:
-        import services.assistant_service as asst_svc
-
-        res = await asst_svc.diagnose_gemini_voice("")
-        self.assertIn("MISSING", res["key"])
 
 
 if __name__ == "__main__":
