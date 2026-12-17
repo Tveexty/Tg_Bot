@@ -102,12 +102,18 @@
 
       btnHeaderAssistant: "Помощник",
       assistantSheetTitle: "Помощник",
-      assistantSheetSub: "Напишите своими словами — помощник сам оформит отпуск, удалёнку или выход",
-      lblAssistantLang: "Язык помощника:",
-      assistantLangSwitched: "Язык помощника переключён на русский. Чем могу помочь?",
+      assistantSheetSub: "Напишите или продиктуйте — помощник сам оформит отпуск, удалёнку или выход",
       assistantInputPh: "Например: ухожу в отпуск с завтрашнего дня до следующего понедельника",
-      assistantWelcome: "Привет! Напишите, что нужно отметить — например, отпуск на период, удалёнку, выход из офиса или возврат. Я всё выставлю за вас.",
+      assistantWelcome: "Привет! Напишите или продиктуйте голосом, что нужно отметить — отпуск, удалёнку, выход из офиса или возврат.",
       assistantThinking: "Выполняю запрос...",
+      voiceStartAria: "Голосовой ввод",
+      voiceStopAria: "Остановить запись",
+      voiceListening: "Слушаю… нажмите для отправки",
+      voiceTranscribing: "Распознаю голос…",
+      voicePermDenied: "Нет доступа к микрофону. Разрешите микрофон в настройках.",
+      voiceNoSpeech: "Речь не распознана — попробуйте сказать чуть громче",
+      voiceNotSupported: "Голосовой ввод не поддерживается в этом браузере",
+      voiceError: "Не удалось распознать голос",
       assistantExamples: [
         "Ухожу в отпуск с завтрашнего дня до следующего понедельника",
         "Завтра работаю на удалёнке",
@@ -271,11 +277,6 @@
       adminPromoTitle: "Веб-Админка табеля",
       adminPromoSub: "Ручное редактирование дней/часов и выгрузка 2 форматов Excel",
       btnOpenAdmin: "Открыть Веб-Админку",
-      homeAdminTitle: "Админ-панель",
-      homeAdminSubDefault: "Управление табелем и сотрудниками",
-      homeAdminLiveFmt: "В офисе сейчас: {inOffice} · Удалёнка: {remote}",
-      homeAdminOfficeBtn: "Кто в офисе",
-      homeAdminWebBtn: "Веб-Админка",
 
       leaveSheetSub: "Выберите один день или период дат",
       scopeOne: "Один день",
@@ -432,12 +433,18 @@
 
       btnHeaderAssistant: "Asistent",
       assistantSheetTitle: "Asistent",
-      assistantSheetSub: "Scrieți cu propriile cuvinte — asistentul setează concediul, distanța sau ieșirea",
-      lblAssistantLang: "Limba asistentului:",
-      assistantLangSwitched: "Limba asistentului a fost schimbată în română. Cu ce vă pot ajuta?",
+      assistantSheetSub: "Scrieți sau dictați vocal — asistentul setează concediul, distanța sau ieșirea",
       assistantInputPh: "De ex.: merg în concediu de mâine până lunea viitoare",
-      assistantWelcome: "Salut! Scrieți-mi ce trebuie marcat — concediu pe o perioadă, lucru la distanță, ieșire din oficiu sau revenire. Fac totul pentru dvs.",
+      assistantWelcome: "Salut! Scrieți sau dictați vocal ce trebuie marcat — concediu, lucru la distanță, ieșire din oficiu sau revenire.",
       assistantThinking: "Procesez cererea...",
+      voiceStartAria: "Comandă vocală",
+      voiceStopAria: "Oprește înregistrarea",
+      voiceListening: "Ascult… apăsați pentru trimitere",
+      voiceTranscribing: "Recunosc vocea…",
+      voicePermDenied: "Accesul la microfon a fost refuzat. Permiteți microfonul din setări.",
+      voiceNoSpeech: "Nu s-a auzit nimic — încercați din nou",
+      voiceNotSupported: "Introducerea vocală nu este disponibilă pe acest dispozitiv",
+      voiceError: "Nu am putut recunoaște vocea",
       assistantExamples: [
         "Merg în concediu de mâine până lunea viitoare",
         "Mâine lucrez la distanță",
@@ -601,11 +608,6 @@
       adminPromoTitle: "Web Admin Pontaj",
       adminPromoSub: "Editare manuală zile/ore și descărcare 2 rapoarte Excel",
       btnOpenAdmin: "Deschide Web Admin",
-      homeAdminTitle: "Panou Admin",
-      homeAdminSubDefault: "Administrare pontaj și angajați",
-      homeAdminLiveFmt: "În oficiu acum: {inOffice} · Remote: {remote}",
-      homeAdminOfficeBtn: "În oficiu",
-      homeAdminWebBtn: "Web Admin",
 
       leaveSheetSub: "Alegeți o singură zi sau o perioadă",
       scopeOne: "O zi",
@@ -762,12 +764,18 @@
 
       btnHeaderAssistant: "Assistant",
       assistantSheetTitle: "Assistant",
-      assistantSheetSub: "Type in plain words — the assistant schedules vacation, remote days, or exits for you",
-      lblAssistantLang: "Assistant language:",
-      assistantLangSwitched: "Assistant language switched to English. How can I help?",
+      assistantSheetSub: "Type or speak naturally — the assistant schedules vacation, remote days, or exits",
       assistantInputPh: "e.g., I'm taking vacation from tomorrow until next Monday",
-      assistantWelcome: "Hi! Tell me what you need — like vacation dates, remote work, stepping out, or returning to the office. I'll set it up for you.",
+      assistantWelcome: "Hi! Type or use the mic to tell me what to log — vacation, remote work, stepping out, or returning to the office.",
       assistantThinking: "Working on it...",
+      voiceStartAria: "Voice command",
+      voiceStopAria: "Stop recording",
+      voiceListening: "Listening… tap mic to send",
+      voiceTranscribing: "Transcribing voice…",
+      voicePermDenied: "Microphone access denied. Please allow mic access in settings.",
+      voiceNoSpeech: "No speech detected — please try again",
+      voiceNotSupported: "Voice input is not supported on this device",
+      voiceError: "Could not transcribe voice command",
       assistantExamples: [
         "I'm taking vacation from tomorrow until next Monday",
         "Working remote tomorrow",
@@ -931,11 +939,6 @@
       adminPromoTitle: "Web Admin Panel",
       adminPromoSub: "Manual day/hour overrides & 2 Excel report formats",
       btnOpenAdmin: "Open Web Admin",
-      homeAdminTitle: "Admin Panel",
-      homeAdminSubDefault: "Manage timesheets & team attendance",
-      homeAdminLiveFmt: "In office now: {inOffice} · Remote: {remote}",
-      homeAdminOfficeBtn: "In Office",
-      homeAdminWebBtn: "Web Admin",
 
       leaveSheetSub: "Select a single day or date range",
       scopeOne: "One Day",
@@ -1062,6 +1065,18 @@
     // Assistant sheet
     assistantHistory: [],
     assistantSending: false,
+    voiceState: "idle", // idle | recording | transcribing
+    voiceMode: null, // speech | recorder
+    voiceRecognition: null,
+    voiceRecorder: null,
+    voiceStream: null,
+    voiceChunks: [],
+    voiceTranscript: "",
+    voiceBaseInput: "",
+    voiceCancelRequested: false,
+    voiceStartedAtMs: 0,
+    voiceTimerId: null,
+    voiceMaxStopId: null,
   };
 
   function dict() {
@@ -1421,9 +1436,6 @@
     document.querySelectorAll("#headerLangSwitch .lang-btn").forEach((b) => {
       b.classList.toggle("active", b.dataset.lang === state.lang);
     });
-    document.querySelectorAll("#assistantLangSwitch .assistant-lang-btn").forEach((b) => {
-      b.classList.toggle("active", b.dataset.lang === state.lang);
-    });
     document.querySelectorAll(".lang-card").forEach((c) => {
       c.classList.toggle("active", c.dataset.lang === state.lang);
     });
@@ -1472,8 +1484,8 @@
     set("btnHeaderAssistantText", "btnHeaderAssistant");
     set("assistantSheetTitle", "assistantSheetTitle");
     set("assistantSheetSub", "assistantSheetSub");
-    set("lblAssistantLang", "lblAssistantLang");
     if ($("assistantInput")) $("assistantInput").placeholder = tr("assistantInputPh");
+    updateAssistantVoiceUI();
 
     set("todayStatusKicker", "todayKicker");
     set("todayStatusHint", "todayStatusHint");
@@ -1584,9 +1596,6 @@
     set("adminPromoTitle", "adminPromoTitle");
     set("adminPromoSub", "adminPromoSub");
     set("btnOpenAdminPanelText", "btnOpenAdmin");
-    set("homeAdminTitle", "homeAdminTitle");
-    set("btnHomeGoOfficeText", "homeAdminOfficeBtn");
-    set("btnHomeOpenAdminText", "homeAdminWebBtn");
 
     set("leaveSheetSub", "leaveSheetSub");
     set("btnScopeOne", "scopeOne");
@@ -1631,23 +1640,6 @@
 
     $("userAvatar").textContent = initials(user.full_name);
     $("userDisplayName").textContent = user.full_name.split(" ")[0] || user.full_name;
-
-    const homeAdminBar = $("homeAdminBar");
-    if (homeAdminBar) {
-      const isAdmin = Boolean(user.is_admin);
-      homeAdminBar.classList.toggle("hidden", !isAdmin);
-      if (isAdmin && $("homeAdminSub")) {
-        const counts = state.data?.office_roster?.counts;
-        if (counts) {
-          $("homeAdminSub").textContent = tr("homeAdminLiveFmt", {
-            inOffice: counts.in_office ?? 0,
-            remote: counts.remote ?? 0,
-          });
-        } else {
-          $("homeAdminSub").textContent = tr("homeAdminSubDefault");
-        }
-      }
-    }
 
     const card = $("todayStatusCard");
     card.dataset.status = today.status;
@@ -3006,6 +2998,9 @@
   }
 
   function closeAllSheets(withHaptic = false) {
+    if (state.voiceState === "recording") {
+      stopAssistantVoice({ cancel: true });
+    }
     state.openSheetId = null;
     $("sheetBackdrop").classList.remove("open");
     document.querySelectorAll(".bottom-sheet.open").forEach((s) => s.classList.remove("open"));
@@ -3376,13 +3371,6 @@
     } else if (state.openSheetId === "adminAutoClearSheet") {
       updateAdminAutoClearUI();
     } else if (state.openSheetId === "assistantSheet") {
-      if (state.assistantHistory.length > 0) {
-        state.assistantHistory.push({
-          role: "bot",
-          text: tr("assistantLangSwitched"),
-          summary: "",
-        });
-      }
       renderAssistantExamples();
       renderAssistantMessages();
     }
@@ -3535,15 +3523,369 @@
       showToast(tr("onbSubtitle"), "error");
       return;
     }
-    syncLangSwitchers();
     renderAssistantExamples();
     renderAssistantMessages();
+    updateAssistantVoiceUI();
     openSheet("assistantSheet");
     setTimeout(() => $("assistantInput")?.focus(), 160);
   }
 
+  // =========================================================================
+  // Voice Command Input (Web Speech API primary + MediaRecorder fallback)
+  // =========================================================================
+  function getVoiceLocale(lang) {
+    if (lang === "ro") return "ro-RO";
+    if (lang === "en") return "en-US";
+    return "ru-RU";
+  }
+
+  function clearVoiceTimers() {
+    if (state.voiceTimerId) {
+      clearInterval(state.voiceTimerId);
+      state.voiceTimerId = null;
+    }
+    if (state.voiceMaxStopId) {
+      clearTimeout(state.voiceMaxStopId);
+      state.voiceMaxStopId = null;
+    }
+  }
+
+  function releaseVoiceStream() {
+    if (state.voiceStream) {
+      try {
+        state.voiceStream.getTracks().forEach((t) => t.stop());
+      } catch (_) {}
+      state.voiceStream = null;
+    }
+  }
+
+  function formatVoiceElapsed(ms) {
+    const sec = Math.max(0, Math.floor(ms / 1000));
+    const mm = String(Math.floor(sec / 60)).padStart(2, "0");
+    const ss = String(sec % 60).padStart(2, "0");
+    return `${mm}:${ss}`;
+  }
+
+  function updateAssistantVoiceUI() {
+    const btn = $("btnAssistantVoice");
+    const bar = $("assistantVoiceStatus");
+    const lbl = $("assistantVoiceStatusText");
+    const timer = $("assistantVoiceTimer");
+    const isRec = state.voiceState === "recording";
+    const isTr = state.voiceState === "transcribing";
+
+    if (btn) {
+      btn.classList.toggle("is-recording", isRec);
+      btn.classList.toggle("is-transcribing", isTr);
+      btn.setAttribute("aria-pressed", isRec ? "true" : "false");
+      btn.setAttribute("aria-label", isRec ? tr("voiceStopAria") : tr("voiceStartAria"));
+      btn.disabled = isTr || state.assistantSending;
+    }
+    if (bar) {
+      bar.classList.toggle("hidden", !isRec && !isTr);
+      bar.classList.toggle("is-transcribing", isTr);
+    }
+    if (lbl) {
+      lbl.textContent = isTr ? tr("voiceTranscribing") : tr("voiceListening");
+    }
+    if (timer) {
+      timer.textContent = isRec
+        ? formatVoiceElapsed(Date.now() - (state.voiceStartedAtMs || Date.now()))
+        : "";
+    }
+  }
+
+  function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const res = String(reader.result || "");
+        const commaIdx = res.indexOf(",");
+        resolve(commaIdx >= 0 ? res.slice(commaIdx + 1) : res);
+      };
+      reader.onerror = () => reject(new Error("Audio read failed"));
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  function pickRecorderMimeType() {
+    if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") {
+      return "";
+    }
+    const candidates = [
+      "audio/webm;codecs=opus",
+      "audio/webm",
+      "audio/mp4",
+      "audio/ogg;codecs=opus",
+    ];
+    return candidates.find((m) => MediaRecorder.isTypeSupported(m)) || "";
+  }
+
+  function startVoiceClock() {
+    clearVoiceTimers();
+    state.voiceStartedAtMs = Date.now();
+    updateAssistantVoiceUI();
+    state.voiceTimerId = setInterval(() => {
+      if (state.voiceState === "recording") {
+        const timer = $("assistantVoiceTimer");
+        if (timer) timer.textContent = formatVoiceElapsed(Date.now() - state.voiceStartedAtMs);
+      }
+    }, 250);
+    // Safety cap: 30 seconds max per voice command
+    state.voiceMaxStopId = setTimeout(() => {
+      if (state.voiceState === "recording") {
+        stopAssistantVoice({ cancel: false });
+      }
+    }, 30000);
+  }
+
+  function finalizeVoiceCommand(text) {
+    const cleaned = String(text || "").trim();
+    const input = $("assistantInput");
+    if (!cleaned) {
+      showToast(tr("voiceNoSpeech"), "default");
+      return;
+    }
+    if (input) input.value = cleaned;
+    haptic("notify", "success");
+    handleAssistantSubmit(cleaned);
+  }
+
+  function startSpeechRecognitionMode(SpeechRec) {
+    const rec = new SpeechRec();
+    rec.lang = getVoiceLocale(state.lang);
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.maxAlternatives = 1;
+
+    const input = $("assistantInput");
+    state.voiceBaseInput = (input?.value || "").trim();
+    state.voiceTranscript = "";
+    state.voiceCancelRequested = false;
+    state.voiceMode = "speech";
+    state.voiceRecognition = rec;
+    state.voiceState = "recording";
+    startVoiceClock();
+
+    let hadError = false;
+
+    rec.onresult = (event) => {
+      let finalChunk = "";
+      let interimChunk = "";
+      for (let i = 0; i < event.results.length; i++) {
+        const res = event.results[i];
+        const txt = (res[0] && res[0].transcript) ? res[0].transcript : "";
+        if (res.isFinal) finalChunk += txt;
+        else interimChunk += txt;
+      }
+      const combined = `${finalChunk} ${interimChunk}`.trim();
+      state.voiceTranscript = combined;
+      if (input) {
+        input.value = state.voiceBaseInput
+          ? `${state.voiceBaseInput} ${combined}`.trim()
+          : combined;
+      }
+    };
+
+    rec.onerror = (event) => {
+      hadError = true;
+      const code = event?.error || "";
+      clearVoiceTimers();
+      state.voiceRecognition = null;
+      state.voiceMode = null;
+      state.voiceState = "idle";
+      updateAssistantVoiceUI();
+      if (state.voiceCancelRequested || code === "aborted") return;
+      if (code === "not-allowed" || code === "service-not-allowed") {
+        showToast(tr("voicePermDenied"), "error");
+      } else if (code === "no-speech") {
+        showToast(tr("voiceNoSpeech"), "default");
+      } else {
+        showToast(tr("voiceError"), "error");
+      }
+    };
+
+    rec.onend = () => {
+      clearVoiceTimers();
+      const wasCancelled = state.voiceCancelRequested;
+      const captured = (
+        state.voiceBaseInput
+          ? `${state.voiceBaseInput} ${state.voiceTranscript}`.trim()
+          : state.voiceTranscript
+      ).trim();
+      state.voiceRecognition = null;
+      state.voiceMode = null;
+      state.voiceState = "idle";
+      updateAssistantVoiceUI();
+      if (wasCancelled || hadError) return;
+      finalizeVoiceCommand(captured);
+    };
+
+    try {
+      rec.start();
+    } catch (_) {
+      clearVoiceTimers();
+      state.voiceRecognition = null;
+      state.voiceMode = null;
+      state.voiceState = "idle";
+      updateAssistantVoiceUI();
+      showToast(tr("voiceError"), "error");
+    }
+  }
+
+  async function startMediaRecorderMode() {
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function" || typeof MediaRecorder === "undefined") {
+      showToast(tr("voiceNotSupported"), "error");
+      return;
+    }
+
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (err) {
+      const name = err?.name || "";
+      if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+        showToast(tr("voicePermDenied"), "error");
+      } else {
+        showToast(tr("voiceError"), "error");
+      }
+      return;
+    }
+
+    const mimeType = pickRecorderMimeType();
+    let recorder;
+    try {
+      recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+    } catch (_) {
+      stream.getTracks().forEach((t) => t.stop());
+      showToast(tr("voiceNotSupported"), "error");
+      return;
+    }
+
+    const input = $("assistantInput");
+    state.voiceBaseInput = (input?.value || "").trim();
+    state.voiceChunks = [];
+    state.voiceCancelRequested = false;
+    state.voiceStream = stream;
+    state.voiceRecorder = recorder;
+    state.voiceMode = "recorder";
+    state.voiceState = "recording";
+    startVoiceClock();
+
+    recorder.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) state.voiceChunks.push(ev.data);
+    };
+
+    recorder.onstop = async () => {
+      clearVoiceTimers();
+      releaseVoiceStream();
+      const wasCancelled = state.voiceCancelRequested;
+      const chunks = state.voiceChunks.slice();
+      const recMime = (recorder.mimeType || mimeType || "audio/webm").split(";")[0].trim();
+      state.voiceChunks = [];
+      state.voiceRecorder = null;
+      state.voiceMode = null;
+
+      if (wasCancelled || chunks.length === 0) {
+        state.voiceState = "idle";
+        updateAssistantVoiceUI();
+        return;
+      }
+
+      state.voiceState = "transcribing";
+      updateAssistantVoiceUI();
+
+      try {
+        const blob = new Blob(chunks, { type: recMime || "audio/webm" });
+        const audioB64 = await blobToBase64(blob);
+        const res = await apiCall("assistant/transcribe", {
+          audio_base64: audioB64,
+          mime_type: recMime || "audio/webm",
+          language: state.lang,
+        });
+        const spoken = String(res?.transcript || "").trim();
+        state.voiceState = "idle";
+        updateAssistantVoiceUI();
+        const combined = state.voiceBaseInput
+          ? `${state.voiceBaseInput} ${spoken}`.trim()
+          : spoken;
+        finalizeVoiceCommand(combined);
+      } catch (err) {
+        state.voiceState = "idle";
+        updateAssistantVoiceUI();
+        haptic("notify", "error");
+        showToast((err && err.message) || tr("voiceError"), "error");
+      }
+    };
+
+    try {
+      recorder.start();
+    } catch (_) {
+      clearVoiceTimers();
+      releaseVoiceStream();
+      state.voiceRecorder = null;
+      state.voiceMode = null;
+      state.voiceState = "idle";
+      updateAssistantVoiceUI();
+      showToast(tr("voiceError"), "error");
+    }
+  }
+
+  function stopAssistantVoice({ cancel = false } = {}) {
+    state.voiceCancelRequested = Boolean(cancel);
+    clearVoiceTimers();
+    if (state.voiceMode === "speech" && state.voiceRecognition) {
+      try {
+        if (cancel) state.voiceRecognition.abort();
+        else state.voiceRecognition.stop();
+      } catch (_) {
+        state.voiceRecognition = null;
+        state.voiceMode = null;
+        state.voiceState = "idle";
+        updateAssistantVoiceUI();
+      }
+      return;
+    }
+    if (state.voiceMode === "recorder" && state.voiceRecorder) {
+      try {
+        if (state.voiceRecorder.state !== "inactive") {
+          state.voiceRecorder.stop();
+        }
+      } catch (_) {
+        releaseVoiceStream();
+        state.voiceRecorder = null;
+        state.voiceMode = null;
+        state.voiceState = "idle";
+        updateAssistantVoiceUI();
+      }
+      return;
+    }
+    releaseVoiceStream();
+    state.voiceState = "idle";
+    updateAssistantVoiceUI();
+  }
+
+  function toggleAssistantVoice() {
+    if (state.assistantSending || state.voiceState === "transcribing") return;
+    if (state.voiceState === "recording") {
+      haptic("selection");
+      stopAssistantVoice({ cancel: false });
+      return;
+    }
+    haptic("impact", "light");
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (typeof SpeechRec === "function") {
+      startSpeechRecognitionMode(SpeechRec);
+    } else {
+      startMediaRecorderMode();
+    }
+  }
+
   async function handleAssistantSubmit(explicitText = null) {
     if (state.assistantSending) return;
+    if (state.voiceState === "recording") {
+      stopAssistantVoice({ cancel: true });
+    }
     const input = $("assistantInput");
     const sendBtn = $("btnAssistantSend");
     const raw = (explicitText != null ? explicitText : (input?.value || "")).trim();
@@ -3558,6 +3900,7 @@
     state.assistantSending = true;
     sendBtn?.classList.add("loading");
     if (sendBtn) sendBtn.disabled = true;
+    updateAssistantVoiceUI();
 
     try {
       const recentHistory = state.assistantHistory
@@ -3599,6 +3942,7 @@
       state.assistantSending = false;
       sendBtn?.classList.remove("loading");
       if (sendBtn) sendBtn.disabled = false;
+      updateAssistantVoiceUI();
     }
   }
 
@@ -3623,7 +3967,7 @@
   }
 
   function bindEvents() {
-    document.querySelectorAll("#headerLangSwitch .lang-btn, #assistantLangSwitch .assistant-lang-btn, #onbLangGrid .lang-card, #profLangGrid .lang-card").forEach((el) => {
+    document.querySelectorAll("#headerLangSwitch .lang-btn, #onbLangGrid .lang-card, #profLangGrid .lang-card").forEach((el) => {
       el.addEventListener("click", () => handleLanguageChange(el.dataset.lang));
     });
 
@@ -3635,6 +3979,10 @@
     $("btnHeaderAssistant")?.addEventListener("click", () => {
       haptic("impact", "light");
       openAssistantSheet();
+    });
+
+    $("btnAssistantVoice")?.addEventListener("click", () => {
+      toggleAssistantVoice();
     });
 
     $("assistantForm")?.addEventListener("submit", (e) => {
@@ -3931,11 +4279,6 @@
     };
     $("btnOpenAdminPanel")?.addEventListener("click", openAdminWebPanel);
     $("btnOfficeOpenAdmin")?.addEventListener("click", openAdminWebPanel);
-    $("btnHomeOpenAdmin")?.addEventListener("click", openAdminWebPanel);
-    $("btnHomeGoOffice")?.addEventListener("click", () => {
-      haptic("selection");
-      switchTab("tabOffice");
-    });
 
     // Onboarding
     function showClaimStep(matches) {

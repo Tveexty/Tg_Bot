@@ -2797,47 +2797,218 @@ button {
   height: 18px;
 }
 
-/* Assistant inline language switcher */
-.assistant-lang-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 10px;
-  border-radius: 12px;
-  background: var(--bg-recessed);
-  border: 1px solid var(--border-subtle);
-}
-
-.assistant-lang-label {
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--ink-secondary);
-}
-
-.assistant-lang-pills {
+/* Assistant voice command button & live listening indicator */
+.assistant-voice-btn {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 13px;
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
+  background: var(--bg-recessed);
+  color: var(--ink-primary);
+  border: 1px solid var(--border-subtle);
+  cursor: pointer;
+  transition: transform 0.16s var(--ease-spring), background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.assistant-lang-btn {
-  min-width: 34px;
-  height: 26px;
-  padding: 0 8px;
-  border-radius: 8px;
+.assistant-voice-btn:hover {
+  border-color: rgba(245, 158, 11, 0.45);
+  color: var(--gold-bright);
+}
+
+:root:not([data-theme="dark"]) .assistant-voice-btn:hover {
+  color: var(--gold-deep);
+}
+
+.assistant-voice-btn:active {
+  transform: scale(0.94);
+}
+
+.assistant-voice-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.assistant-voice-btn svg {
+  width: 19px;
+  height: 19px;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.assistant-voice-btn .voice-icon-stop {
+  display: none;
+  width: 16px;
+  height: 16px;
+}
+
+.assistant-voice-btn.is-recording {
+  background: linear-gradient(135deg, #ef4444, #dc2626);
+  color: #ffffff;
+  border-color: rgba(248, 113, 113, 0.7);
+  box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.48);
+  animation: voiceBtnPulse 1.45s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+}
+
+.assistant-voice-btn.is-recording .voice-icon-mic {
+  display: none;
+}
+
+.assistant-voice-btn.is-recording .voice-icon-stop {
+  display: block;
+}
+
+.assistant-voice-btn.is-transcribing {
+  background: var(--gold-soft);
+  border-color: rgba(245, 158, 11, 0.5);
+  color: var(--gold-bright);
+}
+
+:root:not([data-theme="dark"]) .assistant-voice-btn.is-transcribing {
+  color: var(--gold-deep);
+}
+
+.assistant-voice-btn.is-transcribing .voice-icon-mic {
+  animation: voiceSpinPulse 1s ease-in-out infinite;
+}
+
+.assistant-voice-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 12px;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: #fca5a5;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+:root:not([data-theme="dark"]) .assistant-voice-status {
+  background: rgba(239, 68, 68, 0.08);
+  border-color: rgba(220, 38, 38, 0.25);
+  color: #b91c1c;
+}
+
+.assistant-voice-status.is-transcribing {
+  background: var(--gold-soft);
+  border-color: rgba(245, 158, 11, 0.34);
+  color: var(--gold-bright);
+}
+
+:root:not([data-theme="dark"]) .assistant-voice-status.is-transcribing {
+  color: var(--gold-deep);
+}
+
+.voice-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #ef4444;
+  flex-shrink: 0;
+  animation: voiceDotBlink 1s ease-in-out infinite;
+}
+
+.assistant-voice-status.is-transcribing .voice-status-dot {
+  background: var(--gold);
+}
+
+.voice-status-bars {
+  display: inline-flex;
+  align-items: center;
+  gap: 2.5px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.voice-status-bars i {
+  display: block;
+  width: 2.5px;
+  height: 6px;
+  border-radius: 2px;
+  background: currentColor;
+  animation: voiceWaveBar 0.85s ease-in-out infinite;
+}
+
+.voice-status-bars i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.voice-status-bars i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+.voice-status-bars i:nth-child(4) {
+  animation-delay: 0.45s;
+}
+
+.assistant-voice-status.is-transcribing .voice-status-bars {
+  display: none;
+}
+
+.voice-status-label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.voice-status-timer {
   font-size: 11.5px;
   font-weight: 800;
-  color: var(--ink-secondary);
-  background: transparent;
-  border: 1px solid transparent;
-  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+  opacity: 0.9;
+  flex-shrink: 0;
 }
 
-.assistant-lang-btn.active {
-  background: var(--gold);
-  color: #1b1307;
-  border-color: var(--gold);
+@keyframes voiceBtnPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.52);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(239, 68, 68, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+  }
+}
+
+@keyframes voiceDotBlink {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+}
+
+@keyframes voiceWaveBar {
+  0%, 100% {
+    height: 4px;
+    opacity: 0.65;
+  }
+  50% {
+    height: 14px;
+    opacity: 1;
+  }
+}
+
+@keyframes voiceSpinPulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.88);
+  }
 }
 
 /* Telegram-only notice screen (demo mode removed) */
@@ -3180,95 +3351,6 @@ button {
 
 .prof-bot-link:hover {
   text-decoration: underline;
-}
-
-/* Home Admin Quick Bar (visible to admins only) */
-.home-admin-bar {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 13px 14px;
-  border-color: rgba(245, 158, 11, 0.36);
-  background: linear-gradient(145deg, rgba(245, 158, 11, 0.14) 0%, var(--bg-surface) 75%);
-}
-
-.home-admin-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.home-admin-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
-  background: var(--gold-soft);
-  color: var(--gold-bright);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-:root:not([data-theme="dark"]) .home-admin-icon {
-  color: var(--gold-deep);
-}
-
-.home-admin-icon svg {
-  width: 19px;
-  height: 19px;
-}
-
-.home-admin-meta {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.home-admin-title {
-  font-size: 14.5px;
-  font-weight: 800;
-  color: var(--ink-primary);
-  line-height: 1.2;
-}
-
-.home-admin-sub {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink-secondary);
-}
-
-.home-admin-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-.home-admin-btn {
-  min-height: 40px;
-  padding: 8px 10px;
-  border-radius: 12px;
-  font-size: 13px;
-  font-weight: 800;
-  background: var(--bg-recessed);
-  color: var(--ink-primary);
-  border: 1px solid var(--border-subtle);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition: transform 0.15s var(--ease-spring), opacity 0.2s ease;
-}
-
-.home-admin-btn:active {
-  transform: scale(0.97);
-}
-
-.home-admin-btn.primary {
-  background: linear-gradient(135deg, #f59e0b, #fbbf24);
-  color: #1b1307;
-  border-color: transparent;
-  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.26);
 }
 
 @media (prefers-reduced-motion: reduce) {

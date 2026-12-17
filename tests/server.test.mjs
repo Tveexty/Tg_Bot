@@ -45,6 +45,10 @@ test('preview server responds to /, /app/app.js, /health, OPTIONS, and blocks tr
     assert.match(html, /profHoursBalance/);
     assert.match(html, /profUpcomingList/);
     assert.match(html, /profThemeSwitch/);
+    assert.match(html, /btnAssistantVoice/);
+    assert.match(html, /assistantVoiceStatus/);
+    assert.doesNotMatch(html, /id="homeAdminBar"/);
+    assert.doesNotMatch(html, /id="assistantLangSwitch"/);
 
     const optionsRes = await fetch(`${base}/`, { method: 'OPTIONS' });
     assert.equal(optionsRes.status, 204);

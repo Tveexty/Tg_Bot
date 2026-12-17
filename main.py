@@ -452,7 +452,10 @@ def create_web_app(
                     pass
         return await handler(request)
 
-    app = web.Application(middlewares=[auto_discover_public_url])
+    app = web.Application(
+        middlewares=[auto_discover_public_url],
+        client_max_size=6 * 1024 * 1024,
+    )
 
     async def health_check(_request: web.Request) -> web.Response:
         db_ok = await db.ping()

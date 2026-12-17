@@ -212,6 +212,42 @@ class AssistantParserTests(unittest.TestCase):
     def test_gemini_source_omits_deprecated_temperature(self) -> None:
         src = _MOD_PATH.read_text(encoding="utf-8")
         self.assertNotIn('"temperature"', src)
+        self.assertEqual(_MOD.GEMINI_TRANSCRIBE_MODEL, "gemini-3.5-transcribe")
+        self.assertIn("/v1beta/interactions", _MOD.GEMINI_INTERACTIONS_ENDPOINT)
+
+    def test_audio_payload_validation_and_extraction(self) -> None:
+        import base64
+
+        raw_bytes = b"RIFF" + b"\x00" * 64
+        sample_b64 = base64.b64encode(raw_bytes).decode("ascii")
+
+        clean_b64, clean_mime = _MOD.validate_audio_payload(
+            f"data:audio/webm;codecs=opus;base64,{sample_b64}",
+            "audio/webm;codecs=opus",
+        )
+        self.assertEqual(clean_b64, sample_b64)
+        self.assertEqual(clean_mime, "audio/webm")
+
+        _, m4a_mime = _MOD.validate_audio_payload(sample_b64, "audio/x-m4a")
+        self.assertEqual(m4a_mime, "audio/mp4")
+
+        with self.assertRaises(ValueError):
+            _MOD.validate_audio_payload("", "audio/webm")
+        with self.assertRaises(ValueError):
+            _MOD.validate_audio_payload(sample_b64, "application/javascript")
+        with self.assertRaises(ValueError):
+            _MOD.validate_audio_payload("not-valid-b64!!!", "audio/webm")
+
+        self.assertEqual(
+            _MOD._extract_interaction_text({"output_text": "Завтра работаю на удалёнке"}),
+            "Завтра работаю на удалёнке",
+        )
+        self.assertEqual(
+            _MOD._extract_interaction_text(
+                {"outputs": [{"type": "text", "text": "Ухожу в отпуск завтра"}]}
+            ),
+            "Ухожу в отпуск завтра",
+        )
 
 
 if __name__ == "__main__":

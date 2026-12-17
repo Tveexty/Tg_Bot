@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 from datetime import date, datetime, timedelta
 import json
 import logging
@@ -13,6 +14,25 @@ GEMINI_MODEL = "gemini-4-hydrogen"
 GEMINI_ENDPOINT = (
     f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
 )
+GEMINI_TRANSCRIBE_MODEL = "gemini-3.5-transcribe"
+GEMINI_INTERACTIONS_ENDPOINT = (
+    "https://generativelanguage.googleapis.com/v1beta/interactions"
+)
+ALLOWED_AUDIO_MIMES = frozenset(
+    {
+        "audio/webm",
+        "audio/ogg",
+        "audio/mp4",
+        "audio/mpeg",
+        "audio/mp3",
+        "audio/wav",
+        "audio/x-wav",
+        "audio/aac",
+        "audio/x-m4a",
+        "audio/m4a",
+    }
+)
+MAX_AUDIO_BASE64_LEN = 5_500_000
 
 ALLOWED_ACTIONS = frozenset(
     {
@@ -685,6 +705,134 @@ async def call_gemini_assistant(
     except Exception as exc:
         logger.warning("Gemini JSON parse failure: %s", exc)
         raise AssistantApiError("Invalid response from Gemini assistant") from exc
+
+
+def validate_audio_payload(audio_base64: str, mime_type: str) -> tuple[str, str]:
+    """Validate and normalize base64 audio payload & MIME type before transcription."""
+    raw_b64 = str(audio_base64 or "").strip()
+    if raw_b64.startswith("data:") and "," in raw_b64:
+        raw_b64 = raw_b64.split(",", 1)[1].strip()
+    if not raw_b64:
+        raise ValueError("Audio data is required")
+    if len(raw_b64) > MAX_AUDIO_BASE64_LEN:
+        raise ValueError("Audio clip is too large (max ~4 MB)")
+
+    clean_mime = str(mime_type or "audio/webm").split(";", 1)[0].strip().lower()
+    if clean_mime == "audio/x-m4a" or clean_mime == "audio/m4a":
+        clean_mime = "audio/mp4"
+    elif clean_mime == "audio/x-wav":
+        clean_mime = "audio/wav"
+    if clean_mime not in ALLOWED_AUDIO_MIMES:
+        raise ValueError(f"Unsupported audio format: {clean_mime}")
+
+    try:
+        decoded = base64.b64decode(raw_b64, validate=True)
+    except Exception as exc:
+        raise ValueError("Invalid base64 audio payload") from exc
+    if len(decoded) < 32:
+        raise ValueError("Audio clip is empty")
+
+    return raw_b64, clean_mime
+
+
+def _extract_interaction_text(data: dict[str, Any]) -> str:
+    """Extract plain transcript text from a v1beta Interactions API JSON payload."""
+    direct = data.get("output_text")
+    if isinstance(direct, str) and direct.strip():
+        return direct.strip()
+    outputs = data.get("outputs")
+    if isinstance(outputs, list):
+        chunks: list[str] = []
+        for item in outputs:
+            if isinstance(item, dict) and item.get("type") == "text":
+                txt = str(item.get("text") or "").strip()
+                if txt:
+                    chunks.append(txt)
+        if chunks:
+            return " ".join(chunks).strip()
+    return ""
+
+
+async def transcribe_voice_command(
+    *,
+    audio_base64: str,
+    mime_type: str,
+    api_key: str,
+    lang: str = "ru",
+) -> str:
+    """Transcribe a short employee voice command via Gemini 3.5 Transcribe (v1beta Interactions API)."""
+    import aiohttp
+
+    clean_b64, clean_mime = validate_audio_payload(audio_base64, mime_type)
+    if not api_key:
+        raise AssistantApiError("Voice transcription requires GEMINI_API_KEY")
+
+    lang_full = {"ro": "Romanian", "ru": "Russian", "en": "English"}.get(lang, "Russian")
+    prompt = (
+        f"Transcribe this short employee attendance voice command verbatim in {lang_full}. "
+        "Output only the spoken words without quotes, timestamps, or commentary."
+    )
+
+    payload = {
+        "model": GEMINI_TRANSCRIBE_MODEL,
+        "input": [
+            {
+                "type": "audio",
+                "data": clean_b64,
+                "mime_type": clean_mime,
+            },
+            {
+                "type": "text",
+                "text": prompt,
+            },
+        ],
+        "store": False,
+    }
+    headers = {
+        "Content-Type": "application/json",
+        "x-goog-api-key": api_key,
+        "User-Agent": "aistudio-build",
+    }
+
+    timeout = aiohttp.ClientTimeout(total=22)
+    retryable_statuses = {429, 500, 502, 503, 504}
+    data: dict[str, Any] | None = None
+    last_error = "Voice transcription failed"
+
+    async with aiohttp.ClientSession(timeout=timeout) as session:
+        for attempt in range(2):
+            try:
+                async with session.post(
+                    GEMINI_INTERACTIONS_ENDPOINT,
+                    json=payload,
+                    headers=headers,
+                ) as resp:
+                    raw_text = await resp.text()
+                    if resp.status in retryable_statuses and attempt < 1:
+                        logger.warning(
+                            "Gemini transcribe transient HTTP %s: %s",
+                            resp.status,
+                            raw_text[:200],
+                        )
+                        await asyncio.sleep(0.6)
+                        continue
+                    if resp.status >= 400:
+                        logger.warning("Gemini transcribe error %s: %s", resp.status, raw_text[:300])
+                        raise AssistantApiError(f"Transcription HTTP {resp.status}")
+                    data = json.loads(raw_text)
+                    break
+            except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
+                last_error = f"Transcription connection error: {exc}"
+                if attempt < 1:
+                    await asyncio.sleep(0.6)
+                    continue
+                raise AssistantApiError(last_error) from exc
+
+    if data is None:
+        raise AssistantApiError(last_error)
+
+    transcript = " ".join(_extract_interaction_text(data).split()).strip()
+    return transcript[:500]
 
 
 def format_clarify_reply(lang: str) -> str:
