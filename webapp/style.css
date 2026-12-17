@@ -2813,6 +2813,8 @@ button {
   color: var(--ink-primary);
   border: 1px solid var(--border-subtle);
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   transition: transform 0.16s var(--ease-spring), background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
 }
 
@@ -2964,6 +2966,33 @@ button {
   font-weight: 800;
   opacity: 0.9;
   flex-shrink: 0;
+}
+
+.voice-status-cancel {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.12);
+  color: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+
+:root:not([data-theme="dark"]) .voice-status-cancel {
+  background: rgba(0, 0, 0, 0.08);
+}
+
+.voice-status-cancel:active {
+  transform: scale(0.9);
 }
 
 @keyframes voiceBtnPulse {

@@ -108,6 +108,8 @@
       assistantThinking: "Выполняю запрос...",
       voiceStartAria: "Голосовой ввод",
       voiceStopAria: "Остановить запись",
+      voiceCancelAria: "Отменить запись",
+      voiceStarting: "Подключаю микрофон…",
       voiceListening: "Слушаю… нажмите для отправки",
       voiceTranscribing: "Распознаю голос…",
       voicePermDenied: "Нет доступа к микрофону. Разрешите микрофон в настройках.",
@@ -439,6 +441,8 @@
       assistantThinking: "Procesez cererea...",
       voiceStartAria: "Comandă vocală",
       voiceStopAria: "Oprește înregistrarea",
+      voiceCancelAria: "Anulează înregistrarea",
+      voiceStarting: "Conectez microfonul…",
       voiceListening: "Ascult… apăsați pentru trimitere",
       voiceTranscribing: "Recunosc vocea…",
       voicePermDenied: "Accesul la microfon a fost refuzat. Permiteți microfonul din setări.",
@@ -770,6 +774,8 @@
       assistantThinking: "Working on it...",
       voiceStartAria: "Voice command",
       voiceStopAria: "Stop recording",
+      voiceCancelAria: "Cancel recording",
+      voiceStarting: "Connecting microphone…",
       voiceListening: "Listening… tap mic to send",
       voiceTranscribing: "Transcribing voice…",
       voicePermDenied: "Microphone access denied. Please allow mic access in settings.",
@@ -1065,18 +1071,22 @@
     // Assistant sheet
     assistantHistory: [],
     assistantSending: false,
-    voiceState: "idle", // idle | recording | transcribing
+    voiceState: "idle", // idle | starting | recording | transcribing
     voiceMode: null, // speech | recorder
+    voiceSessionId: 0,
+    voiceSpeechBroken: false,
     voiceRecognition: null,
     voiceRecorder: null,
     voiceStream: null,
     voiceChunks: [],
     voiceTranscript: "",
     voiceBaseInput: "",
-    voiceCancelRequested: false,
+    voiceStopping: false,
     voiceStartedAtMs: 0,
     voiceTimerId: null,
     voiceMaxStopId: null,
+    voiceStartWatchdogId: null,
+    voiceStopWatchdogId: null,
   };
 
   function dict() {
@@ -2998,7 +3008,7 @@
   }
 
   function closeAllSheets(withHaptic = false) {
-    if (state.voiceState === "recording") {
+    if (state.voiceState !== "idle") {
       stopAssistantVoice({ cancel: true });
     }
     state.openSheetId = null;
@@ -3531,7 +3541,7 @@
   }
 
   // =========================================================================
-  // Voice Command Input (Web Speech API primary + MediaRecorder fallback)
+  // Voice Command Input (Hang-proof SpeechRecognition + MediaRecorder fallback)
   // =========================================================================
   function getVoiceLocale(lang) {
     if (lang === "ro") return "ro-RO";
@@ -3548,6 +3558,14 @@
       clearTimeout(state.voiceMaxStopId);
       state.voiceMaxStopId = null;
     }
+    if (state.voiceStartWatchdogId) {
+      clearTimeout(state.voiceStartWatchdogId);
+      state.voiceStartWatchdogId = null;
+    }
+    if (state.voiceStopWatchdogId) {
+      clearTimeout(state.voiceStopWatchdogId);
+      state.voiceStopWatchdogId = null;
+    }
   }
 
   function releaseVoiceStream() {
@@ -3557,6 +3575,45 @@
       } catch (_) {}
       state.voiceStream = null;
     }
+  }
+
+  function detachVoiceHandles({ abortSpeech = false, stopRecorder = false } = {}) {
+    const rec = state.voiceRecognition;
+    state.voiceRecognition = null;
+    if (rec) {
+      rec.onstart = null;
+      rec.onresult = null;
+      rec.onerror = null;
+      rec.onend = null;
+      try {
+        if (abortSpeech) rec.abort();
+        else rec.stop();
+      } catch (_) {
+        try { rec.abort(); } catch (_) {}
+      }
+    }
+
+    const recorder = state.voiceRecorder;
+    state.voiceRecorder = null;
+    if (recorder) {
+      recorder.ondataavailable = null;
+      recorder.onstop = null;
+      recorder.onerror = null;
+      if (stopRecorder && recorder.state && recorder.state !== "inactive") {
+        try { recorder.stop(); } catch (_) {}
+      }
+    }
+  }
+
+  function resetVoiceToIdle({ abortSpeech = true, stopRecorder = true } = {}) {
+    clearVoiceTimers();
+    detachVoiceHandles({ abortSpeech, stopRecorder });
+    releaseVoiceStream();
+    state.voiceChunks = [];
+    state.voiceMode = null;
+    state.voiceStopping = false;
+    state.voiceState = "idle";
+    updateAssistantVoiceUI();
   }
 
   function formatVoiceElapsed(ms) {
@@ -3571,27 +3628,35 @@
     const bar = $("assistantVoiceStatus");
     const lbl = $("assistantVoiceStatusText");
     const timer = $("assistantVoiceTimer");
+    const cancelBtn = $("btnAssistantVoiceCancel");
+    const isStart = state.voiceState === "starting";
     const isRec = state.voiceState === "recording";
     const isTr = state.voiceState === "transcribing";
+    const isActive = isStart || isRec;
 
     if (btn) {
-      btn.classList.toggle("is-recording", isRec);
+      btn.classList.toggle("is-recording", isActive);
       btn.classList.toggle("is-transcribing", isTr);
-      btn.setAttribute("aria-pressed", isRec ? "true" : "false");
-      btn.setAttribute("aria-label", isRec ? tr("voiceStopAria") : tr("voiceStartAria"));
+      btn.setAttribute("aria-pressed", isActive ? "true" : "false");
+      btn.setAttribute("aria-label", isActive ? tr("voiceStopAria") : tr("voiceStartAria"));
       btn.disabled = isTr || state.assistantSending;
     }
     if (bar) {
-      bar.classList.toggle("hidden", !isRec && !isTr);
-      bar.classList.toggle("is-transcribing", isTr);
+      bar.classList.toggle("hidden", !isActive && !isTr);
+      bar.classList.toggle("is-transcribing", isTr || isStart);
     }
     if (lbl) {
-      lbl.textContent = isTr ? tr("voiceTranscribing") : tr("voiceListening");
+      if (isTr) lbl.textContent = tr("voiceTranscribing");
+      else if (isStart) lbl.textContent = tr("voiceStarting");
+      else lbl.textContent = tr("voiceListening");
     }
     if (timer) {
       timer.textContent = isRec
         ? formatVoiceElapsed(Date.now() - (state.voiceStartedAtMs || Date.now()))
         : "";
+    }
+    if (cancelBtn) {
+      cancelBtn.setAttribute("aria-label", tr("voiceCancelAria"));
     }
   }
 
@@ -3608,6 +3673,14 @@
     });
   }
 
+  function canUseMediaRecorder() {
+    return Boolean(
+      navigator.mediaDevices &&
+      typeof navigator.mediaDevices.getUserMedia === "function" &&
+      typeof MediaRecorder !== "undefined"
+    );
+  }
+
   function pickRecorderMimeType() {
     if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") {
       return "";
@@ -3621,19 +3694,20 @@
     return candidates.find((m) => MediaRecorder.isTypeSupported(m)) || "";
   }
 
-  function startVoiceClock() {
-    clearVoiceTimers();
+  function startVoiceClock(sessionId) {
+    if (state.voiceTimerId) clearInterval(state.voiceTimerId);
+    if (state.voiceMaxStopId) clearTimeout(state.voiceMaxStopId);
     state.voiceStartedAtMs = Date.now();
     updateAssistantVoiceUI();
     state.voiceTimerId = setInterval(() => {
-      if (state.voiceState === "recording") {
+      if (state.voiceSessionId === sessionId && state.voiceState === "recording") {
         const timer = $("assistantVoiceTimer");
         if (timer) timer.textContent = formatVoiceElapsed(Date.now() - state.voiceStartedAtMs);
       }
     }, 250);
     // Safety cap: 30 seconds max per voice command
     state.voiceMaxStopId = setTimeout(() => {
-      if (state.voiceState === "recording") {
+      if (state.voiceSessionId === sessionId && state.voiceState === "recording") {
         stopAssistantVoice({ cancel: false });
       }
     }, 30000);
@@ -3651,8 +3725,27 @@
     handleAssistantSubmit(cleaned);
   }
 
+  function fallbackFromBrokenSpeech(sessionId) {
+    if (state.voiceSessionId !== sessionId) return;
+    state.voiceSpeechBroken = true;
+    resetVoiceToIdle({ abortSpeech: true, stopRecorder: false });
+    if (canUseMediaRecorder()) {
+      startMediaRecorderMode();
+    } else {
+      showToast(tr("voiceNotSupported"), "error");
+    }
+  }
+
   function startSpeechRecognitionMode(SpeechRec) {
-    const rec = new SpeechRec();
+    const sessionId = ++state.voiceSessionId;
+    let rec;
+    try {
+      rec = new SpeechRec();
+    } catch (_) {
+      fallbackFromBrokenSpeech(sessionId);
+      return;
+    }
+
     rec.lang = getVoiceLocale(state.lang);
     rec.interimResults = true;
     rec.continuous = false;
@@ -3661,15 +3754,38 @@
     const input = $("assistantInput");
     state.voiceBaseInput = (input?.value || "").trim();
     state.voiceTranscript = "";
-    state.voiceCancelRequested = false;
+    state.voiceStopping = false;
     state.voiceMode = "speech";
     state.voiceRecognition = rec;
     state.voiceState = "recording";
-    startVoiceClock();
+    startVoiceClock(sessionId);
 
-    let hadError = false;
+    let engineStarted = false;
+
+    // Watchdog: in Telegram embedded WebViews, SpeechRecognition often hangs
+    // silently without firing onstart or onresult. Auto-fallback after 5s
+    // (gives user enough time to tap Allow on OS mic permission prompts).
+    state.voiceStartWatchdogId = setTimeout(() => {
+      if (state.voiceSessionId !== sessionId || engineStarted || state.voiceTranscript) return;
+      fallbackFromBrokenSpeech(sessionId);
+    }, 5000);
+
+    rec.onstart = () => {
+      if (state.voiceSessionId !== sessionId) return;
+      engineStarted = true;
+      if (state.voiceStartWatchdogId) {
+        clearTimeout(state.voiceStartWatchdogId);
+        state.voiceStartWatchdogId = null;
+      }
+    };
 
     rec.onresult = (event) => {
+      if (state.voiceSessionId !== sessionId) return;
+      engineStarted = true;
+      if (state.voiceStartWatchdogId) {
+        clearTimeout(state.voiceStartWatchdogId);
+        state.voiceStartWatchdogId = null;
+      }
       let finalChunk = "";
       let interimChunk = "";
       for (let i = 0; i < event.results.length; i++) {
@@ -3688,14 +3804,22 @@
     };
 
     rec.onerror = (event) => {
-      hadError = true;
+      if (state.voiceSessionId !== sessionId) return;
       const code = event?.error || "";
-      clearVoiceTimers();
-      state.voiceRecognition = null;
-      state.voiceMode = null;
-      state.voiceState = "idle";
-      updateAssistantVoiceUI();
-      if (state.voiceCancelRequested || code === "aborted") return;
+      if (code === "aborted") {
+        resetVoiceToIdle({ abortSpeech: false, stopRecorder: false });
+        return;
+      }
+      const recoverableForFallback =
+        code === "service-not-allowed" ||
+        code === "network" ||
+        code === "audio-capture" ||
+        code === "language-not-supported";
+      if (recoverableForFallback && canUseMediaRecorder() && !state.voiceTranscript) {
+        fallbackFromBrokenSpeech(sessionId);
+        return;
+      }
+      resetVoiceToIdle({ abortSpeech: false, stopRecorder: false });
       if (code === "not-allowed" || code === "service-not-allowed") {
         showToast(tr("voicePermDenied"), "error");
       } else if (code === "no-speech") {
@@ -3706,49 +3830,102 @@
     };
 
     rec.onend = () => {
-      clearVoiceTimers();
-      const wasCancelled = state.voiceCancelRequested;
+      if (state.voiceSessionId !== sessionId) return;
       const captured = (
         state.voiceBaseInput
           ? `${state.voiceBaseInput} ${state.voiceTranscript}`.trim()
           : state.voiceTranscript
       ).trim();
-      state.voiceRecognition = null;
-      state.voiceMode = null;
-      state.voiceState = "idle";
-      updateAssistantVoiceUI();
-      if (wasCancelled || hadError) return;
+      state.voiceSessionId++;
+      resetVoiceToIdle({ abortSpeech: false, stopRecorder: false });
       finalizeVoiceCommand(captured);
     };
 
     try {
       rec.start();
     } catch (_) {
-      clearVoiceTimers();
-      state.voiceRecognition = null;
-      state.voiceMode = null;
-      state.voiceState = "idle";
-      updateAssistantVoiceUI();
-      showToast(tr("voiceError"), "error");
+      fallbackFromBrokenSpeech(sessionId);
+    }
+  }
+
+  async function processRecordedAudioChunks(chunks, recMime, sessionId) {
+    if (state.voiceSessionId !== sessionId) return;
+    if (!chunks || chunks.length === 0) {
+      resetVoiceToIdle({ abortSpeech: false, stopRecorder: false });
+      showToast(tr("voiceNoSpeech"), "default");
+      return;
+    }
+
+    state.voiceState = "transcribing";
+    updateAssistantVoiceUI();
+
+    try {
+      const blob = new Blob(chunks, { type: recMime || "audio/webm" });
+      const audioB64 = await blobToBase64(blob);
+      if (state.voiceSessionId !== sessionId) return;
+      const res = await apiCall("assistant/transcribe", {
+        audio_base64: audioB64,
+        mime_type: recMime || "audio/webm",
+        language: state.lang,
+      });
+      if (state.voiceSessionId !== sessionId) return;
+      const spoken = String(res?.transcript || "").trim();
+      const baseText = state.voiceBaseInput;
+      resetVoiceToIdle({ abortSpeech: false, stopRecorder: false });
+      const combined = baseText ? `${baseText} ${spoken}`.trim() : spoken;
+      finalizeVoiceCommand(combined);
+    } catch (err) {
+      if (state.voiceSessionId !== sessionId) return;
+      resetVoiceToIdle({ abortSpeech: false, stopRecorder: false });
+      haptic("notify", "error");
+      showToast((err && err.message) || tr("voiceError"), "error");
     }
   }
 
   async function startMediaRecorderMode() {
-    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function" || typeof MediaRecorder === "undefined") {
+    if (!canUseMediaRecorder()) {
       showToast(tr("voiceNotSupported"), "error");
       return;
     }
 
+    const sessionId = ++state.voiceSessionId;
+    state.voiceMode = "recorder";
+    state.voiceStopping = false;
+    state.voiceState = "starting";
+    updateAssistantVoiceUI();
+
     let stream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const timeoutPromise = new Promise((_, reject) => {
+        state.voiceStartWatchdogId = setTimeout(
+          () => reject(Object.assign(new Error("Mic timeout"), { name: "NotAllowedError" })),
+          7000
+        );
+      });
+      stream = await Promise.race([
+        navigator.mediaDevices.getUserMedia({ audio: true }),
+        timeoutPromise,
+      ]);
     } catch (err) {
+      if (state.voiceSessionId !== sessionId) return;
+      resetVoiceToIdle({ abortSpeech: false, stopRecorder: false });
       const name = err?.name || "";
       if (name === "NotAllowedError" || name === "PermissionDeniedError") {
         showToast(tr("voicePermDenied"), "error");
       } else {
         showToast(tr("voiceError"), "error");
       }
+      return;
+    } finally {
+      if (state.voiceStartWatchdogId) {
+        clearTimeout(state.voiceStartWatchdogId);
+        state.voiceStartWatchdogId = null;
+      }
+    }
+
+    // If user already tapped stop/cancel while permission prompt was open
+    if (state.voiceSessionId !== sessionId) {
+      try { stream.getTracks().forEach((t) => t.stop()); } catch (_) {}
       return;
     }
 
@@ -3757,7 +3934,8 @@
     try {
       recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
     } catch (_) {
-      stream.getTracks().forEach((t) => t.stop());
+      try { stream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+      resetVoiceToIdle({ abortSpeech: false, stopRecorder: false });
       showToast(tr("voiceNotSupported"), "error");
       return;
     }
@@ -3765,115 +3943,171 @@
     const input = $("assistantInput");
     state.voiceBaseInput = (input?.value || "").trim();
     state.voiceChunks = [];
-    state.voiceCancelRequested = false;
     state.voiceStream = stream;
     state.voiceRecorder = recorder;
     state.voiceMode = "recorder";
     state.voiceState = "recording";
-    startVoiceClock();
+    startVoiceClock(sessionId);
 
     recorder.ondataavailable = (ev) => {
+      if (state.voiceSessionId !== sessionId) return;
       if (ev.data && ev.data.size > 0) state.voiceChunks.push(ev.data);
     };
 
-    recorder.onstop = async () => {
+    recorder.onerror = () => {
+      if (state.voiceSessionId !== sessionId) return;
+      resetVoiceToIdle({ abortSpeech: false, stopRecorder: false });
+      showToast(tr("voiceError"), "error");
+    };
+
+    recorder.onstop = () => {
+      if (state.voiceSessionId !== sessionId) return;
       clearVoiceTimers();
       releaseVoiceStream();
-      const wasCancelled = state.voiceCancelRequested;
       const chunks = state.voiceChunks.slice();
       const recMime = (recorder.mimeType || mimeType || "audio/webm").split(";")[0].trim();
       state.voiceChunks = [];
       state.voiceRecorder = null;
       state.voiceMode = null;
-
-      if (wasCancelled || chunks.length === 0) {
-        state.voiceState = "idle";
-        updateAssistantVoiceUI();
-        return;
-      }
-
-      state.voiceState = "transcribing";
-      updateAssistantVoiceUI();
-
-      try {
-        const blob = new Blob(chunks, { type: recMime || "audio/webm" });
-        const audioB64 = await blobToBase64(blob);
-        const res = await apiCall("assistant/transcribe", {
-          audio_base64: audioB64,
-          mime_type: recMime || "audio/webm",
-          language: state.lang,
-        });
-        const spoken = String(res?.transcript || "").trim();
-        state.voiceState = "idle";
-        updateAssistantVoiceUI();
-        const combined = state.voiceBaseInput
-          ? `${state.voiceBaseInput} ${spoken}`.trim()
-          : spoken;
-        finalizeVoiceCommand(combined);
-      } catch (err) {
-        state.voiceState = "idle";
-        updateAssistantVoiceUI();
-        haptic("notify", "error");
-        showToast((err && err.message) || tr("voiceError"), "error");
-      }
+      state.voiceStopping = false;
+      processRecordedAudioChunks(chunks, recMime, sessionId);
     };
 
     try {
-      recorder.start();
+      recorder.start(250);
     } catch (_) {
-      clearVoiceTimers();
-      releaseVoiceStream();
-      state.voiceRecorder = null;
-      state.voiceMode = null;
-      state.voiceState = "idle";
-      updateAssistantVoiceUI();
-      showToast(tr("voiceError"), "error");
+      try {
+        recorder.start();
+      } catch (_) {
+        resetVoiceToIdle({ abortSpeech: false, stopRecorder: false });
+        showToast(tr("voiceError"), "error");
+      }
     }
   }
 
   function stopAssistantVoice({ cancel = false } = {}) {
-    state.voiceCancelRequested = Boolean(cancel);
-    clearVoiceTimers();
-    if (state.voiceMode === "speech" && state.voiceRecognition) {
-      try {
-        if (cancel) state.voiceRecognition.abort();
-        else state.voiceRecognition.stop();
-      } catch (_) {
-        state.voiceRecognition = null;
-        state.voiceMode = null;
-        state.voiceState = "idle";
-        updateAssistantVoiceUI();
-      }
+    const activeSession = state.voiceSessionId;
+
+    // Immediate cancellation (sheet closed, ✕ clicked, submit pressed, or second tap while stopping)
+    if (cancel || state.voiceState === "starting" || state.voiceState === "transcribing" || state.voiceStopping) {
+      state.voiceSessionId++;
+      resetVoiceToIdle({ abortSpeech: true, stopRecorder: true });
       return;
     }
-    if (state.voiceMode === "recorder" && state.voiceRecorder) {
+
+    if (state.voiceMode === "speech" && state.voiceRecognition) {
+      const captured = (
+        state.voiceBaseInput
+          ? `${state.voiceBaseInput} ${state.voiceTranscript}`.trim()
+          : state.voiceTranscript
+      ).trim();
+
+      // If we already have live transcript text, finalize & reset UI IMMEDIATELY
+      // without waiting on browser rec.onend (which often hangs in Telegram WebView).
+      if (captured) {
+        state.voiceSessionId++;
+        resetVoiceToIdle({ abortSpeech: false, stopRecorder: false });
+        finalizeVoiceCommand(captured);
+        return;
+      }
+
+      // No text yet: give rec.stop() up to 550ms to flush a final result,
+      // then guarantee force-reset so the button can NEVER freeze.
+      state.voiceStopping = true;
+      if (state.voiceStartWatchdogId) {
+        clearTimeout(state.voiceStartWatchdogId);
+        state.voiceStartWatchdogId = null;
+      }
       try {
-        if (state.voiceRecorder.state !== "inactive") {
-          state.voiceRecorder.stop();
+        state.voiceRecognition.stop();
+      } catch (_) {
+        state.voiceSessionId++;
+        resetVoiceToIdle({ abortSpeech: true, stopRecorder: false });
+        showToast(tr("voiceNoSpeech"), "default");
+        return;
+      }
+      state.voiceStopWatchdogId = setTimeout(() => {
+        if (state.voiceSessionId !== activeSession) return;
+        const lateCaptured = (
+          state.voiceBaseInput
+            ? `${state.voiceBaseInput} ${state.voiceTranscript}`.trim()
+            : state.voiceTranscript
+        ).trim();
+        state.voiceSessionId++;
+        resetVoiceToIdle({ abortSpeech: true, stopRecorder: false });
+        if (lateCaptured) finalizeVoiceCommand(lateCaptured);
+        else showToast(tr("voiceNoSpeech"), "default");
+      }, 550);
+      return;
+    }
+
+    if (state.voiceMode === "recorder" && state.voiceRecorder) {
+      const recorder = state.voiceRecorder;
+      state.voiceStopping = true;
+      clearVoiceTimers();
+      try {
+        if (typeof recorder.requestData === "function" && recorder.state === "recording") {
+          recorder.requestData();
+        }
+      } catch (_) {}
+      try {
+        if (recorder.state && recorder.state !== "inactive") {
+          recorder.stop();
+        } else {
+          const chunks = state.voiceChunks.slice();
+          const recMime = (recorder.mimeType || "audio/webm").split(";")[0].trim();
+          state.voiceChunks = [];
+          detachVoiceHandles({ abortSpeech: false, stopRecorder: false });
+          releaseVoiceStream();
+          processRecordedAudioChunks(chunks, recMime, activeSession);
+          return;
         }
       } catch (_) {
-        releaseVoiceStream();
-        state.voiceRecorder = null;
-        state.voiceMode = null;
-        state.voiceState = "idle";
-        updateAssistantVoiceUI();
+        state.voiceSessionId++;
+        resetVoiceToIdle({ abortSpeech: false, stopRecorder: true });
+        showToast(tr("voiceError"), "error");
+        return;
       }
+      // Watchdog: if MediaRecorder.onstop never fires in a quirky WebView, flush after 900ms
+      state.voiceStopWatchdogId = setTimeout(() => {
+        if (state.voiceSessionId !== activeSession) return;
+        const chunks = state.voiceChunks.slice();
+        const recMime = (recorder.mimeType || "audio/webm").split(";")[0].trim();
+        state.voiceChunks = [];
+        detachVoiceHandles({ abortSpeech: false, stopRecorder: false });
+        releaseVoiceStream();
+        if (chunks.length > 0) {
+          processRecordedAudioChunks(chunks, recMime, activeSession);
+        } else {
+          state.voiceSessionId++;
+          resetVoiceToIdle({ abortSpeech: false, stopRecorder: false });
+          showToast(tr("voiceNoSpeech"), "default");
+        }
+      }, 900);
       return;
     }
-    releaseVoiceStream();
-    state.voiceState = "idle";
-    updateAssistantVoiceUI();
+
+    state.voiceSessionId++;
+    resetVoiceToIdle({ abortSpeech: true, stopRecorder: true });
   }
 
   function toggleAssistantVoice() {
-    if (state.assistantSending || state.voiceState === "transcribing") return;
-    if (state.voiceState === "recording") {
+    if (state.assistantSending) return;
+    if (state.voiceState === "transcribing") {
+      haptic("selection");
+      stopAssistantVoice({ cancel: true });
+      return;
+    }
+    if (state.voiceState === "recording" || state.voiceState === "starting") {
       haptic("selection");
       stopAssistantVoice({ cancel: false });
       return;
     }
+    $("assistantInput")?.blur();
     haptic("impact", "light");
-    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const SpeechRec = !state.voiceSpeechBroken
+      ? (window.SpeechRecognition || window.webkitSpeechRecognition)
+      : null;
     if (typeof SpeechRec === "function") {
       startSpeechRecognitionMode(SpeechRec);
     } else {
@@ -3883,7 +4117,7 @@
 
   async function handleAssistantSubmit(explicitText = null) {
     if (state.assistantSending) return;
-    if (state.voiceState === "recording") {
+    if (state.voiceState !== "idle") {
       stopAssistantVoice({ cancel: true });
     }
     const input = $("assistantInput");
@@ -3983,6 +4217,17 @@
 
     $("btnAssistantVoice")?.addEventListener("click", () => {
       toggleAssistantVoice();
+    });
+
+    $("btnAssistantVoiceCancel")?.addEventListener("click", () => {
+      haptic("selection");
+      stopAssistantVoice({ cancel: true });
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && state.voiceState !== "idle") {
+        stopAssistantVoice({ cancel: true });
+      }
     });
 
     $("assistantForm")?.addEventListener("submit", (e) => {
