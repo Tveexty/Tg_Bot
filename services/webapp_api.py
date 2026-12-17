@@ -657,6 +657,7 @@ async def _build_state_payload(
         ],
         "admin_link": admin_link,
         "office_roster": office_roster,
+        "voice_server_enabled": bool(settings.gemini_api_key),
     }
 
 

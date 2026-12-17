@@ -248,6 +248,100 @@ class AssistantParserTests(unittest.TestCase):
             ),
             "Ухожу в отпуск завтра",
         )
+        self.assertEqual(
+            _MOD._extract_generate_content_text(
+                {
+                    "candidates": [
+                        {
+                            "content": {
+                                "parts": [
+                                    {"text": "Mâine lucrez de acasă"}
+                                ]
+                            }
+                        }
+                    ]
+                }
+            ),
+            "Mâine lucrez de acasă",
+        )
+        self.assertEqual(_MOD._sanitize_transcript(' "Plec acasă" '), "Plec acasă")
+        self.assertEqual(_MOD._sanitize_transcript("[silence]"), "")
+        self.assertEqual(_MOD._sanitize_transcript("  (inaudible) "), "")
+
+    def test_spoken_romanian_english_russian_voice_commands(self) -> None:
+        # Romanian natural spoken phrases (with diacritics)
+        ro_remote = parse_local_command(
+            "Mâine lucrez de acasă",
+            today=date(2026, 12, 10),
+            lang="ro",
+        )
+        self.assertEqual(ro_remote["action"], "record_leave")
+        self.assertEqual(ro_remote["event_type"], "remote")
+        self.assertEqual(ro_remote["start_date"], "2026-12-11")
+
+        self.assertEqual(
+            parse_local_command("Sunt la birou", today=date(2026, 12, 10), lang="ro")["action"],
+            "check_in",
+        )
+        self.assertEqual(
+            parse_local_command("Am ajuns la muncă", today=date(2026, 12, 10), lang="ro")["action"],
+            "check_in",
+        )
+        self.assertEqual(
+            parse_local_command("Plec acasă", today=date(2026, 12, 10), lang="ro")["action"],
+            "check_out",
+        )
+        ro_exit = parse_local_command(
+            "Ies puțin la medic pentru 1 oră",
+            today=date(2026, 12, 10),
+            lang="ro",
+        )
+        self.assertEqual(ro_exit["action"], "create_exit")
+        self.assertEqual(ro_exit["reason_type"], "personal")
+
+        ro_sick = parse_local_command(
+            "Sunt bolnav astăzi",
+            today=date(2026, 12, 10),
+            lang="ro",
+        )
+        self.assertEqual(ro_sick["action"], "record_leave")
+        self.assertEqual(ro_sick["event_type"], "medical")
+
+        # English natural spoken phrases
+        en_wfh = parse_local_command(
+            "I'm working from home tomorrow",
+            today=date(2026, 12, 10),
+            lang="en",
+        )
+        self.assertEqual(en_wfh["action"], "record_leave")
+        self.assertEqual(en_wfh["event_type"], "remote")
+        self.assertEqual(en_wfh["start_date"], "2026-12-11")
+
+        self.assertEqual(
+            parse_local_command("What's my status?", today=date(2026, 12, 10), lang="en")["action"],
+            "status_info",
+        )
+        self.assertEqual(
+            parse_local_command("Going home now", today=date(2026, 12, 10), lang="en")["action"],
+            "check_out",
+        )
+        en_exit = parse_local_command(
+            "I need to step away for 1 hour",
+            today=date(2026, 12, 10),
+            lang="en",
+        )
+        self.assertEqual(en_exit["action"], "create_exit")
+        self.assertEqual(en_exit["duration_minutes"], 60)
+
+        # Russian natural spoken phrases (even if UI lang is ro/en)
+        ru_remote = parse_local_command(
+            "Я сегодня на удалёнке",
+            today=date(2026, 12, 10),
+            lang="ro",
+        )
+        self.assertEqual(ru_remote["action"], "record_leave")
+        self.assertEqual(ru_remote["event_type"], "remote")
+        self.assertEqual(ru_remote["start_date"], "2026-12-10")
 
 
 if __name__ == "__main__":

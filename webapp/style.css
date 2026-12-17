@@ -2949,6 +2949,11 @@ button {
   animation-delay: 0.45s;
 }
 
+.assistant-voice-status.is-live-meter .voice-status-bars i {
+  animation: none;
+  transition: height 75ms ease-out;
+}
+
 .assistant-voice-status.is-transcribing .voice-status-bars {
   display: none;
 }

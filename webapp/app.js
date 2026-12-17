@@ -1072,13 +1072,22 @@
     assistantHistory: [],
     assistantSending: false,
     voiceState: "idle", // idle | starting | recording | transcribing
-    voiceMode: null, // speech | recorder
+    voiceMode: null, // speech | recorder | wav
     voiceSessionId: 0,
     voiceSpeechBroken: false,
+    voiceRecorderBroken: false,
     voiceRecognition: null,
     voiceRecorder: null,
     voiceStream: null,
     voiceChunks: [],
+    voiceAudioCtx: null,
+    voiceAnalyser: null,
+    voiceMeterRafId: null,
+    voiceWavProcessor: null,
+    voiceWavSource: null,
+    voiceWavGain: null,
+    voiceWavBuffers: [],
+    voiceWavSampleRate: 44100,
     voiceTranscript: "",
     voiceBaseInput: "",
     voiceStopping: false,
@@ -3541,7 +3550,7 @@
   }
 
   // =========================================================================
-  // Voice Command Input (Hang-proof SpeechRecognition + MediaRecorder fallback)
+  // Voice Command Input (Multilingual RU/RO/EN: Server Audio + WAV + Speech)
   // =========================================================================
   function getVoiceLocale(lang) {
     if (lang === "ro") return "ro-RO";
@@ -3565,6 +3574,41 @@
     if (state.voiceStopWatchdogId) {
       clearTimeout(state.voiceStopWatchdogId);
       state.voiceStopWatchdogId = null;
+    }
+  }
+
+  function stopVoiceMeterAndAudioGraph() {
+    if (state.voiceMeterRafId) {
+      cancelAnimationFrame(state.voiceMeterRafId);
+      state.voiceMeterRafId = null;
+    }
+    const bar = $("assistantVoiceStatus");
+    if (bar) {
+      bar.classList.remove("is-live-meter");
+      bar.querySelectorAll(".voice-status-bars i").forEach((el) => {
+        el.style.height = "";
+      });
+    }
+    if (state.voiceWavProcessor) {
+      state.voiceWavProcessor.onaudioprocess = null;
+      try { state.voiceWavProcessor.disconnect(); } catch (_) {}
+      state.voiceWavProcessor = null;
+    }
+    if (state.voiceWavSource) {
+      try { state.voiceWavSource.disconnect(); } catch (_) {}
+      state.voiceWavSource = null;
+    }
+    if (state.voiceWavGain) {
+      try { state.voiceWavGain.disconnect(); } catch (_) {}
+      state.voiceWavGain = null;
+    }
+    state.voiceAnalyser = null;
+    if (state.voiceAudioCtx) {
+      const ctx = state.voiceAudioCtx;
+      state.voiceAudioCtx = null;
+      try {
+        if (ctx.state !== "closed") ctx.close().catch(() => {});
+      } catch (_) {}
     }
   }
 
@@ -3607,9 +3651,11 @@
 
   function resetVoiceToIdle({ abortSpeech = true, stopRecorder = true } = {}) {
     clearVoiceTimers();
+    stopVoiceMeterAndAudioGraph();
     detachVoiceHandles({ abortSpeech, stopRecorder });
     releaseVoiceStream();
     state.voiceChunks = [];
+    state.voiceWavBuffers = [];
     state.voiceMode = null;
     state.voiceStopping = false;
     state.voiceState = "idle";
@@ -3673,12 +3719,15 @@
     });
   }
 
-  function canUseMediaRecorder() {
+  function canCaptureAudio() {
     return Boolean(
       navigator.mediaDevices &&
-      typeof navigator.mediaDevices.getUserMedia === "function" &&
-      typeof MediaRecorder !== "undefined"
+      typeof navigator.mediaDevices.getUserMedia === "function"
     );
+  }
+
+  function getAudioContextCtor() {
+    return window.AudioContext || window.webkitAudioContext || null;
   }
 
   function pickRecorderMimeType() {
@@ -3692,6 +3741,117 @@
       "audio/ogg;codecs=opus",
     ];
     return candidates.find((m) => MediaRecorder.isTypeSupported(m)) || "";
+  }
+
+  function encodeWav16k(float32Chunks, inputSampleRate) {
+    const srcRate = Math.max(8000, Number(inputSampleRate) || 44100);
+    const targetRate = 16000;
+    let totalLen = 0;
+    for (let i = 0; i < float32Chunks.length; i++) {
+      totalLen += float32Chunks[i].length;
+    }
+    if (totalLen === 0) return new Blob([], { type: "audio/wav" });
+
+    const merged = new Float32Array(totalLen);
+    let offset = 0;
+    for (let i = 0; i < float32Chunks.length; i++) {
+      merged.set(float32Chunks[i], offset);
+      offset += float32Chunks[i].length;
+    }
+
+    let samples;
+    if (srcRate === targetRate) {
+      samples = merged;
+    } else {
+      const ratio = srcRate / targetRate;
+      const outLen = Math.max(1, Math.floor(merged.length / ratio));
+      samples = new Float32Array(outLen);
+      for (let i = 0; i < outLen; i++) {
+        const start = Math.floor(i * ratio);
+        const end = Math.min(merged.length, Math.max(start + 1, Math.floor((i + 1) * ratio)));
+        let sum = 0;
+        for (let j = start; j < end; j++) sum += merged[j];
+        samples[i] = sum / (end - start);
+      }
+    }
+
+    const dataSize = samples.length * 2;
+    const buffer = new ArrayBuffer(44 + dataSize);
+    const view = new DataView(buffer);
+    const writeStr = (pos, str) => {
+      for (let i = 0; i < str.length; i++) view.setUint8(pos + i, str.charCodeAt(i));
+    };
+
+    writeStr(0, "RIFF");
+    view.setUint32(4, 36 + dataSize, true);
+    writeStr(8, "WAVE");
+    writeStr(12, "fmt ");
+    view.setUint32(16, 16, true); // PCM chunk size
+    view.setUint16(20, 1, true); // Linear PCM
+    view.setUint16(22, 1, true); // Mono
+    view.setUint32(24, targetRate, true);
+    view.setUint32(28, targetRate * 2, true); // Byte rate
+    view.setUint16(32, 2, true); // Block align
+    view.setUint16(34, 16, true); // 16-bit
+    writeStr(36, "data");
+    view.setUint32(40, dataSize, true);
+
+    let ptr = 44;
+    for (let i = 0; i < samples.length; i++) {
+      const s = Math.max(-1, Math.min(1, samples[i]));
+      view.setInt16(ptr, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+      ptr += 2;
+    }
+    return new Blob([buffer], { type: "audio/wav" });
+  }
+
+  function startVoiceMeter(stream, sessionId, existingCtx = null, existingSource = null) {
+    try {
+      const AudioCtx = getAudioContextCtor();
+      if (!AudioCtx && !existingCtx) return;
+      const ctx = existingCtx || new AudioCtx();
+      if (!existingCtx) state.voiceAudioCtx = ctx;
+      if (ctx.state === "suspended") ctx.resume().catch(() => {});
+
+      const source = existingSource || ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.65;
+      source.connect(analyser);
+      state.voiceAnalyser = analyser;
+
+      const bar = $("assistantVoiceStatus");
+      const bars = bar ? Array.from(bar.querySelectorAll(".voice-status-bars i")) : [];
+      if (!bar || bars.length === 0) return;
+
+      bar.classList.add("is-live-meter");
+      const buf = new Uint8Array(analyser.frequencyBinCount);
+      const weights = [0.75, 1.0, 0.9, 0.65];
+
+      const tick = () => {
+        if (state.voiceSessionId !== sessionId || state.voiceState !== "recording" || !state.voiceAnalyser) {
+          return;
+        }
+        analyser.getByteTimeDomainData(buf);
+        let sumSq = 0;
+        for (let i = 0; i < buf.length; i++) {
+          const norm = (buf[i] - 128) / 128;
+          sumSq += norm * norm;
+        }
+        const rms = Math.sqrt(sumSq / buf.length);
+        const level = Math.min(1, rms * 5.2);
+        const now = performance.now() / 180;
+        bars.forEach((el, idx) => {
+          const shimmer = 0.85 + 0.15 * Math.sin(now + idx * 1.3);
+          const h = Math.round(4 + level * 10 * (weights[idx] || 0.8) * shimmer);
+          el.style.height = `${Math.max(4, Math.min(14, h))}px`;
+        });
+        state.voiceMeterRafId = requestAnimationFrame(tick);
+      };
+      state.voiceMeterRafId = requestAnimationFrame(tick);
+    } catch (_) {
+      // Non-critical visual enhancement; CSS wave animation remains active
+    }
   }
 
   function startVoiceClock(sessionId) {
@@ -3729,8 +3889,8 @@
     if (state.voiceSessionId !== sessionId) return;
     state.voiceSpeechBroken = true;
     resetVoiceToIdle({ abortSpeech: true, stopRecorder: false });
-    if (canUseMediaRecorder()) {
-      startMediaRecorderMode();
+    if (canCaptureAudio()) {
+      startAudioCaptureMode();
     } else {
       showToast(tr("voiceNotSupported"), "error");
     }
@@ -3748,7 +3908,7 @@
 
     rec.lang = getVoiceLocale(state.lang);
     rec.interimResults = true;
-    rec.continuous = false;
+    rec.continuous = true;
     rec.maxAlternatives = 1;
 
     const input = $("assistantInput");
@@ -3786,15 +3946,16 @@
         clearTimeout(state.voiceStartWatchdogId);
         state.voiceStartWatchdogId = null;
       }
-      let finalChunk = "";
-      let interimChunk = "";
+      const finals = [];
+      const interims = [];
       for (let i = 0; i < event.results.length; i++) {
         const res = event.results[i];
-        const txt = (res[0] && res[0].transcript) ? res[0].transcript : "";
-        if (res.isFinal) finalChunk += txt;
-        else interimChunk += txt;
+        const txt = (res[0] && res[0].transcript) ? String(res[0].transcript).trim() : "";
+        if (!txt) continue;
+        if (res.isFinal) finals.push(txt);
+        else interims.push(txt);
       }
-      const combined = `${finalChunk} ${interimChunk}`.trim();
+      const combined = [...finals, ...interims].join(" ").replace(/\s+/g, " ").trim();
       state.voiceTranscript = combined;
       if (input) {
         input.value = state.voiceBaseInput
@@ -3815,7 +3976,7 @@
         code === "network" ||
         code === "audio-capture" ||
         code === "language-not-supported";
-      if (recoverableForFallback && canUseMediaRecorder() && !state.voiceTranscript) {
+      if (recoverableForFallback && canCaptureAudio() && !state.voiceTranscript) {
         fallbackFromBrokenSpeech(sessionId);
         return;
       }
@@ -3836,6 +3997,9 @@
           ? `${state.voiceBaseInput} ${state.voiceTranscript}`.trim()
           : state.voiceTranscript
       ).trim();
+      if (!captured && state.data?.voice_server_enabled && canCaptureAudio()) {
+        state.voiceSpeechBroken = true;
+      }
       state.voiceSessionId++;
       resetVoiceToIdle({ abortSpeech: false, stopRecorder: false });
       finalizeVoiceCommand(captured);
@@ -3848,9 +4012,9 @@
     }
   }
 
-  async function processRecordedAudioChunks(chunks, recMime, sessionId) {
+  async function processRecordedAudioBlob(blob, recMime, sessionId) {
     if (state.voiceSessionId !== sessionId) return;
-    if (!chunks || chunks.length === 0) {
+    if (!blob || blob.size < 128) {
       resetVoiceToIdle({ abortSpeech: false, stopRecorder: false });
       showToast(tr("voiceNoSpeech"), "default");
       return;
@@ -3860,12 +4024,12 @@
     updateAssistantVoiceUI();
 
     try {
-      const blob = new Blob(chunks, { type: recMime || "audio/webm" });
       const audioB64 = await blobToBase64(blob);
       if (state.voiceSessionId !== sessionId) return;
+      const cleanMime = String(recMime || blob.type || "audio/webm").split(";")[0].trim() || "audio/webm";
       const res = await apiCall("assistant/transcribe", {
         audio_base64: audioB64,
-        mime_type: recMime || "audio/webm",
+        mime_type: cleanMime,
         language: state.lang,
       });
       if (state.voiceSessionId !== sessionId) return;
@@ -3882,8 +4046,109 @@
     }
   }
 
-  async function startMediaRecorderMode() {
-    if (!canUseMediaRecorder()) {
+  async function processRecordedAudioChunks(chunks, recMime, sessionId) {
+    if (state.voiceSessionId !== sessionId) return;
+    if (!chunks || chunks.length === 0) {
+      if (Date.now() - (state.voiceStartedAtMs || 0) >= 400) {
+        state.voiceRecorderBroken = true;
+      }
+      resetVoiceToIdle({ abortSpeech: false, stopRecorder: false });
+      showToast(tr("voiceNoSpeech"), "default");
+      return;
+    }
+    const blob = new Blob(chunks, { type: recMime || "audio/webm" });
+    if (blob.size < 128 && Date.now() - (state.voiceStartedAtMs || 0) >= 400) {
+      state.voiceRecorderBroken = true;
+    }
+    await processRecordedAudioBlob(blob, recMime || "audio/webm", sessionId);
+  }
+
+  function startWavCapture(stream, sessionId) {
+    const AudioCtx = getAudioContextCtor();
+    if (!AudioCtx) {
+      try { stream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+      resetVoiceToIdle({ abortSpeech: false, stopRecorder: false });
+      showToast(tr("voiceNotSupported"), "error");
+      return false;
+    }
+
+    try {
+      const ctx = new AudioCtx();
+      if (ctx.state === "suspended") ctx.resume().catch(() => {});
+      const source = ctx.createMediaStreamSource(stream);
+      const processor = ctx.createScriptProcessor(4096, 1, 1);
+      const zeroGain = ctx.createGain();
+      zeroGain.gain.value = 0;
+
+      const input = $("assistantInput");
+      state.voiceBaseInput = (input?.value || "").trim();
+      state.voiceWavBuffers = [];
+      state.voiceWavSampleRate = ctx.sampleRate || 44100;
+      state.voiceAudioCtx = ctx;
+      state.voiceWavSource = source;
+      state.voiceWavProcessor = processor;
+      state.voiceWavGain = zeroGain;
+      state.voiceStream = stream;
+      state.voiceMode = "wav";
+      state.voiceState = "recording";
+
+      processor.onaudioprocess = (ev) => {
+        if (state.voiceSessionId !== sessionId || state.voiceState !== "recording") return;
+        const ch = ev.inputBuffer.getChannelData(0);
+        if (ch && ch.length > 0) {
+          state.voiceWavBuffers.push(new Float32Array(ch));
+        }
+      };
+
+      source.connect(processor);
+      processor.connect(zeroGain);
+      zeroGain.connect(ctx.destination);
+
+      startVoiceClock(sessionId);
+      startVoiceMeter(stream, sessionId, ctx, source);
+      return true;
+    } catch (_) {
+      try { stream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+      resetVoiceToIdle({ abortSpeech: false, stopRecorder: false });
+      showToast(tr("voiceError"), "error");
+      return false;
+    }
+  }
+
+  async function requestMicStream(sessionId) {
+    const preferredConstraints = {
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      },
+    };
+    const timeoutPromise = new Promise((_, reject) => {
+      state.voiceStartWatchdogId = setTimeout(
+        () => reject(Object.assign(new Error("Mic timeout"), { name: "NotAllowedError" })),
+        7000
+      );
+    });
+    try {
+      return await Promise.race([
+        navigator.mediaDevices.getUserMedia(preferredConstraints),
+        timeoutPromise,
+      ]);
+    } catch (err) {
+      if (state.voiceSessionId !== sessionId) throw err;
+      const name = err?.name || "";
+      if (name === "OverconstrainedError" || name === "TypeError") {
+        return await Promise.race([
+          navigator.mediaDevices.getUserMedia({ audio: true }),
+          timeoutPromise,
+        ]);
+      }
+      throw err;
+    }
+  }
+
+  async function startAudioCaptureMode() {
+    if (!canCaptureAudio()) {
       showToast(tr("voiceNotSupported"), "error");
       return;
     }
@@ -3896,16 +4161,7 @@
 
     let stream;
     try {
-      const timeoutPromise = new Promise((_, reject) => {
-        state.voiceStartWatchdogId = setTimeout(
-          () => reject(Object.assign(new Error("Mic timeout"), { name: "NotAllowedError" })),
-          7000
-        );
-      });
-      stream = await Promise.race([
-        navigator.mediaDevices.getUserMedia({ audio: true }),
-        timeoutPromise,
-      ]);
+      stream = await requestMicStream(sessionId);
     } catch (err) {
       if (state.voiceSessionId !== sessionId) return;
       resetVoiceToIdle({ abortSpeech: false, stopRecorder: false });
@@ -3929,14 +4185,19 @@
       return;
     }
 
+    // Use pure-JS 16kHz PCM WAV fallback when MediaRecorder is missing or flagged broken
+    if (state.voiceRecorderBroken || typeof MediaRecorder === "undefined") {
+      startWavCapture(stream, sessionId);
+      return;
+    }
+
     const mimeType = pickRecorderMimeType();
     let recorder;
     try {
       recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
     } catch (_) {
-      try { stream.getTracks().forEach((t) => t.stop()); } catch (_) {}
-      resetVoiceToIdle({ abortSpeech: false, stopRecorder: false });
-      showToast(tr("voiceNotSupported"), "error");
+      state.voiceRecorderBroken = true;
+      startWavCapture(stream, sessionId);
       return;
     }
 
@@ -3948,6 +4209,7 @@
     state.voiceMode = "recorder";
     state.voiceState = "recording";
     startVoiceClock(sessionId);
+    startVoiceMeter(stream, sessionId);
 
     recorder.ondataavailable = (ev) => {
       if (state.voiceSessionId !== sessionId) return;
@@ -3956,6 +4218,7 @@
 
     recorder.onerror = () => {
       if (state.voiceSessionId !== sessionId) return;
+      state.voiceRecorderBroken = true;
       resetVoiceToIdle({ abortSpeech: false, stopRecorder: false });
       showToast(tr("voiceError"), "error");
     };
@@ -3963,6 +4226,7 @@
     recorder.onstop = () => {
       if (state.voiceSessionId !== sessionId) return;
       clearVoiceTimers();
+      stopVoiceMeterAndAudioGraph();
       releaseVoiceStream();
       const chunks = state.voiceChunks.slice();
       const recMime = (recorder.mimeType || mimeType || "audio/webm").split(";")[0].trim();
@@ -3973,14 +4237,20 @@
       processRecordedAudioChunks(chunks, recMime, sessionId);
     };
 
+    // On iOS Safari / WKWebView, audio/mp4 produces corrupt fragments when started with timeslice.
+    // Use recorder.start() without timeslice for MP4, and 250ms timeslice for WebM/Ogg.
+    const isMp4 = (recorder.mimeType || mimeType || "").toLowerCase().includes("mp4");
     try {
-      recorder.start(250);
+      if (isMp4) recorder.start();
+      else recorder.start(250);
     } catch (_) {
       try {
         recorder.start();
       } catch (_) {
-        resetVoiceToIdle({ abortSpeech: false, stopRecorder: false });
-        showToast(tr("voiceError"), "error");
+        state.voiceRecorderBroken = true;
+        stopVoiceMeterAndAudioGraph();
+        state.voiceRecorder = null;
+        startWavCapture(stream, sessionId);
       }
     }
   }
@@ -3992,6 +4262,21 @@
     if (cancel || state.voiceState === "starting" || state.voiceState === "transcribing" || state.voiceStopping) {
       state.voiceSessionId++;
       resetVoiceToIdle({ abortSpeech: true, stopRecorder: true });
+      return;
+    }
+
+    if (state.voiceMode === "wav") {
+      state.voiceStopping = true;
+      clearVoiceTimers();
+      const buffers = state.voiceWavBuffers.slice();
+      const sampleRate = state.voiceWavSampleRate || 44100;
+      state.voiceWavBuffers = [];
+      stopVoiceMeterAndAudioGraph();
+      releaseVoiceStream();
+      state.voiceMode = null;
+      state.voiceStopping = false;
+      const wavBlob = encodeWav16k(buffers, sampleRate);
+      processRecordedAudioBlob(wavBlob, "audio/wav", activeSession);
       return;
     }
 
@@ -4033,6 +4318,9 @@
             ? `${state.voiceBaseInput} ${state.voiceTranscript}`.trim()
             : state.voiceTranscript
         ).trim();
+        if (!lateCaptured && state.data?.voice_server_enabled && canCaptureAudio()) {
+          state.voiceSpeechBroken = true;
+        }
         state.voiceSessionId++;
         resetVoiceToIdle({ abortSpeech: true, stopRecorder: false });
         if (lateCaptured) finalizeVoiceCommand(lateCaptured);
@@ -4045,6 +4333,7 @@
       const recorder = state.voiceRecorder;
       state.voiceStopping = true;
       clearVoiceTimers();
+      stopVoiceMeterAndAudioGraph();
       try {
         if (typeof recorder.requestData === "function" && recorder.state === "recording") {
           recorder.requestData();
@@ -4079,6 +4368,7 @@
         if (chunks.length > 0) {
           processRecordedAudioChunks(chunks, recMime, activeSession);
         } else {
+          state.voiceRecorderBroken = true;
           state.voiceSessionId++;
           resetVoiceToIdle({ abortSpeech: false, stopRecorder: false });
           showToast(tr("voiceNoSpeech"), "default");
@@ -4105,13 +4395,23 @@
     }
     $("assistantInput")?.blur();
     haptic("impact", "light");
+
+    const serverVoice = Boolean(state.data?.voice_server_enabled);
     const SpeechRec = !state.voiceSpeechBroken
       ? (window.SpeechRecognition || window.webkitSpeechRecognition)
       : null;
-    if (typeof SpeechRec === "function") {
+
+    // Prefer high-accuracy server-side multilingual transcription (RU / RO / EN)
+    // whenever available — avoids silent/broken SpeechRecognition stubs inside
+    // Telegram iOS/Android/Desktop WebViews and auto-detects spoken language.
+    if (serverVoice && canCaptureAudio()) {
+      startAudioCaptureMode();
+    } else if (typeof SpeechRec === "function") {
       startSpeechRecognitionMode(SpeechRec);
+    } else if (canCaptureAudio()) {
+      startAudioCaptureMode();
     } else {
-      startMediaRecorderMode();
+      showToast(tr("voiceNotSupported"), "error");
     }
   }
 

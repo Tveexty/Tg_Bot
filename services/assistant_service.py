@@ -346,20 +346,21 @@ def parse_local_command(
     if re.search(
         r"(?:я\s+)?уш[ёе]л\s*(?:домой|с\s+работы)?\b|ухожу\s+(?:домой|с\s+работы)|"
         r"заверш\w*\s+(?:рабочий\s+)?день|закончил\w*\s+работ|"
-        r"am\s+plecat(?:\s+acas[ăa])?|[îi]nchei\w*\s+ziua|"
-        r"check\s*-?\s*out|end\s+(?:my\s+)?(?:work\s*)?day|leaving\s+(?:work|for\s+the\s+day)",
+        r"am\s+plecat(?:\s+acas[ăa])?|plec\s+acas[ăa]|[îi]nchei\w*\s+ziua|"
+        r"check\s*-?\s*out|end\s+(?:my\s+)?(?:work\s*)?day|leaving\s+(?:work|for\s+the\s+day)|going\s+home",
         lower,
-    ) and not re.search(r"отпуск|больнич|выход\s+из\s+офис|врач|клиник|банк|мед|клиент|встреч", lower):
+    ) and not re.search(r"отпуск|больнич|выход\s+из\s+офис|врач|клиник|банк|мед|клиент|встреч|concedi|medical|medic", lower):
         return {"action": "check_out"}
 
     # 4. Check-in ("я пришёл", "я на работе", "присутствую", "sunt la oficiu", "check in")
     if re.search(
-        r"я\s+(?:приш[ёе]л|пришла|на\s+работе|в\s+офисе|на\s+месте)|"
+        r"(?:я\s+)?(?:приш[ёе]л|пришла)(?:\s+на\s+работу|\s+в\s+офис)?\b|"
+        r"я\s+(?:на\s+работе|в\s+офисе|на\s+месте)|"
         r"присутству\w*|отмет\w*\s+приход|"
-        r"sunt\s+(?:prezent|la\s+oficiu|la\s+munc[ăa])|am\s+venit\s+la|"
-        r"check\s*-?\s*in|i['’]?m\s+(?:at\s+work|in\s+the\s+office|here)",
+        r"sunt\s+(?:prezent\w*|la\s+oficiu|la\s+birou|la\s+munc[ăa])|am\s+(?:venit|ajuns)\s+la|"
+        r"check\s*-?\s*in|i['’]?m\s+(?:at\s+work|in\s+the\s+office|here)|arrived\s+at\s+(?:work|the\s+office)",
         lower,
-    ) and not re.search(r"отпуск|больнич|удален|удалён|выход|вышел", lower):
+    ) and not re.search(r"отпуск|больнич|удален|удалён|выход|вышел|concedi|medical|remote", lower):
         return {"action": "check_in"}
 
     # 5. Cancel leave ("отмени отпуск", "удали больничный", "anulează concediul", "cancel vacation")
@@ -377,7 +378,7 @@ def parse_local_command(
     # 6. Status query ("сколько часов", "мой статус", "сводка", "status", "how many hours")
     if re.search(
         r"мой\s+статус|какой\s+статус|сколько\s+(?:часов|дней|отработал)|сводк|итого|"
-        r"statusul\s+meu|c[âa]te\s+ore|my\s+status|how\s+many\s+hours|summary",
+        r"statusul\s+meu|c[âa]te\s+ore|my\s+status|what['’]?s\s+my\s+status|how\s+many\s+hours|summary",
         lower,
     ):
         return {"action": "status_info"}
@@ -386,7 +387,8 @@ def parse_local_command(
     is_exit_verb = bool(
         re.search(
             r"выхож\w*|вышел\b|вышла\b|выйти\b|выйду\b|отойд\w*|отош[ёе]л|отошла|"
-            r"отлуч\w*|ies\s+din\s+oficiu|plec\s+din\s+oficiu|step\s+out|stepping\s+out|"
+            r"отлуч\w*|ies\s+(?:din\s+(?:oficiu|birou)|pu[țt]in|pentru|la\s+medic|la\s+banc)|"
+            r"plec\s+(?:din\s+(?:oficiu|birou)|pu[țt]in)|step(?:ping)?\s+(?:out|away)|"
             r"pop\s+out|going\s+out\s+for",
             lower,
         )
@@ -395,14 +397,14 @@ def parse_local_command(
         re.search(
             r"к\s+врачу|в\s+банк|в\s+аптек|в\s+поликлиник|по\s+мед\w*\s+причин|"
             r"к\s+клиент|на\s+встреч|по\s+рабоч\w*\s+дел|по\s+личн\w*\s+дел|"
-            r"interes\s+de\s+serviciu|motive\s+personale|work\s+business|personal\s+errand",
+            r"interes\s+de\s+serviciu|motive\s+personale|la\s+medic|work\s+business|personal\s+errand",
             lower,
         )
     )
     has_leave_keyword = bool(
         re.search(
             r"отпуск\w*|concedi\w*|vacation\b|pto\b|больнич\w*|sick\s*leave|concediu\s+medical|"
-            r"удал[ёе]н\w*|работа\w*\s+из\s+дома|из\s+дома|distan[țt]\w*|remote\b|work\s+from\s+home|\bwfh\b",
+            r"удал[ёе]н\w*|работа\w*\s+из\s+дома|из\s+дома|distan[țt]\w*|de\s+acas[ăa]|remote\b|work(?:ing)?\s+from\s+home|\bwfh\b",
             lower,
         )
     )
@@ -438,11 +440,11 @@ def parse_local_command(
 
     # 8. Leave / Sick / Remote ("отпуск", "больничный", "удалёнка")
     event_type: str | None = None
-    if re.search(r"больнич\w*|заболел\w*|болею|температур|concediu\s+medical|medical\b|sick\b", lower):
+    if re.search(r"больнич\w*|заболел\w*|болею|температур|concediu\s+medical|sunt\s+bolnav\w*|am\s+febr[ăa]|medical\b|sick\b", lower):
         event_type = "medical"
     elif re.search(
         r"удал[ёе]н\w*|работа\w*\s+из\s+дома|из\s+дома|дома\s+работа|"
-        r"la\s+distan[țt]\w*|de\s+acas[ăa]|remote\b|work\s+from\s+home|\bwfh\b",
+        r"la\s+distan[țt]\w*|de\s+acas[ăa]|remote\b|work(?:ing)?\s+from\s+home|\bwfh\b",
         lower,
     ):
         event_type = "remote"
@@ -753,6 +755,27 @@ def _extract_interaction_text(data: dict[str, Any]) -> str:
     return ""
 
 
+def _extract_generate_content_text(data: dict[str, Any]) -> str:
+    """Extract plain text from a generateContent response payload."""
+    candidates = data.get("candidates")
+    if isinstance(candidates, list) and candidates:
+        content = candidates[0].get("content") if isinstance(candidates[0], dict) else None
+        parts = content.get("parts") if isinstance(content, dict) else None
+        if isinstance(parts, list):
+            chunks = [str(p.get("text") or "").strip() for p in parts if isinstance(p, dict)]
+            return " ".join(c for c in chunks if c).strip()
+    return ""
+
+
+def _sanitize_transcript(raw_text: str) -> str:
+    cleaned = " ".join(str(raw_text or "").split()).strip()
+    if len(cleaned) >= 2 and cleaned[0] in ('"', "'", "«") and cleaned[-1] in ('"', "'", "»"):
+        cleaned = cleaned[1:-1].strip()
+    if cleaned.lower() in ("", "none", "null", "[silence]", "(silence)", "[inaudible]", "(inaudible)"):
+        return ""
+    return cleaned[:500]
+
+
 async def transcribe_voice_command(
     *,
     audio_base64: str,
@@ -760,7 +783,11 @@ async def transcribe_voice_command(
     api_key: str,
     lang: str = "ru",
 ) -> str:
-    """Transcribe a short employee voice command via Gemini 3.5 Transcribe (v1beta Interactions API)."""
+    """
+    Transcribe a short employee voice command in Russian, Romanian, or English.
+    Primary: Gemini 3.5 Transcribe via v1beta Interactions API.
+    Fallback: Gemini 4 Hydrogen multimodal generateContent (inlineData) if Interactions returns an error.
+    """
     import aiohttp
 
     clean_b64, clean_mime = validate_audio_payload(audio_base64, mime_type)
@@ -769,11 +796,15 @@ async def transcribe_voice_command(
 
     lang_full = {"ro": "Romanian", "ru": "Russian", "en": "English"}.get(lang, "Russian")
     prompt = (
-        f"Transcribe this short employee attendance voice command verbatim in {lang_full}. "
-        "Output only the spoken words without quotes, timestamps, or commentary."
+        "Listen carefully to this short employee workplace attendance voice command. "
+        f"The speaker may speak in Russian, Romanian, or English (UI language hint: {lang_full}). "
+        "Transcribe the exact spoken words verbatim in the language actually spoken "
+        "(keep Russian Cyrillic, Romanian diacritics ă/â/î/ș/ț, or English spelling accurately). "
+        "Output ONLY the spoken text with no quotes, labels, timestamps, or commentary. "
+        "If no human speech is audible, output an empty string."
     )
 
-    payload = {
+    interactions_payload = {
         "model": GEMINI_TRANSCRIBE_MODEL,
         "input": [
             {
@@ -788,51 +819,80 @@ async def transcribe_voice_command(
         ],
         "store": False,
     }
+    generate_payload = {
+        "contents": [
+            {
+                "role": "user",
+                "parts": [
+                    {
+                        "inlineData": {
+                            "mimeType": clean_mime,
+                            "data": clean_b64,
+                        }
+                    },
+                    {"text": prompt},
+                ],
+            }
+        ],
+    }
     headers = {
         "Content-Type": "application/json",
         "x-goog-api-key": api_key,
         "User-Agent": "aistudio-build",
     }
 
-    timeout = aiohttp.ClientTimeout(total=22)
+    timeout = aiohttp.ClientTimeout(total=24)
     retryable_statuses = {429, 500, 502, 503, 504}
-    data: dict[str, Any] | None = None
     last_error = "Voice transcription failed"
 
     async with aiohttp.ClientSession(timeout=timeout) as session:
+        # 1. Primary: v1beta/interactions with gemini-3.5-transcribe
         for attempt in range(2):
             try:
                 async with session.post(
                     GEMINI_INTERACTIONS_ENDPOINT,
-                    json=payload,
+                    json=interactions_payload,
                     headers=headers,
                 ) as resp:
                     raw_text = await resp.text()
                     if resp.status in retryable_statuses and attempt < 1:
-                        logger.warning(
-                            "Gemini transcribe transient HTTP %s: %s",
-                            resp.status,
-                            raw_text[:200],
-                        )
-                        await asyncio.sleep(0.6)
+                        logger.warning("Gemini transcribe transient HTTP %s: %s", resp.status, raw_text[:200])
+                        await asyncio.sleep(0.5)
                         continue
-                    if resp.status >= 400:
-                        logger.warning("Gemini transcribe error %s: %s", resp.status, raw_text[:300])
-                        raise AssistantApiError(f"Transcription HTTP {resp.status}")
-                    data = json.loads(raw_text)
+                    if resp.status < 400:
+                        data = json.loads(raw_text)
+                        transcript = _sanitize_transcript(_extract_interaction_text(data))
+                        if transcript:
+                            return transcript
+                        # Empty output from primary -> try multimodal fallback once before concluding silence
+                        break
+                    last_error = f"Transcription HTTP {resp.status}"
+                    logger.warning("Gemini transcribe error %s: %s", resp.status, raw_text[:300])
                     break
-            except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
+            except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as exc:
                 last_error = f"Transcription connection error: {exc}"
                 if attempt < 1:
-                    await asyncio.sleep(0.6)
+                    await asyncio.sleep(0.5)
                     continue
-                raise AssistantApiError(last_error) from exc
+                break
 
-    if data is None:
-        raise AssistantApiError(last_error)
-
-    transcript = " ".join(_extract_interaction_text(data).split()).strip()
-    return transcript[:500]
+        # 2. Fallback: multimodal generateContent with gemini-4-hydrogen
+        try:
+            async with session.post(
+                GEMINI_ENDPOINT,
+                json=generate_payload,
+                headers=headers,
+            ) as resp:
+                raw_text = await resp.text()
+                if resp.status >= 400:
+                    logger.warning("Gemini multimodal fallback error %s: %s", resp.status, raw_text[:300])
+                    raise AssistantApiError(last_error)
+                data = json.loads(raw_text)
+                return _sanitize_transcript(_extract_generate_content_text(data))
+        except AssistantApiError:
+            raise
+        except Exception as exc:
+            raise AssistantApiError(f"{last_error} ({exc})") from exc
 
 
 def format_clarify_reply(lang: str) -> str:
