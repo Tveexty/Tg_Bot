@@ -2958,6 +2958,14 @@ button {
   animation: voiceDotBlink 1s ease-in-out infinite;
 }
 
+.voice-preview-langs {
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  opacity: 0.78;
+}
+
 .voice-preview-text {
   font-size: 14.5px;
   line-height: 1.4;

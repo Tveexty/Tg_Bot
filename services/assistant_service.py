@@ -22,11 +22,13 @@ ALLOWED_AUDIO_MIMES = frozenset(
     {
         "audio/webm",
         "audio/ogg",
+        "audio/opus",
         "audio/mp4",
         "audio/mpeg",
         "audio/mp3",
         "audio/wav",
         "audio/x-wav",
+        "audio/flac",
         "audio/aac",
         "audio/x-m4a",
         "audio/m4a",
@@ -205,29 +207,79 @@ def _extract_date_tokens(text: str, today: date) -> list[tuple[int, str, Any]]:
     return [(pos, kind, val) for pos, _, kind, val in found]
 
 
+_SPOKEN_NUM_BEFORE_UNIT: list[tuple[str, str]] = [
+    (r"\b(?:полтора|полторы|o\s+or[ăa]\s+[șs]i\s+jum[ăa]tate|one\s+and\s+a\s+half|an?\s+hour\s+and\s+a\s+half)\b", "1.5"),
+    (r"\b(?:два\s+с\s+половиной|dou[ăa]\s+ore\s+[șs]i\s+jum[ăa]tate|two\s+and\s+a\s+half)\b", "2.5"),
+    (r"\b(?:один|одна|одну|одного|unu|una|un|o|one|an|a)\b", "1"),
+    (r"\b(?:два|две|пару|doi|dou[ăa]|two|couple(?:\s+of)?)\b", "2"),
+    (r"\b(?:три|trei|three)\b", "3"),
+    (r"\b(?:четыре|patru|four)\b", "4"),
+    (r"\b(?:пять|cinci|five)\b", "5"),
+    (r"\b(?:шесть|[șs]ase|six)\b", "6"),
+    (r"\b(?:семь|[șs]apte|seven)\b", "7"),
+    (r"\b(?:восемь|opt|eight)\b", "8"),
+    (r"\b(?:девять|nou[ăa]|nine)\b", "9"),
+    (r"\b(?:десять|zece|ten)\b", "10"),
+]
+
+_TIME_DATE_UNIT_LOOKAHEAD = (
+    r"(?=\s+(?:час\w*|ч\b|минут\w*|мин\b|дн\w*|день\b|недел\w*|"
+    r"or[ăa]\b|ore\b|minute\b|min\b|zi\b|zile\b|s[ăa]pt[ăa]m[âa]n\w*|"
+    r"hours?\b|hrs?\b|minutes?\b|days?\b|weeks?\b))"
+)
+
+
+def _normalize_spoken_numbers(lower: str) -> str:
+    """Convert spoken Russian/Romanian/English number words before time/date units into digits."""
+    out = re.sub(
+        r"\b(?:o\s+or[ăa]\s+[șs]i\s+jum[ăa]tate|an?\s+hour\s+and\s+a\s+half)\b",
+        "1.5 hours",
+        lower,
+    )
+    out = re.sub(
+        r"\b(?:dou[ăa]\s+ore\s+[șs]i\s+jum[ăa]tate|two\s+hours?\s+and\s+a\s+half)\b",
+        "2.5 hours",
+        out,
+    )
+    for num_rx, digit in _SPOKEN_NUM_BEFORE_UNIT:
+        out = re.sub(f"{num_rx}{_TIME_DATE_UNIT_LOOKAHEAD}", digit, out)
+    return out
+
+
 def _resolve_date_range(text: str, today: date) -> tuple[date, date, bool]:
     """
     Resolve (start_date, end_date, explicit_found) from natural language text.
     Handles ranges like:
       - "с завтрашнего дня до следующего понедельника"
       - "с 12.12 по 16.12"
-      - "на 3 дня с завтра"
+      - "на 3 дня с завтра" / "на три дня с завтра"
       - "на следующую неделю"
     """
-    lower = text.lower()
+    lower = _normalize_spoken_numbers(text.lower())
     tokens = _extract_date_tokens(text, today)
 
-    # Check explicit duration phrases: "на 3 дня" / "на 2 недели" / "pe 3 zile" / "for 3 days"
+    # Check explicit duration phrases: "на 3 дня" / "на 2 недели" / "pe 3 zile" / "pentru 3 zile" / "for 3 days"
     dur_days: int | None = None
-    m_weeks = re.search(r"(?:на|pe|for)\s+(\d+)\s*(?:недел\w*|s[ăa]pt[ăa]m[âa]n\w*|weeks?)", lower)
+    m_weeks = re.search(
+        r"(?:на|pe|pentru|for)\s+(\d+)\s*(?:недел\w*|s[ăa]pt[ăa]m[âa]n\w*|weeks?)",
+        lower,
+    )
     if m_weeks:
         dur_days = max(1, min(60, int(m_weeks.group(1)) * 7))
-    elif re.search(r"(?:на|pe|for)\s+(?:недел[юя]|o\s+s[ăa]pt[ăa]m[âa]n[ăa]|a\s+week|1\s+week)", lower):
+    elif re.search(
+        r"(?:на|pe|pentru|for)\s+(?:недел[юя]|o\s+s[ăa]pt[ăa]m[âa]n[ăa]|a\s+week|1\s+week)",
+        lower,
+    ):
         dur_days = 7
     else:
-        m_days = re.search(r"(?:на|pe|for)\s+(\d+)\s*(?:дн\w*|день|zile|zi|days?)", lower)
+        m_days = re.search(
+            r"(?:на|pe|pentru|for)\s+(\d+)\s*(?:дн\w*|день|zile|zi|days?)",
+            lower,
+        )
         if m_days:
             dur_days = max(1, min(60, int(m_days.group(1))))
+        elif re.search(r"(?:на|pe|pentru|for)\s+(?:день\b|zi\b|day\b)", lower):
+            dur_days = 1
 
     if not tokens:
         if dur_days is not None:
@@ -279,8 +331,8 @@ def _extract_hm_interval(text: str) -> tuple[str | None, str | None]:
 
 
 def _extract_duration_minutes(text: str) -> int | None:
-    lower = text.lower()
-    # "1.5 часа" / "1,5 ч" / "2 часа" / "1 hour" / "2 ore"
+    lower = _normalize_spoken_numbers(text.lower())
+    # "1.5 часа" / "1,5 ч" / "2 часа" / "два часа" / "1 hour" / "două ore"
     m_hr = re.search(
         r"(\d+(?:[.,]\d+)?)\s*(?:час\w*|ч\b|ore\b|or[ăa]\b|hours?\b|hrs?\b|h\b)",
         lower,
@@ -289,12 +341,15 @@ def _extract_duration_minutes(text: str) -> int | None:
         r"(\d+)\s*(?:минут\w*|мин\b|м\b|minute\b|min\b|minutes?\b)",
         lower,
     )
-    if re.search(r"полчаса|jum[ăa]tate\s+de\s+or[ăa]|half\s+an?\s+hour", lower):
+    if re.search(r"полчаса|jum[ăa]tate\s+de\s+or[ăa]|half\s+an?\s+hour", lower) and not m_hr:
         return 30
     total = 0
     found = False
     if m_hr:
         total += int(round(float(m_hr.group(1).replace(",", ".")) * 60))
+        found = True
+    elif re.search(r"\b(?:на|pe|pentru|for)\s+(?:час|or[ăa]|hour)\b", lower):
+        total += 60
         found = True
     if m_min:
         total += int(m_min.group(1))
@@ -628,8 +683,9 @@ async def call_gemini_assistant(
     wd_names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
     lang_full = {"ro": "Romanian", "ru": "Russian", "en": "English"}.get(lang, "Russian")
     system_text = (
-        "You are the TimeTrack workplace assistant inside a Telegram Mini App. "
-        "Parse the employee's natural-language request into ONE structured action for THEIR OWN account.\n"
+        "You are the TimeTrack workplace assistant inside Telegram (bot chat and Mini App). "
+        "Parse the employee's natural-language request (typed or voice-transcribed in Russian, Romanian, or English, "
+        "possibly with minor speech-to-text quirks or spoken numbers) into ONE structured action for THEIR OWN account.\n"
         f"Current date: {today.isoformat()} ({wd_names[today.weekday()]}), time: {now_hm}, timezone: {tz_name}.\n"
         f"Selected assistant language: {lang_full} ({lang}). ALWAYS write the 'reply' field strictly in {lang_full}.\n"
         f"Active open office exit: {open_exit_info}.\n"
@@ -776,6 +832,21 @@ def _extract_interaction_text(data: dict[str, Any]) -> str:
                     chunks.append(txt)
         if chunks:
             return " ".join(chunks).strip()
+    steps = data.get("steps")
+    if isinstance(steps, list):
+        step_chunks: list[str] = []
+        for step in steps:
+            if not isinstance(step, dict):
+                continue
+            content_list = step.get("content")
+            if isinstance(content_list, list):
+                for part in content_list:
+                    if isinstance(part, dict):
+                        txt = str(part.get("text") or "").strip()
+                        if txt:
+                            step_chunks.append(txt)
+        if step_chunks:
+            return " ".join(step_chunks).strip()
     return ""
 
 
@@ -897,28 +968,41 @@ async def transcribe_voice_command(
                     break
             except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as exc:
                 last_error = f"Transcription connection error: {exc}"
-                if attempt < 1:
+                if attempt < max_attempts - 1:
                     await asyncio.sleep(0.5)
                     continue
                 break
 
         # 2. Fallback: multimodal generateContent with gemini-4-hydrogen
-        try:
-            async with session.post(
-                GEMINI_ENDPOINT,
-                json=generate_payload,
-                headers=headers,
-            ) as resp:
-                raw_text = await resp.text()
-                if resp.status >= 400:
-                    logger.warning("Gemini multimodal fallback error %s: %s", resp.status, raw_text[:300])
-                    raise AssistantApiError(last_error)
-                data = json.loads(raw_text)
-                return _sanitize_transcript(_extract_generate_content_text(data))
-        except AssistantApiError:
-            raise
-        except Exception as exc:
-            raise AssistantApiError(f"{last_error} ({exc})") from exc
+        for attempt in range(max_attempts):
+            try:
+                async with session.post(
+                    GEMINI_ENDPOINT,
+                    json=generate_payload,
+                    headers=headers,
+                ) as resp:
+                    raw_text = await resp.text()
+                    if resp.status in retryable_statuses and attempt < max_attempts - 1:
+                        logger.warning(
+                            "Gemini multimodal fallback transient HTTP %s: %s",
+                            resp.status,
+                            raw_text[:200],
+                        )
+                        await asyncio.sleep(0.5)
+                        continue
+                    if resp.status >= 400:
+                        logger.warning("Gemini multimodal fallback error %s: %s", resp.status, raw_text[:300])
+                        raise AssistantApiError(last_error)
+                    data = json.loads(raw_text)
+                    return _sanitize_transcript(_extract_generate_content_text(data))
+            except AssistantApiError:
+                raise
+            except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as exc:
+                if attempt < max_attempts - 1:
+                    await asyncio.sleep(0.5)
+                    continue
+                raise AssistantApiError(f"{last_error} ({exc})") from exc
+        raise AssistantApiError(last_error)
 
 
 def format_clarify_reply(lang: str) -> str:
@@ -982,17 +1066,35 @@ async def handle_assistant_message(
             if leaves
             else "none"
         )
-        raw_plan = await call_gemini_assistant(
-            message,
-            api_key=settings.gemini_api_key,
-            today=today,
-            now_hm=now_hm,
-            tz_name=settings.timezone_name,
-            lang=lang,
-            open_exit_info=open_info,
-            upcoming_leaves_info=leaves_info,
-            history=history,
-        )
+        try:
+            raw_plan = await call_gemini_assistant(
+                message,
+                api_key=settings.gemini_api_key,
+                today=today,
+                now_hm=now_hm,
+                tz_name=settings.timezone_name,
+                lang=lang,
+                open_exit_info=open_info,
+                upcoming_leaves_info=leaves_info,
+                history=history,
+            )
+        except AssistantApiError as exc:
+            fallback_plan = parse_local_command(
+                message,
+                today=today,
+                lang=lang,
+                has_open_exit=open_exit is not None,
+                history=history,
+            )
+            if fallback_plan.get("action") != "clarify":
+                logger.warning(
+                    "Gemini assistant failed (%s); falling back to local parser -> %s",
+                    exc,
+                    fallback_plan.get("action"),
+                )
+                raw_plan = fallback_plan
+            else:
+                raise
     else:
         raw_plan = parse_local_command(
             message,

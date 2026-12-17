@@ -379,6 +379,247 @@ class AssistantParserTests(unittest.TestCase):
         self.assertEqual(cancel_en["action"], "cancel_leave")
         self.assertEqual(cancel_en["event_type"], "remote")
 
+    def test_spoken_word_numbers_and_telegram_voice_formats(self) -> None:
+        import base64
+
+        # Russian spoken word numbers
+        p_ru_dur = parse_local_command(
+            "выхожу к врачу на два часа",
+            today=date(2026, 12, 10),
+            lang="ru",
+        )
+        self.assertEqual(p_ru_dur["action"], "create_exit")
+        self.assertEqual(p_ru_dur["mode"], "hours")
+        self.assertEqual(p_ru_dur["duration_minutes"], 120)
+
+        p_ru_half = parse_local_command(
+            "отойду к врачу на полтора часа",
+            today=date(2026, 12, 10),
+            lang="ru",
+        )
+        self.assertEqual(p_ru_half["action"], "create_exit")
+        self.assertEqual(p_ru_half["duration_minutes"], 90)
+
+        p_ru_one_hr = parse_local_command(
+            "выхожу в банк на час",
+            today=date(2026, 12, 10),
+            lang="ru",
+        )
+        self.assertEqual(p_ru_one_hr["action"], "create_exit")
+        self.assertEqual(p_ru_one_hr["duration_minutes"], 60)
+
+        p_ru_days = parse_local_command(
+            "ухожу в отпуск на три дня с завтра",
+            today=date(2026, 12, 10),
+            lang="ru",
+        )
+        self.assertEqual(p_ru_days["action"], "record_leave")
+        self.assertEqual(p_ru_days["start_date"], "2026-12-11")
+        self.assertEqual(p_ru_days["end_date"], "2026-12-13")
+
+        # Romanian spoken word numbers
+        p_ro_dur = parse_local_command(
+            "Ies la medic pentru două ore",
+            today=date(2026, 12, 10),
+            lang="ro",
+        )
+        self.assertEqual(p_ro_dur["action"], "create_exit")
+        self.assertEqual(p_ro_dur["duration_minutes"], 120)
+
+        p_ro_half = parse_local_command(
+            "Ies la medic pentru o oră și jumătate",
+            today=date(2026, 12, 10),
+            lang="ro",
+        )
+        self.assertEqual(p_ro_half["action"], "create_exit")
+        self.assertEqual(p_ro_half["duration_minutes"], 90)
+
+        p_ro_days = parse_local_command(
+            "Merg în concediu pentru trei zile de mâine",
+            today=date(2026, 12, 10),
+            lang="ro",
+        )
+        self.assertEqual(p_ro_days["action"], "record_leave")
+        self.assertEqual(p_ro_days["start_date"], "2026-12-11")
+        self.assertEqual(p_ro_days["end_date"], "2026-12-13")
+
+        # English spoken word numbers
+        p_en_dur = parse_local_command(
+            "Stepping out to the doctor for two hours",
+            today=date(2026, 12, 10),
+            lang="en",
+        )
+        self.assertEqual(p_en_dur["action"], "create_exit")
+        self.assertEqual(p_en_dur["duration_minutes"], 120)
+
+        p_en_half = parse_local_command(
+            "Stepping out for an hour and a half",
+            today=date(2026, 12, 10),
+            lang="en",
+        )
+        self.assertEqual(p_en_half["action"], "create_exit")
+        self.assertEqual(p_en_half["duration_minutes"], 90)
+
+        p_en_days = parse_local_command(
+            "Taking vacation for three days starting tomorrow",
+            today=date(2026, 12, 10),
+            lang="en",
+        )
+        self.assertEqual(p_en_days["action"], "record_leave")
+        self.assertEqual(p_en_days["start_date"], "2026-12-11")
+        self.assertEqual(p_en_days["end_date"], "2026-12-13")
+
+        # Interactions steps[*].content[*].text extraction
+        self.assertEqual(
+            _MOD._extract_interaction_text(
+                {"steps": [{"content": [{"text": "Ies la medic pentru două ore"}]}]}
+            ),
+            "Ies la medic pentru două ore",
+        )
+
+        # Telegram OGG/Opus audio validation
+        sample_b64 = base64.b64encode(b"OggS" + b"\x00" * 64).decode("ascii")
+        _, ogg_mime = _MOD.validate_audio_payload(sample_b64, "audio/ogg; codecs=opus")
+        self.assertEqual(ogg_mime, "audio/ogg")
+        _, opus_mime = _MOD.validate_audio_payload(sample_b64, "audio/opus")
+        self.assertEqual(opus_mime, "audio/opus")
+
+
+class TelegramVoiceAssistantTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self) -> None:
+        import os
+        import tempfile
+        import tests.test_database_fixes  # noqa: F401
+        from config import load_settings
+        from database import Database
+        from services.timesheet_service import TimesheetService
+
+        self._tmpdir = tempfile.TemporaryDirectory()
+        self._old_env = {
+            k: os.environ.get(k)
+            for k in ("DB_PATH", "GEMINI_API_KEY", "BOT_USERNAME", "ADMIN_IDS")
+        }
+        os.environ["DB_PATH"] = str(Path(self._tmpdir.name) / "voice_test.db")
+        os.environ["GEMINI_API_KEY"] = "test-placeholder-key"
+        os.environ["BOT_USERNAME"] = "CroweTime_bot"
+        os.environ["ADMIN_IDS"] = "9213284184,9211827631"
+
+        self.settings = load_settings(require_token=False)
+        self.db = Database(self.settings)
+        await self.db.connect()
+        self.timesheet = TimesheetService(self.db, self.settings)
+
+    async def asyncTearDown(self) -> None:
+        import os
+
+        await self.db.close()
+        for k, v in self._old_env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        self._tmpdir.cleanup()
+
+    async def test_handle_assistant_resilient_fallback_on_gemini_error(self) -> None:
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock, patch
+        import services.assistant_service as asst_svc
+
+        user = await self.db.register_user(777002, "Ana Popescu", language="ro")
+        report_stub = SimpleNamespace(timesheet=self.timesheet)
+
+        with patch.object(
+            asst_svc,
+            "call_gemini_assistant",
+            AsyncMock(side_effect=asst_svc.AssistantApiError("HTTP 503")),
+        ):
+            res = await asst_svc.handle_assistant_message(
+                message="Ies la medic pentru două ore",
+                user=user,
+                db=self.db,
+                settings=self.settings,
+                report_service=report_stub,
+                lang="ro",
+            )
+
+        self.assertEqual(res["action_taken"], "create_exit")
+        self.assertIn("2 h", res["reply"])
+
+    async def test_telegram_voice_transcribe_to_text_and_execute_ru_ro_en(self) -> None:
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock, patch
+        import services.assistant_service as asst_svc
+
+        try:
+            import aiogram
+            if not hasattr(aiogram, "F"):
+                self.skipTest("Requires full aiogram environment")
+            import handlers.user as user_handlers
+            from services.reports import ReportService
+        except Exception as exc:
+            self.skipTest(f"Requires full aiogram environment: {exc}")
+
+        user = await self.db.register_user(
+            777001,
+            "Test Employee",
+            language="ru",
+        )
+        report_service = ReportService(self.db, self.settings)
+
+        sent_texts: list[str] = []
+
+        class _FakeBot:
+            async def send_chat_action(self, **_kwargs) -> None:
+                return None
+
+            async def download(self, _file_id, destination) -> None:
+                destination.write(b"OggS" + b"\x00" * 128)
+
+            async def send_message(self, chat_id, text, **_kwargs):
+                sent_texts.append(text)
+                return SimpleNamespace(message_id=len(sent_texts) + 10, chat=SimpleNamespace(id=chat_id))
+
+            async def delete_message(self, **_kwargs) -> None:
+                return None
+
+        fake_bot = _FakeBot()
+        fake_state = SimpleNamespace(clear=AsyncMock(), set_state=AsyncMock())
+
+        # Voice command in Romanian even when UI is Russian; Gemini intent fails -> resilient local fallback succeeds!
+        fake_msg = SimpleNamespace(
+            from_user=SimpleNamespace(id=user.telegram_id),
+            chat=SimpleNamespace(id=user.telegram_id),
+            message_id=101,
+            voice=SimpleNamespace(file_id="voice_file_1", file_size=256, duration=3, mime_type="audio/ogg"),
+            audio=None,
+            bot=fake_bot,
+        )
+
+        with (
+            patch.object(asst_svc, "transcribe_voice_command", AsyncMock(return_value="Mâine lucrez de acasă")),
+            patch.object(asst_svc, "call_gemini_assistant", AsyncMock(side_effect=asst_svc.AssistantApiError("HTTP 503"))),
+        ):
+            await user_handlers.handle_voice_assistant_command(
+                fake_msg,
+                fake_state,
+                self.db,
+                self.settings,
+                report_service,
+            )
+
+        self.assertEqual(len(sent_texts), 1)
+        self.assertIn("Mâine lucrez de acasă", sent_texts[0])
+        self.assertIn("🎙", sent_texts[0])
+
+        # Verify DB leave event was created and history was persisted
+        leaves = await self.db.list_user_leave_events(user.id, limit=10)
+        self.assertTrue(any(lv.event_type == "remote" for lv in leaves))
+        hist = await self.db.get_assistant_messages(user.id, limit=10)
+        self.assertGreaterEqual(len(hist), 2)
+        self.assertEqual(hist[0]["role"], "user")
+        self.assertEqual(hist[0]["text"], "Mâine lucrez de acasă")
+        self.assertEqual(hist[1]["role"], "bot")
+
 
 if __name__ == "__main__":
     unittest.main()

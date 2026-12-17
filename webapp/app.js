@@ -1091,6 +1091,7 @@
     voiceRecognition: null,
     voiceLiveSpeechRec: null,
     voiceLiveGotBrowserWords: false,
+    voiceLiveServerActive: false,
     voiceLiveText: "",
     voicePreviewTimerId: null,
     voicePreviewInFlight: false,
@@ -3799,6 +3800,7 @@
     state.voiceWavBuffers = [];
     state.voiceLiveText = "";
     state.voiceLiveGotBrowserWords = false;
+    state.voiceLiveServerActive = false;
     state.voicePreviewInFlight = false;
     state.voicePreviewLastByteSize = 0;
     state.voiceMode = null;
@@ -3822,6 +3824,7 @@
     const cancelBtn = $("btnAssistantVoiceCancel");
     const preview = $("assistantVoicePreview");
     const previewLabel = $("assistantVoicePreviewLabel");
+    const previewLangBadge = $("assistantVoiceLangBadge");
     const previewText = $("assistantVoicePreviewText");
     const isStart = state.voiceState === "starting";
     const isRec = state.voiceState === "recording";
@@ -3841,6 +3844,11 @@
     }
     if (previewLabel) {
       previewLabel.textContent = tr("voicePreviewLabel");
+    }
+    if (previewLangBadge) {
+      previewLangBadge.textContent = state.data?.voice_server_enabled
+        ? "RU · RO · EN"
+        : String(state.lang || "ru").toUpperCase();
     }
     if (previewText) {
       if (state.voiceLiveText) {
@@ -4033,7 +4041,13 @@
       state.voiceLiveSpeechRec = liveRec;
 
       liveRec.onresult = (event) => {
-        if (state.voiceSessionId !== sessionId || state.voiceState !== "recording") return;
+        if (
+          state.voiceSessionId !== sessionId ||
+          state.voiceState !== "recording" ||
+          state.voiceLiveServerActive
+        ) {
+          return;
+        }
         const finals = [];
         const interims = [];
         for (let i = 0; i < event.results.length; i++) {
@@ -4064,7 +4078,7 @@
   }
 
   // Stream B: Real-time periodic audio snapshots sent to server transcription
-  // so users inside Telegram iOS/Android/Desktop WebViews see live recognized words while speaking.
+  // so users inside Telegram iOS/Android/Desktop WebViews see accurate RU/RO/EN words while speaking.
   function startLivePreviewLoop(sessionId, recMime) {
     if (!state.data?.voice_server_enabled) return;
     if (state.voicePreviewTimerId) clearInterval(state.voicePreviewTimerId);
@@ -4076,7 +4090,6 @@
         state.voiceSessionId !== sessionId ||
         state.voiceState !== "recording" ||
         state.voiceStopping ||
-        state.voiceLiveGotBrowserWords ||
         state.voicePreviewInFlight
       ) {
         return;
@@ -4109,7 +4122,8 @@
         });
         if (state.voiceSessionId !== sessionId || state.voiceState !== "recording") return;
         const spoken = String(res?.transcript || "").trim();
-        if (spoken && !state.voiceLiveGotBrowserWords) {
+        if (spoken) {
+          state.voiceLiveServerActive = true;
           setVoiceLivePreview(spoken);
         }
       } catch (_) {
@@ -4355,6 +4369,7 @@
       state.voiceBaseInput = (input?.value || "").trim();
       state.voiceLiveText = "";
       state.voiceLiveGotBrowserWords = false;
+      state.voiceLiveServerActive = false;
       state.voiceWavBuffers = [];
       state.voiceWavSampleRate = ctx.sampleRate || 44100;
       state.voiceAudioCtx = ctx;
@@ -4433,6 +4448,7 @@
     state.voiceStopping = false;
     state.voiceLiveText = "";
     state.voiceLiveGotBrowserWords = false;
+    state.voiceLiveServerActive = false;
     state.voiceState = "starting";
     updateAssistantVoiceUI();
 
@@ -4697,7 +4713,17 @@
 
   async function handleAssistantSubmit(explicitText = null) {
     if (state.assistantSending) return;
-    if (state.voiceState !== "idle") {
+    if (explicitText == null && state.voiceState !== "idle") {
+      if (state.voiceState === "recording") {
+        haptic("selection");
+        stopAssistantVoice({ cancel: false });
+        return;
+      }
+      if (state.voiceState === "transcribing") {
+        return;
+      }
+      stopAssistantVoice({ cancel: true });
+    } else if (state.voiceState !== "idle") {
       stopAssistantVoice({ cancel: true });
     }
     const input = $("assistantInput");
