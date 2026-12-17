@@ -700,12 +700,88 @@ class TelegramVoiceAssistantTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(transcript, "Завтра работаю из дома")
         self.assertGreaterEqual(len(called_urls), 2)
         self.assertIn("/v1beta/interactions", called_urls[0])
-        # Verify Tier 1 sends audio-only input (no text prompt part that breaks dedicated ASR models)
+        # Verify Tier 1 sends audio-only verbatim input with audio/m4a (official Gemini Transcribe 1 MIME)
         self.assertEqual(len(sent_payloads[0]["input"]), 1)
         self.assertEqual(sent_payloads[0]["input"][0]["type"], "audio")
-        self.assertEqual(sent_payloads[0]["input"][0]["mime_type"], "audio/mp4")
-        # Verify Tier 2 hits fast gemini-3.5-flash-lite
+        self.assertEqual(sent_payloads[0]["input"][0]["mime_type"], "audio/m4a")
+        self.assertNotIn("generation_config", sent_payloads[0])
+        # Verify Tier 2 hits fast gemini-3.5-flash-lite without risky thinkingConfig
         self.assertIn("gemini-3.5-flash-lite", called_urls[1])
+        self.assertNotIn("generationConfig", sent_payloads[1])
+
+    async def test_transcribe_403_falls_through_to_compat_flash_lite(self) -> None:
+        """HTTP 403 on preview endpoints must fall through to gemini-2.5-flash-lite instead of aborting."""
+        import base64
+        import json
+        from unittest.mock import patch
+        import services.assistant_service as asst_svc
+
+        try:
+            import aiohttp
+        except ImportError:
+            self.skipTest("Requires aiohttp")
+        if not hasattr(aiohttp, "ClientSession"):
+            self.skipTest("Requires real aiohttp")
+
+        called_urls: list[str] = []
+
+        class _FakeResp:
+            def __init__(self, status: int, body: dict):
+                self.status = status
+                self._body = body
+
+            async def text(self) -> str:
+                return json.dumps(self._body)
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *_a):
+                return False
+
+        class _FakeSession:
+            def __init__(self, **_kwargs):
+                pass
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *_a):
+                return False
+
+            def post(self, url: str, json: dict, headers: dict):
+                called_urls.append(url)
+                if "interactions" in url or "gemini-3.5-flash-lite" in url:
+                    return _FakeResp(403, {"error": {"message": "model not enabled for project"}})
+                return _FakeResp(
+                    200,
+                    {
+                        "candidates": [
+                            {"content": {"parts": [{"text": "Mâine lucrez de acasă"}]}}
+                        ]
+                    },
+                )
+
+        sample_b64 = base64.b64encode(b"RIFF" + b"\x00" * 64).decode("ascii")
+        with patch.object(aiohttp, "ClientSession", _FakeSession):
+            transcript = await asst_svc.transcribe_voice_command(
+                audio_base64=sample_b64,
+                mime_type="audio/wav",
+                api_key="test-key",
+                lang="ro",
+            )
+
+        self.assertEqual(transcript, "Mâine lucrez de acasă")
+        self.assertEqual(len(called_urls), 3)
+        self.assertIn("/v1beta/interactions", called_urls[0])
+        self.assertIn("gemini-3.5-flash-lite", called_urls[1])
+        self.assertIn("gemini-2.5-flash-lite", called_urls[2])
+
+    async def test_diagnose_gemini_voice_missing_key(self) -> None:
+        import services.assistant_service as asst_svc
+
+        res = await asst_svc.diagnose_gemini_voice("")
+        self.assertIn("MISSING", res["key"])
 
 
 if __name__ == "__main__":

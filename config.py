@@ -413,7 +413,8 @@ def load_settings(*, require_token: bool = True) -> Settings:
     if not (1.0 <= standard_work_hours <= 24.0):
         raise ValueError("WORK_DAY_HOURS должно быть в диапазоне от 1 до 24.")
     admin_web_password = (os.getenv("ADMIN_WEB_PASSWORD") or "").strip()
-    gemini_api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
+    raw_gemini_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or ""
+    gemini_api_key = raw_gemini_key.strip().strip('"').strip("'")
     allowed_public_hosts = _parse_allowed_hosts(os.getenv("ALLOWED_PUBLIC_HOSTS", ""))
     bot_username = (os.getenv("BOT_USERNAME") or "CroweTime_bot").strip().lstrip("@") or "CroweTime_bot"
 

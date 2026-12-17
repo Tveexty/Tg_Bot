@@ -362,6 +362,31 @@ async def open_admin_panel(
     )
 
 
+@router.message(Command("testvoice"))
+async def cmd_test_voice(
+    message: Message,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    await state.clear()
+    admin = await _ensure_admin_message(message, db, settings)
+    if admin is None:
+        return
+    from services.assistant_service import diagnose_gemini_voice
+
+    diag = await diagnose_gemini_voice(settings.gemini_api_key)
+    lines = ["🎙 <b>Voice / Gemini API Check</b>"]
+    for k, v in diag.items():
+        lines.append(f"• <code>{html.escape(k)}</code>: {html.escape(v)}")
+    await _reply_clean_admin(
+        message,
+        db,
+        "\n".join(lines),
+        reply_markup=_admin_kb_for(admin, settings),
+    )
+
+
 @router.message(Command("seturl"))
 async def cmd_set_public_url(
     message: Message,

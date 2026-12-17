@@ -1823,19 +1823,25 @@ async def handle_voice_assistant_command(
         )
     except (ValueError, AssistantApiError) as exc:
         logger.warning("Telegram voice transcription failed for user %s: %s", user.id, exc)
+        err_text = t("voice_error", user.language)
+        if user.is_admin or (user.telegram_id is not None and settings.is_admin_id(user.telegram_id)):
+            err_text = f"{err_text}\n<code>{html.escape(str(exc)[:160])}</code>"
         await _reply_clean(
             message,
             db,
-            t("voice_error", user.language),
+            err_text,
             reply_markup=kb,
         )
         return
-    except Exception:
+    except Exception as exc:
         logger.exception("Unexpected error downloading/transcribing voice for user %s", user.id)
+        err_text = t("voice_error", user.language)
+        if user.is_admin or (user.telegram_id is not None and settings.is_admin_id(user.telegram_id)):
+            err_text = f"{err_text}\n<code>{html.escape(type(exc).__name__)}: {html.escape(str(exc)[:120])}</code>"
         await _reply_clean(
             message,
             db,
-            t("voice_error", user.language),
+            err_text,
             reply_markup=kb,
         )
         return

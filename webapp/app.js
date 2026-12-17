@@ -115,10 +115,11 @@
       voiceListening: "Слушаю… нажмите для отправки",
       voiceTranscribing: "Распознаю голос…",
       voicePreviewLabel: "Вы говорите",
-      voicePreviewPlaceholder: "Говорите — слова появятся здесь…",
+      voicePreviewPlaceholder: "Говорите команду — переведу в текст и отправлю…",
       voicePermDenied: "Нет доступа к микрофону в Mini App — разрешите микрофон или отправьте голосовое прямо в чат @CroweTime_bot.",
       voiceNoSpeech: "Речь не распознана — попробуйте сказать чуть громче",
       voiceNotSupported: "Микрофон недоступен в этом окне — отправьте голосовое сообщение прямо в чат @CroweTime_bot.",
+      voiceNeedApiKey: "Для голосового ввода на сервере не настроен GEMINI_API_KEY. Добавьте его в переменные окружения хостинга.",
       voiceError: "Не удалось распознать голос — попробуйте ещё раз или отправьте голосовое в чат @CroweTime_bot",
       assistantExamples: [
         "Ухожу в отпуск с завтрашнего дня до следующего понедельника",
@@ -452,10 +453,11 @@
       voiceListening: "Ascult… apăsați pentru trimitere",
       voiceTranscribing: "Recunosc vocea…",
       voicePreviewLabel: "Spuneți",
-      voicePreviewPlaceholder: "Vorbiți — cuvintele vor apărea aici…",
+      voicePreviewPlaceholder: "Spuneți comanda — o transform în text și o trimit…",
       voicePermDenied: "Accesul la microfon a fost refuzat — permiteți microfonul sau trimiteți mesaj vocal direct în chat @CroweTime_bot.",
       voiceNoSpeech: "Nu s-a auzit nimic — încercați din nou",
       voiceNotSupported: "Microfonul nu este disponibil aici — trimiteți mesaj vocal direct în chat @CroweTime_bot.",
+      voiceNeedApiKey: "GEMINI_API_KEY nu este configurat pe server pentru comanda vocală. Adăugați-l în variabilele de mediu.",
       voiceError: "Nu am putut recunoaște vocea — încercați din nou sau trimiteți mesaj vocal în chat @CroweTime_bot",
       assistantExamples: [
         "Merg în concediu de mâine până lunea viitoare",
@@ -789,10 +791,11 @@
       voiceListening: "Listening… tap mic to send",
       voiceTranscribing: "Transcribing voice…",
       voicePreviewLabel: "You're saying",
-      voicePreviewPlaceholder: "Speak — your words will appear here…",
+      voicePreviewPlaceholder: "Speak your command — I'll transcribe and send it…",
       voicePermDenied: "Mic access denied in Mini App — allow microphone or send a voice message directly to @CroweTime_bot.",
       voiceNoSpeech: "No speech detected — please try again",
       voiceNotSupported: "Microphone unavailable here — send a voice message directly to @CroweTime_bot.",
+      voiceNeedApiKey: "GEMINI_API_KEY is not configured on the server for voice input. Add it to hosting environment variables.",
       voiceError: "Could not transcribe voice — try again or send a voice message to @CroweTime_bot",
       assistantExamples: [
         "I'm taking vacation from tomorrow until next Monday",
@@ -1115,6 +1118,7 @@
     voiceMaxStopId: null,
     voiceStartWatchdogId: null,
     voiceStopWatchdogId: null,
+    voiceHideCancelId: null,
   };
 
   function dict() {
@@ -3643,7 +3647,10 @@
     renderAssistantMessages();
     updateAssistantVoiceUI();
     openSheet("assistantSheet");
-    setTimeout(() => $("assistantInput")?.focus(), 160);
+    const isTouch = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+    if (!isTouch) {
+      setTimeout(() => $("assistantInput")?.focus(), 160);
+    }
   }
 
   // =========================================================================
@@ -3675,6 +3682,10 @@
     if (state.voicePreviewTimerId) {
       clearInterval(state.voicePreviewTimerId);
       state.voicePreviewTimerId = null;
+    }
+    if (state.voiceHideCancelId) {
+      clearTimeout(state.voiceHideCancelId);
+      state.voiceHideCancelId = null;
     }
   }
 
@@ -4185,10 +4196,14 @@
     if (state.voiceSessionId !== sessionId) return;
     state.voiceSpeechBroken = true;
     resetVoiceToIdle({ abortSpeech: true, stopRecorder: false });
-    if (canCaptureAudio()) {
+    if (state.data?.voice_server_enabled && canCaptureAudio()) {
       startAudioCaptureMode();
+    } else if (!state.data?.voice_server_enabled) {
+      showToast(tr("voiceNeedApiKey"), "error");
+      pushAssistantVoiceNotice(tr("voiceNeedApiKey"));
     } else {
       showToast(tr("voiceNotSupported"), "error");
+      pushAssistantVoiceNotice(tr("voiceNotSupported"));
     }
   }
 
@@ -4273,10 +4288,12 @@
       resetVoiceToIdle({ abortSpeech: false, stopRecorder: false });
       if (code === "not-allowed" || code === "service-not-allowed") {
         showToast(tr("voicePermDenied"), "error");
+        pushAssistantVoiceNotice(tr("voicePermDenied"));
       } else if (code === "no-speech") {
         showToast(tr("voiceNoSpeech"), "default");
       } else {
         showToast(tr("voiceError"), "error");
+        pushAssistantVoiceNotice(tr("voiceError"));
       }
     };
 
@@ -4314,6 +4331,52 @@
     }
   }
 
+  function pushAssistantVoiceNotice(msg) {
+    const clean = String(msg || "").trim();
+    if (!clean) return;
+    state.assistantHistory.push({ role: "error", text: clean, summary: "" });
+    renderAssistantMessages();
+  }
+
+  async function convertBlobToWav16k(blob) {
+    const AudioCtx = getAudioContextCtor();
+    if (!AudioCtx || !blob || blob.size < 128) return null;
+    let ctx = null;
+    let decodeTimer = null;
+    try {
+      const arrayBuf = await blob.arrayBuffer();
+      if (!arrayBuf || arrayBuf.byteLength < 128) return null;
+      ctx = new AudioCtx();
+      const decoded = await Promise.race([
+        ctx.decodeAudioData(arrayBuf.slice(0)),
+        new Promise((_, reject) => {
+          decodeTimer = setTimeout(() => reject(new Error("decode timeout")), 4000);
+        }),
+      ]);
+      if (!decoded || !decoded.length || decoded.numberOfChannels < 1) return null;
+      const ch0 = decoded.getChannelData(0);
+      let mono;
+      if (decoded.numberOfChannels > 1) {
+        const ch1 = decoded.getChannelData(1);
+        mono = new Float32Array(ch0.length);
+        for (let i = 0; i < ch0.length; i++) mono[i] = (ch0[i] + ch1[i]) * 0.5;
+      } else {
+        mono = ch0;
+      }
+      const wavBlob = encodeWav16k([mono], decoded.sampleRate || 44100);
+      return wavBlob && wavBlob.size >= 128 ? wavBlob : null;
+    } catch (_) {
+      return null;
+    } finally {
+      if (decodeTimer) clearTimeout(decodeTimer);
+      if (ctx) {
+        try {
+          if (ctx.state !== "closed") ctx.close().catch(() => {});
+        } catch (_) {}
+      }
+    }
+  }
+
   async function processRecordedAudioBlob(blob, recMime, sessionId) {
     if (state.voiceSessionId !== sessionId) return;
     const fallbackLiveText = String(state.voiceLiveText || "").trim();
@@ -4332,9 +4395,20 @@
     updateAssistantVoiceUI();
 
     try {
-      const audioB64 = await blobToBase64(blob);
+      let uploadBlob = blob;
+      let cleanMime = normalizeRecordedMime(recMime || blob.type || "audio/webm");
+      // Transcode compressed container (e.g. iOS MP4 / Android WebM) to universal 16kHz PCM WAV
+      // whenever WebAudio decodeAudioData succeeds; falls back cleanly to raw blob otherwise.
+      if (cleanMime !== "audio/wav") {
+        const wavConverted = await convertBlobToWav16k(blob);
+        if (state.voiceSessionId !== sessionId) return;
+        if (wavConverted) {
+          uploadBlob = wavConverted;
+          cleanMime = "audio/wav";
+        }
+      }
+      const audioB64 = await blobToBase64(uploadBlob);
       if (state.voiceSessionId !== sessionId) return;
-      const cleanMime = normalizeRecordedMime(recMime || blob.type || "audio/webm");
       const res = await apiCall(
         "assistant/transcribe",
         {
@@ -4359,8 +4433,10 @@
         finalizeVoiceCommand(baseText ? `${baseText} ${fallbackLiveText}`.trim() : fallbackLiveText);
         return;
       }
+      const errMsg = (err && err.message) || tr("voiceError");
       haptic("notify", "error");
-      showToast((err && err.message) || tr("voiceError"), "error");
+      showToast(errMsg, "error");
+      pushAssistantVoiceNotice(errMsg);
     }
   }
 
@@ -4387,6 +4463,7 @@
       try { stream.getTracks().forEach((t) => t.stop()); } catch (_) {}
       resetVoiceToIdle({ abortSpeech: false, stopRecorder: false });
       showToast(tr("voiceNotSupported"), "error");
+      pushAssistantVoiceNotice(tr("voiceNotSupported"));
       return false;
     }
 
@@ -4427,12 +4504,12 @@
 
       startVoiceClock(sessionId);
       startVoiceMeter(stream, sessionId, ctx, source);
-      startLivePreviewLoop(sessionId, "audio/wav");
       return true;
     } catch (_) {
       try { stream.getTracks().forEach((t) => t.stop()); } catch (_) {}
       resetVoiceToIdle({ abortSpeech: false, stopRecorder: false });
       showToast(tr("voiceError"), "error");
+      pushAssistantVoiceNotice(tr("voiceError"));
       return false;
     }
   }
@@ -4448,7 +4525,7 @@
     const timeoutPromise = new Promise((_, reject) => {
       state.voiceStartWatchdogId = setTimeout(
         () => reject(Object.assign(new Error("Mic timeout"), { name: "NotAllowedError" })),
-        7000
+        30000
       );
     });
     try {
@@ -4475,6 +4552,7 @@
         try { prewarmedCtx.close().catch(() => {}); } catch (_) {}
       }
       showToast(tr("voiceNotSupported"), "error");
+      pushAssistantVoiceNotice(tr("voiceNotSupported"));
       return;
     }
 
@@ -4505,11 +4583,9 @@
         startSpeechRecognitionMode(SpeechRec);
         return;
       }
-      if (isPermDenied) {
-        showToast(tr("voicePermDenied"), "error");
-      } else {
-        showToast(tr("voiceError"), "error");
-      }
+      const msg = isPermDenied ? tr("voicePermDenied") : tr("voiceError");
+      showToast(msg, "error");
+      pushAssistantVoiceNotice(msg);
       return;
     } finally {
       if (state.voiceStartWatchdogId) {
@@ -4536,12 +4612,17 @@
       return;
     }
 
+    // Close unused prewarmed AudioContext so MediaRecorder has exclusive access to the audio route on iOS/Android
+    if (prewarmedCtx && prewarmedCtx.state !== "closed") {
+      try { prewarmedCtx.close().catch(() => {}); } catch (_) {}
+    }
+
     let recorder;
     try {
       recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
     } catch (_) {
       state.voiceRecorderBroken = true;
-      startWavCapture(stream, sessionId, prewarmedCtx);
+      startWavCapture(stream, sessionId);
       return;
     }
 
@@ -4554,13 +4635,8 @@
     state.voiceState = "recording";
     const resolvedMime = normalizeRecordedMime(recorder.mimeType || mimeType || "audio/webm");
     startVoiceClock(sessionId);
-    if (prewarmedCtx && prewarmedCtx.state !== "closed") {
-      state.voiceAudioCtx = prewarmedCtx;
-      startVoiceMeter(stream, sessionId, prewarmedCtx);
-    } else {
-      startVoiceMeter(stream, sessionId);
-    }
-    startLivePreviewLoop(sessionId, resolvedMime);
+    // Single-shot transcription on stop avoids burning Gemini quota / mobile bandwidth during recording
+    // and keeps AudioContext detached from MediaRecorder's live stream (prevents WebKit silent recordings).
 
     recorder.ondataavailable = (ev) => {
       if (state.voiceSessionId !== sessionId) return;
@@ -4572,6 +4648,7 @@
       state.voiceRecorderBroken = true;
       resetVoiceToIdle({ abortSpeech: false, stopRecorder: false });
       showToast(tr("voiceError"), "error");
+      pushAssistantVoiceNotice(tr("voiceError"));
     };
 
     recorder.onstop = () => {
@@ -4684,11 +4761,7 @@
       clearVoiceTimers();
       stopCompanionLiveCaptions();
       stopVoiceMeterAndAudioGraph();
-      try {
-        if (typeof recorder.requestData === "function" && recorder.state === "recording") {
-          recorder.requestData();
-        }
-      } catch (_) {}
+      // Do NOT call recorder.requestData() before stop() — on WebKit/iOS audio/mp4 that causes empty/corrupt chunks!
       try {
         if (recorder.state && recorder.state !== "inactive") {
           recorder.stop();
@@ -4720,7 +4793,7 @@
           state.voiceRecorderBroken = true;
           processRecordedAudioBlob(null, recMime, activeSession);
         }
-      }, 1200);
+      }, 1500);
       return;
     }
 
@@ -4749,15 +4822,19 @@
       : null;
 
     if (serverVoice && canCaptureAudio()) {
-      // Pre-warm AudioContext synchronously inside user click gesture (critical for iOS WKWebView)
-      const prewarmedCtx = prewarmAudioContext();
+      // Pre-warm AudioContext synchronously inside user click gesture only if WAV fallback might be needed
+      const prewarmedCtx = (state.voiceRecorderBroken || typeof MediaRecorder === "undefined")
+        ? prewarmAudioContext()
+        : null;
       startAudioCaptureMode(prewarmedCtx);
     } else if (typeof SpeechRec === "function") {
       startSpeechRecognitionMode(SpeechRec);
-    } else if (serverVoice) {
-      showToast(tr("voiceNotSupported"), "error");
+    } else if (!serverVoice) {
+      showToast(tr("voiceNeedApiKey"), "error");
+      pushAssistantVoiceNotice(tr("voiceNeedApiKey"));
     } else {
       showToast(tr("voiceNotSupported"), "error");
+      pushAssistantVoiceNotice(tr("voiceNotSupported"));
     }
   }
 
@@ -4898,8 +4975,23 @@
     });
 
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden && state.voiceState !== "idle") {
-        stopAssistantVoice({ cancel: true });
+      if (!document.hidden) {
+        if (state.voiceHideCancelId) {
+          clearTimeout(state.voiceHideCancelId);
+          state.voiceHideCancelId = null;
+        }
+        return;
+      }
+      // Never cancel while waiting for OS mic permission dialog ("starting") or uploading ("transcribing")
+      if (state.voiceState === "recording") {
+        if (state.voiceHideCancelId) clearTimeout(state.voiceHideCancelId);
+        const sid = state.voiceSessionId;
+        state.voiceHideCancelId = setTimeout(() => {
+          state.voiceHideCancelId = null;
+          if (document.hidden && state.voiceSessionId === sid && state.voiceState === "recording") {
+            stopAssistantVoice({ cancel: true });
+          }
+        }, 2500);
       }
     });
 

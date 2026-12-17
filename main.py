@@ -464,6 +464,7 @@ def create_web_app(
             "service": "tg-attendance-bot",
             "mode": settings.resolved_mode,
             "webapp": bool(settings.webapp_url),
+            "voice_server_enabled": bool(settings.gemini_api_key),
             "public_url": settings.effective_public_base_url,
         }
         return web.json_response(payload, status=200 if db_ok else 503)
