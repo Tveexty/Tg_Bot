@@ -461,6 +461,16 @@ class Database:
                     created_at TEXT NOT NULL
                 );
 
+                CREATE TABLE IF NOT EXISTS assistant_messages (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    role TEXT NOT NULL,
+                    text TEXT NOT NULL,
+                    summary TEXT NOT NULL DEFAULT '',
+                    action_taken TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL
+                );
+
                 CREATE INDEX IF NOT EXISTS idx_work_days_date
                     ON work_days(work_date);
                 CREATE INDEX IF NOT EXISTS idx_work_days_user_status
@@ -494,6 +504,8 @@ class Database:
                     ON presence_sessions(user_id, work_date, id);
                 CREATE INDEX IF NOT EXISTS idx_presence_sessions_date
                     ON presence_sessions(work_date);
+                CREATE INDEX IF NOT EXISTS idx_assistant_messages_user
+                    ON assistant_messages(user_id, id);
                 """
             )
             cursor = await self.conn.execute("PRAGMA table_info(users);")
@@ -4019,5 +4031,94 @@ class Database:
                 (key, data_json),
             )
             await self.conn.commit()
+
+    async def add_assistant_message(
+        self,
+        user_id: int,
+        role: str,
+        text: str,
+        *,
+        summary: str = "",
+        action_taken: str = "",
+        max_keep: int = 60,
+    ) -> int:
+        clean_role = "bot" if role in ("bot", "model", "assistant") else "user"
+        clean_text = str(text or "").strip()[:1200]
+        clean_summary = str(summary or "").strip()[:300]
+        clean_action = str(action_taken or "").strip()[:64]
+        now_iso = self.settings.now().isoformat()
+
+        async with self._lock:
+            cursor = await self.conn.execute(
+                """
+                INSERT INTO assistant_messages (user_id, role, text, summary, action_taken, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (user_id, clean_role, clean_text, clean_summary, clean_action, now_iso),
+            )
+            msg_id = int(cursor.lastrowid or 0)
+            await cursor.close()
+
+            if max_keep > 0:
+                await self.conn.execute(
+                    """
+                    DELETE FROM assistant_messages
+                    WHERE user_id = ?
+                      AND id NOT IN (
+                        SELECT id FROM assistant_messages
+                        WHERE user_id = ?
+                        ORDER BY id DESC
+                        LIMIT ?
+                      )
+                    """,
+                    (user_id, user_id, max_keep),
+                )
+            await self.conn.commit()
+            return msg_id
+
+    async def get_assistant_messages(
+        self,
+        user_id: int,
+        *,
+        limit: int = 30,
+    ) -> list[dict[str, Any]]:
+        safe_limit = max(1, min(int(limit), 100))
+        rows = await self._fetchall(
+            """
+            SELECT id, role, text, summary, action_taken, created_at
+            FROM (
+                SELECT id, role, text, summary, action_taken, created_at
+                FROM assistant_messages
+                WHERE user_id = ?
+                ORDER BY id DESC
+                LIMIT ?
+            )
+            ORDER BY id ASC
+            """,
+            (user_id, safe_limit),
+        )
+        return [
+            {
+                "id": int(r["id"]),
+                "role": str(r["role"]),
+                "text": str(r["text"]),
+                "summary": str(r["summary"] or ""),
+                "action_taken": str(r["action_taken"] or ""),
+                "created_at": str(r["created_at"] or ""),
+            }
+            for r in rows
+        ]
+
+    async def clear_assistant_messages(self, user_id: int) -> int:
+        async with self._lock:
+            cursor = await self.conn.execute(
+                "DELETE FROM assistant_messages WHERE user_id = ?",
+                (user_id,),
+            )
+            deleted = int(cursor.rowcount or 0)
+            await cursor.close()
+            await self.conn.commit()
+            return deleted
+
 
 

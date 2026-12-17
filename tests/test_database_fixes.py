@@ -285,6 +285,36 @@ class DatabaseAndSecurityFixTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(await self.db.get_fsm_state(key))
         self.assertEqual(await self.db.get_fsm_data(key), "{}")
 
+    async def test_assistant_memory_persistence_and_clear(self) -> None:
+        self.assertEqual(await self.db.get_assistant_messages(self.user.id), [])
+        await self.db.add_assistant_message(self.user.id, "user", "Завтра работаю на удалёнке")
+        await self.db.add_assistant_message(
+            self.user.id,
+            "bot",
+            "Готово! Оформил удалёнку на завтра.",
+            summary="Удалёнка · 18.12.2026",
+            action_taken="record_leave",
+        )
+        msgs = await self.db.get_assistant_messages(self.user.id, limit=10)
+        self.assertEqual(len(msgs), 2)
+        self.assertEqual(msgs[0]["role"], "user")
+        self.assertEqual(msgs[0]["text"], "Завтра работаю на удалёнке")
+        self.assertEqual(msgs[1]["role"], "bot")
+        self.assertEqual(msgs[1]["summary"], "Удалёнка · 18.12.2026")
+        self.assertEqual(msgs[1]["action_taken"], "record_leave")
+
+        # Pruning keeps only most recent max_keep rows
+        for idx in range(5):
+            await self.db.add_assistant_message(self.user.id, "user", f"msg {idx}", max_keep=4)
+        pruned = await self.db.get_assistant_messages(self.user.id, limit=10)
+        self.assertEqual(len(pruned), 4)
+        self.assertEqual(pruned[-1]["text"], "msg 4")
+
+        # Clear wipes all history for user
+        deleted = await self.db.clear_assistant_messages(self.user.id)
+        self.assertEqual(deleted, 4)
+        self.assertEqual(await self.db.get_assistant_messages(self.user.id), [])
+
 
 if __name__ == "__main__":
     unittest.main()

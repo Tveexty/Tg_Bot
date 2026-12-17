@@ -1033,12 +1033,30 @@
           <p class="sheet-subtitle" id="assistantSheetSub">Напишите своими словами — помощник сам оформит отпуск, удалёнку или выход</p>
         </div>
       </div>
-      <button type="button" class="sheet-close" data-close-sheet aria-label="Close">✕</button>
+      <div class="assistant-head-actions">
+        <button type="button" class="assistant-clear-btn hidden" id="btnAssistantClear" aria-label="Очистить историю" title="Очистить историю">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="3 6 5 6 21 6" />
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+            <path d="M10 11v6" />
+            <path d="M14 11v6" />
+            <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+          </svg>
+        </button>
+        <button type="button" class="sheet-close" data-close-sheet aria-label="Close">✕</button>
+      </div>
     </div>
 
     <div class="sheet-body assistant-body">
       <div class="assistant-examples" id="assistantExamples"></div>
       <div class="assistant-messages" id="assistantMessages" aria-live="polite"></div>
+      <div class="assistant-voice-preview hidden" id="assistantVoicePreview" aria-live="polite">
+        <div class="voice-preview-head">
+          <span class="voice-preview-dot" aria-hidden="true"></span>
+          <span class="voice-preview-label" id="assistantVoicePreviewLabel">Вы говорите</span>
+        </div>
+        <div class="voice-preview-text is-placeholder" id="assistantVoicePreviewText">Говорите — слова появятся здесь…</div>
+      </div>
       <div class="assistant-voice-status hidden" id="assistantVoiceStatus" role="status" aria-live="polite">
         <span class="voice-status-dot" aria-hidden="true"></span>
         <span class="voice-status-bars" aria-hidden="true">

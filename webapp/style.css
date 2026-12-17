@@ -2878,6 +2878,118 @@ button {
   animation: voiceSpinPulse 1s ease-in-out infinite;
 }
 
+.assistant-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.assistant-clear-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+
+.assistant-clear-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.assistant-clear-btn:hover {
+  color: #ef4444;
+  border-color: rgba(239, 68, 68, 0.38);
+  background: rgba(239, 68, 68, 0.1);
+}
+
+.assistant-clear-btn:active {
+  transform: scale(0.92);
+}
+
+.assistant-voice-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 13px;
+  border-radius: 14px;
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.34);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
+  max-height: 112px;
+  overflow-y: auto;
+  animation: fadeUp 0.18s ease-out;
+}
+
+:root:not([data-theme="dark"]) .assistant-voice-preview {
+  background: rgba(245, 158, 11, 0.08);
+  border-color: rgba(217, 119, 6, 0.32);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+}
+
+.voice-preview-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--gold-bright);
+}
+
+:root:not([data-theme="dark"]) .voice-preview-head {
+  color: var(--gold-deep);
+}
+
+.voice-preview-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #ef4444;
+  animation: voiceDotBlink 1s ease-in-out infinite;
+}
+
+.voice-preview-text {
+  font-size: 14.5px;
+  line-height: 1.4;
+  font-weight: 600;
+  color: var(--text);
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+.voice-preview-text.is-placeholder {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.voice-preview-text:not(.is-placeholder)::after {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 3px;
+  vertical-align: -0.15em;
+  background: var(--gold-bright);
+  border-radius: 2px;
+  animation: voiceDotBlink 0.9s steps(2, start) infinite;
+}
+
+.assistant-voice-preview.is-finalizing .voice-preview-text::after {
+  display: none;
+}
+
 .assistant-voice-status {
   display: flex;
   align-items: center;

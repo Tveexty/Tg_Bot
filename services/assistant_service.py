@@ -462,21 +462,40 @@ def parse_local_command(
         }
 
     if history:
-        prev_user = next(
-            (
-                str(item.get("text") or "").strip()
-                for item in reversed(history)
-                if isinstance(item, dict) and item.get("role") == "user" and str(item.get("text") or "").strip()
-            ),
-            "",
+        recent_user_msgs = [
+            str(item.get("text") or "").strip()
+            for item in reversed(history)
+            if isinstance(item, dict) and item.get("role") == "user" and str(item.get("text") or "").strip()
+        ]
+        # Follow-up cancellation ("отмени это", "удали последнее", "anulează asta", "cancel that")
+        if re.search(
+            r"отмен\w*\s+(?:эт\w*|то|его|её|последн\w*)|удал\w*\s+(?:эт\w*|то|последн\w*)|"
+            r"anuleaz\w*\s+(?:asta|aceasta|ultim\w*)|șterg\w*\s+(?:asta|ultim\w*)|"
+            r"cancel\s+(?:that|it|this|last)|undo\s+(?:that|last)",
+            lower,
+        ):
+            for prev_item in reversed(history[-8:]):
+                if not isinstance(prev_item, dict):
+                    continue
+                prev_blob = f"{prev_item.get('text') or ''} {prev_item.get('summary') or ''}".lower()
+                if re.search(r"отпуск|concedi|vacation", prev_blob):
+                    return {"action": "cancel_leave", "event_type": "concediu"}
+                if re.search(r"больнич|medical|sick", prev_blob):
+                    return {"action": "cancel_leave", "event_type": "medical"}
+                if re.search(r"удал[ёе]н|distan[țt]|remote|wfh|acas[ăa]", prev_blob):
+                    return {"action": "cancel_leave", "event_type": "remote"}
+            return {"action": "cancel_leave", "event_type": None}
+
+        # Follow-up date / duration / interval modification referring to an earlier turn
+        has_followup_detail = bool(
+            _extract_date_tokens(raw, today)
+            or _extract_hm_interval(raw)[0]
+            or _extract_duration_minutes(raw) is not None
         )
-        if prev_user and prev_user.lower() != lower:
-            has_followup_detail = bool(
-                _extract_date_tokens(raw, today)
-                or _extract_hm_interval(raw)[0]
-                or _extract_duration_minutes(raw) is not None
-            )
-            if has_followup_detail:
+        if has_followup_detail:
+            for prev_user in recent_user_msgs[:4]:
+                if prev_user.lower() == lower:
+                    continue
                 combined = parse_local_command(
                     f"{prev_user} {raw}",
                     today=today,
@@ -629,7 +648,9 @@ async def call_gemini_assistant(
         "undoing departure -> action='undo_check_out'.\n"
         "- For cancelling a leave/vacation/remote -> action='cancel_leave'.\n"
         "- For asking about today's hours/status -> action='status_info'.\n"
-        "- Use prior conversation turns when the user sends a short follow-up (e.g., clarifying dates or duration).\n"
+        "- You have persistent conversation memory across sessions. Remember prior requests, dates, reasons, and "
+        "completed actions from earlier turns so follow-ups like 'cancel that', 'make it 2 days', 'move it to Friday', "
+        "or questions about what was just scheduled work seamlessly.\n"
         "- If the request is ambiguous or unrelated to time tracking -> action='clarify' with a short, helpful reply in "
         f"{lang_full}.\n"
         "- Never invent admin actions or modify other employees."
@@ -637,11 +658,14 @@ async def call_gemini_assistant(
 
     contents: list[dict[str, Any]] = []
     if history:
-        for item in history[-6:]:
+        for item in history[-12:]:
             if not isinstance(item, dict):
                 continue
             role = "model" if item.get("role") in ("bot", "model", "assistant") else "user"
             txt = str(item.get("text") or "").strip()[:500]
+            summary = str(item.get("summary") or "").strip()[:160]
+            if summary and role == "model":
+                txt = f"{txt} [Recorded: {summary}]".strip()
             if txt:
                 contents.append({"role": role, "parts": [{"text": txt}]})
     contents.append({"role": "user", "parts": [{"text": message}]})
@@ -782,6 +806,7 @@ async def transcribe_voice_command(
     mime_type: str,
     api_key: str,
     lang: str = "ru",
+    is_partial: bool = False,
 ) -> str:
     """
     Transcribe a short employee voice command in Russian, Romanian, or English.
@@ -841,13 +866,14 @@ async def transcribe_voice_command(
         "User-Agent": "aistudio-build",
     }
 
-    timeout = aiohttp.ClientTimeout(total=24)
+    timeout = aiohttp.ClientTimeout(total=10 if is_partial else 24)
     retryable_statuses = {429, 500, 502, 503, 504}
     last_error = "Voice transcription failed"
+    max_attempts = 1 if is_partial else 2
 
     async with aiohttp.ClientSession(timeout=timeout) as session:
         # 1. Primary: v1beta/interactions with gemini-3.5-transcribe
-        for attempt in range(2):
+        for attempt in range(max_attempts):
             try:
                 async with session.post(
                     GEMINI_INTERACTIONS_ENDPOINT,
@@ -855,7 +881,7 @@ async def transcribe_voice_command(
                     headers=headers,
                 ) as resp:
                     raw_text = await resp.text()
-                    if resp.status in retryable_statuses and attempt < 1:
+                    if resp.status in retryable_statuses and attempt < max_attempts - 1:
                         logger.warning("Gemini transcribe transient HTTP %s: %s", resp.status, raw_text[:200])
                         await asyncio.sleep(0.5)
                         continue

@@ -343,6 +343,42 @@ class AssistantParserTests(unittest.TestCase):
         self.assertEqual(ru_remote["event_type"], "remote")
         self.assertEqual(ru_remote["start_date"], "2026-12-10")
 
+    def test_memory_followup_cancel_and_modify(self) -> None:
+        history_remote = [
+            {"role": "user", "text": "Завтра работаю на удалёнке"},
+            {"role": "bot", "text": "Готово! Оформил Удалёнку.", "summary": "Удалёнка · 11.12.2026"},
+        ]
+        cancel_ru = parse_local_command(
+            "отмени это",
+            today=date(2026, 12, 10),
+            lang="ru",
+            history=history_remote,
+        )
+        self.assertEqual(cancel_ru["action"], "cancel_leave")
+        self.assertEqual(cancel_ru["event_type"], "remote")
+
+        history_vac_ro = [
+            {"role": "user", "text": "Merg în concediu mâine"},
+            {"role": "bot", "text": "Gata!", "summary": "Concediu · 11.12.2026"},
+        ]
+        cancel_ro = parse_local_command(
+            "anulează asta",
+            today=date(2026, 12, 10),
+            lang="ro",
+            history=history_vac_ro,
+        )
+        self.assertEqual(cancel_ro["action"], "cancel_leave")
+        self.assertEqual(cancel_ro["event_type"], "concediu")
+
+        cancel_en = parse_local_command(
+            "cancel that",
+            today=date(2026, 12, 10),
+            lang="en",
+            history=history_remote,
+        )
+        self.assertEqual(cancel_en["action"], "cancel_leave")
+        self.assertEqual(cancel_en["event_type"], "remote")
+
 
 if __name__ == "__main__":
     unittest.main()

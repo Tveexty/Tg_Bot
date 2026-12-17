@@ -106,12 +106,16 @@
       assistantInputPh: "Например: ухожу в отпуск с завтрашнего дня до следующего понедельника",
       assistantWelcome: "Привет! Напишите или продиктуйте голосом, что нужно отметить — отпуск, удалёнку, выход из офиса или возврат.",
       assistantThinking: "Выполняю запрос...",
+      assistantClearAria: "Очистить историю",
+      assistantCleared: "Память помощника очищена",
       voiceStartAria: "Голосовой ввод",
       voiceStopAria: "Остановить запись",
       voiceCancelAria: "Отменить запись",
       voiceStarting: "Подключаю микрофон…",
       voiceListening: "Слушаю… нажмите для отправки",
       voiceTranscribing: "Распознаю голос…",
+      voicePreviewLabel: "Вы говорите",
+      voicePreviewPlaceholder: "Говорите — слова появятся здесь…",
       voicePermDenied: "Нет доступа к микрофону. Разрешите микрофон в настройках.",
       voiceNoSpeech: "Речь не распознана — попробуйте сказать чуть громче",
       voiceNotSupported: "Голосовой ввод не поддерживается в этом браузере",
@@ -439,12 +443,16 @@
       assistantInputPh: "De ex.: merg în concediu de mâine până lunea viitoare",
       assistantWelcome: "Salut! Scrieți sau dictați vocal ce trebuie marcat — concediu, lucru la distanță, ieșire din oficiu sau revenire.",
       assistantThinking: "Procesez cererea...",
+      assistantClearAria: "Șterge istoricul",
+      assistantCleared: "Memoria asistentului a fost ștearsă",
       voiceStartAria: "Comandă vocală",
       voiceStopAria: "Oprește înregistrarea",
       voiceCancelAria: "Anulează înregistrarea",
       voiceStarting: "Conectez microfonul…",
       voiceListening: "Ascult… apăsați pentru trimitere",
       voiceTranscribing: "Recunosc vocea…",
+      voicePreviewLabel: "Spuneți",
+      voicePreviewPlaceholder: "Vorbiți — cuvintele vor apărea aici…",
       voicePermDenied: "Accesul la microfon a fost refuzat. Permiteți microfonul din setări.",
       voiceNoSpeech: "Nu s-a auzit nimic — încercați din nou",
       voiceNotSupported: "Introducerea vocală nu este disponibilă pe acest dispozitiv",
@@ -772,12 +780,16 @@
       assistantInputPh: "e.g., I'm taking vacation from tomorrow until next Monday",
       assistantWelcome: "Hi! Type or use the mic to tell me what to log — vacation, remote work, stepping out, or returning to the office.",
       assistantThinking: "Working on it...",
+      assistantClearAria: "Clear history",
+      assistantCleared: "Assistant memory cleared",
       voiceStartAria: "Voice command",
       voiceStopAria: "Stop recording",
       voiceCancelAria: "Cancel recording",
       voiceStarting: "Connecting microphone…",
       voiceListening: "Listening… tap mic to send",
       voiceTranscribing: "Transcribing voice…",
+      voicePreviewLabel: "You're saying",
+      voicePreviewPlaceholder: "Speak — your words will appear here…",
       voicePermDenied: "Microphone access denied. Please allow mic access in settings.",
       voiceNoSpeech: "No speech detected — please try again",
       voiceNotSupported: "Voice input is not supported on this device",
@@ -1077,6 +1089,12 @@
     voiceSpeechBroken: false,
     voiceRecorderBroken: false,
     voiceRecognition: null,
+    voiceLiveSpeechRec: null,
+    voiceLiveGotBrowserWords: false,
+    voiceLiveText: "",
+    voicePreviewTimerId: null,
+    voicePreviewInFlight: false,
+    voicePreviewLastByteSize: 0,
     voiceRecorder: null,
     voiceStream: null,
     voiceChunks: [],
@@ -1434,6 +1452,44 @@
     return data;
   }
 
+  function assistantCacheKey(payload = state.data) {
+    const uid = payload?.user?.telegram_id || payload?.user?.id || "anon";
+    return `timetrack_assist_hist_${uid}`;
+  }
+
+  function saveAssistantHistoryCache(items, payload = state.data) {
+    try {
+      const clean = (items || [])
+        .filter((m) => m && (m.role === "user" || m.role === "bot") && m.text)
+        .slice(-30)
+        .map((m) => ({
+          role: m.role,
+          text: String(m.text),
+          summary: String(m.summary || ""),
+        }));
+      localStorage.setItem(assistantCacheKey(payload), JSON.stringify(clean));
+    } catch (_) {}
+  }
+
+  function loadAssistantHistoryCache(payload = state.data) {
+    try {
+      const raw = localStorage.getItem(assistantCacheKey(payload));
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      return parsed
+        .filter((m) => m && (m.role === "user" || m.role === "bot") && typeof m.text === "string" && m.text.trim())
+        .slice(-30)
+        .map((m) => ({
+          role: m.role,
+          text: m.text,
+          summary: String(m.summary || ""),
+        }));
+    } catch (_) {
+      return [];
+    }
+  }
+
   function ingestState(payload) {
     state.data = payload;
     state.fetchedAtMs = Date.now();
@@ -1442,7 +1498,23 @@
       state.calYear = payload.month.year;
       state.calMonth = payload.month.month;
     }
+    if (Array.isArray(payload.assistant_history)) {
+      if (!state.assistantSending) {
+        state.assistantHistory = payload.assistant_history.map((m) => ({
+          role: m.role === "bot" ? "bot" : "user",
+          text: String(m.text || ""),
+          summary: String(m.summary || ""),
+        }));
+        saveAssistantHistoryCache(state.assistantHistory, payload);
+      }
+    } else if (state.assistantHistory.length === 0 && payload.registered) {
+      const cached = loadAssistantHistoryCache(payload);
+      if (cached.length > 0) state.assistantHistory = cached;
+    }
     renderAll();
+    if ($("assistantSheet")?.classList.contains("open")) {
+      renderAssistantMessages();
+    }
   }
 
   // =========================================================================
@@ -3515,6 +3587,14 @@
     if (!box) return;
     box.textContent = "";
 
+    const clearBtn = $("btnAssistantClear");
+    if (clearBtn) {
+      const hasMsgs = state.assistantHistory.some((m) => m.role === "user" || m.role === "bot");
+      clearBtn.classList.toggle("hidden", !hasMsgs);
+      clearBtn.setAttribute("aria-label", tr("assistantClearAria"));
+      clearBtn.title = tr("assistantClearAria");
+    }
+
     const items = state.assistantHistory.length
       ? state.assistantHistory
       : [{ role: "bot", text: tr("assistantWelcome"), summary: "" }];
@@ -3535,6 +3615,22 @@
       box.appendChild(bubble);
     }
     box.scrollTop = box.scrollHeight;
+  }
+
+  async function handleAssistantClear() {
+    if (state.assistantSending) return;
+    if (state.voiceState !== "idle") stopAssistantVoice({ cancel: true });
+    haptic("selection");
+    state.assistantHistory = [];
+    saveAssistantHistoryCache([]);
+    renderAssistantMessages();
+    try {
+      const res = await apiCall("assistant/clear", {});
+      ingestState(res);
+    } catch (_) {
+      // Local memory already cleared
+    }
+    showToast(tr("assistantCleared"), "success");
   }
 
   function openAssistantSheet() {
@@ -3574,6 +3670,10 @@
     if (state.voiceStopWatchdogId) {
       clearTimeout(state.voiceStopWatchdogId);
       state.voiceStopWatchdogId = null;
+    }
+    if (state.voicePreviewTimerId) {
+      clearInterval(state.voicePreviewTimerId);
+      state.voicePreviewTimerId = null;
     }
   }
 
@@ -3621,7 +3721,23 @@
     }
   }
 
+  function stopCompanionLiveCaptions() {
+    const liveRec = state.voiceLiveSpeechRec;
+    state.voiceLiveSpeechRec = null;
+    if (liveRec) {
+      liveRec.onstart = null;
+      liveRec.onresult = null;
+      liveRec.onerror = null;
+      liveRec.onend = null;
+      try { liveRec.abort(); } catch (_) {
+        try { liveRec.stop(); } catch (_) {}
+      }
+    }
+  }
+
   function detachVoiceHandles({ abortSpeech = false, stopRecorder = false } = {}) {
+    stopCompanionLiveCaptions();
+
     const rec = state.voiceRecognition;
     state.voiceRecognition = null;
     if (rec) {
@@ -3649,6 +3765,31 @@
     }
   }
 
+  function setVoiceLivePreview(text) {
+    const cleaned = String(text || "").replace(/\s+/g, " ").trim();
+    state.voiceLiveText = cleaned;
+    const preview = $("assistantVoicePreview");
+    const textEl = $("assistantVoicePreviewText");
+    if (textEl) {
+      if (cleaned) {
+        textEl.textContent = cleaned;
+        textEl.classList.remove("is-placeholder");
+      } else {
+        textEl.textContent = tr("voicePreviewPlaceholder");
+        textEl.classList.add("is-placeholder");
+      }
+    }
+    if (preview) {
+      preview.scrollTop = preview.scrollHeight;
+    }
+    const input = $("assistantInput");
+    if (input && cleaned) {
+      input.value = state.voiceBaseInput
+        ? `${state.voiceBaseInput} ${cleaned}`.trim()
+        : cleaned;
+    }
+  }
+
   function resetVoiceToIdle({ abortSpeech = true, stopRecorder = true } = {}) {
     clearVoiceTimers();
     stopVoiceMeterAndAudioGraph();
@@ -3656,6 +3797,10 @@
     releaseVoiceStream();
     state.voiceChunks = [];
     state.voiceWavBuffers = [];
+    state.voiceLiveText = "";
+    state.voiceLiveGotBrowserWords = false;
+    state.voicePreviewInFlight = false;
+    state.voicePreviewLastByteSize = 0;
     state.voiceMode = null;
     state.voiceStopping = false;
     state.voiceState = "idle";
@@ -3675,6 +3820,9 @@
     const lbl = $("assistantVoiceStatusText");
     const timer = $("assistantVoiceTimer");
     const cancelBtn = $("btnAssistantVoiceCancel");
+    const preview = $("assistantVoicePreview");
+    const previewLabel = $("assistantVoicePreviewLabel");
+    const previewText = $("assistantVoicePreviewText");
     const isStart = state.voiceState === "starting";
     const isRec = state.voiceState === "recording";
     const isTr = state.voiceState === "transcribing";
@@ -3686,6 +3834,22 @@
       btn.setAttribute("aria-pressed", isActive ? "true" : "false");
       btn.setAttribute("aria-label", isActive ? tr("voiceStopAria") : tr("voiceStartAria"));
       btn.disabled = isTr || state.assistantSending;
+    }
+    if (preview) {
+      preview.classList.toggle("hidden", !isRec && !isTr);
+      preview.classList.toggle("is-finalizing", isTr);
+    }
+    if (previewLabel) {
+      previewLabel.textContent = tr("voicePreviewLabel");
+    }
+    if (previewText) {
+      if (state.voiceLiveText) {
+        previewText.textContent = state.voiceLiveText;
+        previewText.classList.remove("is-placeholder");
+      } else {
+        previewText.textContent = tr("voicePreviewPlaceholder");
+        previewText.classList.add("is-placeholder");
+      }
     }
     if (bar) {
       bar.classList.toggle("hidden", !isActive && !isTr);
@@ -3854,6 +4018,108 @@
     }
   }
 
+  // Stream A: Optional companion browser SpeechRecognition for 50ms live word-by-word captions
+  // while high-accuracy server audio recording runs in parallel. Never blocks or throws errors.
+  function startCompanionLiveCaptions(sessionId) {
+    if (state.voiceSpeechBroken) return;
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (typeof SpeechRec !== "function") return;
+    try {
+      const liveRec = new SpeechRec();
+      liveRec.lang = getVoiceLocale(state.lang);
+      liveRec.interimResults = true;
+      liveRec.continuous = true;
+      liveRec.maxAlternatives = 1;
+      state.voiceLiveSpeechRec = liveRec;
+
+      liveRec.onresult = (event) => {
+        if (state.voiceSessionId !== sessionId || state.voiceState !== "recording") return;
+        const finals = [];
+        const interims = [];
+        for (let i = 0; i < event.results.length; i++) {
+          const res = event.results[i];
+          const txt = (res[0] && res[0].transcript) ? String(res[0].transcript).trim() : "";
+          if (!txt) continue;
+          if (res.isFinal) finals.push(txt);
+          else interims.push(txt);
+        }
+        const combined = [...finals, ...interims].join(" ").replace(/\s+/g, " ").trim();
+        if (combined) {
+          state.voiceLiveGotBrowserWords = true;
+          setVoiceLivePreview(combined);
+        }
+      };
+
+      liveRec.onerror = () => {
+        if (state.voiceSessionId !== sessionId) return;
+        stopCompanionLiveCaptions();
+      };
+      liveRec.onend = () => {
+        if (state.voiceLiveSpeechRec === liveRec) state.voiceLiveSpeechRec = null;
+      };
+      liveRec.start();
+    } catch (_) {
+      stopCompanionLiveCaptions();
+    }
+  }
+
+  // Stream B: Real-time periodic audio snapshots sent to server transcription
+  // so users inside Telegram iOS/Android/Desktop WebViews see live recognized words while speaking.
+  function startLivePreviewLoop(sessionId, recMime) {
+    if (!state.data?.voice_server_enabled) return;
+    if (state.voicePreviewTimerId) clearInterval(state.voicePreviewTimerId);
+    state.voicePreviewInFlight = false;
+    state.voicePreviewLastByteSize = 0;
+
+    state.voicePreviewTimerId = setInterval(async () => {
+      if (
+        state.voiceSessionId !== sessionId ||
+        state.voiceState !== "recording" ||
+        state.voiceStopping ||
+        state.voiceLiveGotBrowserWords ||
+        state.voicePreviewInFlight
+      ) {
+        return;
+      }
+
+      let snapBlob = null;
+      let snapMime = recMime || "audio/webm";
+      if (state.voiceMode === "wav") {
+        if (state.voiceWavBuffers.length === 0) return;
+        snapBlob = encodeWav16k(state.voiceWavBuffers.slice(), state.voiceWavSampleRate);
+        snapMime = "audio/wav";
+      } else if (state.voiceMode === "recorder") {
+        if (state.voiceChunks.length === 0) return;
+        snapBlob = new Blob(state.voiceChunks.slice(), { type: snapMime });
+      }
+      if (!snapBlob || snapBlob.size < 256) return;
+      if (snapBlob.size <= state.voicePreviewLastByteSize + 128) return;
+
+      state.voicePreviewInFlight = true;
+      state.voicePreviewLastByteSize = snapBlob.size;
+      try {
+        const audioB64 = await blobToBase64(snapBlob);
+        if (state.voiceSessionId !== sessionId || state.voiceState !== "recording") return;
+        const cleanMime = String(snapMime || "audio/webm").split(";")[0].trim() || "audio/webm";
+        const res = await apiCall("assistant/transcribe", {
+          audio_base64: audioB64,
+          mime_type: cleanMime,
+          language: state.lang,
+          partial: true,
+        });
+        if (state.voiceSessionId !== sessionId || state.voiceState !== "recording") return;
+        const spoken = String(res?.transcript || "").trim();
+        if (spoken && !state.voiceLiveGotBrowserWords) {
+          setVoiceLivePreview(spoken);
+        }
+      } catch (_) {
+        // Silent ignore for partial preview errors; final transcription on stop handles errors
+      } finally {
+        state.voicePreviewInFlight = false;
+      }
+    }, 1500);
+  }
+
   function startVoiceClock(sessionId) {
     if (state.voiceTimerId) clearInterval(state.voiceTimerId);
     if (state.voiceMaxStopId) clearTimeout(state.voiceMaxStopId);
@@ -3914,6 +4180,7 @@
     const input = $("assistantInput");
     state.voiceBaseInput = (input?.value || "").trim();
     state.voiceTranscript = "";
+    state.voiceLiveText = "";
     state.voiceStopping = false;
     state.voiceMode = "speech";
     state.voiceRecognition = rec;
@@ -3922,9 +4189,6 @@
 
     let engineStarted = false;
 
-    // Watchdog: in Telegram embedded WebViews, SpeechRecognition often hangs
-    // silently without firing onstart or onresult. Auto-fallback after 5s
-    // (gives user enough time to tap Allow on OS mic permission prompts).
     state.voiceStartWatchdogId = setTimeout(() => {
       if (state.voiceSessionId !== sessionId || engineStarted || state.voiceTranscript) return;
       fallbackFromBrokenSpeech(sessionId);
@@ -3957,11 +4221,7 @@
       }
       const combined = [...finals, ...interims].join(" ").replace(/\s+/g, " ").trim();
       state.voiceTranscript = combined;
-      if (input) {
-        input.value = state.voiceBaseInput
-          ? `${state.voiceBaseInput} ${combined}`.trim()
-          : combined;
-      }
+      setVoiceLivePreview(combined);
     };
 
     rec.onerror = (event) => {
@@ -4014,9 +4274,15 @@
 
   async function processRecordedAudioBlob(blob, recMime, sessionId) {
     if (state.voiceSessionId !== sessionId) return;
+    const fallbackLiveText = String(state.voiceLiveText || "").trim();
     if (!blob || blob.size < 128) {
+      const baseText = state.voiceBaseInput;
       resetVoiceToIdle({ abortSpeech: false, stopRecorder: false });
-      showToast(tr("voiceNoSpeech"), "default");
+      if (fallbackLiveText) {
+        finalizeVoiceCommand(baseText ? `${baseText} ${fallbackLiveText}`.trim() : fallbackLiveText);
+      } else {
+        showToast(tr("voiceNoSpeech"), "default");
+      }
       return;
     }
 
@@ -4031,16 +4297,22 @@
         audio_base64: audioB64,
         mime_type: cleanMime,
         language: state.lang,
+        partial: false,
       });
       if (state.voiceSessionId !== sessionId) return;
-      const spoken = String(res?.transcript || "").trim();
+      const spoken = String(res?.transcript || "").trim() || fallbackLiveText;
       const baseText = state.voiceBaseInput;
       resetVoiceToIdle({ abortSpeech: false, stopRecorder: false });
       const combined = baseText ? `${baseText} ${spoken}`.trim() : spoken;
       finalizeVoiceCommand(combined);
     } catch (err) {
       if (state.voiceSessionId !== sessionId) return;
+      const baseText = state.voiceBaseInput;
       resetVoiceToIdle({ abortSpeech: false, stopRecorder: false });
+      if (fallbackLiveText) {
+        finalizeVoiceCommand(baseText ? `${baseText} ${fallbackLiveText}`.trim() : fallbackLiveText);
+        return;
+      }
       haptic("notify", "error");
       showToast((err && err.message) || tr("voiceError"), "error");
     }
@@ -4052,8 +4324,7 @@
       if (Date.now() - (state.voiceStartedAtMs || 0) >= 400) {
         state.voiceRecorderBroken = true;
       }
-      resetVoiceToIdle({ abortSpeech: false, stopRecorder: false });
-      showToast(tr("voiceNoSpeech"), "default");
+      await processRecordedAudioBlob(null, recMime || "audio/webm", sessionId);
       return;
     }
     const blob = new Blob(chunks, { type: recMime || "audio/webm" });
@@ -4082,6 +4353,8 @@
 
       const input = $("assistantInput");
       state.voiceBaseInput = (input?.value || "").trim();
+      state.voiceLiveText = "";
+      state.voiceLiveGotBrowserWords = false;
       state.voiceWavBuffers = [];
       state.voiceWavSampleRate = ctx.sampleRate || 44100;
       state.voiceAudioCtx = ctx;
@@ -4106,6 +4379,8 @@
 
       startVoiceClock(sessionId);
       startVoiceMeter(stream, sessionId, ctx, source);
+      startCompanionLiveCaptions(sessionId);
+      startLivePreviewLoop(sessionId, "audio/wav");
       return true;
     } catch (_) {
       try { stream.getTracks().forEach((t) => t.stop()); } catch (_) {}
@@ -4156,6 +4431,8 @@
     const sessionId = ++state.voiceSessionId;
     state.voiceMode = "recorder";
     state.voiceStopping = false;
+    state.voiceLiveText = "";
+    state.voiceLiveGotBrowserWords = false;
     state.voiceState = "starting";
     updateAssistantVoiceUI();
 
@@ -4185,13 +4462,20 @@
       return;
     }
 
-    // Use pure-JS 16kHz PCM WAV fallback when MediaRecorder is missing or flagged broken
-    if (state.voiceRecorderBroken || typeof MediaRecorder === "undefined") {
+    const mimeType = pickRecorderMimeType();
+    const isMp4 = mimeType.toLowerCase().includes("mp4");
+
+    // Use pure-JS 16kHz PCM WAV capture when MediaRecorder is missing/broken OR on iOS MP4
+    // (iOS MP4 MediaRecorder cannot stream partial chunks before stop, whereas WAV streams live words!)
+    if (
+      state.voiceRecorderBroken ||
+      typeof MediaRecorder === "undefined" ||
+      (isMp4 && Boolean(getAudioContextCtor()))
+    ) {
       startWavCapture(stream, sessionId);
       return;
     }
 
-    const mimeType = pickRecorderMimeType();
     let recorder;
     try {
       recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
@@ -4210,6 +4494,8 @@
     state.voiceState = "recording";
     startVoiceClock(sessionId);
     startVoiceMeter(stream, sessionId);
+    startCompanionLiveCaptions(sessionId);
+    startLivePreviewLoop(sessionId, (recorder.mimeType || mimeType || "audio/webm").split(";")[0].trim());
 
     recorder.ondataavailable = (ev) => {
       if (state.voiceSessionId !== sessionId) return;
@@ -4226,6 +4512,7 @@
     recorder.onstop = () => {
       if (state.voiceSessionId !== sessionId) return;
       clearVoiceTimers();
+      stopCompanionLiveCaptions();
       stopVoiceMeterAndAudioGraph();
       releaseVoiceStream();
       const chunks = state.voiceChunks.slice();
@@ -4237,18 +4524,19 @@
       processRecordedAudioChunks(chunks, recMime, sessionId);
     };
 
-    // On iOS Safari / WKWebView, audio/mp4 produces corrupt fragments when started with timeslice.
-    // Use recorder.start() without timeslice for MP4, and 250ms timeslice for WebM/Ogg.
-    const isMp4 = (recorder.mimeType || mimeType || "").toLowerCase().includes("mp4");
     try {
-      if (isMp4) recorder.start();
-      else recorder.start(250);
+      if ((recorder.mimeType || mimeType || "").toLowerCase().includes("mp4")) {
+        recorder.start();
+      } else {
+        recorder.start(250);
+      }
     } catch (_) {
       try {
         recorder.start();
       } catch (_) {
         state.voiceRecorderBroken = true;
         stopVoiceMeterAndAudioGraph();
+        stopCompanionLiveCaptions();
         state.voiceRecorder = null;
         startWavCapture(stream, sessionId);
       }
@@ -4268,6 +4556,7 @@
     if (state.voiceMode === "wav") {
       state.voiceStopping = true;
       clearVoiceTimers();
+      stopCompanionLiveCaptions();
       const buffers = state.voiceWavBuffers.slice();
       const sampleRate = state.voiceWavSampleRate || 44100;
       state.voiceWavBuffers = [];
@@ -4287,8 +4576,6 @@
           : state.voiceTranscript
       ).trim();
 
-      // If we already have live transcript text, finalize & reset UI IMMEDIATELY
-      // without waiting on browser rec.onend (which often hangs in Telegram WebView).
       if (captured) {
         state.voiceSessionId++;
         resetVoiceToIdle({ abortSpeech: false, stopRecorder: false });
@@ -4296,8 +4583,6 @@
         return;
       }
 
-      // No text yet: give rec.stop() up to 550ms to flush a final result,
-      // then guarantee force-reset so the button can NEVER freeze.
       state.voiceStopping = true;
       if (state.voiceStartWatchdogId) {
         clearTimeout(state.voiceStartWatchdogId);
@@ -4333,6 +4618,7 @@
       const recorder = state.voiceRecorder;
       state.voiceStopping = true;
       clearVoiceTimers();
+      stopCompanionLiveCaptions();
       stopVoiceMeterAndAudioGraph();
       try {
         if (typeof recorder.requestData === "function" && recorder.state === "recording") {
@@ -4357,7 +4643,6 @@
         showToast(tr("voiceError"), "error");
         return;
       }
-      // Watchdog: if MediaRecorder.onstop never fires in a quirky WebView, flush after 900ms
       state.voiceStopWatchdogId = setTimeout(() => {
         if (state.voiceSessionId !== activeSession) return;
         const chunks = state.voiceChunks.slice();
@@ -4369,9 +4654,7 @@
           processRecordedAudioChunks(chunks, recMime, activeSession);
         } else {
           state.voiceRecorderBroken = true;
-          state.voiceSessionId++;
-          resetVoiceToIdle({ abortSpeech: false, stopRecorder: false });
-          showToast(tr("voiceNoSpeech"), "default");
+          processRecordedAudioBlob(null, recMime, activeSession);
         }
       }, 900);
       return;
@@ -4401,9 +4684,6 @@
       ? (window.SpeechRecognition || window.webkitSpeechRecognition)
       : null;
 
-    // Prefer high-accuracy server-side multilingual transcription (RU / RO / EN)
-    // whenever available — avoids silent/broken SpeechRecognition stubs inside
-    // Telegram iOS/Android/Desktop WebViews and auto-detects spoken language.
     if (serverVoice && canCaptureAudio()) {
       startAudioCaptureMode();
     } else if (typeof SpeechRec === "function") {
@@ -4439,8 +4719,12 @@
     try {
       const recentHistory = state.assistantHistory
         .filter((m) => m !== thinkingEntry && (m.role === "user" || m.role === "bot"))
-        .slice(-7, -1)
-        .map((m) => ({ role: m.role, text: String(m.text || "").slice(0, 300) }));
+        .slice(-13, -1)
+        .map((m) => ({
+          role: m.role,
+          text: String(m.text || "").slice(0, 400),
+          summary: String(m.summary || "").slice(0, 160),
+        }));
       const res = await apiCall("assistant", {
         message: raw,
         language: state.lang,
@@ -4455,6 +4739,15 @@
       };
       if (idx >= 0) state.assistantHistory[idx] = botEntry;
       else state.assistantHistory.push(botEntry);
+
+      if (Array.isArray(res.assistant_history)) {
+        state.assistantHistory = res.assistant_history.map((m) => ({
+          role: m.role === "bot" ? "bot" : "user",
+          text: String(m.text || ""),
+          summary: String(m.summary || ""),
+        }));
+      }
+      saveAssistantHistoryCache(state.assistantHistory, res);
 
       ingestState(res);
       renderAssistantMessages();
@@ -4517,6 +4810,10 @@
 
     $("btnAssistantVoice")?.addEventListener("click", () => {
       toggleAssistantVoice();
+    });
+
+    $("btnAssistantClear")?.addEventListener("click", () => {
+      handleAssistantClear();
     });
 
     $("btnAssistantVoiceCancel")?.addEventListener("click", () => {

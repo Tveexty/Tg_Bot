@@ -658,6 +658,7 @@ async def _build_state_payload(
         "admin_link": admin_link,
         "office_roster": office_roster,
         "voice_server_enabled": bool(settings.gemini_api_key),
+        "assistant_history": await db.get_assistant_messages(user.id, limit=30),
     }
 
 
@@ -1122,15 +1123,27 @@ def register_webapp_routes(
         if len(raw_msg) > 500:
             raw_msg = raw_msg[:500]
 
-        raw_history = body.get("history")
-        history: list[dict[str, str]] = []
-        if isinstance(raw_history, list):
-            for item in raw_history[-8:]:
-                if isinstance(item, dict):
-                    role = str(item.get("role") or "user").strip().lower()
-                    txt = str(item.get("text") or "").strip()[:500]
-                    if txt and role in ("user", "bot", "model", "assistant"):
-                        history.append({"role": role, "text": txt})
+        persisted_history = await db.get_assistant_messages(user.id, limit=12)
+        if persisted_history:
+            history: list[dict[str, str]] = [
+                {
+                    "role": item["role"],
+                    "text": item["text"],
+                    "summary": item.get("summary", ""),
+                }
+                for item in persisted_history
+            ]
+        else:
+            raw_history = body.get("history")
+            history = []
+            if isinstance(raw_history, list):
+                for item in raw_history[-10:]:
+                    if isinstance(item, dict):
+                        role = str(item.get("role") or "user").strip().lower()
+                        txt = str(item.get("text") or "").strip()[:500]
+                        summary = str(item.get("summary") or "").strip()[:160]
+                        if txt and role in ("user", "bot", "model", "assistant"):
+                            history.append({"role": role, "text": txt, "summary": summary})
 
         try:
             result = await handle_assistant_message(
@@ -1150,6 +1163,15 @@ def register_webapp_routes(
         except ValueError as exc:
             return web.json_response({"ok": False, "error": _err_text(exc, lang)}, status=400)
 
+        await db.add_assistant_message(user.id, "user", raw_msg)
+        await db.add_assistant_message(
+            user.id,
+            "bot",
+            result["reply"],
+            summary=result.get("summary", ""),
+            action_taken=result.get("action_taken", ""),
+        )
+
         state = await _build_state_payload(
             parsed,
             db,
@@ -1166,6 +1188,13 @@ def register_webapp_routes(
         }
         return web.json_response(state, headers=_no_cache_headers())
 
+    async def api_assistant_clear(request: web.Request) -> web.Response:
+        parsed, _ = await _get_authenticated_context(request, settings)
+        user = await _require_registered(parsed)
+        await db.clear_assistant_messages(user.id)
+        state = await _build_state_payload(parsed, db, settings, report_service)
+        return web.json_response(state, headers=_no_cache_headers())
+
     async def api_assistant_transcribe(request: web.Request) -> web.Response:
         from services.assistant_service import AssistantApiError, transcribe_voice_command
 
@@ -1176,6 +1205,7 @@ def register_webapp_routes(
 
         audio_b64 = str(body.get("audio_base64") or "").strip()
         mime_type = str(body.get("mime_type") or "audio/webm").strip()
+        is_partial = bool(body.get("partial", False))
 
         if not settings.gemini_api_key:
             err_msg = (
@@ -1195,6 +1225,7 @@ def register_webapp_routes(
                 mime_type=mime_type,
                 api_key=settings.gemini_api_key,
                 lang=lang,
+                is_partial=is_partial,
             )
         except ValueError as exc:
             return web.json_response({"ok": False, "error": str(exc)}, status=400)
@@ -1205,7 +1236,7 @@ def register_webapp_routes(
             )
 
         return web.json_response(
-            {"ok": True, "transcript": transcript, "language": lang},
+            {"ok": True, "transcript": transcript, "language": lang, "partial": is_partial},
             headers=_no_cache_headers(),
         )
 
@@ -2022,6 +2053,7 @@ def register_webapp_routes(
     app.router.add_post("/api/webapp/exit/return", api_exit_return)
     app.router.add_post("/api/webapp/exit/delete", api_exit_delete)
     app.router.add_post("/api/webapp/assistant", api_assistant)
+    app.router.add_post("/api/webapp/assistant/clear", api_assistant_clear)
     app.router.add_post("/api/webapp/assistant/transcribe", api_assistant_transcribe)
     app.router.add_post("/api/webapp/admin/roster", api_admin_roster)
     app.router.add_post("/api/webapp/admin/mark-arrival", api_admin_mark_arrival)
