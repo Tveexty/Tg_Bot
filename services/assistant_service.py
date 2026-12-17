@@ -11,10 +11,14 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 GEMINI_MODEL = "gemini-4-hydrogen"
+GEMINI_FAST_MODEL = "gemini-3.5-flash-lite"
 GEMINI_ENDPOINT = (
     f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
 )
-GEMINI_TRANSCRIBE_MODEL = "gemini-3.5-transcribe"
+GEMINI_FAST_ENDPOINT = (
+    f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_FAST_MODEL}:generateContent"
+)
+GEMINI_TRANSCRIBE_MODEL = "gemini-transcribe-1"
 GEMINI_INTERACTIONS_ENDPOINT = (
     "https://generativelanguage.googleapis.com/v1beta/interactions"
 )
@@ -732,13 +736,13 @@ async def call_gemini_assistant(
         "generationConfig": {
             "responseMimeType": "application/json",
             "responseSchema": _gemini_response_schema(),
+            "thinkingConfig": {"thinkingLevel": "LOW"},
         },
     }
 
     headers = {
         "Content-Type": "application/json",
         "x-goog-api-key": api_key,
-        "User-Agent": "aistudio-build",
     }
 
     timeout = aiohttp.ClientTimeout(total=18)
@@ -747,31 +751,53 @@ async def call_gemini_assistant(
     last_error: str = "Gemini request failed"
 
     async with aiohttp.ClientSession(timeout=timeout) as session:
-        for attempt in range(3):
-            try:
-                async with session.post(GEMINI_ENDPOINT, json=payload, headers=headers) as resp:
-                    raw_text = await resp.text()
-                    if resp.status in retryable_statuses and attempt < 2:
+        endpoints = (
+            (GEMINI_MODEL, GEMINI_ENDPOINT, 2),
+            (GEMINI_FAST_MODEL, GEMINI_FAST_ENDPOINT, 2),
+        )
+        for model_name, endpoint_url, max_attempts in endpoints:
+            stop_all = False
+            for attempt in range(max_attempts):
+                try:
+                    async with session.post(endpoint_url, json=payload, headers=headers) as resp:
+                        raw_text = await resp.text()
+                        if resp.status in retryable_statuses and attempt < max_attempts - 1:
+                            logger.warning(
+                                "Gemini %s transient HTTP %s (attempt %s/%s): %s",
+                                model_name,
+                                resp.status,
+                                attempt + 1,
+                                max_attempts,
+                                raw_text[:200],
+                            )
+                            await asyncio.sleep(0.5 * (attempt + 1))
+                            continue
+                        if resp.status in (401, 403):
+                            logger.warning("Gemini auth error %s on %s: %s", resp.status, model_name, raw_text[:300])
+                            last_error = f"Gemini API HTTP {resp.status}"
+                            stop_all = True
+                            break
+                        if resp.status >= 400:
+                            logger.warning("Gemini API error %s on %s: %s", resp.status, model_name, raw_text[:300])
+                            last_error = f"Gemini API HTTP {resp.status}"
+                            break
+                        data = json.loads(raw_text)
+                        break
+                except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
+                    last_error = f"Gemini connection error ({model_name}): {exc}"
+                    if attempt < max_attempts - 1:
                         logger.warning(
-                            "Gemini transient HTTP %s (attempt %s/3): %s",
-                            resp.status,
+                            "Gemini %s network error (attempt %s/%s): %s",
+                            model_name,
                             attempt + 1,
-                            raw_text[:200],
+                            max_attempts,
+                            exc,
                         )
-                        await asyncio.sleep(0.6 * (2 ** attempt))
+                        await asyncio.sleep(0.5 * (attempt + 1))
                         continue
-                    if resp.status >= 400:
-                        logger.warning("Gemini API error %s: %s", resp.status, raw_text[:300])
-                        raise AssistantApiError(f"Gemini API HTTP {resp.status}")
-                    data = json.loads(raw_text)
                     break
-            except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
-                last_error = f"Gemini connection error: {exc}"
-                if attempt < 2:
-                    logger.warning("Gemini network error (attempt %s/3): %s", attempt + 1, exc)
-                    await asyncio.sleep(0.6 * (2 ** attempt))
-                    continue
-                raise AssistantApiError(last_error) from exc
+            if data is not None or stop_all:
+                break
 
     if data is None:
         raise AssistantApiError(last_error)
@@ -779,7 +805,9 @@ async def call_gemini_assistant(
     try:
         candidates = data.get("candidates") or []
         parts = candidates[0]["content"]["parts"]
-        text_out = "".join(str(p.get("text") or "") for p in parts).strip()
+        text_out = "".join(str(p.get("text") or "") for p in parts if not p.get("thought")).strip()
+        if not text_out:
+            text_out = "".join(str(p.get("text") or "") for p in parts).strip()
         parsed = json.loads(text_out)
         if not isinstance(parsed, dict):
             raise ValueError("Non-object JSON")
@@ -800,10 +828,16 @@ def validate_audio_payload(audio_base64: str, mime_type: str) -> tuple[str, str]
         raise ValueError("Audio clip is too large (max ~4 MB)")
 
     clean_mime = str(mime_type or "audio/webm").split(";", 1)[0].strip().lower()
-    if clean_mime == "audio/x-m4a" or clean_mime == "audio/m4a":
-        clean_mime = "audio/mp4"
-    elif clean_mime == "audio/x-wav":
-        clean_mime = "audio/wav"
+    mime_aliases = {
+        "audio/x-m4a": "audio/mp4",
+        "audio/m4a": "audio/mp4",
+        "video/mp4": "audio/mp4",
+        "video/webm": "audio/webm",
+        "application/ogg": "audio/ogg",
+        "audio/x-wav": "audio/wav",
+        "audio/wave": "audio/wav",
+    }
+    clean_mime = mime_aliases.get(clean_mime, clean_mime)
     if clean_mime not in ALLOWED_AUDIO_MIMES:
         raise ValueError(f"Unsupported audio format: {clean_mime}")
 
@@ -851,13 +885,19 @@ def _extract_interaction_text(data: dict[str, Any]) -> str:
 
 
 def _extract_generate_content_text(data: dict[str, Any]) -> str:
-    """Extract plain text from a generateContent response payload."""
+    """Extract plain text from a generateContent response payload (skipping thought parts)."""
     candidates = data.get("candidates")
     if isinstance(candidates, list) and candidates:
         content = candidates[0].get("content") if isinstance(candidates[0], dict) else None
         parts = content.get("parts") if isinstance(content, dict) else None
         if isinstance(parts, list):
-            chunks = [str(p.get("text") or "").strip() for p in parts if isinstance(p, dict)]
+            chunks = [
+                str(p.get("text") or "").strip()
+                for p in parts
+                if isinstance(p, dict) and not p.get("thought")
+            ]
+            if not any(chunks):
+                chunks = [str(p.get("text") or "").strip() for p in parts if isinstance(p, dict)]
             return " ".join(c for c in chunks if c).strip()
     return ""
 
@@ -881,8 +921,10 @@ async def transcribe_voice_command(
 ) -> str:
     """
     Transcribe a short employee voice command in Russian, Romanian, or English.
-    Primary: Gemini 3.5 Transcribe via v1beta Interactions API.
-    Fallback: Gemini 4 Hydrogen multimodal generateContent (inlineData) if Interactions returns an error.
+    3-tier reliable chain:
+      1. Gemini Transcribe 1 (`gemini-transcribe-1`) via v1beta Interactions API (audio-only, 93-lang auto-detect).
+      2. Gemini 3.5 Flash-Lite (`gemini-3.5-flash-lite`) multimodal generateContent (MINIMAL thinking, sub-second).
+      3. Gemini 4 Hydrogen (`gemini-4-hydrogen`) multimodal generateContent (LOW thinking, final fallback).
     """
     import aiohttp
 
@@ -900,6 +942,7 @@ async def transcribe_voice_command(
         "If no human speech is audible, output an empty string."
     )
 
+    # Tier 1: dedicated ASR model takes audio-only input (no text prompt part!)
     interactions_payload = {
         "model": GEMINI_TRANSCRIBE_MODEL,
         "input": [
@@ -907,43 +950,54 @@ async def transcribe_voice_command(
                 "type": "audio",
                 "data": clean_b64,
                 "mime_type": clean_mime,
-            },
-            {
-                "type": "text",
-                "text": prompt,
-            },
-        ],
-        "store": False,
-    }
-    generate_payload = {
-        "contents": [
-            {
-                "role": "user",
-                "parts": [
-                    {
-                        "inlineData": {
-                            "mimeType": clean_mime,
-                            "data": clean_b64,
-                        }
-                    },
-                    {"text": prompt},
-                ],
             }
         ],
+        "generation_config": {
+            "transcription_config": {
+                "mode": "smart",
+            }
+        },
+        "store": False,
+    }
+    base_audio_contents = [
+        {
+            "role": "user",
+            "parts": [
+                {
+                    "inlineData": {
+                        "mimeType": clean_mime,
+                        "data": clean_b64,
+                    }
+                },
+                {"text": prompt},
+            ],
+        }
+    ]
+    fast_generate_payload = {
+        "contents": base_audio_contents,
+        "generationConfig": {
+            "thinkingConfig": {"thinkingLevel": "MINIMAL"},
+        },
+    }
+    hydrogen_generate_payload = {
+        "contents": base_audio_contents,
+        "generationConfig": {
+            "thinkingConfig": {"thinkingLevel": "LOW"},
+        },
     }
     headers = {
         "Content-Type": "application/json",
         "x-goog-api-key": api_key,
-        "User-Agent": "aistudio-build",
     }
 
-    timeout = aiohttp.ClientTimeout(total=10 if is_partial else 24)
+    tier_timeout = aiohttp.ClientTimeout(total=8 if is_partial else 13)
     retryable_statuses = {429, 500, 502, 503, 504}
     last_error = "Voice transcription failed"
     max_attempts = 1 if is_partial else 2
+    had_valid_empty = False
 
-    async with aiohttp.ClientSession(timeout=timeout) as session:
-        # 1. Primary: v1beta/interactions with gemini-3.5-transcribe
+    async with aiohttp.ClientSession(timeout=tier_timeout) as session:
+        # Tier 1: v1beta/interactions with gemini-transcribe-1 (audio-only)
         for attempt in range(max_attempts):
             try:
                 async with session.post(
@@ -953,56 +1007,85 @@ async def transcribe_voice_command(
                 ) as resp:
                     raw_text = await resp.text()
                     if resp.status in retryable_statuses and attempt < max_attempts - 1:
-                        logger.warning("Gemini transcribe transient HTTP %s: %s", resp.status, raw_text[:200])
-                        await asyncio.sleep(0.5)
+                        logger.warning(
+                            "Gemini transcribe-1 transient HTTP %s: %s",
+                            resp.status,
+                            raw_text[:200],
+                        )
+                        await asyncio.sleep(0.4)
                         continue
+                    if resp.status in (401, 403):
+                        logger.warning("Gemini transcribe auth error %s: %s", resp.status, raw_text[:300])
+                        raise AssistantApiError(f"Transcription auth HTTP {resp.status}")
                     if resp.status < 400:
                         data = json.loads(raw_text)
                         transcript = _sanitize_transcript(_extract_interaction_text(data))
                         if transcript:
                             return transcript
-                        # Empty output from primary -> try multimodal fallback once before concluding silence
+                        had_valid_empty = True
                         break
-                    last_error = f"Transcription HTTP {resp.status}"
-                    logger.warning("Gemini transcribe error %s: %s", resp.status, raw_text[:300])
+                    last_error = f"Transcribe-1 HTTP {resp.status}"
+                    logger.warning("Gemini transcribe-1 error %s: %s", resp.status, raw_text[:300])
                     break
-            except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as exc:
-                last_error = f"Transcription connection error: {exc}"
-                if attempt < max_attempts - 1:
-                    await asyncio.sleep(0.5)
-                    continue
-                break
-
-        # 2. Fallback: multimodal generateContent with gemini-4-hydrogen
-        for attempt in range(max_attempts):
-            try:
-                async with session.post(
-                    GEMINI_ENDPOINT,
-                    json=generate_payload,
-                    headers=headers,
-                ) as resp:
-                    raw_text = await resp.text()
-                    if resp.status in retryable_statuses and attempt < max_attempts - 1:
-                        logger.warning(
-                            "Gemini multimodal fallback transient HTTP %s: %s",
-                            resp.status,
-                            raw_text[:200],
-                        )
-                        await asyncio.sleep(0.5)
-                        continue
-                    if resp.status >= 400:
-                        logger.warning("Gemini multimodal fallback error %s: %s", resp.status, raw_text[:300])
-                        raise AssistantApiError(last_error)
-                    data = json.loads(raw_text)
-                    return _sanitize_transcript(_extract_generate_content_text(data))
             except AssistantApiError:
                 raise
             except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as exc:
+                last_error = f"Transcribe-1 error: {exc}"
                 if attempt < max_attempts - 1:
-                    await asyncio.sleep(0.5)
+                    await asyncio.sleep(0.4)
                     continue
-                raise AssistantApiError(f"{last_error} ({exc})") from exc
-        raise AssistantApiError(last_error)
+                break
+
+        # Tier 2 & Tier 3: multimodal generateContent (fast Flash-Lite, then Hydrogen on final)
+        fallback_tiers: list[tuple[str, str, dict[str, Any]]] = [
+            (GEMINI_FAST_MODEL, GEMINI_FAST_ENDPOINT, fast_generate_payload),
+        ]
+        if not is_partial:
+            fallback_tiers.append((GEMINI_MODEL, GEMINI_ENDPOINT, hydrogen_generate_payload))
+
+        for model_name, endpoint_url, payload in fallback_tiers:
+            for attempt in range(max_attempts):
+                try:
+                    async with session.post(
+                        endpoint_url,
+                        json=payload,
+                        headers=headers,
+                    ) as resp:
+                        raw_text = await resp.text()
+                        if resp.status in retryable_statuses and attempt < max_attempts - 1:
+                            logger.warning(
+                                "Gemini %s transcribe transient HTTP %s: %s",
+                                model_name,
+                                resp.status,
+                                raw_text[:200],
+                            )
+                            await asyncio.sleep(0.4)
+                            continue
+                        if resp.status in (401, 403):
+                            logger.warning("Gemini %s auth error %s: %s", model_name, resp.status, raw_text[:300])
+                            raise AssistantApiError(f"Transcription auth HTTP {resp.status}")
+                        if resp.status >= 400:
+                            last_error = f"{model_name} HTTP {resp.status}"
+                            logger.warning("Gemini %s transcribe error %s: %s", model_name, resp.status, raw_text[:300])
+                            break
+                        data = json.loads(raw_text)
+                        transcript = _sanitize_transcript(_extract_generate_content_text(data))
+                        if transcript:
+                            return transcript
+                        had_valid_empty = True
+                        break
+                except AssistantApiError:
+                    raise
+                except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as exc:
+                    last_error = f"{model_name} error: {exc}"
+                    if attempt < max_attempts - 1:
+                        await asyncio.sleep(0.4)
+                        continue
+                    break
+
+    if had_valid_empty:
+        return ""
+    raise AssistantApiError(last_error)
 
 
 def format_clarify_reply(lang: str) -> str:

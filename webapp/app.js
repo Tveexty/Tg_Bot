@@ -116,10 +116,10 @@
       voiceTranscribing: "Распознаю голос…",
       voicePreviewLabel: "Вы говорите",
       voicePreviewPlaceholder: "Говорите — слова появятся здесь…",
-      voicePermDenied: "Нет доступа к микрофону. Разрешите микрофон в настройках.",
+      voicePermDenied: "Нет доступа к микрофону в Mini App — разрешите микрофон или отправьте голосовое прямо в чат @CroweTime_bot.",
       voiceNoSpeech: "Речь не распознана — попробуйте сказать чуть громче",
-      voiceNotSupported: "Голосовой ввод не поддерживается в этом браузере",
-      voiceError: "Не удалось распознать голос",
+      voiceNotSupported: "Микрофон недоступен в этом окне — отправьте голосовое сообщение прямо в чат @CroweTime_bot.",
+      voiceError: "Не удалось распознать голос — попробуйте ещё раз или отправьте голосовое в чат @CroweTime_bot",
       assistantExamples: [
         "Ухожу в отпуск с завтрашнего дня до следующего понедельника",
         "Завтра работаю на удалёнке",
@@ -453,10 +453,10 @@
       voiceTranscribing: "Recunosc vocea…",
       voicePreviewLabel: "Spuneți",
       voicePreviewPlaceholder: "Vorbiți — cuvintele vor apărea aici…",
-      voicePermDenied: "Accesul la microfon a fost refuzat. Permiteți microfonul din setări.",
+      voicePermDenied: "Accesul la microfon a fost refuzat — permiteți microfonul sau trimiteți mesaj vocal direct în chat @CroweTime_bot.",
       voiceNoSpeech: "Nu s-a auzit nimic — încercați din nou",
-      voiceNotSupported: "Introducerea vocală nu este disponibilă pe acest dispozitiv",
-      voiceError: "Nu am putut recunoaște vocea",
+      voiceNotSupported: "Microfonul nu este disponibil aici — trimiteți mesaj vocal direct în chat @CroweTime_bot.",
+      voiceError: "Nu am putut recunoaște vocea — încercați din nou sau trimiteți mesaj vocal în chat @CroweTime_bot",
       assistantExamples: [
         "Merg în concediu de mâine până lunea viitoare",
         "Mâine lucrez la distanță",
@@ -790,10 +790,10 @@
       voiceTranscribing: "Transcribing voice…",
       voicePreviewLabel: "You're saying",
       voicePreviewPlaceholder: "Speak — your words will appear here…",
-      voicePermDenied: "Microphone access denied. Please allow mic access in settings.",
+      voicePermDenied: "Mic access denied in Mini App — allow microphone or send a voice message directly to @CroweTime_bot.",
       voiceNoSpeech: "No speech detected — please try again",
-      voiceNotSupported: "Voice input is not supported on this device",
-      voiceError: "Could not transcribe voice command",
+      voiceNotSupported: "Microphone unavailable here — send a voice message directly to @CroweTime_bot.",
+      voiceError: "Could not transcribe voice — try again or send a voice message to @CroweTime_bot",
       assistantExamples: [
         "I'm taking vacation from tomorrow until next Monday",
         "Working remote tomorrow",
@@ -4077,10 +4077,22 @@
     }
   }
 
+  function normalizeRecordedMime(rawMime) {
+    const base = String(rawMime || "audio/webm").split(";")[0].trim().toLowerCase();
+    if (base === "video/mp4" || base === "audio/x-m4a" || base === "audio/m4a") return "audio/mp4";
+    if (base === "video/webm") return "audio/webm";
+    if (base === "application/ogg") return "audio/ogg";
+    if (base === "audio/x-wav" || base === "audio/wave") return "audio/wav";
+    return base || "audio/webm";
+  }
+
   // Stream B: Real-time periodic audio snapshots sent to server transcription
-  // so users inside Telegram iOS/Android/Desktop WebViews see accurate RU/RO/EN words while speaking.
+  // for streamable containers (WebM / WAV) so users see live RU/RO/EN words while speaking.
   function startLivePreviewLoop(sessionId, recMime) {
     if (!state.data?.voice_server_enabled) return;
+    const normMime = normalizeRecordedMime(recMime);
+    // MP4 containers need the final moov atom written on stop(), so skip partial snapshots for MP4
+    if (normMime === "audio/mp4") return;
     if (state.voicePreviewTimerId) clearInterval(state.voicePreviewTimerId);
     state.voicePreviewInFlight = false;
     state.voicePreviewLastByteSize = 0;
@@ -4096,7 +4108,7 @@
       }
 
       let snapBlob = null;
-      let snapMime = recMime || "audio/webm";
+      let snapMime = normMime;
       if (state.voiceMode === "wav") {
         if (state.voiceWavBuffers.length === 0) return;
         snapBlob = encodeWav16k(state.voiceWavBuffers.slice(), state.voiceWavSampleRate);
@@ -4105,21 +4117,25 @@
         if (state.voiceChunks.length === 0) return;
         snapBlob = new Blob(state.voiceChunks.slice(), { type: snapMime });
       }
-      if (!snapBlob || snapBlob.size < 256) return;
-      if (snapBlob.size <= state.voicePreviewLastByteSize + 128) return;
+      if (!snapBlob || snapBlob.size < 512) return;
+      if (snapBlob.size <= state.voicePreviewLastByteSize + 256) return;
 
       state.voicePreviewInFlight = true;
       state.voicePreviewLastByteSize = snapBlob.size;
       try {
         const audioB64 = await blobToBase64(snapBlob);
         if (state.voiceSessionId !== sessionId || state.voiceState !== "recording") return;
-        const cleanMime = String(snapMime || "audio/webm").split(";")[0].trim() || "audio/webm";
-        const res = await apiCall("assistant/transcribe", {
-          audio_base64: audioB64,
-          mime_type: cleanMime,
-          language: state.lang,
-          partial: true,
-        });
+        const cleanMime = normalizeRecordedMime(snapMime);
+        const res = await apiCall(
+          "assistant/transcribe",
+          {
+            audio_base64: audioB64,
+            mime_type: cleanMime,
+            language: state.lang,
+            partial: true,
+          },
+          10000
+        );
         if (state.voiceSessionId !== sessionId || state.voiceState !== "recording") return;
         const spoken = String(res?.transcript || "").trim();
         if (spoken) {
@@ -4131,7 +4147,7 @@
       } finally {
         state.voicePreviewInFlight = false;
       }
-    }, 1500);
+    }, 2500);
   }
 
   function startVoiceClock(sessionId) {
@@ -4286,6 +4302,18 @@
     }
   }
 
+  function prewarmAudioContext() {
+    try {
+      const AudioCtx = getAudioContextCtor();
+      if (!AudioCtx) return null;
+      const ctx = new AudioCtx();
+      if (ctx.state === "suspended") ctx.resume().catch(() => {});
+      return ctx;
+    } catch (_) {
+      return null;
+    }
+  }
+
   async function processRecordedAudioBlob(blob, recMime, sessionId) {
     if (state.voiceSessionId !== sessionId) return;
     const fallbackLiveText = String(state.voiceLiveText || "").trim();
@@ -4306,13 +4334,17 @@
     try {
       const audioB64 = await blobToBase64(blob);
       if (state.voiceSessionId !== sessionId) return;
-      const cleanMime = String(recMime || blob.type || "audio/webm").split(";")[0].trim() || "audio/webm";
-      const res = await apiCall("assistant/transcribe", {
-        audio_base64: audioB64,
-        mime_type: cleanMime,
-        language: state.lang,
-        partial: false,
-      });
+      const cleanMime = normalizeRecordedMime(recMime || blob.type || "audio/webm");
+      const res = await apiCall(
+        "assistant/transcribe",
+        {
+          audio_base64: audioB64,
+          mime_type: cleanMime,
+          language: state.lang,
+          partial: false,
+        },
+        35000
+      );
       if (state.voiceSessionId !== sessionId) return;
       const spoken = String(res?.transcript || "").trim() || fallbackLiveText;
       const baseText = state.voiceBaseInput;
@@ -4334,23 +4366,24 @@
 
   async function processRecordedAudioChunks(chunks, recMime, sessionId) {
     if (state.voiceSessionId !== sessionId) return;
+    const normMime = normalizeRecordedMime(recMime || "audio/webm");
     if (!chunks || chunks.length === 0) {
       if (Date.now() - (state.voiceStartedAtMs || 0) >= 400) {
         state.voiceRecorderBroken = true;
       }
-      await processRecordedAudioBlob(null, recMime || "audio/webm", sessionId);
+      await processRecordedAudioBlob(null, normMime, sessionId);
       return;
     }
-    const blob = new Blob(chunks, { type: recMime || "audio/webm" });
+    const blob = new Blob(chunks, { type: normMime });
     if (blob.size < 128 && Date.now() - (state.voiceStartedAtMs || 0) >= 400) {
       state.voiceRecorderBroken = true;
     }
-    await processRecordedAudioBlob(blob, recMime || "audio/webm", sessionId);
+    await processRecordedAudioBlob(blob, normMime, sessionId);
   }
 
-  function startWavCapture(stream, sessionId) {
+  function startWavCapture(stream, sessionId, prewarmedCtx = null) {
     const AudioCtx = getAudioContextCtor();
-    if (!AudioCtx) {
+    if (!AudioCtx && !prewarmedCtx) {
       try { stream.getTracks().forEach((t) => t.stop()); } catch (_) {}
       resetVoiceToIdle({ abortSpeech: false, stopRecorder: false });
       showToast(tr("voiceNotSupported"), "error");
@@ -4358,7 +4391,7 @@
     }
 
     try {
-      const ctx = new AudioCtx();
+      const ctx = prewarmedCtx && prewarmedCtx.state !== "closed" ? prewarmedCtx : new AudioCtx();
       if (ctx.state === "suspended") ctx.resume().catch(() => {});
       const source = ctx.createMediaStreamSource(stream);
       const processor = ctx.createScriptProcessor(4096, 1, 1);
@@ -4394,7 +4427,6 @@
 
       startVoiceClock(sessionId);
       startVoiceMeter(stream, sessionId, ctx, source);
-      startCompanionLiveCaptions(sessionId);
       startLivePreviewLoop(sessionId, "audio/wav");
       return true;
     } catch (_) {
@@ -4437,8 +4469,11 @@
     }
   }
 
-  async function startAudioCaptureMode() {
+  async function startAudioCaptureMode(prewarmedCtx = null) {
     if (!canCaptureAudio()) {
+      if (prewarmedCtx && prewarmedCtx.state !== "closed") {
+        try { prewarmedCtx.close().catch(() => {}); } catch (_) {}
+      }
       showToast(tr("voiceNotSupported"), "error");
       return;
     }
@@ -4456,10 +4491,21 @@
     try {
       stream = await requestMicStream(sessionId);
     } catch (err) {
+      if (prewarmedCtx && prewarmedCtx.state !== "closed") {
+        try { prewarmedCtx.close().catch(() => {}); } catch (_) {}
+      }
       if (state.voiceSessionId !== sessionId) return;
       resetVoiceToIdle({ abortSpeech: false, stopRecorder: false });
+      const SpeechRec = !state.voiceSpeechBroken
+        ? (window.SpeechRecognition || window.webkitSpeechRecognition)
+        : null;
       const name = err?.name || "";
-      if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+      const isPermDenied = name === "NotAllowedError" || name === "PermissionDeniedError";
+      if (!isPermDenied && typeof SpeechRec === "function") {
+        startSpeechRecognitionMode(SpeechRec);
+        return;
+      }
+      if (isPermDenied) {
         showToast(tr("voicePermDenied"), "error");
       } else {
         showToast(tr("voiceError"), "error");
@@ -4475,20 +4521,18 @@
     // If user already tapped stop/cancel while permission prompt was open
     if (state.voiceSessionId !== sessionId) {
       try { stream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+      if (prewarmedCtx && prewarmedCtx.state !== "closed") {
+        try { prewarmedCtx.close().catch(() => {}); } catch (_) {}
+      }
       return;
     }
 
     const mimeType = pickRecorderMimeType();
-    const isMp4 = mimeType.toLowerCase().includes("mp4");
 
-    // Use pure-JS 16kHz PCM WAV capture when MediaRecorder is missing/broken OR on iOS MP4
-    // (iOS MP4 MediaRecorder cannot stream partial chunks before stop, whereas WAV streams live words!)
-    if (
-      state.voiceRecorderBroken ||
-      typeof MediaRecorder === "undefined" ||
-      (isMp4 && Boolean(getAudioContextCtor()))
-    ) {
-      startWavCapture(stream, sessionId);
+    // Prefer native MediaRecorder on all platforms (iOS audio/mp4, Android/Desktop audio/webm).
+    // Fall back to pre-warmed 16kHz WAV capture only when MediaRecorder is unavailable or previously failed.
+    if (state.voiceRecorderBroken || typeof MediaRecorder === "undefined") {
+      startWavCapture(stream, sessionId, prewarmedCtx);
       return;
     }
 
@@ -4497,7 +4541,7 @@
       recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
     } catch (_) {
       state.voiceRecorderBroken = true;
-      startWavCapture(stream, sessionId);
+      startWavCapture(stream, sessionId, prewarmedCtx);
       return;
     }
 
@@ -4508,10 +4552,15 @@
     state.voiceRecorder = recorder;
     state.voiceMode = "recorder";
     state.voiceState = "recording";
+    const resolvedMime = normalizeRecordedMime(recorder.mimeType || mimeType || "audio/webm");
     startVoiceClock(sessionId);
-    startVoiceMeter(stream, sessionId);
-    startCompanionLiveCaptions(sessionId);
-    startLivePreviewLoop(sessionId, (recorder.mimeType || mimeType || "audio/webm").split(";")[0].trim());
+    if (prewarmedCtx && prewarmedCtx.state !== "closed") {
+      state.voiceAudioCtx = prewarmedCtx;
+      startVoiceMeter(stream, sessionId, prewarmedCtx);
+    } else {
+      startVoiceMeter(stream, sessionId);
+    }
+    startLivePreviewLoop(sessionId, resolvedMime);
 
     recorder.ondataavailable = (ev) => {
       if (state.voiceSessionId !== sessionId) return;
@@ -4532,7 +4581,7 @@
       stopVoiceMeterAndAudioGraph();
       releaseVoiceStream();
       const chunks = state.voiceChunks.slice();
-      const recMime = (recorder.mimeType || mimeType || "audio/webm").split(";")[0].trim();
+      const recMime = normalizeRecordedMime(recorder.mimeType || mimeType || "audio/webm");
       state.voiceChunks = [];
       state.voiceRecorder = null;
       state.voiceMode = null;
@@ -4541,7 +4590,7 @@
     };
 
     try {
-      if ((recorder.mimeType || mimeType || "").toLowerCase().includes("mp4")) {
+      if (resolvedMime === "audio/mp4") {
         recorder.start();
       } else {
         recorder.start(250);
@@ -4552,7 +4601,6 @@
       } catch (_) {
         state.voiceRecorderBroken = true;
         stopVoiceMeterAndAudioGraph();
-        stopCompanionLiveCaptions();
         state.voiceRecorder = null;
         startWavCapture(stream, sessionId);
       }
@@ -4646,7 +4694,7 @@
           recorder.stop();
         } else {
           const chunks = state.voiceChunks.slice();
-          const recMime = (recorder.mimeType || "audio/webm").split(";")[0].trim();
+          const recMime = normalizeRecordedMime(recorder.mimeType || "audio/webm");
           state.voiceChunks = [];
           detachVoiceHandles({ abortSpeech: false, stopRecorder: false });
           releaseVoiceStream();
@@ -4662,7 +4710,7 @@
       state.voiceStopWatchdogId = setTimeout(() => {
         if (state.voiceSessionId !== activeSession) return;
         const chunks = state.voiceChunks.slice();
-        const recMime = (recorder.mimeType || "audio/webm").split(";")[0].trim();
+        const recMime = normalizeRecordedMime(recorder.mimeType || "audio/webm");
         state.voiceChunks = [];
         detachVoiceHandles({ abortSpeech: false, stopRecorder: false });
         releaseVoiceStream();
@@ -4672,7 +4720,7 @@
           state.voiceRecorderBroken = true;
           processRecordedAudioBlob(null, recMime, activeSession);
         }
-      }, 900);
+      }, 1200);
       return;
     }
 
@@ -4701,11 +4749,13 @@
       : null;
 
     if (serverVoice && canCaptureAudio()) {
-      startAudioCaptureMode();
+      // Pre-warm AudioContext synchronously inside user click gesture (critical for iOS WKWebView)
+      const prewarmedCtx = prewarmAudioContext();
+      startAudioCaptureMode(prewarmedCtx);
     } else if (typeof SpeechRec === "function") {
       startSpeechRecognitionMode(SpeechRec);
-    } else if (canCaptureAudio()) {
-      startAudioCaptureMode();
+    } else if (serverVoice) {
+      showToast(tr("voiceNotSupported"), "error");
     } else {
       showToast(tr("voiceNotSupported"), "error");
     }

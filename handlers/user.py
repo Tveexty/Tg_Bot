@@ -1750,7 +1750,7 @@ async def _run_chat_assistant_command(
     return result
 
 
-@router.message(StateFilter(None), F.voice | F.audio)
+@router.message(F.voice | F.audio)
 async def handle_voice_assistant_command(
     message: Message,
     state: FSMContext,
@@ -1760,7 +1760,7 @@ async def handle_voice_assistant_command(
 ) -> None:
     """
     Голосовой ввод команд помощнику прямо в Telegram-чате (RU / RO / EN):
-    скачивает аудио -> переводит речь в текст -> передаёт текст помощнику и выполняет действие.
+    работает из любого состояния, скачивает аудио -> переводит речь в текст -> передаёт текст помощнику и выполняет действие.
     """
     if message.from_user is None:
         return
@@ -1768,6 +1768,7 @@ async def handle_voice_assistant_command(
     if user is None:
         await _send_unregistered_prompt(message, state, db)
         return
+    await state.clear()
 
     kb = await _build_user_menu(user, db)
     media = message.voice or message.audio

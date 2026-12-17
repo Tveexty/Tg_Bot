@@ -212,7 +212,8 @@ class AssistantParserTests(unittest.TestCase):
     def test_gemini_source_omits_deprecated_temperature(self) -> None:
         src = _MOD_PATH.read_text(encoding="utf-8")
         self.assertNotIn('"temperature"', src)
-        self.assertEqual(_MOD.GEMINI_TRANSCRIBE_MODEL, "gemini-3.5-transcribe")
+        self.assertEqual(_MOD.GEMINI_TRANSCRIBE_MODEL, "gemini-transcribe-1")
+        self.assertEqual(_MOD.GEMINI_FAST_MODEL, "gemini-3.5-flash-lite")
         self.assertIn("/v1beta/interactions", _MOD.GEMINI_INTERACTIONS_ENDPOINT)
 
     def test_audio_payload_validation_and_extraction(self) -> None:
@@ -230,6 +231,10 @@ class AssistantParserTests(unittest.TestCase):
 
         _, m4a_mime = _MOD.validate_audio_payload(sample_b64, "audio/x-m4a")
         self.assertEqual(m4a_mime, "audio/mp4")
+        _, vmp4_mime = _MOD.validate_audio_payload(sample_b64, "video/mp4; codecs=mp4a.40.2")
+        self.assertEqual(vmp4_mime, "audio/mp4")
+        _, vwebm_mime = _MOD.validate_audio_payload(sample_b64, "video/webm")
+        self.assertEqual(vwebm_mime, "audio/webm")
 
         with self.assertRaises(ValueError):
             _MOD.validate_audio_payload("", "audio/webm")
@@ -255,7 +260,8 @@ class AssistantParserTests(unittest.TestCase):
                         {
                             "content": {
                                 "parts": [
-                                    {"text": "Mâine lucrez de acasă"}
+                                    {"thought": True, "text": "Internal reasoning"},
+                                    {"text": "Mâine lucrez de acasă"},
                                 ]
                             }
                         }
@@ -610,6 +616,7 @@ class TelegramVoiceAssistantTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(sent_texts), 1)
         self.assertIn("Mâine lucrez de acasă", sent_texts[0])
         self.assertIn("🎙", sent_texts[0])
+        fake_state.clear.assert_awaited_once()
 
         # Verify DB leave event was created and history was persisted
         leaves = await self.db.list_user_leave_events(user.id, limit=10)
@@ -619,6 +626,86 @@ class TelegramVoiceAssistantTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(hist[0]["role"], "user")
         self.assertEqual(hist[0]["text"], "Mâine lucrez de acasă")
         self.assertEqual(hist[1]["role"], "bot")
+
+    async def test_transcribe_3tier_fallback_to_flash_lite(self) -> None:
+        import base64
+        import json
+        from unittest.mock import patch
+        import services.assistant_service as asst_svc
+
+        try:
+            import aiohttp  # noqa: F401
+        except Exception as exc:
+            self.skipTest(f"Requires aiohttp: {exc}")
+        if not hasattr(aiohttp, "ClientSession"):
+            self.skipTest("Requires real aiohttp")
+
+        called_urls: list[str] = []
+        sent_payloads: list[dict] = []
+
+        class _FakeResp:
+            def __init__(self, status: int, body: dict):
+                self.status = status
+                self._body = body
+
+            async def text(self) -> str:
+                return json.dumps(self._body)
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *_a):
+                return False
+
+        class _FakeSession:
+            def __init__(self, **_kwargs):
+                pass
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *_a):
+                return False
+
+            def post(self, url: str, json: dict, headers: dict):
+                called_urls.append(url)
+                sent_payloads.append(json)
+                if "interactions" in url:
+                    return _FakeResp(400, {"error": {"message": "simulated interactions error"}})
+                return _FakeResp(
+                    200,
+                    {
+                        "candidates": [
+                            {
+                                "content": {
+                                    "parts": [
+                                        {"thought": True, "text": "thinking..."},
+                                        {"text": "Завтра работаю из дома"},
+                                    ]
+                                }
+                            }
+                        ]
+                    },
+                )
+
+        sample_b64 = base64.b64encode(b"OggS" + b"\x00" * 64).decode("ascii")
+        with patch.object(aiohttp, "ClientSession", _FakeSession):
+            transcript = await asst_svc.transcribe_voice_command(
+                audio_base64=sample_b64,
+                mime_type="video/mp4; codecs=mp4a.40.2",
+                api_key="test-key",
+                lang="ru",
+            )
+
+        self.assertEqual(transcript, "Завтра работаю из дома")
+        self.assertGreaterEqual(len(called_urls), 2)
+        self.assertIn("/v1beta/interactions", called_urls[0])
+        # Verify Tier 1 sends audio-only input (no text prompt part that breaks dedicated ASR models)
+        self.assertEqual(len(sent_payloads[0]["input"]), 1)
+        self.assertEqual(sent_payloads[0]["input"][0]["type"], "audio")
+        self.assertEqual(sent_payloads[0]["input"][0]["mime_type"], "audio/mp4")
+        # Verify Tier 2 hits fast gemini-3.5-flash-lite
+        self.assertIn("gemini-3.5-flash-lite", called_urls[1])
 
 
 if __name__ == "__main__":
