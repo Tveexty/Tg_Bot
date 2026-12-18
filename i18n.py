@@ -169,22 +169,15 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "cancel_action": "❌ Действие отменено.",
         "register_first_alert": "Сначала зарегистрируйтесь через /start.",
         "help_text": (
-            "ℹ️ <b>Справка по боту учёта рабочего времени</b>\n\n"
-            "В системе действует <b>презумпция присутствия</b>: каждый рабочий день засчитывается "
-            "автоматически. Отмечать нужно только отклонения кнопками меню:\n"
-            "• 🏖 <b>Отпуск</b> — 1 день или период дат\n"
-            "• 🏥 <b>Больничный</b> — 1 день или период дат\n"
-            "• 🏠 <b>Удалёнка</b> — работа из дома на день или период\n"
-            "• 🚪 <b>Выйти из офиса</b> — по рабочим делам (без вычета) или по личным делам (с вычетом часов)\n\n"
-            "<b>Доступные команды:</b>\n"
-            "/app — открыть приложение\n"
-            "/start — главное меню / регистрация\n"
-            "/status — мой статус за сегодня\n"
-            "/language — сменить язык (RU / EN / RO)\n"
-            "/help — эта справка\n"
-            "/cancel — отменить текущий ввод\n"
-            "/admin — админ-панель и Excel-отчёты\n"
-            "/seturl — привязать HTTPS-домен (для администраторов)"
+            "ℹ️ <b>Инструкция по учёту рабочего времени (Crowe)</b>\n\n"
+            "• 💼 <b>Выход по рабочим делам</b> — встречи с клиентами, выезд в банк/госорганы. Часы <b>не вычитаются</b>.\n"
+            "• 👤 <b>Выход по личным делам</b> — бот спросит: <i>«Вернёшься ли ты сегодня на работу?»</i>\n"
+            "   — <b>Да</b>: временный выход, по возвращении нажмите «Я вернулся на работу».\n"
+            "   — <b>Нет</b>: выберите «Остаток дня удалённо» (часы сохраняются) или «Отсутствую до конца дня» (вычет остатка).\n"
+            "• 🏥 <b>Больничный</b> — от 1 дня и более, либо часть дня.\n"
+            "• 🏖 <b>Отпуск / 🏠 Удалёнка</b> — «Весь день», период дат или «Часть дня» (`с — до` / остаток дня удалённо).\n"
+            "• ⚡ <b>Extra (Доп. часы)</b> — сверхурочная работа или работа в выходной с датой, часами и комментарием.\n\n"
+            "<b>Команды:</b> /app · /start · /status · /language · /help · /admin"
         ),
         "fallback_use_buttons": (
             "ℹ️ Все действия — отпуск, больничный, удалёнка и выходы из офиса — "
@@ -844,6 +837,53 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
             "• Весь месяц: <code>2026-12</code> или <code>12.2026</code>\n"
             "• Весь год: <code>2026</code>"
         ),
+        "reg_choose_dept": (
+            "🏢 <b>Шаг 2 из 3 — Департамент</b>\n\n"
+            "Сотрудник: <b>{full_name}</b>\n"
+            "Выберите ваш департамент из списка ниже (ручной ввод отключён):"
+        ),
+        "reg_choose_pos": (
+            "💼 <b>Шаг 3 из 3 — Должность</b>\n\n"
+            "Сотрудник: <b>{full_name}</b>\n"
+            "Департамент: <b>{department}</b>\n"
+            "Выберите вашу должность из списка:"
+        ),
+        "reg_confirm_full": (
+            "📋 <b>Проверьте данные регистрации:</b>\n\n"
+            "👤 ФИО: <b>{full_name}</b>\n"
+            "🏢 Департамент: <b>{department}</b>\n"
+            "💼 Должность: <b>{position}</b>\n"
+            "🌐 Язык: <b>{language_label}</b>\n\n"
+            "Всё верно?"
+        ),
+        "reg_pick_from_list_hint": "⚠️ Пожалуйста, выберите значение кнопкой из списка ниже (свободный текст отключён).",
+        "ibtn_reg_change_dept": "🏢 Изменить отдел",
+        "ibtn_reg_change_pos": "💼 Изменить должность",
+        "err_invalid_dept_pos": "Выберите корректный департамент и должность из списка.",
+        "exit_will_return_prompt": (
+            "🚪 <b>Выход из офиса</b>\n\n"
+            "<b>Вернёшься ли ты сегодня на работу?</b>\n"
+            "• <b>Да</b> — временный выход (по возвращении нажмёшь «Я вернулся»).\n"
+            "• <b>Нет</b> — остаток дня удалённо или отсутствие до конца дня."
+        ),
+        "ibtn_exit_return_yes": "✅ Да, вернусь сегодня",
+        "ibtn_exit_return_no": "🏠 Нет, не вернусь в офис",
+        "exit_no_return_choice_prompt": (
+            "🚪 <b>Выход без возврата в офис</b>\n\n"
+            "Как зафиксировать остаток рабочего дня с <b>{hm}</b> до <b>{work_end}</b>?"
+        ),
+        "ibtn_exit_remote_rest": "🏠 Остаток дня работаю удалённо",
+        "ibtn_exit_absent_rest": "➖ Отсутствую до конца дня (вычет часов)",
+        "exit_remote_rest_saved": (
+            "🏠 <b>Зафиксировано: с {hm} до {work_end} — удалённо.</b>\n"
+            "Полный рабочий день сохранён без вычета часов."
+        ),
+        "exit_absent_rest_saved": (
+            "🚪 <b>Зафиксирован уход в {hm} без возврата.</b>\n"
+            "➖ Вычтено до конца дня: <b>{deducted}</b>. Учтено за день: <b>{net_hours} ч</b>."
+        ),
+        "leave_title_absent": "🚫 Отсутствие",
+        "extra_title": "⚡ Доп. часы (Extra)",
     },
     "en": {
         # --- Reply buttons ---
@@ -1642,6 +1682,53 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
             "• Full month: <code>2026-12</code> or <code>12.2026</code>\n"
             "• Full year: <code>2026</code>"
         ),
+        "reg_choose_dept": (
+            "🏢 <b>Step 2 of 3 — Department</b>\n\n"
+            "Employee: <b>{full_name}</b>\n"
+            "Select your department from the list below:"
+        ),
+        "reg_choose_pos": (
+            "💼 <b>Step 3 of 3 — Position</b>\n\n"
+            "Employee: <b>{full_name}</b>\n"
+            "Department: <b>{department}</b>\n"
+            "Select your role from the list:"
+        ),
+        "reg_confirm_full": (
+            "📋 <b>Review your registration details:</b>\n\n"
+            "👤 Name: <b>{full_name}</b>\n"
+            "🏢 Department: <b>{department}</b>\n"
+            "💼 Position: <b>{position}</b>\n"
+            "🌐 Language: <b>{language_label}</b>\n\n"
+            "Is everything correct?"
+        ),
+        "reg_pick_from_list_hint": "⚠️ Please select an option using the buttons below.",
+        "ibtn_reg_change_dept": "🏢 Change dept",
+        "ibtn_reg_change_pos": "💼 Change role",
+        "err_invalid_dept_pos": "Please select a valid department and position from the list.",
+        "exit_will_return_prompt": (
+            "🚪 <b>Stepping Out of the Office</b>\n\n"
+            "<b>Will you return to work today?</b>\n"
+            "• <b>Yes</b> — temporary exit (tap «I'm back» when you return).\n"
+            "• <b>No</b> — work remotely for the rest of the day or leave early."
+        ),
+        "ibtn_exit_return_yes": "✅ Yes, I will return today",
+        "ibtn_exit_return_no": "🏠 No, not returning to office",
+        "exit_no_return_choice_prompt": (
+            "🚪 <b>Leaving Without Returning</b>\n\n"
+            "How should we log the rest of your workday ({hm} – {work_end})?"
+        ),
+        "ibtn_exit_remote_rest": "🏠 Rest of the day remote",
+        "ibtn_exit_absent_rest": "➖ Absent for the rest of the day",
+        "exit_remote_rest_saved": (
+            "🏠 <b>Logged: {hm} – {work_end} remote.</b>\n"
+            "Full working day hours preserved."
+        ),
+        "exit_absent_rest_saved": (
+            "🚪 <b>Departure logged at {hm} (not returning).</b>\n"
+            "➖ Deducted: <b>{deducted}</b>. Worked today: <b>{net_hours} h</b>."
+        ),
+        "leave_title_absent": "🚫 Absence",
+        "extra_title": "⚡ Extra Hours",
     },
     "ro": {
         # --- Butoane Reply ---
@@ -2441,6 +2528,53 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
             "• Toată luna: <code>2026-12</code> sau <code>12.2026</code>\n"
             "• Tot anul: <code>2026</code>"
         ),
+        "reg_choose_dept": (
+            "🏢 <b>Pasul 2 din 3 — Departament</b>\n\n"
+            "Angajat: <b>{full_name}</b>\n"
+            "Selectați departamentul din lista de mai jos:"
+        ),
+        "reg_choose_pos": (
+            "💼 <b>Pasul 3 din 3 — Funcție</b>\n\n"
+            "Angajat: <b>{full_name}</b>\n"
+            "Departament: <b>{department}</b>\n"
+            "Selectați funcția din listă:"
+        ),
+        "reg_confirm_full": (
+            "📋 <b>Verificați datele de înregistrare:</b>\n\n"
+            "👤 Nume și prenume: <b>{full_name}</b>\n"
+            "🏢 Departament: <b>{department}</b>\n"
+            "💼 Funcție: <b>{position}</b>\n"
+            "🌐 Limbă: <b>{language_label}</b>\n\n"
+            "Totul este corect?"
+        ),
+        "reg_pick_from_list_hint": "⚠️ Vă rugăm să selectați din butoanele de mai jos (introducerea liberă este dezactivată).",
+        "ibtn_reg_change_dept": "🏢 Schimbă depart.",
+        "ibtn_reg_change_pos": "💼 Schimbă funcția",
+        "err_invalid_dept_pos": "Selectați un departament și o funcție valide din listă.",
+        "exit_will_return_prompt": (
+            "🚪 <b>Ieșire din oficiu</b>\n\n"
+            "<b>Te întorci astăzi la lucru?</b>\n"
+            "• <b>Da</b> — ieșire temporară (la revenire apasă «Am revenit la lucru»).\n"
+            "• <b>Nu</b> — restul zilei la distanță sau absență până la finalul zilei."
+        ),
+        "ibtn_exit_return_yes": "✅ Da, revin astăzi",
+        "ibtn_exit_return_no": "🏠 Nu, nu mai revin la birou",
+        "exit_no_return_choice_prompt": (
+            "🚪 <b>Ieșire fără revenire la birou</b>\n\n"
+            "Cum înregistrăm restul zilei de lucru ({hm} – {work_end})?"
+        ),
+        "ibtn_exit_remote_rest": "🏠 Restul zilei lucrez la distanță",
+        "ibtn_exit_absent_rest": "➖ Absent până la finalul zilei",
+        "exit_remote_rest_saved": (
+            "🏠 <b>Înregistrat: {hm} – {work_end} la distanță.</b>\n"
+            "Orele zilei de lucru rămân integrale."
+        ),
+        "exit_absent_rest_saved": (
+            "🚪 <b>Plecare înregistrată la {hm} (fără revenire).</b>\n"
+            "➖ Reținut: <b>{deducted}</b>. Lucrat astăzi: <b>{net_hours} h</b>."
+        ),
+        "leave_title_absent": "🚫 Absență",
+        "extra_title": "⚡ Ore suplimentare (Extra)",
     },
 }
 

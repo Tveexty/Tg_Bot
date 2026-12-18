@@ -1,0 +1,318 @@
+from __future__ import annotations
+
+from datetime import datetime, time
+from pathlib import Path
+from types import SimpleNamespace
+import tempfile
+import unittest
+from zoneinfo import ZoneInfo
+
+# Load stdlib shims so real Database, TimesheetService, and webapp_api run in minimal Python
+import tests.test_profile_stats  # noqa: F401
+from aiohttp import web
+
+if web.HTTPUnauthorized.__init__ is BaseException.__init__ or web.HTTPUnauthorized.__init__ is Exception.__init__:
+    class _ShimHTTPUnauthorized(web.HTTPUnauthorized):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args)
+            self.kwargs = kwargs
+    web.HTTPUnauthorized = _ShimHTTPUnauthorized  # type: ignore[misc]
+
+from config import Settings
+from database import Database
+from org_structure import (
+    DEFAULT_ORG_DEPARTMENTS,
+    build_org_catalog,
+    get_department_label,
+    get_position_label,
+    validate_dept_position,
+)
+from services.timesheet_service import TimesheetService, compute_department_breakdown
+from services.webapp_api import _authenticate_portal
+
+
+def _make_settings(db_path: Path) -> Settings:
+    tz = ZoneInfo("Europe/Chisinau")
+    return Settings(
+        bot_token="123456:TEST_BOT_TOKEN_FOR_HR_UPGRADE",
+        admin_ids=frozenset({9990001}),
+        work_start=time(9, 0),
+        work_end=time(18, 0),
+        timezone_name="Europe/Chisinau",
+        tz=tz,
+        db_path=db_path,
+        lunch_free_minutes=30,
+        reminder_grace_minutes=10,
+        reminder_check_interval_seconds=60,
+        port=8080,
+        webhook_base_url="https://time.crowe.example",
+        standard_work_hours=8.0,
+        admin_web_password="test-secret-password",
+        gemini_api_key="",
+        allowed_public_hosts=frozenset({"time.crowe.example"}),
+        company_name="Crowe",
+        portal_api_key="portal-super-secret-token-12345",
+        extra_departments_json="",
+    )
+
+
+class HrUpgradeTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.db_path = Path(self._tmp.name) / "hr_test.db"
+        self.settings = _make_settings(self.db_path)
+        self.db = Database(self.settings)
+        await self.db.connect()
+        self.ts_svc = TimesheetService(self.db, self.settings)
+
+    async def asyncTearDown(self) -> None:
+        await self.db.close()
+        self._tmp.cleanup()
+
+    async def test_org_catalog_strict_validation_bilingual_and_dynamic_stagiari(self) -> None:
+        catalog = await self.db.get_org_catalog()
+        keys = {d["key"] for d in catalog}
+        for required in ("managing_partner", "legal", "accounting", "sales_marketing", "administrative", "it"):
+            self.assertIn(required, keys)
+
+        # Valid pair passes
+        ok, d_key, p_key = validate_dept_position(catalog, "legal", "junior_lawyer")
+        self.assertTrue(ok)
+        self.assertEqual((d_key, p_key), ("legal", "junior_lawyer"))
+
+        # Mismatched department/position fails
+        ok_bad, _, _ = validate_dept_position(catalog, "legal", "it_specialist")
+        self.assertFalse(ok_bad)
+        ok_missing, _, _ = validate_dept_position(catalog, "unknown_dept", "junior_lawyer")
+        self.assertFalse(ok_missing)
+
+        # Bilingual labels RU / RO
+        self.assertEqual(get_department_label(catalog, "legal", "ro"), "Departamentul Juridic")
+        self.assertEqual(get_department_label(catalog, "legal", "ru"), "Юридический департамент")
+        self.assertEqual(get_position_label(catalog, "legal", "junior_lawyer", "ro"), "Junior Lawyer")
+
+        # Dynamically add Stagiari / Стажёры department via HR method
+        updated = await self.db.add_custom_org_department(
+            key="stagiari",
+            name_ru="Стажёры",
+            name_ro="Stagiari",
+            name_en="Interns",
+            positions=[
+                {"key": "intern_general", "name_ru": "Стажёр", "name_ro": "Stagiar", "name_en": "Intern"},
+                {"key": "intern_it", "name_ru": "IT-стажёр", "name_ro": "Stagiar IT", "name_en": "IT Intern"},
+            ],
+        )
+        ok_stag, _, _ = validate_dept_position(updated, "stagiari", "intern_it")
+        self.assertTrue(ok_stag)
+        self.assertEqual(get_department_label(updated, "stagiari", "ro"), "Stagiari")
+        self.assertEqual(get_department_label(updated, "stagiari", "ru"), "Стажёры")
+
+        # Persisted in DB settings
+        reloaded = await self.db.get_org_catalog()
+        ok_reloaded, _, _ = validate_dept_position(reloaded, "stagiari", "intern_general")
+        self.assertTrue(ok_reloaded)
+
+    async def test_registration_and_hr_department_transfer(self) -> None:
+        u = await self.db.register_user(
+            20001,
+            "Alina Degteva",
+            language="ro",
+            department_key="legal",
+            position_key="junior_lawyer",
+        )
+        self.assertEqual(u.department_key, "legal")
+        self.assertEqual(u.position_key, "junior_lawyer")
+
+        # HR transfers employee to IT -> IT Specialist without losing ID/history
+        updated = await self.db.update_user_org(u.id, "it", "it_specialist")
+        self.assertIsNotNone(updated)
+        assert updated is not None
+        self.assertEqual(updated.id, u.id)
+        self.assertEqual(updated.department_key, "it")
+        self.assertEqual(updated.position_key, "it_specialist")
+
+    async def test_partial_day_leave_and_remote_rest_of_day_hours_math(self) -> None:
+        u = await self.db.register_user(
+            20002,
+            "Denis Fullstack",
+            language="ru",
+            department_key="it",
+            position_key="it_specialist",
+        )
+        # Ensure user start_date covers test dates
+        await self.db.conn.execute("UPDATE users SET registered_date = ? WHERE id = ?", ("2026-12-01", u.id))
+        await self.db.conn.commit()
+
+        # Partial vacation 14:00-18:00 (240 min) on 2026-12-15
+        ev_vac, _ = await self.db.record_leave_or_remote(
+            u.id,
+            event_type="concediu",
+            start_date="2026-12-15",
+            end_date="2026-12-15",
+            actor_telegram_id=u.telegram_id,
+            day_scope="partial",
+            start_time="14:00",
+            end_time="18:00",
+            duration_minutes=240,
+            comment="Половина дня в счёт отпуска",
+        )
+        self.assertEqual(ev_vac.day_scope, "partial")
+
+        # Rest-of-day remote on 2026-12-16 from 13:00 to 18:00 (full 8h preserved)
+        ev_rem, _ = await self.db.record_leave_or_remote(
+            u.id,
+            event_type="remote",
+            start_date="2026-12-16",
+            end_date="2026-12-16",
+            actor_telegram_id=u.telegram_id,
+            day_scope="rest_of_day",
+            start_time="13:00",
+            end_time="18:00",
+            duration_minutes=300,
+        )
+        self.assertEqual(ev_rem.day_scope, "rest_of_day")
+
+        _, dates, matrix, _, _ = await self.ts_svc.resolve_period("2026-12-15", "2026-12-16")
+        self.assertEqual(dates, ["2026-12-15", "2026-12-16"])
+
+        rd_vac = matrix[u.id]["2026-12-15"]
+        self.assertEqual(rd_vac.partial_leave_minutes, 240)
+        self.assertAlmostEqual(rd_vac.worked_hours, 4.0)
+
+        rd_rem = matrix[u.id]["2026-12-16"]
+        self.assertEqual(rd_rem.remote_rest_from, "13:00")
+        self.assertAlmostEqual(rd_rem.worked_hours, 8.0)
+
+    async def test_exit_will_return_no_remote_rest_and_absent_rest_hours_math(self) -> None:
+        tz = self.settings.tz
+        u = await self.db.register_user(
+            20003,
+            "Anna Devciolu",
+            language="ru",
+            department_key="sales_marketing",
+            position_key="project_manager",
+        )
+        await self.db.conn.execute("UPDATE users SET registered_date = ? WHERE id = ?", ("2026-12-01", u.id))
+        await self.db.conn.commit()
+
+        # Day 1: Leaves at 14:00, will NOT return, works remote for rest of day
+        now1 = datetime(2026, 12, 15, 14, 0, tzinfo=tz)
+        await self.db.record_arrival(u.id, "2026-12-15", arrival_mode="exact", arrival_time="09:00", now=now1)
+        ex_remote, lv_remote = await self.db.record_exit_no_return(
+            u.id,
+            work_date="2026-12-15",
+            after_exit_mode="remote_rest",
+            comment="Еду домой, продолжу онлайн",
+            now=now1,
+        )
+        self.assertFalse(ex_remote.will_return)
+        self.assertEqual(ex_remote.after_exit_mode, "remote_rest")
+        self.assertIsNotNone(lv_remote)
+
+        # Day 2: Leaves at 15:00, will NOT return, absent for rest of day (3h remaining -> 180 min)
+        now2 = datetime(2026, 12, 16, 15, 0, tzinfo=tz)
+        await self.db.record_arrival(u.id, "2026-12-16", arrival_mode="exact", arrival_time="09:00", now=now2)
+        ex_abs, lv_abs = await self.db.record_exit_no_return(
+            u.id,
+            work_date="2026-12-16",
+            after_exit_mode="absent_rest",
+            comment="Семейные обстоятельства",
+            now=now2,
+        )
+        self.assertFalse(ex_abs.will_return)
+        self.assertEqual(ex_abs.after_exit_mode, "absent_rest")
+        self.assertEqual(ex_abs.duration_minutes, 180)
+        self.assertIsNone(lv_abs)
+
+        _, _, matrix, _, _ = await self.ts_svc.resolve_period("2026-12-15", "2026-12-16")
+        rd_day1 = matrix[u.id]["2026-12-15"]
+        self.assertEqual(rd_day1.remote_rest_from, "14:00")
+        self.assertAlmostEqual(rd_day1.worked_hours, 8.0)
+
+        # Day 2: worked 09:00-15:00 = 6h (no double deduction from exit)
+        rd_day2 = matrix[u.id]["2026-12-16"]
+        self.assertAlmostEqual(rd_day2.worked_hours, 6.0)
+
+    async def test_extra_hours_crud_and_department_breakdown(self) -> None:
+        u1 = await self.db.register_user(
+            20004,
+            "Dina Statnii",
+            language="ro",
+            department_key="accounting",
+            position_key="accountant",
+        )
+        u2 = await self.db.register_user(
+            20005,
+            "Gabriela HR",
+            language="ro",
+            department_key="administrative",
+            position_key="hr_manager",
+        )
+        await self.db.conn.execute("UPDATE users SET registered_date = ?", ("2026-12-01",))
+        await self.db.conn.commit()
+
+        e1 = await self.db.add_extra_hours(
+            u1.id,
+            work_date="2026-12-15",
+            minutes=150,
+            comment="Raport trimestrial",
+            actor_telegram_id=u1.telegram_id,
+        )
+        e2 = await self.db.add_extra_hours(
+            u1.id,
+            work_date="2026-12-15",
+            start_time="18:00",
+            end_time="20:00",
+            comment="Audit",
+            actor_telegram_id=u1.telegram_id,
+        )
+        extras = await self.db.get_extra_hours_range("2026-12-15", "2026-12-15", user_id=u1.id)
+        self.assertEqual(len(extras), 2)
+        self.assertEqual(sum(x.minutes for x in extras), 270)
+
+        # Delete one extra entry
+        deleted = await self.db.delete_extra_hours(e2.id, user_id=u1.id)
+        self.assertIsNotNone(deleted)
+
+        users, dates, matrix, _, _ = await self.ts_svc.resolve_period("2026-12-15", "2026-12-15")
+        r1 = matrix[u1.id]["2026-12-15"]
+        self.assertEqual(r1.extra_minutes, 150)
+        self.assertAlmostEqual(r1.extra_hours, 2.5)
+        self.assertEqual(e1.minutes, 150)
+
+        catalog = await self.db.get_org_catalog()
+        breakdown = compute_department_breakdown(users, dates, matrix, catalog, lang="ru", ref_date="2026-12-15")
+        by_key = {row["key"]: row for row in breakdown}
+        self.assertEqual(by_key["accounting"]["employees"], 1)
+        self.assertAlmostEqual(by_key["accounting"]["extra_hours"], 2.5)
+        self.assertEqual(by_key["administrative"]["employees"], 1)
+
+    async def test_portal_bearer_auth(self) -> None:
+        good_req = SimpleNamespace(
+            headers={"Authorization": "Bearer portal-super-secret-token-12345"},
+            query={"lang": "ro"},
+        )
+        lang = await _authenticate_portal(good_req, self.db, self.settings)
+        self.assertEqual(lang, "ro")
+
+        bad_req = SimpleNamespace(
+            headers={"Authorization": "Bearer wrong-token"},
+            query={},
+        )
+        with self.assertRaises(web.HTTPUnauthorized):
+            await _authenticate_portal(bad_req, self.db, self.settings)
+
+        missing_req = SimpleNamespace(headers={}, query={})
+        with self.assertRaises(web.HTTPUnauthorized):
+            await _authenticate_portal(missing_req, self.db, self.settings)
+
+    def test_build_org_catalog_with_env_json(self) -> None:
+        self.assertGreaterEqual(len(DEFAULT_ORG_DEPARTMENTS), 6)
+        extra = '[{"key":"audit","name_ru":"Аудит","name_ro":"Audit","name_en":"Audit","positions":[{"key":"auditor","name_ru":"Аудитор","name_ro":"Auditor","name_en":"Auditor"}]}]'
+        merged = build_org_catalog(env_extra_json=extra)
+        ok, _, _ = validate_dept_position(merged, "audit", "auditor")
+        self.assertTrue(ok)
+
+
+if __name__ == "__main__":
+    unittest.main()

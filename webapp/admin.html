@@ -1,517 +1,630 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TimeTrack Admin — Управление табелем и отчётами</title>
+  <title>Crowe Portal · HR Учёт рабочего времени</title>
+  <meta name="description" content="Корпоративный HR-портал учёта рабочего времени Crowe: табель, департаменты, переработки Extra и экспорт Excel." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="/admin/style.css?v=11" />
+  <link rel="stylesheet" href="/admin/style.css?v=12" />
 </head>
 <body>
-  <div class="admin-shell">
-    <!-- Top Header -->
-    <header class="admin-topbar">
-      <div class="topbar-brand">
-        <div class="brand-badge" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+  <div class="admin-layout">
+    <div id="adminSidebarBackdrop" class="sidebar-backdrop hidden"></div>
+
+    <!-- Left-column Crowe Portal Navigation Sidebar -->
+    <aside id="adminSidebar" class="portal-sidebar" aria-label="HR Navigation">
+      <div class="sidebar-brand">
+        <div class="brand-mark">C</div>
+        <div class="brand-meta">
+          <strong class="brand-name">Crowe Portal</strong>
+          <span class="brand-sub" data-i18n="brandSub">HR · Учёт времени</span>
+        </div>
+        <button type="button" class="icon-btn mobile-only" id="btnCloseAdminSidebar" aria-label="Close">✕</button>
+      </div>
+
+      <nav class="sidebar-nav" id="adminSidebarNav">
+        <button type="button" class="nav-item active" data-section="secAttendance">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="9.5" />
-            <polyline points="12 6.5 12 12 15.8 14.2" />
+            <polyline points="12 7 12 12 15.5 14" />
           </svg>
-        </div>
-        <div>
-          <h1 class="brand-title">TimeTrack <span class="brand-tag">Admin</span></h1>
-          <p class="brand-sub" id="lblHeaderSub">Презумпция присутствия · ручное редактирование табеля и экспорт Excel / HTML (RO)</p>
-        </div>
+          <span data-i18n="navAttendance">Учёт времени</span>
+        </button>
+
+        <button type="button" class="nav-item" data-section="secEmployees">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg>
+          <span data-i18n="navEmployees">Сотрудники</span>
+        </button>
+
+        <button type="button" class="nav-item" data-section="secLogs">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+            <line x1="16" y1="13" x2="8" y2="13" />
+            <line x1="16" y1="17" x2="8" y2="17" />
+          </svg>
+          <span data-i18n="navLogs">Журнал и Extra</span>
+        </button>
+
+        <button type="button" class="nav-item" data-section="secOrg">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1" />
+            <rect x="14" y="3" width="7" height="7" rx="1" />
+            <rect x="14" y="14" width="7" height="7" rx="1" />
+            <rect x="3" y="14" width="7" height="7" rx="1" />
+          </svg>
+          <span data-i18n="navOrg">Отделы и HR</span>
+        </button>
+
+        <button type="button" class="nav-item" data-section="secInvite">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" />
+            <rect x="14" y="3" width="7" height="7" />
+            <rect x="3" y="14" width="7" height="7" />
+            <path d="M14 14h3v3h-3zM20 14v3h-3M14 20h6" />
+          </svg>
+          <span data-i18n="navInvite">QR и Портал API</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a href="/invite" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm btn-full" id="sidebarInviteLink" data-i18n="openInvitePage">Открыть страницу QR</a>
       </div>
+    </aside>
 
-      <div class="topbar-right">
-        <div class="lang-switch" id="adminLangSwitch">
-          <button type="button" class="lang-btn" data-lang="ro">RO</button>
-          <button type="button" class="lang-btn active" data-lang="ru">RU</button>
-          <button type="button" class="lang-btn" data-lang="en">EN</button>
+    <!-- Main Workspace -->
+    <div class="admin-main-col">
+      <header class="admin-topbar">
+        <div class="topbar-left">
+          <button type="button" class="icon-btn mobile-only" id="btnOpenAdminSidebar" aria-label="Menu">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+          <div>
+            <h1 class="topbar-title" id="adminHeaderTitle">HR · Учёт рабочего времени</h1>
+            <p class="topbar-sub" id="adminHeaderSub">Присутствие, выходы, частичные дни, Extra-часы и ежемесячный табель</p>
+          </div>
         </div>
-        <button type="button" class="icon-chip" id="btnToggleTheme" title="Toggle theme">🌙</button>
+
+        <div class="topbar-right">
+          <div class="lang-segmented" id="adminLangSwitch" role="group" aria-label="Language">
+            <button type="button" class="lang-btn active" data-lang="ru">RU</button>
+            <button type="button" class="lang-btn" data-lang="ro">RO</button>
+            <button type="button" class="lang-btn" data-lang="en">EN</button>
+          </div>
+          <button type="button" class="icon-btn" id="btnAdminTheme" aria-label="Toggle theme" title="Theme">
+            <svg id="admIconMoon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
+            <svg id="admIconSun" class="hidden" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="admin-content">
+        <!-- Auth Gate (production default) -->
+        <section id="authGate" class="card auth-card hidden">
+          <div class="auth-mark">HR</div>
+          <h2 id="authTitle">Требуется авторизация HR-администратора</h2>
+          <p id="authDesc">Откройте эту страницу по персональной ссылке из команды /admin в боте @CroweTime_bot или введите пароль администратора.</p>
+          <div class="auth-form">
+            <input type="password" id="adminPasswordInput" class="input" placeholder="Пароль администратора..." />
+            <button type="button" class="btn btn-primary" id="btnPasswordLogin">Войти</button>
+          </div>
+          <p class="form-error hidden" id="authError"></p>
+        </section>
+
+        <!-- Main Authenticated Dashboard -->
+        <main id="dashboardMain" class="hidden">
+          <!-- Department Filter Chips Row (Crowe Portal Screenshot 1 style) -->
+          <section class="dept-chips-bar" id="deptChipsBar" aria-label="Department filter"></section>
+
+          <!-- SECTION 1: ATTENDANCE (Daily + Monthly Matrix) -->
+          <section id="secAttendance" class="admin-section active">
+            <!-- Crowe Portal Screenshot 2 Controls Row -->
+            <div class="controls-bar">
+              <div class="controls-left">
+                <div class="segmented-switch" id="attendanceViewSwitch">
+                  <button type="button" class="seg-btn active" data-view="daily" data-i18n="modeDaily">Ежедневно</button>
+                  <button type="button" class="seg-btn" data-view="monthly" data-i18n="modeMonthly">Помесячно</button>
+                </div>
+
+                <div class="date-nav-group" id="dailyDateControls">
+                  <button type="button" class="btn btn-outline btn-sm" id="btnPrevDay" aria-label="Previous day">‹</button>
+                  <input type="date" id="inpActiveDay" class="input input-compact mono" />
+                  <button type="button" class="btn btn-outline btn-sm" id="btnNextDay" aria-label="Next day">›</button>
+                  <button type="button" class="btn btn-outline btn-sm" id="btnTodayDay" data-i18n="btnToday">Сегодня</button>
+                </div>
+
+                <div class="date-nav-group hidden" id="monthlyDateControls">
+                  <input type="month" id="inpActiveMonth" class="input input-compact mono" />
+                  <button type="button" class="btn btn-outline btn-sm" id="btnRefreshPeriod" data-i18n="btnRefresh">Обновить</button>
+                </div>
+
+                <input type="search" id="inpSearch" class="input input-search" placeholder="Поиск по ФИО..." />
+              </div>
+
+              <div class="controls-right">
+                <button type="button" class="btn btn-outline btn-sm" id="btnExportBrief" data-i18n="btnExportBrief">Табель Excel</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnExportDetailed" data-i18n="btnExportDetailed">Экспорт Excel (Часы)</button>
+                <button type="button" class="btn btn-outline btn-sm" id="btnExportHtml" data-i18n="btnExportHtml">HTML (RO)</button>
+              </div>
+            </div>
+
+            <!-- 6 KPI Cards (Matching Crowe Portal Screenshot 2) -->
+            <section class="kpi-grid-6">
+              <div class="card kpi-card">
+                <span class="kpi-label" data-i18n="kpiPresent">Присутствуют</span>
+                <strong class="kpi-value mono" id="kpiPresentVal">0 из 0</strong>
+              </div>
+              <div class="card kpi-card">
+                <span class="kpi-label" data-i18n="kpiRemote">Удалённо</span>
+                <strong class="kpi-value mono" id="kpiRemoteVal">0</strong>
+              </div>
+              <div class="card kpi-card">
+                <span class="kpi-label" data-i18n="kpiConcediu">В отпуске</span>
+                <strong class="kpi-value mono" id="kpiConcediuVal">0</strong>
+              </div>
+              <div class="card kpi-card">
+                <span class="kpi-label" data-i18n="kpiMedical">Больничный</span>
+                <strong class="kpi-value mono" id="kpiMedicalVal">0</strong>
+              </div>
+              <div class="card kpi-card">
+                <span class="kpi-label" data-i18n="kpiDeducted">Вычеты (период)</span>
+                <strong class="kpi-value mono" id="kpiDedVal">0 ч</strong>
+              </div>
+              <div class="card kpi-card">
+                <span class="kpi-label" data-i18n="kpiExtra">Extra-часы</span>
+                <strong class="kpi-value mono violet" id="kpiExtraVal">+0 ч</strong>
+              </div>
+            </section>
+
+            <!-- Daily Attendance Table (Crowe Portal Screenshot 2) -->
+            <div class="card table-shell" id="dailyTableCard">
+              <div class="table-title-bar">
+                <strong id="dailyTableHeading">Ежедневный учёт</strong>
+                <span class="muted-meta mono" id="dailyTableCount">0</span>
+              </div>
+              <div class="table-scroll">
+                <table class="portal-table">
+                  <thead>
+                    <tr>
+                      <th style="width:44px">№</th>
+                      <th data-i18n="thEmployee">Сотрудник</th>
+                      <th data-i18n="thStatus">Статус</th>
+                      <th data-i18n="thArrival">Приход</th>
+                      <th data-i18n="thDeparture">Уход</th>
+                      <th data-i18n="thExits">Выходы</th>
+                      <th data-i18n="thPartial">Часть дня</th>
+                      <th data-i18n="thHours">Часы</th>
+                      <th data-i18n="thExtra">Extra</th>
+                      <th data-i18n="thEdit">Действие</th>
+                    </tr>
+                  </thead>
+                  <tbody id="dailyTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Monthly Timesheet Matrix -->
+            <div class="card table-shell hidden" id="monthlyTableCard">
+              <div class="table-title-bar">
+                <strong id="monthlyTableHeading">Помесячный табель</strong>
+                <span class="muted-meta" data-i18n="matrixHint">Нажмите на ячейку для ручной правки</span>
+              </div>
+              <div class="table-scroll">
+                <table class="portal-table matrix-table">
+                  <thead id="matrixHead"></thead>
+                  <tbody id="matrixBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- SECTION 2: EMPLOYEES DIRECTORY (Crowe Portal Screenshot 1) -->
+          <section id="secEmployees" class="admin-section">
+            <div class="section-toolbar">
+              <div>
+                <h2 class="section-title" data-i18n="empDirTitle">Справочник сотрудников</h2>
+                <p class="section-sub" data-i18n="empDirSub">Перевод между отделами, должности и привязка к Telegram</p>
+              </div>
+              <div class="btn-row">
+                <button type="button" class="btn btn-outline btn-sm" id="btnOpenAddExtra">+ Extra</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnOpenAddEmployee" data-i18n="btnAddEmployee">+ Добавить сотрудника</button>
+              </div>
+            </div>
+
+            <div class="card table-shell">
+              <div class="table-scroll">
+                <table class="portal-table">
+                  <thead>
+                    <tr>
+                      <th style="width:44px">№</th>
+                      <th data-i18n="thFullName">Имя и фамилия</th>
+                      <th data-i18n="thPosition">Должность</th>
+                      <th data-i18n="thDepartment">Департамент</th>
+                      <th data-i18n="thRegDate">В учёте с</th>
+                      <th data-i18n="thState">Статус</th>
+                      <th data-i18n="thActions">Действия</th>
+                    </tr>
+                  </thead>
+                  <tbody id="employeesDirBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- SECTION 3: LOGS & EXTRA HOURS -->
+          <section id="secLogs" class="admin-section">
+            <div class="section-toolbar">
+              <div>
+                <h2 class="section-title" data-i18n="logsTitle">Журнал выходов, заявок и Extra-часов</h2>
+                <p class="section-sub" data-i18n="logsSub">Детальная история за выбранный период</p>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" id="btnAddExtraFromLogs">+ Добавить Extra-часы</button>
+            </div>
+
+            <div class="card table-shell" style="margin-bottom:16px">
+              <div class="table-title-bar">
+                <strong data-i18n="extraLogTitle">Extra — Дополнительные часы (переработки)</strong>
+                <span class="muted-meta mono" id="extraLogCount">0</span>
+              </div>
+              <div class="table-scroll">
+                <table class="portal-table">
+                  <thead>
+                    <tr>
+                      <th data-i18n="thDate">Дата</th>
+                      <th data-i18n="thEmployee">Сотрудник</th>
+                      <th data-i18n="thHours">Часы</th>
+                      <th data-i18n="thTimeRange">Интервал</th>
+                      <th data-i18n="thComment">Комментарий</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="extraLogBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="two-col-logs">
+              <div class="card table-shell">
+                <div class="table-title-bar">
+                  <strong data-i18n="exitsLogTitle">Выходы из офиса</strong>
+                  <span class="muted-meta mono" id="exitsLogCount">0</span>
+                </div>
+                <div class="table-scroll">
+                  <table class="portal-table">
+                    <thead>
+                      <tr>
+                        <th data-i18n="thDate">Дата</th>
+                        <th data-i18n="thEmployee">Сотрудник</th>
+                        <th data-i18n="thType">Тип / Режим</th>
+                        <th data-i18n="thTimeRange">Время</th>
+                        <th></th>
+                      </tr>
+                    </thead>
+                    <tbody id="exitsLogBody"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="card table-shell">
+                <div class="table-title-bar">
+                  <strong data-i18n="leavesLogTitle">Отпуск / Больничный / Удалёнка</strong>
+                  <span class="muted-meta mono" id="leavesLogCount">0</span>
+                </div>
+                <div class="table-scroll">
+                  <table class="portal-table">
+                    <thead>
+                      <tr>
+                        <th data-i18n="thPeriod">Период</th>
+                        <th data-i18n="thEmployee">Сотрудник</th>
+                        <th data-i18n="thType">Тип / Объём</th>
+                        <th></th>
+                      </tr>
+                    </thead>
+                    <tbody id="leavesLogBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- SECTION 4: DEPARTMENTS & HR SETTINGS -->
+          <section id="secOrg" class="admin-section">
+            <div class="section-toolbar">
+              <div>
+                <h2 class="section-title" data-i18n="orgTitle">Департаменты и настройки HR</h2>
+                <p class="section-sub" data-i18n="orgSub">Сводка численности по отделам и добавление новых подразделений (например, Stagiari)</p>
+              </div>
+              <div class="btn-row">
+                <button type="button" class="btn btn-outline btn-sm" id="btnOpenAutoClear" data-i18n="btnAutoClear">Авто-сброс</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnOpenAddDept" data-i18n="btnAddDept">+ Добавить отдел</button>
+              </div>
+            </div>
+
+            <div class="card table-shell">
+              <div class="table-scroll">
+                <table class="portal-table">
+                  <thead>
+                    <tr>
+                      <th data-i18n="thDepartment">Департамент</th>
+                      <th data-i18n="thEmpCount">Сотрудников</th>
+                      <th data-i18n="thPresentToday">Присутствуют сегодня</th>
+                      <th data-i18n="thRemoteToday">Удалённо сегодня</th>
+                      <th data-i18n="thWorkedPeriod">Часы (период)</th>
+                      <th data-i18n="thExtra">Extra (ч)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="deptSummaryBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- SECTION 5: QR INVITE & CROWE PORTAL API -->
+          <section id="secInvite" class="admin-section">
+            <div class="invite-admin-grid">
+              <div class="card">
+                <h2 class="section-title" style="margin-bottom:6px" data-i18n="qrCardTitle">Общая ссылка и QR-код для регистрации</h2>
+                <p class="section-sub" style="margin-bottom:16px" data-i18n="qrCardSub">Распечатайте или отправьте новым сотрудникам. При переходе бот запустит пошаговую регистрацию (ФИО → Департамент → Должность).</p>
+                <div class="qr-embed-row">
+                  <div id="adminQrMount" class="qr-embed-box"></div>
+                  <div class="qr-embed-actions">
+                    <code id="adminInviteLink" class="code-line">https://t.me/CroweTime_bot?start=register</code>
+                    <div class="btn-row" style="margin-top:12px">
+                      <button type="button" class="btn btn-primary btn-sm" id="btnCopyInviteLink" data-i18n="copyLinkBtn">Скопировать ссылку</button>
+                      <a href="/invite" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" id="btnOpenInviteBlank" data-i18n="openPrintPoster">Страница печати QR</a>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <h2 class="section-title" style="margin-bottom:6px" data-i18n="portalApiTitle">Интеграция с Crowe Portal (REST API)</h2>
+                <p class="section-sub" style="margin-bottom:14px" data-i18n="portalApiSub">Read-only JSON-эндпоинты для прямой синхронизации сотрудников, часов, частичных дней и Extra-часов во внутренний портал.</p>
+                <div class="api-snippet">
+                  <div class="api-row"><span class="api-method">GET</span><code>/api/portal/employees?lang=ro</code></div>
+                  <div class="api-row"><span class="api-method">GET</span><code>/api/portal/summary?start=2026-12-01&amp;end=2026-12-31&amp;lang=ro</code></div>
+                  <div class="api-row"><span class="api-method">HDR</span><code>Authorization: Bearer &lt;PORTAL_API_KEY&gt;</code></div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </main>
       </div>
-    </header>
-
-    <!-- Auth Gate -->
-    <section id="authGate" class="card auth-card hidden">
-      <div class="auth-icon">🔐</div>
-      <h2 id="authTitle">Требуется авторизация администратора</h2>
-      <p id="authDesc">Откройте эту страницу по персональной ссылке из команды /admin в боте @CroweTime_bot или введите пароль панели.</p>
-      <div class="auth-form">
-        <input type="password" id="adminPasswordInput" class="input" placeholder="Пароль администратора..." />
-        <button type="button" class="btn btn-gold" id="btnPasswordLogin">Войти</button>
-      </div>
-      <p class="auth-error hidden" id="authError"></p>
-    </section>
-
-    <!-- Main Dashboard -->
-    <main id="dashboardMain" class="dashboard-main hidden">
-      <!-- Filter & Export Toolbar -->
-      <section class="card toolbar-card">
-        <div class="toolbar-row">
-          <div class="period-modes" id="periodModeGroup">
-            <button type="button" class="mode-pill" data-mode="day" id="btnModeDay">1 день</button>
-            <button type="button" class="mode-pill" data-mode="range" id="btnModeRange">Диапазон дат</button>
-            <button type="button" class="mode-pill active" data-mode="month" id="btnModeMonth">Весь месяц</button>
-            <button type="button" class="mode-pill" data-mode="year" id="btnModeYear">Весь год</button>
-          </div>
-
-          <div class="period-inputs">
-            <input type="date" id="inpSingleDay" class="input hidden" />
-            <div id="rangeInputs" class="range-pair hidden">
-              <input type="date" id="inpRangeStart" class="input" />
-              <span class="range-sep">—</span>
-              <input type="date" id="inpRangeEnd" class="input" />
-            </div>
-            <input type="month" id="inpMonth" class="input" />
-            <select id="inpYear" class="input mono hidden" aria-label="Year"></select>
-            <button type="button" class="btn btn-secondary" id="btnApplyPeriod">Обновить</button>
-          </div>
-        </div>
-
-        <div class="toolbar-row bottom-row">
-          <div class="search-wrap">
-            <input type="search" id="inpSearchEmployee" class="input search-input" placeholder="Поиск сотрудника по ФИО..." />
-          </div>
-
-          <div class="export-actions">
-            <div class="export-fmt-toggle" id="exportFileTypeGroup" role="group" aria-label="Report file format">
-              <button type="button" class="fmt-pill active" data-ftype="xlsx" id="btnFmtXlsx">Excel (.xlsx)</button>
-              <button type="button" class="fmt-pill" data-ftype="html" id="btnFmtHtml">HTML (.html)</button>
-              <span class="ro-lang-tag" id="lblExportRoBadge" title="Отчёты формируются на румынском языке">RO</span>
-            </div>
-            <button type="button" class="btn btn-outline" id="btnExportBrief">
-              <span id="lblExportBrief">Краткий табель (.xlsx)</span>
-            </button>
-            <button type="button" class="btn btn-gold" id="btnExportDetailed">
-              <span id="lblExportDetailed">Расширенный отчёт (.xlsx)</span>
-            </button>
-            <button type="button" class="btn btn-secondary hidden" id="btnPreviewHtml">
-              <span id="lblPreviewHtml">Открыть HTML</span>
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <!-- KPI Strip -->
-      <section class="kpi-grid">
-        <div class="card kpi-item">
-          <span class="kpi-label" id="kpiLblEmp">Сотрудников</span>
-          <strong class="kpi-value mono" id="kpiValEmp">0</strong>
-        </div>
-        <div class="card kpi-item">
-          <span class="kpi-label" id="kpiLblPresent">Присутствуют (сегодня)</span>
-          <strong class="kpi-value mono emerald" id="kpiValPresent">0</strong>
-        </div>
-        <div class="card kpi-item">
-          <span class="kpi-label" id="kpiLblRemote">Удалёнка (сегодня)</span>
-          <strong class="kpi-value mono sky" id="kpiValRemote">0</strong>
-        </div>
-        <div class="card kpi-item">
-          <span class="kpi-label" id="kpiLblLeave">Отпуск / Больничный</span>
-          <strong class="kpi-value mono amber" id="kpiValLeave">0</strong>
-        </div>
-        <div class="card kpi-item">
-          <span class="kpi-label" id="kpiLblDed">Личные вычеты (период)</span>
-          <strong class="kpi-value mono rose" id="kpiValDed">0 ч</strong>
-        </div>
-        <div class="card kpi-item">
-          <span class="kpi-label" id="kpiLblEdits">Ручных правок</span>
-          <strong class="kpi-value mono" id="kpiValEdits">0</strong>
-        </div>
-      </section>
-
-      <!-- Presence & Auto-Clear Control Bar -->
-      <section class="card presence-bar" id="presenceControlBar">
-        <div class="presence-bar-info">
-          <span class="presence-live-pill" id="presenceLiveSummary">🟢 Активных сейчас: 0 · 🏁 Ушли: 0</span>
-          <span class="presence-auto-pill" id="presenceAutoBadge">⏰ Авто-сброс: 22:00 (Вкл)</span>
-        </div>
-        <div class="presence-bar-actions">
-          <button type="button" class="btn btn-secondary btn-sm" id="btnAutoClearSettings">⏰ Настроить авто-сброс</button>
-          <button type="button" class="btn btn-danger-outline btn-sm" id="btnClearAllPresence">🧹 Убрать присутствие у всех</button>
-        </div>
-      </section>
-
-      <!-- Workspace Tabs -->
-      <div class="view-tabs" id="adminTabs">
-        <button type="button" class="view-tab active" data-view="viewMatrix" id="tabBtnMatrix">Табель (Редактирование)</button>
-        <button type="button" class="view-tab" data-view="viewLogs" id="tabBtnLogs">Журнал выходов и заявок</button>
-        <button type="button" class="view-tab" data-view="viewUsers" id="tabBtnUsers">Сотрудники</button>
-      </div>
-
-      <!-- View 1: Editable Timesheet Matrix -->
-      <section id="viewMatrix" class="view-section active">
-        <div class="card table-card">
-          <div class="table-hint-bar">
-            <span id="lblTableHint">Нажмите на любую ячейку, чтобы изменить статус сотрудника или скорректировать часы вручную перед выгрузкой отчёта.</span>
-            <div class="legend-pills">
-              <span class="pill present" id="pillPresent">Я — Присутствует</span>
-              <span class="pill remote" id="pillRemote">У — Удалёнка</span>
-              <span class="pill concediu" id="pillConcediu">О — Отпуск</span>
-              <span class="pill medical" id="pillMedical">Б — Больничный</span>
-              <span class="pill edited" id="pillEdited">✎ — Правка админа</span>
-            </div>
-          </div>
-          <div id="matrixMonthPager" class="matrix-month-pager hidden"></div>
-          <div class="matrix-scroll">
-            <table class="matrix-table" id="matrixTable">
-              <thead id="matrixHead"></thead>
-              <tbody id="matrixBody"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- View 2: Event Logs (Leaves + Office Exits) -->
-      <section id="viewLogs" class="view-section">
-        <div class="logs-grid">
-          <div class="card">
-            <h3 class="section-heading" id="lblExitsLogTitle">Выходы из офиса</h3>
-            <div class="simple-table-wrap">
-              <table class="simple-table">
-                <thead>
-                  <tr>
-                    <th id="thExitDate">Дата</th>
-                    <th id="thExitEmp">Сотрудник</th>
-                    <th id="thExitType">Тип</th>
-                    <th id="thExitTime">Время</th>
-                    <th id="thExitDed">Вычет</th>
-                    <th id="thExitComment">Комментарий</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody id="exitsLogBody"></tbody>
-              </table>
-            </div>
-          </div>
-
-          <div class="card">
-            <h3 class="section-heading" id="lblLeavesLogTitle">Заявки (Отпуск / Больничный / Удалёнка)</h3>
-            <div class="simple-table-wrap">
-              <table class="simple-table">
-                <thead>
-                  <tr>
-                    <th id="thLeavePeriod">Период</th>
-                    <th id="thLeaveEmp">Сотрудник</th>
-                    <th id="thLeaveType">Тип</th>
-                    <th id="thLeaveComment">Комментарий</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody id="leavesLogBody"></tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- View 3: Employees Management -->
-      <section id="viewUsers" class="view-section">
-        <div class="card">
-          <div class="section-head-row">
-            <h3 class="section-heading" id="lblUsersTitle" style="margin:0">Зарегистрированные сотрудники</h3>
-            <button type="button" class="btn btn-gold" id="btnAddEmployee">+ Добавить сотрудника</button>
-          </div>
-          <div class="simple-table-wrap">
-            <table class="simple-table">
-              <thead>
-                <tr>
-                  <th id="thUserName">ФИО</th>
-                  <th id="thUserToday">Сегодня</th>
-                  <th id="thUserTg">Telegram / Статус</th>
-                  <th id="thUserRegDate">В учёте с</th>
-                  <th id="thUserRole">Роль</th>
-                  <th id="thUserLang">Язык</th>
-                  <th id="thUserActions">Действия</th>
-                </tr>
-              </thead>
-              <tbody id="usersTableBody"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-    </main>
+    </div>
   </div>
 
-  <!-- Edit Cell Modal -->
-  <div id="modalBackdrop" class="modal-backdrop hidden">
-    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-      <div class="modal-header">
+  <!-- MODAL: Edit Cell -->
+  <div id="cellModal" class="modal-backdrop hidden">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="cellModalTitle">
+      <div class="modal-head">
         <div>
-          <h2 class="modal-title" id="modalTitle">Редактирование дня</h2>
-          <p class="modal-subtitle" id="modalSubtitle">—</p>
+          <h3 id="cellModalTitle">Редактирование дня</h3>
+          <p class="muted-meta" id="cellModalSub">—</p>
         </div>
-        <button type="button" class="modal-close" id="btnCloseModal">✕</button>
+        <button type="button" class="icon-btn" data-close-modal="cellModal">✕</button>
       </div>
-
-      <div class="modal-body">
+      <form id="cellForm" class="modal-body">
+        <input type="hidden" id="cellUserId" />
+        <input type="hidden" id="cellWorkDate" />
         <div class="form-group">
-          <label class="form-label" id="lblModalStatus">Статус дня</label>
-          <div class="status-picker-grid" id="modalStatusGrid">
-            <button type="button" class="st-choice" data-status="present" id="stChoicePresent">Присутствует</button>
-            <button type="button" class="st-choice" data-status="remote" id="stChoiceRemote">Удалёнка</button>
-            <button type="button" class="st-choice" data-status="concediu" id="stChoiceConcediu">Отпуск</button>
-            <button type="button" class="st-choice" data-status="medical" id="stChoiceMedical">Больничный</button>
-            <button type="button" class="st-choice" data-status="absent" id="stChoiceAbsent">Отсутствие</button>
-            <button type="button" class="st-choice" data-status="day_off" id="stChoiceDayOff">Выходной</button>
-          </div>
+          <label for="cellStatus" class="form-label" data-i18n="thStatus">Статус</label>
+          <select id="cellStatus" class="input">
+            <option value="present">Присутствует / Prezent</option>
+            <option value="remote">Удалённо / La distanță</option>
+            <option value="concediu">Отпуск / Concediu</option>
+            <option value="medical">Больничный / Medical</option>
+            <option value="absent">Отсутствует / Absent</option>
+          </select>
         </div>
-
-        <div class="form-grid-2">
+        <div class="form-row-2">
           <div class="form-group">
-            <label for="modalDeductedMin" class="form-label" id="lblModalDeducted">Личные вычеты (минуты)</label>
-            <input type="number" id="modalDeductedMin" class="input mono" min="0" max="960" step="15" value="0" />
-            <div class="quick-mins">
-              <button type="button" class="q-min" data-min="0">0</button>
-              <button type="button" class="q-min" data-min="30">30m</button>
-              <button type="button" class="q-min" data-min="60">1h</button>
-              <button type="button" class="q-min" data-min="90">1.5h</button>
-              <button type="button" class="q-min" data-min="120">2h</button>
-              <button type="button" class="q-min" data-min="180">3h</button>
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label for="modalWorkedOverride" class="form-label" id="lblModalWorkedOverride">Точные часы вручную (опц.)</label>
-            <input type="number" id="modalWorkedOverride" class="input mono" min="0" max="24" step="0.25" placeholder="Авто (9 − вычет)" />
-            <span class="net-preview-line" id="modalNetPreview">Итого: 9 ч</span>
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label" id="lblModalArrival">Время прихода на работу</label>
-          <div class="arrival-mode-grid" id="modalArrivalModeGrid">
-            <button type="button" class="arr-choice active" data-amode="none" id="arrChoiceNone">Не отмечен</button>
-            <button type="button" class="arr-choice" data-amode="exact" id="arrChoiceExact">Точное время</button>
-            <button type="button" class="arr-choice" data-amode="range" id="arrChoiceRange">Период прихода</button>
-          </div>
-          <div id="modalArrExactBox" class="modal-arr-box hidden">
-            <input type="time" id="modalArrExact" class="input mono" value="09:00" />
-            <div class="quick-mins" id="modalArrExactChips">
-              <button type="button" class="q-min" data-hm="09:00">09:00</button>
-              <button type="button" class="q-min" data-hm="09:10">09:10</button>
-              <button type="button" class="q-min" data-hm="09:15">09:15</button>
-              <button type="button" class="q-min" data-hm="09:30">09:30</button>
-              <button type="button" class="q-min" data-hm="10:00">10:00</button>
-            </div>
-          </div>
-          <div id="modalArrRangeBox" class="modal-arr-box hidden">
-            <div class="arr-range-row">
-              <input type="time" id="modalArrStart" class="input mono" value="09:00" />
-              <span class="range-sep">—</span>
-              <input type="time" id="modalArrEnd" class="input mono" value="10:00" />
-            </div>
-            <div class="quick-mins" id="modalArrRangeChips">
-              <button type="button" class="q-min" data-start="09:00" data-end="09:15">09:00–09:15</button>
-              <button type="button" class="q-min" data-start="09:00" data-end="09:30">09:00–09:30</button>
-              <button type="button" class="q-min" data-start="09:00" data-end="10:00">09:00–10:00</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label for="modalDepTime" class="form-label" id="lblModalDeparture">Время ухода (опц.)</label>
-          <div class="dep-time-row">
-            <input type="time" id="modalDepTime" class="input mono" />
-            <div class="quick-mins" id="modalDepChips">
-              <button type="button" class="q-min" data-dep="17:30">17:30</button>
-              <button type="button" class="q-min" data-dep="18:00">18:00</button>
-              <button type="button" class="q-min" data-dep="18:30">18:30</button>
-              <button type="button" class="q-min" data-dep="19:00">19:00</button>
-              <button type="button" class="q-min" data-dep="20:00">20:00</button>
-              <button type="button" class="q-min" data-dep="now" id="chipDepNow">Сейчас</button>
-              <button type="button" class="q-min" data-dep="">✕</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label for="modalNote" class="form-label" id="lblModalNote">Комментарий администратора</label>
-          <input type="text" id="modalNote" class="input" maxlength="250" placeholder="Причина правки или примечание..." />
-        </div>
-
-        <div id="modalSessionsSection" class="form-group hidden">
-          <label class="form-label" id="lblModalSessions">Интервалы присутствия в офисе</label>
-          <div id="modalSessionsList" class="modal-sessions-list"></div>
-        </div>
-
-        <div id="modalExitsSection" class="form-group hidden">
-          <label class="form-label" id="lblModalExits">Логи выходов за этот день</label>
-          <div id="modalExitsList" class="modal-exits-list"></div>
-        </div>
-      </div>
-
-      <div class="modal-footer">
-        <button type="button" class="btn btn-ghost-danger" id="btnModalReset">Сбросить к авто</button>
-        <div class="modal-footer-right">
-          <button type="button" class="btn btn-secondary" id="btnModalCancel">Отмена</button>
-          <button type="button" class="btn btn-gold" id="btnModalSave">Сохранить</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Add Employee Modal -->
-  <div id="addUserModalBackdrop" class="modal-backdrop hidden">
-    <div class="modal-dialog modal-dialog-sm" role="dialog" aria-modal="true" aria-labelledby="addUserModalTitle">
-      <div class="modal-header">
-        <div>
-          <h2 class="modal-title" id="addUserModalTitle">Добавить сотрудника</h2>
-          <p class="modal-subtitle" id="addUserModalSub">Профиль будет создан в базе до входа сотрудника в Telegram.</p>
-        </div>
-        <button type="button" class="modal-close" id="btnCloseAddUser">✕</button>
-      </div>
-
-      <div class="modal-body">
-        <div class="form-group">
-          <label for="inpNewUserName" class="form-label" id="lblNewUserName">Имя и Фамилия</label>
-          <input type="text" id="inpNewUserName" class="input" maxlength="100" placeholder="Иван Попеску" />
-        </div>
-
-        <div class="form-grid-2">
-          <div class="form-group">
-            <label for="inpNewUserDate" class="form-label" id="lblNewUserDate">Дата начала учёта</label>
-            <input type="date" id="inpNewUserDate" class="input mono" />
+            <label for="cellArrival" class="form-label" data-i18n="thArrival">Приход</label>
+            <input type="time" id="cellArrival" class="input mono" />
           </div>
           <div class="form-group">
-            <label for="selNewUserLang" class="form-label" id="lblNewUserLang">Язык</label>
-            <select id="selNewUserLang" class="input">
-              <option value="ro">Română (RO)</option>
-              <option value="ru">Русский (RU)</option>
-              <option value="en">English (EN)</option>
-            </select>
+            <label for="cellDeparture" class="form-label" data-i18n="thDeparture">Уход</label>
+            <input type="time" id="cellDeparture" class="input mono" />
           </div>
         </div>
-
-        <p class="add-user-hint" id="lblAddUserHint">
-          Отчёт для сотрудника начнётся именно с указанной даты. Когда сотрудник зарегистрируется в боте и введёт это имя или фамилию, система спросит, его ли это профиль, и подключит его сюда.
-        </p>
-      </div>
-
-      <div class="modal-footer">
-        <div></div>
-        <div class="modal-footer-right">
-          <button type="button" class="btn btn-secondary" id="btnCancelAddUser">Отмена</button>
-          <button type="button" class="btn btn-gold" id="btnSaveAddUser">Добавить</button>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="cellDeducted" class="form-label" data-i18n="deductedMinLbl">Вычет (мин)</label>
+            <input type="number" id="cellDeducted" class="input mono" min="0" max="960" value="0" />
+          </div>
+          <div class="form-group">
+            <label for="cellOverride" class="form-label" data-i18n="overrideMinLbl">Ручные минуты (опц.)</label>
+            <input type="number" id="cellOverride" class="input mono" min="0" max="1440" placeholder="Авто" />
+          </div>
         </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Auto-Clear Daily Schedule Modal -->
-  <div id="autoClearModalBackdrop" class="modal-backdrop hidden">
-    <div class="modal-dialog modal-dialog-sm" role="dialog" aria-modal="true" aria-labelledby="autoClearModalTitle">
-      <div class="modal-header">
-        <div>
-          <h2 class="modal-title" id="autoClearModalTitle">Автоматическое снятие присутствия</h2>
-          <p class="modal-subtitle" id="autoClearModalSub">Ежедневно очищает список присутствующих для тех, кто забыл отметить уход.</p>
-        </div>
-        <button type="button" class="modal-close" id="btnCloseAutoClear">✕</button>
-      </div>
-
-      <div class="modal-body">
-        <label class="auto-clear-toggle-row" for="chkAutoClearEnabled">
-          <input type="checkbox" id="chkAutoClearEnabled" checked />
-          <span id="lblAutoClearToggle">Автоматически убирать присутствие каждый день</span>
-        </label>
-
         <div class="form-group">
-          <label for="inpAutoClearTime" class="form-label" id="lblAutoClearTime">Время ежедневного авто-сброса</label>
-          <input type="time" id="inpAutoClearTime" class="input mono" value="22:00" />
-          <div class="quick-mins" id="autoClearTimeChips">
-            <button type="button" class="q-min" data-actime="19:00">19:00</button>
-            <button type="button" class="q-min" data-actime="20:00">20:00</button>
-            <button type="button" class="q-min" data-actime="21:00">21:00</button>
-            <button type="button" class="q-min" data-actime="22:00">22:00</button>
-            <button type="button" class="q-min" data-actime="23:00">23:00</button>
-            <button type="button" class="q-min" data-actime="23:55">23:55</button>
-          </div>
+          <label for="cellNote" class="form-label" data-i18n="thComment">Комментарий</label>
+          <input type="text" id="cellNote" class="input" maxlength="200" />
         </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-outline" id="btnResetCell" data-i18n="resetBtn">Сбросить</button>
+          <button type="submit" class="btn btn-primary" data-i18n="saveBtn">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
+  <!-- MODAL: Transfer Employee Department & Position -->
+  <div id="orgEditModal" class="modal-backdrop hidden">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="orgEditTitle">
+      <div class="modal-head">
+        <div>
+          <h3 id="orgEditTitle">Изменить отдел и должность</h3>
+          <p class="muted-meta" id="orgEditEmpName">—</p>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="orgEditModal">✕</button>
+      </div>
+      <form id="orgEditForm" class="modal-body">
+        <input type="hidden" id="orgEditUserId" />
         <div class="form-group">
-          <label class="form-label" id="lblAutoClearScope">Кому применять авто-сброс</label>
-          <div class="ac-scope-grid" id="autoClearScopeGroup">
-            <button type="button" class="ac-scope-btn active" id="btnAcScopeAll" data-scope="all">Все сотрудники</button>
-            <button type="button" class="ac-scope-btn" id="btnAcScopeSelected" data-scope="selected">Определённые сотрудники</button>
+          <label for="orgEditDept" class="form-label" data-i18n="thDepartment">Департамент</label>
+          <select id="orgEditDept" class="input" required></select>
+        </div>
+        <div class="form-group">
+          <label for="orgEditPos" class="form-label" data-i18n="thPosition">Должность</label>
+          <select id="orgEditPos" class="input" required></select>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-outline" data-close-modal="orgEditModal" data-i18n="cancelBtn">Отмена</button>
+          <button type="submit" class="btn btn-primary" data-i18n="saveBtn">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Add Custom Department / Position (e.g., Stagiari) -->
+  <div id="addDeptModal" class="modal-backdrop hidden">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="addDeptTitle">
+      <div class="modal-head">
+        <h3 id="addDeptTitle">Добавить новый департамент</h3>
+        <button type="button" class="icon-btn" data-close-modal="addDeptModal">✕</button>
+      </div>
+      <form id="addDeptForm" class="modal-body">
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="newDeptRu" class="form-label">Название (RU)</label>
+            <input type="text" id="newDeptRu" class="input" placeholder="Стажёры" required />
+          </div>
+          <div class="form-group">
+            <label for="newDeptRo" class="form-label">Denumire (RO)</label>
+            <input type="text" id="newDeptRo" class="input" placeholder="Stagiari" required />
           </div>
         </div>
-
-        <div id="autoClearEmpSection" class="form-group hidden">
-          <div class="ac-emp-head">
-            <span class="form-label" id="lblAutoClearEmpCount">Выбрано: 0</span>
-            <div class="ac-emp-actions">
-              <button type="button" class="q-min" id="btnAcEmpAll">Выбрать всех</button>
-              <button type="button" class="q-min" id="btnAcEmpNone">Снять всех</button>
-            </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="newPosRu" class="form-label">Должность по умолчанию (RU)</label>
+            <input type="text" id="newPosRu" class="input" placeholder="Стажёр" required />
           </div>
-          <div id="autoClearEmpList" class="ac-emp-list"></div>
+          <div class="form-group">
+            <label for="newPosRo" class="form-label">Funcție implicită (RO)</label>
+            <input type="text" id="newPosRo" class="input" placeholder="Stagiar" required />
+          </div>
         </div>
-
-        <p class="add-user-hint" id="lblAutoClearHint">
-          Рекомендуется ставить время позже 18:00 (например, 22:00 или 23:00), чтобы сотрудники, работающие после 18:00, могли спокойно сами отметить свой точный уход. У остальных в выбранное время присутствие снимется автоматически.
-        </p>
-      </div>
-
-      <div class="modal-footer">
-        <div></div>
-        <div class="modal-footer-right">
-          <button type="button" class="btn btn-secondary" id="btnCancelAutoClear">Отмена</button>
-          <button type="button" class="btn btn-gold" id="btnSaveAutoClear">Сохранить</button>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-outline" data-close-modal="addDeptModal" data-i18n="cancelBtn">Отмена</button>
+          <button type="submit" class="btn btn-primary" data-i18n="saveBtn">Добавить</button>
         </div>
-      </div>
+      </form>
     </div>
   </div>
 
-  <!-- Reusable Custom Confirm / Prompt Dialog (replaces window.confirm & window.prompt) -->
-  <div id="adminDialogBackdrop" class="modal-backdrop hidden">
-    <div class="modal-dialog modal-dialog-sm" role="dialog" aria-modal="true" aria-labelledby="adminDialogTitle">
-      <div class="modal-header">
-        <div>
-          <h2 class="modal-title" id="adminDialogTitle">Подтверждение</h2>
-        </div>
-        <button type="button" class="modal-close" id="btnCloseAdminDialog" aria-label="Close">✕</button>
+  <!-- MODAL: Add Employee -->
+  <div id="addEmpModal" class="modal-backdrop hidden">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="addEmpTitle">
+      <div class="modal-head">
+        <h3 id="addEmpTitle">Добавить сотрудника</h3>
+        <button type="button" class="icon-btn" data-close-modal="addEmpModal">✕</button>
       </div>
-      <div class="modal-body">
-        <p class="dialog-message" id="adminDialogMessage"></p>
-        <div id="adminDialogInputWrap" class="form-group hidden">
-          <input type="text" id="adminDialogInput" class="input" />
+      <form id="addEmpForm" class="modal-body">
+        <div class="form-group">
+          <label for="newEmpName" class="form-label" data-i18n="thFullName">Имя и фамилия</label>
+          <input type="text" id="newEmpName" class="input" placeholder="Например: Maria Popescu" required />
         </div>
-      </div>
-      <div class="modal-footer">
-        <div></div>
-        <div class="modal-footer-right">
-          <button type="button" class="btn btn-secondary" id="btnAdminDialogCancel">Отмена</button>
-          <button type="button" class="btn btn-gold" id="btnAdminDialogConfirm">Подтвердить</button>
+        <div class="form-group">
+          <label for="newEmpDept" class="form-label" data-i18n="thDepartment">Департамент</label>
+          <select id="newEmpDept" class="input" required></select>
         </div>
-      </div>
+        <div class="form-group">
+          <label for="newEmpPos" class="form-label" data-i18n="thPosition">Должность</label>
+          <select id="newEmpPos" class="input" required></select>
+        </div>
+        <div class="form-group">
+          <label for="newEmpRegDate" class="form-label" data-i18n="thRegDate">В учёте с</label>
+          <input type="date" id="newEmpRegDate" class="input mono" />
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-outline" data-close-modal="addEmpModal" data-i18n="cancelBtn">Отмена</button>
+          <button type="submit" class="btn btn-primary" data-i18n="saveBtn">Создать</button>
+        </div>
+      </form>
     </div>
   </div>
 
-  <!-- Inline HTML Report Preview Modal (authenticated fetch -> iframe srcdoc, no URL token leaks) -->
-  <div id="reportPreviewBackdrop" class="modal-backdrop hidden">
-    <div class="modal-dialog modal-dialog-preview" role="dialog" aria-modal="true" aria-labelledby="reportPreviewTitle">
-      <div class="modal-header">
-        <div>
-          <h2 class="modal-title" id="reportPreviewTitle">HTML-отчёт (RO)</h2>
-        </div>
-        <div class="preview-header-actions">
-          <button type="button" class="modal-close" id="btnCloseReportPreview" aria-label="Close">✕</button>
-        </div>
+  <!-- MODAL: Add Extra Hours (HR) -->
+  <div id="addExtraModal" class="modal-backdrop hidden">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="addExtraTitle">
+      <div class="modal-head">
+        <h3 id="addExtraTitle">Добавить Extra-часы сотруднику</h3>
+        <button type="button" class="icon-btn" data-close-modal="addExtraModal">✕</button>
       </div>
-      <div class="report-preview-body">
-        <iframe id="reportPreviewFrame" class="report-preview-frame" title="HTML Report Preview" sandbox="allow-scripts allow-modals"></iframe>
-      </div>
+      <form id="addExtraForm" class="modal-body">
+        <div class="form-group">
+          <label for="admExtraUser" class="form-label" data-i18n="thEmployee">Сотрудник</label>
+          <select id="admExtraUser" class="input" required></select>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="admExtraDate" class="form-label" data-i18n="thDate">Дата</label>
+            <input type="date" id="admExtraDate" class="input mono" required />
+          </div>
+          <div class="form-group">
+            <label for="admExtraHours" class="form-label" data-i18n="thHours">Часы</label>
+            <input type="number" id="admExtraHours" class="input mono" step="0.25" min="0.25" max="16" value="2" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="admExtraComment" class="form-label" data-i18n="thComment">Комментарий</label>
+          <input type="text" id="admExtraComment" class="input" maxlength="200" placeholder="Причина переработки" />
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-outline" data-close-modal="addExtraModal" data-i18n="cancelBtn">Отмена</button>
+          <button type="submit" class="btn btn-primary" data-i18n="saveBtn">Сохранить</button>
+        </div>
+      </form>
     </div>
   </div>
 
-  <div id="toast" class="toast" role="status"></div>
+  <!-- MODAL: Auto-clear settings -->
+  <div id="autoClearModal" class="modal-backdrop hidden">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="autoClearTitle">
+      <div class="modal-head">
+        <h3 id="autoClearTitle">Настройка авто-сброса присутствия</h3>
+        <button type="button" class="icon-btn" data-close-modal="autoClearModal">✕</button>
+      </div>
+      <form id="autoClearForm" class="modal-body">
+        <div class="form-group">
+          <label class="checkbox-row">
+            <input type="checkbox" id="acEnabled" checked />
+            <span>Включить ежедневный авто-сброс</span>
+          </label>
+        </div>
+        <div class="form-group">
+          <label for="acTime" class="form-label">Время авто-сброса</label>
+          <input type="time" id="acTime" class="input mono" value="22:00" />
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-outline" data-close-modal="autoClearModal" data-i18n="cancelBtn">Отмена</button>
+          <button type="submit" class="btn btn-primary" data-i18n="saveBtn">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
-  <script src="/admin/app.js?v=11"></script>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="/admin/qr.js?v=12"></script>
+  <script src="/admin/app.js?v=12"></script>
 </body>
 </html>

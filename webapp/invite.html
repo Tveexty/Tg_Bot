@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Crowe Portal · Подключение сотрудников к боту учёта времени</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F5F7FA;
+      --surface: #FFFFFF;
+      --border: #E2E8F0;
+      --navy: #1B3258;
+      --navy-hover: #142644;
+      --gold: #F59E0B;
+      --text: #0F172A;
+      --muted: #64748B;
+      --soft: #F1F5F9;
+      --ok-bg: #DCFCE7;
+      --ok-fg: #15803D;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+    }
+    .invite-shell {
+      width: 100%;
+      max-width: 780px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 10px 30px rgba(27, 50, 88, 0.08);
+      overflow: hidden;
+    }
+    .invite-head {
+      background: var(--navy);
+      color: #FFFFFF;
+      padding: 22px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-mark {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 18px;
+      color: #FFFFFF;
+    }
+    .brand-title { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
+    .brand-sub { font-size: 12px; color: rgba(255, 255, 255, 0.78); margin-top: 2px; }
+    .lang-switch {
+      display: inline-flex;
+      background: rgba(255, 255, 255, 0.12);
+      padding: 3px;
+      border-radius: 9px;
+      gap: 2px;
+    }
+    .lang-btn {
+      border: none;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.84);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .lang-btn.active {
+      background: #FFFFFF;
+      color: var(--navy);
+    }
+    .invite-body {
+      padding: 28px;
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 28px;
+      align-items: center;
+    }
+    .qr-card {
+      background: var(--soft);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .qr-frame {
+      background: #FFFFFF;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+    }
+    .qr-frame svg {
+      display: block;
+      width: 220px;
+      height: 220px;
+    }
+    .qr-caption {
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.45;
+    }
+    .invite-info h1 {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--navy);
+      margin-bottom: 8px;
+    }
+    .invite-info p.lead {
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.55;
+      margin-bottom: 18px;
+    }
+    .link-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 16px;
+    }
+    .link-code {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 13px;
+      color: var(--navy);
+      word-break: break-all;
+      flex: 1;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .btn {
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 10px 16px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .btn:hover { background: var(--soft); }
+    .btn-primary {
+      background: var(--navy);
+      border-color: var(--navy);
+      color: #FFFFFF;
+    }
+    .btn-primary:hover { background: var(--navy-hover); }
+    .steps-list {
+      list-style: none;
+      display: grid;
+      gap: 10px;
+    }
+    .steps-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 13px;
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .step-num {
+      flex: 0 0 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: rgba(27, 50, 88, 0.1);
+      color: var(--navy);
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12px;
+      font-weight: 600;
+      display: grid;
+      place-items: center;
+      margin-top: 1px;
+    }
+    .copy-toast {
+      margin-top: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ok-fg);
+      background: var(--ok-bg);
+      padding: 6px 12px;
+      border-radius: 8px;
+      display: inline-block;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .copy-toast.show { opacity: 1; }
+    .invite-foot {
+      border-top: 1px solid var(--border);
+      padding: 14px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .invite-foot a {
+      color: var(--navy);
+      font-weight: 600;
+      text-decoration: none;
+    }
+    @media (max-width: 680px) {
+      .invite-body { grid-template-columns: 1fr; padding: 20px; }
+      .invite-head { padding: 18px 20px; }
+    }
+    @media print {
+      body { background: #FFFFFF; padding: 0; }
+      .invite-shell { box-shadow: none; border: 1px solid #CBD5E1; }
+      .lang-switch, .btn-row, .invite-foot { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="invite-shell">
+    <header class="invite-head">
+      <div class="brand">
+        <div class="brand-mark">C</div>
+        <div>
+          <div class="brand-title" id="brandTitle">Crowe · Учёт рабочего времени</div>
+          <div class="brand-sub" id="brandSub">Единая ссылка и QR-код для регистрации сотрудников</div>
+        </div>
+      </div>
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button type="button" class="lang-btn active" data-lang="ru">RU</button>
+        <button type="button" class="lang-btn" data-lang="ro">RO</button>
+        <button type="button" class="lang-btn" data-lang="en">EN</button>
+      </div>
+    </header>
+
+    <section class="invite-body">
+      <div class="qr-card">
+        <div class="qr-frame" id="qrMount" aria-label="QR Code"></div>
+        <div class="qr-caption" id="qrCaption">Наведите камеру смартфона, чтобы открыть Telegram-бот и пройти регистрацию.</div>
+      </div>
+
+      <div class="invite-info">
+        <h1 id="headline">Регистрация нового сотрудника</h1>
+        <p class="lead" id="leadText">Отсканируйте QR-код или перейдите по общей ссылке компании. Бот попросит указать имя, выбрать департамент и должность из утверждённого HR-списка.</p>
+
+        <div class="link-box">
+          <span class="link-code" id="inviteLinkText">https://t.me/CroweTime_bot?start=register</span>
+        </div>
+
+        <div class="btn-row">
+          <a class="btn btn-primary" id="openTelegramBtn" href="https://t.me/CroweTime_bot?start=register" target="_blank" rel="noopener noreferrer">Открыть в Telegram</a>
+          <button type="button" class="btn" id="copyLinkBtn">Скопировать ссылку</button>
+          <button type="button" class="btn" id="downloadQrBtn">Скачать QR (SVG)</button>
+          <button type="button" class="btn" id="printPosterBtn">Печать плаката</button>
+        </div>
+
+        <ol class="steps-list" id="stepsList"></ol>
+        <div class="copy-toast" id="copyToast" role="status" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <footer class="invite-foot">
+      <span id="footNote">Crowe Portal · Офлайн-генерация QR без внешних сервисов</span>
+      <div>
+        <a href="/admin" id="footAdmin">HR Админ-панель</a> · <a href="/app" id="footApp">Mini App</a>
+      </div>
+    </footer>
+  </main>
+
+  <script src="/invite/qr.js"></script>
+  <script>
+    (function () {
+      const I18N = {
+        ru: {
+          brandTitle: 'Crowe · Учёт рабочего времени',
+          brandSub: 'Единая ссылка и QR-код для регистрации сотрудников',
+          qrCaption: 'Наведите камеру смартфона, чтобы открыть Telegram-бот и пройти регистрацию.',
+          headline: 'Регистрация нового сотрудника',
+          leadText: 'Отсканируйте QR-код или перейдите по общей ссылке компании. Бот проведёт по 3 простым шагам: ФИО, Департамент и Должность из утверждённого HR-списка.',
+          openTelegram: 'Открыть в Telegram',
+          copyLink: 'Скопировать ссылку',
+          downloadQr: 'Скачать QR (SVG)',
+          printPoster: 'Печать плаката',
+          copied: 'Ссылка скопирована в буфер обмена',
+          footNote: 'Crowe Portal · Локальная генерация QR-кода',
+          footAdmin: 'HR Админ-панель',
+          footApp: 'Mini App',
+          steps: [
+            'Откройте бот по QR-коду или ссылке и нажмите «Старт».',
+            'Укажите Имя и Фамилию, выберите свой Департамент и Должность из списка.',
+            'Готово — пользуйтесь кнопками «Присутствую / Выход из офиса / Отпуск / Extra» в Mini App.'
+          ]
+        },
+        ro: {
+          brandTitle: 'Crowe · Evidența timpului de lucru',
+          brandSub: 'Link unic și cod QR pentru înregistrarea angajaților',
+          qrCaption: 'Scanați codul QR cu camera telefonului pentru a deschide botul Telegram.',
+          headline: 'Înregistrare angajat nou',
+          leadText: 'Scanați codul QR sau accesați linkul comun al companiei. Botul vă ghidează în 3 pași: Nume și prenume, Departament și Funcție din lista aprobată de HR.',
+          openTelegram: 'Deschide în Telegram',
+          copyLink: 'Copiază linkul',
+          downloadQr: 'Descarcă QR (SVG)',
+          printPoster: 'Tipărește afișul',
+          copied: 'Linkul a fost copiat',
+          footNote: 'Crowe Portal · Generare QR locală (offline)',
+          footAdmin: 'Panou HR Admin',
+          footApp: 'Mini App',
+          steps: [
+            'Deschideți botul din codul QR sau link și apăsați «Start».',
+            'Introduceți Numele și prenumele, apoi alegeți Departamentul și Funcția din listă.',
+            'Gata — marcați prezența, ieșirile, concediul, lucrul la distanță sau orele Extra.'
+          ]
+        },
+        en: {
+          brandTitle: 'Crowe · Time & Attendance',
+          brandSub: 'Shared onboarding link & QR code for employees',
+          qrCaption: 'Point your phone camera at the QR code to open the Telegram bot and register.',
+          headline: 'New Employee Onboarding',
+          leadText: 'Scan the QR code or open the company link. Follow 3 quick steps: Full Name, Department, and Position from the HR directory.',
+          openTelegram: 'Open in Telegram',
+          copyLink: 'Copy link',
+          downloadQr: 'Download QR (SVG)',
+          printPoster: 'Print poster',
+          copied: 'Link copied to clipboard',
+          footNote: 'Crowe Portal · Offline SVG QR generation',
+          footAdmin: 'HR Admin Panel',
+          footApp: 'Mini App',
+          steps: [
+            'Open the bot via QR code or link and press Start.',
+            'Enter your Full Name, then select your Department and Position from the dropdown list.',
+            'Done — log attendance, office exits, partial leaves, remote work, or Extra hours.'
+          ]
+        }
+      };
+
+      const params = new URLSearchParams(window.location.search);
+      const rawBot = (params.get('bot') || 'CroweTime_bot').replace(/[^a-zA-Z0-9_]/g, '') || 'CroweTime_bot';
+      const inviteUrl = `https://t.me/${rawBot}?start=register`;
+      let currentLang = ['ru', 'ro', 'en'].includes(params.get('lang')) ? params.get('lang') : 'ru';
+      let currentSvg = '';
+
+      const qrMount = document.getElementById('qrMount');
+      const linkEl = document.getElementById('inviteLinkText');
+      const openBtn = document.getElementById('openTelegramBtn');
+      const toastEl = document.getElementById('copyToast');
+
+      linkEl.textContent = inviteUrl;
+      openBtn.href = inviteUrl;
+
+      if (window.CroweQR) {
+        currentSvg = window.CroweQR.renderSvg(inviteUrl, { size: 220, margin: 4, fg: '#1B3258', bg: '#FFFFFF' });
+        qrMount.innerHTML = currentSvg;
+      }
+
+      function renderLang(lang) {
+        currentLang = lang;
+        const d = I18N[lang] || I18N.ru;
+        document.documentElement.lang = lang;
+        document.getElementById('brandTitle').textContent = d.brandTitle;
+        document.getElementById('brandSub').textContent = d.brandSub;
+        document.getElementById('qrCaption').textContent = d.qrCaption;
+        document.getElementById('headline').textContent = d.headline;
+        document.getElementById('leadText').textContent = d.leadText;
+        document.getElementById('openTelegramBtn').textContent = d.openTelegram;
+        document.getElementById('copyLinkBtn').textContent = d.copyLink;
+        document.getElementById('downloadQrBtn').textContent = d.downloadQr;
+        document.getElementById('printPosterBtn').textContent = d.printPoster;
+        document.getElementById('footNote').textContent = d.footNote;
+        document.getElementById('footAdmin').textContent = d.footAdmin;
+        document.getElementById('footApp').textContent = d.footApp;
+
+        const list = document.getElementById('stepsList');
+        list.textContent = '';
+        d.steps.forEach((txt, idx) => {
+          const li = document.createElement('li');
+          const num = document.createElement('span');
+          num.className = 'step-num';
+          num.textContent = String(idx + 1);
+          const span = document.createElement('span');
+          span.textContent = txt;
+          li.append(num, span);
+          list.appendChild(li);
+        });
+
+        document.querySelectorAll('.lang-btn').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.lang === lang);
+        });
+      }
+
+      document.querySelectorAll('.lang-btn').forEach((btn) => {
+        btn.addEventListener('click', () => renderLang(btn.dataset.lang));
+      });
+
+      document.getElementById('copyLinkBtn').addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(inviteUrl);
+        } catch {
+          const ta = document.createElement('textarea');
+          ta.value = inviteUrl;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        }
+        toastEl.textContent = (I18N[currentLang] || I18N.ru).copied;
+        toastEl.classList.add('show');
+        setTimeout(() => toastEl.classList.remove('show'), 2600);
+      });
+
+      document.getElementById('downloadQrBtn').addEventListener('click', () => {
+        if (!currentSvg) return;
+        const blob = new Blob([currentSvg], { type: 'image/svg+xml;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `crowe-bot-invite-${rawBot}.svg`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+
+      document.getElementById('printPosterBtn').addEventListener('click', () => {
+        window.print();
+      });
+
+      renderLang(currentLang);
+    })();
+  </script>
+</body>
+</html>

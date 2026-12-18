@@ -12,7 +12,15 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
 from config import Settings, calc_minutes, format_hm, parse_iso_dt
-from database import DailyTimesheet, Database, LeaveEvent, OfficeExit, PresenceSession, User
+from database import (
+    DailyTimesheet,
+    Database,
+    ExtraHourEntry,
+    LeaveEvent,
+    OfficeExit,
+    PresenceSession,
+    User,
+)
 from i18n import (
     DEFAULT_LANGUAGE,
     format_duration_loc,
@@ -21,6 +29,7 @@ from i18n import (
     ts_status_code,
     ts_status_label,
 )
+from org_structure import get_department_label, get_position_label
 from services.presence_calc import (
     ExitSlice,
     SessionSlice,
@@ -87,6 +96,87 @@ def group_dates_by_month(dates: list[str]) -> list[tuple[str, list[str]]]:
             order.append(ym)
         groups[ym].append(d_str)
     return [(ym, groups[ym]) for ym in order]
+
+
+def compute_department_breakdown(
+    users: list[User],
+    dates: list[str],
+    matrix: dict[int, dict[str, "ResolvedDay"]],
+    catalog: list[dict[str, Any]],
+    *,
+    lang: str = "ro",
+    ref_date: str | None = None,
+) -> list[dict[str, Any]]:
+    """Считает статистику по отделам: численность, статусы на дату, часы и Extra."""
+    lc = normalize_lang(lang)
+    check_date = ref_date or (dates[-1] if dates else "")
+    order_keys = [d["key"] for d in catalog]
+    buckets: dict[str, dict[str, Any]] = {}
+
+    def _ensure_bucket(d_key: str) -> dict[str, Any]:
+        if d_key not in buckets:
+            lbl = get_department_label(catalog, d_key, lc) if d_key else (
+                "Fără departament" if lc == "ro" else ("Без отдела" if lc == "ru" else "Unassigned")
+            )
+            short_lbl = get_department_label(catalog, d_key, lc, short=True) if d_key else lbl
+            buckets[d_key] = {
+                "key": d_key or "unassigned",
+                "label": lbl,
+                "short_label": short_lbl,
+                "employees": 0,
+                "present": 0,
+                "remote": 0,
+                "leave": 0,
+                "out_now": 0,
+                "worked_minutes": 0,
+                "extra_minutes": 0,
+                "deducted_minutes": 0,
+            }
+        return buckets[d_key]
+
+    for d_key in order_keys:
+        _ensure_bucket(d_key)
+
+    for u in users:
+        d_key = str(getattr(u, "department_key", "") or "").strip().lower()
+        b = _ensure_bucket(d_key)
+        b["employees"] += 1
+        for d_str in dates:
+            rd = matrix.get(u.id, {}).get(d_str)
+            if rd is None or not rd.has_data:
+                continue
+            b["worked_minutes"] += rd.worked_minutes
+            b["extra_minutes"] += rd.extra_minutes
+            b["deducted_minutes"] += rd.deducted_minutes
+        rd_ref = matrix.get(u.id, {}).get(check_date) if check_date else None
+        if rd_ref and rd_ref.has_data:
+            if rd_ref.open_exit is not None:
+                b["out_now"] += 1
+            elif rd_ref.status == "present":
+                b["present"] += 1
+            elif rd_ref.status == "remote":
+                b["remote"] += 1
+            elif rd_ref.status in ("concediu", "medical", "absent"):
+                b["leave"] += 1
+
+    ordered: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for k in order_keys + list(buckets.keys()):
+        if k in seen or k not in buckets:
+            continue
+        seen.add(k)
+        b = buckets[k]
+        if k == "" and b["employees"] == 0:
+            continue
+        ordered.append(
+            {
+                **b,
+                "worked_hours": round(b["worked_minutes"] / 60.0, 2),
+                "extra_hours": round(b["extra_minutes"] / 60.0, 2),
+                "deducted_hours": round(b["deducted_minutes"] / 60.0, 2),
+            }
+        )
+    return ordered
 
 
 def format_arrival_str(
@@ -186,6 +276,13 @@ class ResolvedDay:
     departure_marked_by: str | None = None
     departure_marked_by_id: int | None = None
     sessions: tuple[PresenceSession, ...] = ()
+    extra_minutes: int = 0
+    extra_entries: tuple[ExtraHourEntry, ...] = ()
+    partial_leaves: tuple[LeaveEvent, ...] = ()
+    partial_leave_minutes: int = 0
+    partial_remote_minutes: int = 0
+    partial_leave_display: str = ""
+    remote_rest_from: str | None = None
 
     @property
     def has_data(self) -> bool:
@@ -198,6 +295,18 @@ class ResolvedDay:
     @property
     def deducted_hours(self) -> float:
         return round(self.deducted_minutes / 60.0, 2)
+
+    @property
+    def extra_hours(self) -> float:
+        return round(self.extra_minutes / 60.0, 2)
+
+    @property
+    def total_with_extra_minutes(self) -> int:
+        return self.worked_minutes + self.extra_minutes
+
+    @property
+    def total_with_extra_hours(self) -> float:
+        return round(self.total_with_extra_minutes / 60.0, 2)
 
     @property
     def arrival_display(self) -> str:
@@ -266,6 +375,8 @@ class TimesheetService:
         exits: list[OfficeExit] | tuple[OfficeExit, ...],
         *,
         sessions: list[PresenceSession] | tuple[PresenceSession, ...] = (),
+        partial_leaves: list[LeaveEvent] | tuple[LeaveEvent, ...] = (),
+        extra_entries: list[ExtraHourEntry] | tuple[ExtraHourEntry, ...] = (),
         now_dt: datetime | None = None,
         legacy_departure_hm: str | None = None,
         user_start_date: str | None = None,
@@ -275,6 +386,29 @@ class TimesheetService:
         std_min = self.settings.standard_work_minutes
         exits_tuple = tuple(exits)
         sessions_tuple = tuple(sessions)
+        partial_tuple = tuple(lv for lv in partial_leaves if getattr(lv, "day_scope", "full") != "full")
+        extra_tuple = tuple(extra_entries)
+        extra_min = sum(max(0, int(e.minutes or 0)) for e in extra_tuple)
+
+        partial_ded_min = 0
+        partial_rem_min = 0
+        remote_rest_from: str | None = None
+        partial_parts: list[str] = []
+        for lv in partial_tuple:
+            dur = max(0, int(lv.duration_minutes or 0))
+            rng = f"{lv.start_time}–{lv.end_time}" if (lv.start_time and lv.end_time) else (
+                f"{format_hours_str(dur)}h" if dur else ""
+            )
+            if lv.event_type == "remote":
+                partial_rem_min = min(std_min, partial_rem_min + dur)
+                if lv.day_scope == "rest_of_day" and lv.start_time:
+                    remote_rest_from = lv.start_time
+                partial_parts.append(f"remote {rng}".strip())
+            else:
+                partial_ded_min = min(std_min, partial_ded_min + dur)
+                partial_parts.append(f"{lv.event_type} {rng}".strip())
+        partial_display = "; ".join(p for p in partial_parts if p)
+
         open_exit = next((e for e in reversed(exits_tuple) if e.end_time is None), None)
         eff_now = now_dt or self.settings.now()
         today_str = eff_now.date().isoformat()
@@ -303,7 +437,13 @@ class TimesheetService:
 
         if ts is None:
             # Без явных записей: не придумываем посещаемость ДО даты регистрации и НАПЕРЁД (в будущем)
-            if not exits_tuple and not sessions_tuple and legacy_departure_hm is None:
+            if (
+                not exits_tuple
+                and not sessions_tuple
+                and not partial_tuple
+                and not extra_tuple
+                and legacy_departure_hm is None
+            ):
                 if is_future_day or (user_start_date and work_date < user_start_date):
                     return ResolvedDay(
                         user_id=user_id,
@@ -346,9 +486,9 @@ class TimesheetService:
                 else None
             )
             if sessions_worked is not None:
-                worked = sessions_worked
+                worked = max(0, sessions_worked - partial_ded_min)
             else:
-                worked = max(0, base_min - deducted) if base_min > 0 else 0
+                worked = max(0, base_min - deducted - partial_ded_min) if base_min > 0 else 0
 
             first_sess_arr = earliest_session_start(session_slices)
             return ResolvedDay(
@@ -356,7 +496,7 @@ class TimesheetService:
                 work_date=work_date,
                 status=status,
                 is_weekend=is_weekend,
-                is_default=(deducted == 0 and not sessions_tuple),
+                is_default=(deducted == 0 and not sessions_tuple and not partial_tuple and extra_min == 0),
                 is_manual_override=False,
                 base_minutes=base_min,
                 deducted_minutes=deducted,
@@ -369,6 +509,13 @@ class TimesheetService:
                 arrival_time=first_sess_arr,
                 departure_time=legacy_departure_hm,
                 sessions=sessions_tuple,
+                extra_minutes=extra_min,
+                extra_entries=extra_tuple,
+                partial_leaves=partial_tuple,
+                partial_leave_minutes=partial_ded_min,
+                partial_remote_minutes=partial_rem_min,
+                partial_leave_display=partial_display,
+                remote_rest_from=remote_rest_from,
             )
 
         status = ts.status
@@ -392,9 +539,9 @@ class TimesheetService:
                 is_manual_override=ts.is_manual_override,
             )
             if sessions_worked is not None:
-                worked = sessions_worked
+                worked = max(0, sessions_worked - partial_ded_min)
             elif status in ("present", "remote"):
-                worked = max(0, base_min - deducted)
+                worked = max(0, base_min - deducted - partial_ded_min)
             else:
                 worked = 0
         else:
@@ -425,6 +572,13 @@ class TimesheetService:
             departure_marked_by=ts.departure_marked_by if ts.departure_time else None,
             departure_marked_by_id=ts.departure_marked_by_id if ts.departure_time else None,
             sessions=sessions_tuple,
+            extra_minutes=extra_min,
+            extra_entries=extra_tuple,
+            partial_leaves=partial_tuple,
+            partial_leave_minutes=partial_ded_min,
+            partial_remote_minutes=partial_rem_min,
+            partial_leave_display=partial_display,
+            remote_rest_from=remote_rest_from,
         )
 
     async def resolve_period(
@@ -450,6 +604,7 @@ class TimesheetService:
         timesheets = await self.db.get_timesheets_range(start_date, end_date, user_id=user_id)
         exits = await self.db.get_office_exits_range(start_date, end_date, user_id=user_id)
         leaves = await self.db.get_leave_events_range(start_date, end_date, user_id=user_id)
+        extra_hours = await self.db.get_extra_hours_range(start_date, end_date, user_id=user_id)
         sessions_all = await self.db.get_presence_sessions_range(start_date, end_date, user_id=user_id)
         work_days = await self.db.get_work_days_range(start_date, end_date)
 
@@ -459,6 +614,18 @@ class TimesheetService:
         exits_map: dict[tuple[int, str], list[OfficeExit]] = defaultdict(list)
         for ex in exits:
             exits_map[(ex.user_id, ex.work_date)].append(ex)
+
+        partial_leaves_map: dict[tuple[int, str], list[LeaveEvent]] = defaultdict(list)
+        for lv in leaves:
+            if getattr(lv, "day_scope", "full") != "full":
+                lv_start = max(lv.start_date, start_date)
+                lv_end = min(lv.end_date, end_date)
+                for d_str in iter_iso_dates(lv_start, lv_end):
+                    partial_leaves_map[(lv.user_id, d_str)].append(lv)
+
+        extra_map: dict[tuple[int, str], list[ExtraHourEntry]] = defaultdict(list)
+        for eh in extra_hours:
+            extra_map[(eh.user_id, eh.work_date)].append(eh)
 
         sessions_map: dict[tuple[int, str], list[PresenceSession]] = defaultdict(list)
         for sess in sessions_all:
@@ -484,6 +651,8 @@ class TimesheetService:
                     ts_map.get((u.id, d_str)),
                     exits_map.get((u.id, d_str), []),
                     sessions=sessions_map.get((u.id, d_str), []),
+                    partial_leaves=partial_leaves_map.get((u.id, d_str), []),
+                    extra_entries=extra_map.get((u.id, d_str), []),
                     now_dt=now_dt,
                     legacy_departure_hm=legacy_dep_map.get((u.id, d_str)),
                     user_start_date=u_start,
@@ -496,6 +665,8 @@ class TimesheetService:
         user = await self.db.get_user_by_id(user_id)
         ts = await self.db.get_timesheet(user_id, work_date)
         exits = await self.db.get_office_exits_range(work_date, work_date, user_id=user_id)
+        leaves = await self.db.get_leave_events_range(work_date, work_date, user_id=user_id)
+        extra_entries = await self.db.get_extra_hours_range(work_date, work_date, user_id=user_id)
         sessions = await self.db.get_presence_sessions(user_id, work_date)
         wd = await self.db.get_work_day(user_id, work_date)
         legacy_dep: str | None = None
@@ -509,9 +680,31 @@ class TimesheetService:
             ts,
             exits,
             sessions=sessions,
+            partial_leaves=[lv for lv in leaves if getattr(lv, "day_scope", "full") != "full"],
+            extra_entries=extra_entries,
             now_dt=self.settings.now(),
             legacy_departure_hm=legacy_dep,
             user_start_date=self._user_start_date(user),
+        )
+
+    def compute_department_breakdown(
+        self,
+        users: list[User],
+        dates: list[str],
+        matrix: dict[int, dict[str, ResolvedDay]],
+        catalog: list[dict[str, Any]],
+        *,
+        lang: str = "ro",
+        ref_date: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """Считает статистику по отделам: численность, статусы на дату, часы и Extra."""
+        return compute_department_breakdown(
+            users,
+            dates,
+            matrix,
+            catalog,
+            lang=lang,
+            ref_date=ref_date or (dates[-1] if dates else self.settings.today_str()),
         )
 
     async def generate_html_report(
@@ -614,6 +807,23 @@ class TimesheetService:
                 lines.append(f"🕒 Office intervals: <b>{resolved.sessions_display}</b>")
             else:
                 lines.append(f"🕒 Интервалы в офисе: <b>{resolved.sessions_display}</b>")
+
+        if resolved.partial_leave_display:
+            if lc == "ro":
+                lines.append(f"⏱ Parte de zi: <b>{html.escape(resolved.partial_leave_display)}</b>")
+            elif lc == "en":
+                lines.append(f"⏱ Partial day: <b>{html.escape(resolved.partial_leave_display)}</b>")
+            else:
+                lines.append(f"⏱ Часть дня: <b>{html.escape(resolved.partial_leave_display)}</b>")
+
+        if resolved.extra_minutes > 0:
+            ex_h = format_hours_str(resolved.extra_minutes)
+            if lc == "ro":
+                lines.append(f"⭐ Extra / Ore suplimentare: <b>+{ex_h} h</b>")
+            elif lc == "en":
+                lines.append(f"⭐ Extra / Overtime: <b>+{ex_h} h</b>")
+            else:
+                lines.append(f"⭐ Доп. часы (Extra): <b>+{ex_h} ч</b>")
 
         if resolved.note:
             lines.append(f"💬 {html.escape(resolved.note)}")
@@ -1071,6 +1281,7 @@ class TimesheetService:
                 "Oficiu (h)",
                 "Distanță (h)",
                 "Deduceri pers. (h)",
+                "Extra (h)",
                 "Concediu (zile)",
                 "Medical (zile)",
             ]
@@ -1082,6 +1293,7 @@ class TimesheetService:
                     "В офисе (ч)",
                     "Дистанционка (ч)",
                     "Личные вычеты (ч)",
+                    "Доп. часы / Extra (ч)",
                     "Отпуск (дн)",
                     "Больничный (дн)",
                 ]
@@ -1092,6 +1304,7 @@ class TimesheetService:
                     "Office (h)",
                     "Remote (h)",
                     "Personal Ded. (h)",
+                    "Extra (h)",
                     "Vacation (d)",
                     "Sick Leave (d)",
                 ]
@@ -1205,6 +1418,7 @@ class TimesheetService:
             tot_office = 0
             tot_remote = 0
             tot_deduct = 0
+            tot_extra = 0
             days_concediu = 0
             days_medical = 0
 
@@ -1223,8 +1437,11 @@ class TimesheetService:
                     u_norm_weekdays += 1
 
                 tot_worked += rd.worked_minutes
+                tot_extra += rd.extra_minutes
                 if rd.status == "present":
-                    tot_office += rd.worked_minutes
+                    rem_part = min(rd.worked_minutes, rd.partial_remote_minutes)
+                    tot_remote += rem_part
+                    tot_office += max(0, rd.worked_minutes - rem_part)
                 elif rd.status == "remote":
                     tot_remote += rd.worked_minutes
                 elif rd.status == "concediu":
@@ -1238,9 +1455,9 @@ class TimesheetService:
                 tot_deduct += rd.deducted_minutes
 
                 if rd.status == "day_off" and rd.worked_minutes == 0:
-                    c.value = "—"
+                    c.value = f"+{rd.extra_hours}" if rd.extra_minutes > 0 else "—"
                     c.fill = pal["wknd_fill"]
-                    c.font = Font(name="Calibri", size=9, color="9CA3AF")
+                    c.font = Font(name="Calibri", size=9, color="6D28D9" if rd.extra_minutes > 0 else "9CA3AF")
                 elif rd.status == "concediu" and rd.worked_minutes == 0:
                     c.value = ts_status_code("concediu", lc)
                     c.fill = pal["leave_fill"]
@@ -1260,10 +1477,10 @@ class TimesheetService:
                 else:
                     c.value = rd.worked_hours
                     c.number_format = "0.##"
-                    if rd.deducted_minutes > 0 or rd.is_manual_override:
+                    if rd.deducted_minutes > 0 or rd.partial_leave_minutes > 0 or rd.is_manual_override:
                         c.fill = pal["deduct_fill"]
                         c.font = Font(name="Calibri", size=10, bold=True, color="C2410C")
-                    elif rd.status == "remote":
+                    elif rd.status == "remote" or rd.partial_remote_minutes > 0:
                         c.fill = pal["remote_fill"]
                         c.font = Font(name="Calibri", size=10, bold=True, color="0369A1")
                     else:
@@ -1280,6 +1497,7 @@ class TimesheetService:
                 round(tot_office / 60.0, 2),
                 round(tot_remote / 60.0, 2),
                 round(tot_deduct / 60.0, 2),
+                round(tot_extra / 60.0, 2),
                 days_concediu,
                 days_medical,
             ]
@@ -1304,8 +1522,8 @@ class TimesheetService:
 
             for offset, sval in enumerate(sum_values):
                 c = ws.cell(row=r_idx, column=sum_start_col + offset, value=sval)
-                c.font = pal["bold_font"] if offset == 1 else pal["body_font"]
-                if offset < 5:
+                c.font = pal["bold_font"] if offset in (1, 5) else pal["body_font"]
+                if offset < 6:
                     c.number_format = "0.##"
                 c.alignment = (
                     pal["align_left"]
@@ -1545,6 +1763,7 @@ class TimesheetService:
         pal: dict[str, Any],
         today_str: str,
         now_hm: str,
+        catalog: list[dict[str, Any]] | None = None,
     ) -> None:
         wd_names = WEEKDAYS_SHORT[lc]
         m_long = MONTHS_LONG[lc]
@@ -1554,6 +1773,8 @@ class TimesheetService:
                 "Luna",
                 "Ziua",
                 "Angajat",
+                "Departament",
+                "Funcție",
                 "Status",
                 "Ora sosirii",
                 "Marcat de",
@@ -1562,6 +1783,7 @@ class TimesheetService:
                 "Ieșiri din oficiu",
                 "Deduceri (h)",
                 "Ore lucrate (h)",
+                "Extra (h)",
                 "Concediu / Notă",
             ]
             if lc == "ro"
@@ -1571,6 +1793,8 @@ class TimesheetService:
                     "Месяц",
                     "День",
                     "Сотрудник",
+                    "Отдел",
+                    "Должность",
                     "Статус",
                     "Время прихода",
                     "Кем отмечено",
@@ -1579,7 +1803,8 @@ class TimesheetService:
                     "Выходы из офиса",
                     "Вычет (ч)",
                     "Отработано (ч)",
-                    "Отпуск / Примечание",
+                    "Доп. часы (ч)",
+                    "Часть дня / Примечание",
                 ]
                 if lc == "ru"
                 else [
@@ -1587,6 +1812,8 @@ class TimesheetService:
                     "Month",
                     "Day",
                     "Employee",
+                    "Department",
+                    "Position",
                     "Status",
                     "Arrival Time",
                     "Marked By",
@@ -1595,7 +1822,8 @@ class TimesheetService:
                     "Office Exits",
                     "Deducted (h)",
                     "Worked (h)",
-                    "Leave / Note",
+                    "Extra (h)",
+                    "Partial / Note",
                 ]
             )
         )
@@ -1620,7 +1848,6 @@ class TimesheetService:
             wd_lbl = wd_names[dt_obj.weekday()]
             for u in users:
                 rd = matrix[u.id][d_str]
-                # Пропускаем дни до регистрации сотрудника и будущие дни без событий
                 if not rd.has_data:
                     continue
                 if rd.arrival_display:
@@ -1642,7 +1869,20 @@ class TimesheetService:
                     else "—"
                 )
                 ex_val = format_exits_summary(rd.exits, self.settings, lang=lc)
-                note_val = rd.note or ("—" if rd.status in ("present", "day_off") else ts_status_label(rd.status, lc))
+                note_parts = [p for p in (rd.partial_leave_display, rd.note) if p]
+                note_val = " · ".join(note_parts) if note_parts else (
+                    "—" if rd.status in ("present", "day_off") else ts_status_label(rd.status, lc)
+                )
+                dept_lbl = (
+                    get_department_label(catalog or [], u.department_key, lc, short=True)
+                    if u.department_key
+                    else "—"
+                )
+                pos_lbl = (
+                    get_position_label(catalog or [], u.department_key, u.position_key, lc)
+                    if u.position_key
+                    else "—"
+                )
 
                 ws.append(
                     [
@@ -1650,6 +1890,8 @@ class TimesheetService:
                         m_lbl,
                         wd_lbl,
                         u.full_name,
+                        dept_lbl,
+                        pos_lbl,
                         ts_status_label(rd.status, lc),
                         arr_val,
                         by_val,
@@ -1658,6 +1900,7 @@ class TimesheetService:
                         ex_val,
                         rd.deducted_hours,
                         rd.worked_hours,
+                        rd.extra_hours,
                         note_val,
                     ]
                 )
@@ -1665,19 +1908,19 @@ class TimesheetService:
                 fill_st = pal["status_fills"].get(rd.status)
                 for col_i in range(1, len(headers) + 1):
                     c = ws.cell(row=row_idx, column=col_i)
-                    c.font = pal["bold_font"] if col_i in (4, 12) else pal["body_font"]
+                    c.font = pal["bold_font"] if col_i in (4, 14, 15) else pal["body_font"]
                     c.border = pal["border"]
-                    c.alignment = pal["align_left"] if col_i in (4, 9, 10, 13) else pal["align_center"]
-                    if col_i in (11, 12):
+                    c.alignment = pal["align_left"] if col_i in (4, 5, 6, 11, 12, 16) else pal["align_center"]
+                    if col_i in (13, 14, 15):
                         c.number_format = "0.##"
-                    if col_i == 5 and fill_st is not None:
+                    if col_i == 7 and fill_st is not None:
                         c.fill = fill_st
                     elif row_idx % 2 == 1:
                         c.fill = pal["zebra_fill"]
                 row_idx += 1
 
         if row_idx == 2:
-            ws.merge_cells("A2:M2")
+            ws.merge_cells("A2:P2")
             c_empty = ws.cell(
                 row=2,
                 column=1,
@@ -1695,11 +1938,11 @@ class TimesheetService:
             c_empty.alignment = pal["align_center"]
             ws.row_dimensions[2].height = 24
 
-        widths = [13, 16, 7, 25, 18, 17, 15, 17, 28, 34, 13, 14, 30]
+        widths = [13, 16, 7, 24, 20, 22, 17, 15, 14, 15, 26, 32, 12, 13, 11, 30]
         for col_i, w in enumerate(widths, start=1):
             ws.column_dimensions[get_column_letter(col_i)].width = w
         ws.freeze_panes = "A2"
-        ws.auto_filter.ref = f"A1:M{max(1, row_idx - 1)}"
+        ws.auto_filter.ref = f"A1:P{max(1, row_idx - 1)}"
 
     # ------------------------------------------------------------------
     # Excel Format 1: Краткий отчет (Табель для печати и подписи)
@@ -1930,6 +2173,8 @@ class TimesheetService:
                     now_hm=now_hm,
                 )
 
+        catalog = await self.db.get_org_catalog()
+
         # Лист «Detaliat pe Zile»: только фактические дни с данными (начиная с даты регистрации сотрудника, без будущего)
         ws_daily = wb.create_sheet(
             title="Detaliat pe Zile" if lc == "ro" else ("Подробно по дням" if lc == "ru" else "Daily Details")
@@ -1943,6 +2188,7 @@ class TimesheetService:
             pal=pal,
             today_str=today_str,
             now_hm=now_hm,
+            catalog=catalog,
         )
 
         # Лист «Jurnal evenimente»: Детальный журнал выходов, отпусков, приходов и ручных правок
@@ -2212,6 +2458,54 @@ class TimesheetService:
             ws3.column_dimensions[get_column_letter(idx)].width = w
         ws3.freeze_panes = "A2"
         ws3.auto_filter.ref = f"A1:I{max(1, len(arrival_sheet_rows) + 1)}"
+
+        # Лист «Departamente / Сводка по отделам»: численность и часы по департаментам
+        dept_rows = self.compute_department_breakdown(
+            users, dates, matrix, catalog, lang=lc, ref_date=min(end_date, today_str)
+        )
+        ws4 = wb.create_sheet(
+            title="Departamente" if lc == "ro" else ("Сводка по отделам" if lc == "ru" else "Departments")
+        )
+        dept_headers = (
+            ["Departament", "Angajați", "Ore lucrate (h)", "Extra (h)", "Deduceri (h)"]
+            if lc == "ro"
+            else (
+                ["Департамент", "Сотрудников", "Отработано (ч)", "Доп. часы / Extra (ч)", "Вычеты (ч)"]
+                if lc == "ru"
+                else ["Department", "Employees", "Worked (h)", "Extra (h)", "Deducted (h)"]
+            )
+        )
+        ws4.append(dept_headers)
+        ws4.row_dimensions[1].height = 24
+        for col_i in range(1, len(dept_headers) + 1):
+            c = ws4.cell(row=1, column=col_i)
+            c.font = pal["head_font"]
+            c.fill = pal["dark_head_fill"]
+            c.alignment = pal["align_center"]
+            c.border = pal["border"]
+        for r_i, drow in enumerate(dept_rows, start=2):
+            ws4.append(
+                [
+                    drow["label"],
+                    drow["employees"],
+                    drow["worked_hours"],
+                    drow["extra_hours"],
+                    drow["deducted_hours"],
+                ]
+            )
+            ws4.row_dimensions[r_i].height = 20
+            for col_i in range(1, len(dept_headers) + 1):
+                c = ws4.cell(row=r_i, column=col_i)
+                c.font = pal["bold_font"] if col_i in (1, 3) else pal["body_font"]
+                c.border = pal["border"]
+                c.alignment = pal["align_left"] if col_i == 1 else pal["align_center"]
+                if col_i in (3, 4, 5):
+                    c.number_format = "0.##"
+                if r_i % 2 == 1:
+                    c.fill = pal["zebra_fill"]
+        for col_i, w in enumerate([34, 14, 16, 18, 14], start=1):
+            ws4.column_dimensions[get_column_letter(col_i)].width = w
+        ws4.freeze_panes = "A2"
 
         buf = BytesIO()
         wb.save(buf)

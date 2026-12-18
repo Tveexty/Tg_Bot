@@ -36,9 +36,19 @@ from i18n import (
     ts_status_label,
 )
 from keyboards import main_menu_keyboard
+from org_structure import (
+    get_department_label,
+    get_position_label,
+    serialize_org_catalog,
+    validate_dept_position,
+)
 from services.chat_cleaner import replace_ui_message, sync_chat_menu_button_for_user
 from services.reports import ReportService
-from services.timesheet_service import format_date_dmy, format_hours_str
+from services.timesheet_service import (
+    compute_department_breakdown,
+    format_date_dmy,
+    format_hours_str,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -169,8 +179,11 @@ def _inject_asset_versions(html_text: str) -> str:
     asset_map = {
         "/app/style.css": WEBAPP_DIR / "style.css",
         "/app/app.js": WEBAPP_DIR / "app.js",
+        "/app/qr.js": WEBAPP_DIR / "qr.js",
         "/admin/style.css": WEBAPP_DIR / "admin.css",
         "/admin/app.js": WEBAPP_DIR / "admin.js",
+        "/admin/qr.js": WEBAPP_DIR / "qr.js",
+        "/invite/qr.js": WEBAPP_DIR / "qr.js",
     }
     for asset_url, path in asset_map.items():
         if path.is_file():
@@ -248,6 +261,34 @@ async def _authenticate_admin(
     )
 
 
+async def _authenticate_portal(
+    request: web.Request,
+    db: Database,
+    settings: Settings,
+) -> str:
+    """
+    Авторизация Crowe Portal Integration API (/api/portal/*):
+    1. Authorization: Bearer <PORTAL_API_KEY> или X-Portal-Api-Key (сравнение через hmac.compare_digest)
+    2. Либо валидный токен администратора (через _authenticate_admin)
+    """
+    auth_hdr = (request.headers.get("Authorization") or "").strip()
+    bearer_token = auth_hdr[7:].strip() if auth_hdr.lower().startswith("bearer ") else ""
+    api_key = bearer_token or (request.headers.get("X-Portal-Api-Key") or "").strip()
+    if settings.portal_api_key and api_key:
+        if hmac.compare_digest(api_key, settings.portal_api_key):
+            return normalize_lang(request.query.get("lang") or "ro")
+
+    # Fallback: позволить админ-токен, если передан
+    try:
+        _, admin_lang = await _authenticate_admin(request, db, settings)
+        return normalize_lang(request.query.get("lang") or admin_lang)
+    except web.HTTPUnauthorized:
+        raise web.HTTPUnauthorized(
+            text='{"ok": false, "error": "Portal API authorization required (Bearer PORTAL_API_KEY)."}',
+            content_type="application/json",
+        )
+
+
 def _serialize_exit(ex: OfficeExit, settings: Settings, now: datetime) -> dict[str, Any]:
     tz = settings.tz
     elapsed = (
@@ -280,6 +321,8 @@ def _serialize_exit(ex: OfficeExit, settings: Settings, now: datetime) -> dict[s
         "elapsed_minutes": elapsed,
         "elapsed_seconds": elapsed_sec,
         "is_open": ex.end_time is None,
+        "will_return": getattr(ex, "will_return", True),
+        "after_exit_mode": getattr(ex, "after_exit_mode", "return"),
         "comment": ex.comment,
     }
 
@@ -352,7 +395,11 @@ async def _build_state_payload(
         part for part in (tg_user.first_name, tg_user.last_name) if part
     ).strip()
 
+    org_catalog_raw = await db.get_org_catalog()
+    org_catalog_payload = serialize_org_catalog(org_catalog_raw, lang)
+
     schedule_payload = {
+        "company_name": settings.company_name,
         "work_start": settings.work_start_str,
         "work_end": settings.work_end_str,
         "work_start_seconds": settings.work_start.hour * 3600 + settings.work_start.minute * 60,
@@ -361,6 +408,8 @@ async def _build_state_payload(
         "standard_work_minutes": settings.standard_work_minutes,
         "lunch_free_minutes": settings.lunch_free_minutes,
         "bot_username": settings.bot_username,
+        "bot_register_link": settings.bot_register_link,
+        "invite_url": settings.invite_page_url or "/invite",
         "timezone": settings.timezone_name,
         "now_iso": now.isoformat(),
         "now_hm": now.strftime("%H:%M"),
@@ -375,6 +424,8 @@ async def _build_state_payload(
             "ok": True,
             "registered": False,
             "language": lang,
+            "company_name": settings.company_name,
+            "org_catalog": org_catalog_payload,
             "user": None,
             "telegram_user": {
                 "id": tg_user.id,
@@ -390,6 +441,7 @@ async def _build_state_payload(
             "month": None,
             "profile_stats": None,
             "leaves": [],
+            "extra_hours": [],
             "admin_link": None,
         }
 
@@ -416,10 +468,12 @@ async def _build_state_payload(
     today_ts = await db.get_timesheet(user.id, today_str)
     open_exit = await db.get_open_office_exit(user.id)
     leaves = await db.list_user_leave_events(user.id, limit=25)
+    extra_entries = await db.list_user_extra_hours(user.id, limit=30)
 
     month_days = []
     tot_worked_min = 0
     tot_deducted_min = 0
+    tot_extra_min = 0
     attended_worked_min = 0
     expected_worked_to_date_min = 0
     count_present = 0
@@ -440,6 +494,7 @@ async def _build_state_payload(
         is_future = d_str > today_str
         tot_worked_min += rd.worked_minutes
         tot_deducted_min += rd.deducted_minutes
+        tot_extra_min += rd.extra_minutes
         if not rd.is_weekend and (not user_start or d_str >= user_start):
             count_total_workdays += 1
         if not is_future and rd.has_data:
@@ -489,6 +544,10 @@ async def _build_state_payload(
                 "worked_hours_str": format_hours_str(rd.worked_minutes),
                 "deducted_minutes": rd.deducted_minutes,
                 "deducted_hours": rd.deducted_hours,
+                "extra_minutes": rd.extra_minutes,
+                "extra_hours": rd.extra_hours,
+                "partial_leave_display": rd.partial_leave_display,
+                "remote_rest_from": rd.remote_rest_from,
                 "note": rd.note,
                 "exits_count": len(rd.exits),
                 "arrival_mode": rd.arrival_mode,
@@ -569,6 +628,8 @@ async def _build_state_payload(
         "ok": True,
         "registered": True,
         "language": user.language,
+        "company_name": settings.company_name,
+        "org_catalog": org_catalog_payload,
         "user": {
             "id": user.id,
             "telegram_id": user.telegram_id,
@@ -576,6 +637,12 @@ async def _build_state_payload(
             "registered_date": user.start_date,
             "registered_dmy": format_date_dmy(user.start_date) if user.start_date else "—",
             "full_name": user.full_name,
+            "department_key": user.department_key,
+            "position_key": user.position_key,
+            "department_label": get_department_label(org_catalog_raw, user.department_key, lang),
+            "position_label": get_position_label(
+                org_catalog_raw, user.department_key, user.position_key, lang
+            ),
             "role": "admin" if is_admin else user.role,
             "is_admin": is_admin,
             "language": user.language,
@@ -602,6 +669,10 @@ async def _build_state_payload(
             "worked_hours_str": format_hours_str(today_rd.worked_minutes),
             "deducted_minutes": today_rd.deducted_minutes,
             "deducted_hours": today_rd.deducted_hours,
+            "extra_minutes": today_rd.extra_minutes,
+            "extra_hours": today_rd.extra_hours,
+            "partial_leave_display": today_rd.partial_leave_display,
+            "remote_rest_from": today_rd.remote_rest_from,
             "note": today_rd.note,
             "exits": [_serialize_exit(e, settings, now) for e in today_rd.exits],
             "arrival_mode": today_rd.arrival_mode,
@@ -631,6 +702,8 @@ async def _build_state_payload(
                 "attended_hours": round(attended_worked_min / 60.0, 2),
                 "attended_hours_str": format_hours_str(attended_worked_min),
                 "deducted_hours": round(tot_deducted_min / 60.0, 2),
+                "extra_hours": round(tot_extra_min / 60.0, 2),
+                "extra_hours_str": format_hours_str(tot_extra_min),
                 "present_days": count_present,
                 "remote_days": count_remote,
                 "concediu_days": count_concediu,
@@ -641,7 +714,11 @@ async def _build_state_payload(
                 "is_past_month": month_end < today_str,
             },
         },
-        "profile_stats": profile_stats,
+        "profile_stats": {
+            **profile_stats,
+            "month_extra_minutes": tot_extra_min,
+            "month_extra_hours": round(tot_extra_min / 60.0, 2),
+        },
         "leaves": [
             {
                 "id": lv.id,
@@ -651,9 +728,28 @@ async def _build_state_payload(
                 "end_date": lv.end_date,
                 "start_dmy": format_date_dmy(lv.start_date),
                 "end_dmy": format_date_dmy(lv.end_date),
+                "day_scope": lv.day_scope,
+                "start_time": lv.start_time,
+                "end_time": lv.end_time,
+                "duration_minutes": lv.duration_minutes,
                 "comment": lv.comment,
             }
             for lv in leaves
+        ],
+        "extra_hours": [
+            {
+                "id": eh.id,
+                "work_date": eh.work_date,
+                "work_dmy": format_date_dmy(eh.work_date),
+                "duration_minutes": eh.duration_minutes,
+                "hours": round(eh.duration_minutes / 60.0, 2),
+                "hours_str": format_hours_str(eh.duration_minutes),
+                "start_time": eh.start_time,
+                "end_time": eh.end_time,
+                "comment": eh.comment,
+                "created_at": eh.created_at,
+            }
+            for eh in extra_entries
         ],
         "admin_link": admin_link,
         "office_roster": office_roster,
@@ -683,6 +779,7 @@ async def _build_office_roster_payload(
         "total": len(users),
     }
 
+    org_catalog_raw = await report_service.db.get_org_catalog()
     for u in users:
         rd = matrix[u.id][today_str]
         if rd.open_exit is not None:
@@ -706,6 +803,12 @@ async def _build_office_roster_payload(
                 "is_linked": u.is_linked,
                 "registered_date": u.start_date,
                 "full_name": u.full_name,
+                "department_key": u.department_key,
+                "position_key": u.position_key,
+                "department_label": get_department_label(org_catalog_raw, u.department_key, lang),
+                "position_label": get_position_label(
+                    org_catalog_raw, u.department_key, u.position_key, lang
+                ),
                 "is_admin": u.is_admin,
                 "bucket": bucket,
                 "status": rd.status,
@@ -715,6 +818,10 @@ async def _build_office_roster_payload(
                 "worked_hours_str": format_hours_str(rd.worked_minutes),
                 "deducted_minutes": rd.deducted_minutes,
                 "deducted_hours": rd.deducted_hours,
+                "extra_minutes": rd.extra_minutes,
+                "extra_hours": rd.extra_hours,
+                "partial_leave_display": rd.partial_leave_display,
+                "remote_rest_from": rd.remote_rest_from,
                 "note": rd.note,
                 "open_exit": _serialize_exit(rd.open_exit, settings, now) if rd.open_exit else None,
                 "exits_count": len(rd.exits),
@@ -816,12 +923,19 @@ def register_webapp_routes(
     app.router.add_get("/app/", lambda _r: serve_file("index.html", "text/html"))
     app.router.add_get("/app/style.css", lambda _r: serve_file("style.css", "text/css"))
     app.router.add_get("/app/app.js", lambda _r: serve_file("app.js", "application/javascript"))
+    app.router.add_get("/app/qr.js", lambda _r: serve_file("qr.js", "application/javascript"))
 
     # --- Статика Web Admin Panel ---
     app.router.add_get("/admin", lambda _r: serve_file("admin.html", "text/html"))
     app.router.add_get("/admin/", lambda _r: serve_file("admin.html", "text/html"))
     app.router.add_get("/admin/style.css", lambda _r: serve_file("admin.css", "text/css"))
     app.router.add_get("/admin/app.js", lambda _r: serve_file("admin.js", "application/javascript"))
+    app.router.add_get("/admin/qr.js", lambda _r: serve_file("qr.js", "application/javascript"))
+
+    # --- Страница приглашения и QR-кода для новых сотрудников ---
+    app.router.add_get("/invite", lambda _r: serve_file("invite.html", "text/html"))
+    app.router.add_get("/invite/", lambda _r: serve_file("invite.html", "text/html"))
+    app.router.add_get("/invite/qr.js", lambda _r: serve_file("qr.js", "application/javascript"))
 
     # ------------------------------------------------------------------
     # Employee Mini App API (/api/webapp/*)
@@ -851,8 +965,11 @@ def register_webapp_routes(
         assert parsed.user is not None
         lang = normalize_lang(str(body.get("language") or detect_lang(parsed.user.language_code)))
         full_name = " ".join(str(body.get("full_name") or "").split())
+        department_key = str(body.get("department_key") or "").strip()
+        position_key = str(body.get("position_key") or "").strip()
         raw_claim_id = body.get("claim_user_id")
         force_create = bool(body.get("force_create", False))
+        org_catalog_raw = await db.get_org_catalog()
 
         claimed = False
         user: User | None = None
@@ -862,7 +979,19 @@ def register_webapp_routes(
                 claim_uid = int(raw_claim_id)
             except (TypeError, ValueError):
                 return web.json_response({"ok": False, "error": "Invalid claim_user_id"}, status=400)
-            user = await db.claim_unlinked_user(claim_uid, parsed.user.id, language=lang)
+            if department_key and position_key and not validate_dept_position(
+                org_catalog_raw, department_key, position_key
+            ):
+                return web.json_response(
+                    {"ok": False, "error": t("err_invalid_dept_pos", lang)}, status=400
+                )
+            user = await db.claim_unlinked_user(
+                claim_uid,
+                parsed.user.id,
+                language=lang,
+                department_key=department_key or None,
+                position_key=position_key or None,
+            )
             if user is None:
                 return web.json_response(
                     {"ok": False, "error": t("reg_claim_unavailable", lang)},
@@ -875,6 +1004,11 @@ def register_webapp_routes(
                     {"ok": False, "error": t("reg_invalid_name", lang)},
                     status=400,
                 )
+            if not validate_dept_position(org_catalog_raw, department_key, position_key):
+                return web.json_response(
+                    {"ok": False, "error": t("err_invalid_dept_pos", lang)},
+                    status=400,
+                )
             existing_self = await db.get_user_by_telegram_id(parsed.user.id)
             if existing_self is None and not force_create:
                 matches = await db.find_matching_unlinked_users(full_name)
@@ -885,6 +1019,8 @@ def register_webapp_routes(
                             "registered": False,
                             "needs_claim_confirm": True,
                             "entered_name": full_name,
+                            "department_key": department_key,
+                            "position_key": position_key,
                             "language": lang,
                             "matches": [
                                 {
@@ -900,7 +1036,13 @@ def register_webapp_routes(
                         },
                         headers=_no_cache_headers(),
                     )
-            user = await db.register_user(parsed.user.id, full_name, language=lang)
+            user = await db.register_user(
+                parsed.user.id,
+                full_name,
+                language=lang,
+                department_key=department_key,
+                position_key=position_key,
+            )
 
         assert user is not None
         role_line = (
@@ -960,6 +1102,16 @@ def register_webapp_routes(
 
         start_date = str(body.get("start_date") or settings.today_str()).strip()
         end_date = str(body.get("end_date") or start_date).strip()
+        day_scope = str(body.get("day_scope") or "full").strip().lower()
+        start_time = str(body.get("start_time") or "").strip() or None
+        end_time = str(body.get("end_time") or "").strip() or None
+        raw_dur = body.get("duration_minutes")
+        duration_minutes: int | None = None
+        if raw_dur not in (None, ""):
+            try:
+                duration_minutes = int(raw_dur)
+            except (TypeError, ValueError):
+                return web.json_response({"ok": False, "error": "Invalid duration_minutes"}, status=400)
         comment = str(body.get("comment") or "").strip()
 
         try:
@@ -970,6 +1122,10 @@ def register_webapp_routes(
                 end_date=end_date,
                 comment=comment,
                 actor_telegram_id=user.telegram_id,
+                day_scope=day_scope,
+                start_time=start_time,
+                end_time=end_time,
+                duration_minutes=duration_minutes,
             )
         except ValueError as exc:
             return web.json_response({"ok": False, "error": _err_text(exc, lang)}, status=400)
@@ -999,18 +1155,38 @@ def register_webapp_routes(
         lang = user.language
         now = settings.now()
 
-        reason_type = str(body.get("reason_type") or "personal").strip()
-        if reason_type not in VALID_EXIT_REASONS:
-            return web.json_response({"ok": False, "error": "Invalid reason_type"}, status=400)
-
         work_date = str(body.get("work_date") or now.date().isoformat()).strip()
         try:
             d_obj = date.fromisoformat(work_date)
         except ValueError:
             return web.json_response({"ok": False, "error": "Invalid work_date"}, status=400)
 
-        mode = str(body.get("mode") or ("log" if reason_type == "business" else "hours")).strip()
         comment = str(body.get("comment") or "").strip()
+        will_return = bool(body.get("will_return", True))
+        after_exit_mode = str(body.get("after_exit_mode") or "return").strip().lower()
+
+        if not will_return or after_exit_mode in ("remote_rest", "absent_rest"):
+            if after_exit_mode not in ("remote_rest", "absent_rest"):
+                after_exit_mode = "remote_rest"
+            try:
+                await db.record_exit_no_return(
+                    user.id,
+                    work_date=work_date,
+                    after_exit_mode=after_exit_mode,
+                    comment=comment,
+                    now=now,
+                    actor_telegram_id=user.telegram_id,
+                )
+            except ValueError as exc:
+                return web.json_response({"ok": False, "error": _err_text(exc, lang)}, status=400)
+            state = await _build_state_payload(parsed, db, settings, report_service)
+            return web.json_response(state, headers=_no_cache_headers())
+
+        reason_type = str(body.get("reason_type") or "personal").strip()
+        if reason_type not in VALID_EXIT_REASONS:
+            return web.json_response({"ok": False, "error": "Invalid reason_type"}, status=400)
+
+        mode = str(body.get("mode") or ("log" if reason_type == "business" else "hours")).strip()
 
         start_iso = now.isoformat()
         end_iso: str | None = None
@@ -1065,10 +1241,64 @@ def register_webapp_routes(
                 expected_minutes=expected_minutes,
                 comment=comment,
                 now=now,
+                will_return=True,
+                after_exit_mode="return",
             )
         except ValueError as exc:
             return web.json_response({"ok": False, "error": _err_text(exc, lang)}, status=400)
 
+        state = await _build_state_payload(parsed, db, settings, report_service)
+        return web.json_response(state, headers=_no_cache_headers())
+
+    async def api_extra_add(request: web.Request) -> web.Response:
+        parsed, body = await _get_authenticated_context(request, settings)
+        user = await _require_registered(parsed)
+        lang = user.language
+        work_date = str(body.get("work_date") or settings.today_str()).strip()
+        start_time = str(body.get("start_time") or "").strip() or None
+        end_time = str(body.get("end_time") or "").strip() or None
+        comment = str(body.get("comment") or "").strip()
+        duration_minutes: int | None = None
+        if body.get("duration_minutes") not in (None, ""):
+            try:
+                duration_minutes = int(body.get("duration_minutes"))
+            except (TypeError, ValueError):
+                return web.json_response({"ok": False, "error": "Invalid duration_minutes"}, status=400)
+        elif body.get("hours") not in (None, ""):
+            try:
+                duration_minutes = int(round(float(body.get("hours")) * 60))
+            except (TypeError, ValueError):
+                return web.json_response({"ok": False, "error": "Invalid hours"}, status=400)
+        try:
+            await db.add_extra_hours(
+                user.id,
+                work_date=work_date,
+                duration_minutes=duration_minutes,
+                start_time=start_time,
+                end_time=end_time,
+                comment=comment,
+                created_by="self",
+                actor_telegram_id=user.telegram_id,
+            )
+        except ValueError as exc:
+            return web.json_response({"ok": False, "error": _err_text(exc, lang)}, status=400)
+
+        month_param = work_date[:7] if len(work_date) >= 7 else None
+        state = await _build_state_payload(
+            parsed, db, settings, report_service, month_param=month_param
+        )
+        return web.json_response(state, headers=_no_cache_headers())
+
+    async def api_extra_delete(request: web.Request) -> web.Response:
+        parsed, body = await _get_authenticated_context(request, settings)
+        user = await _require_registered(parsed)
+        try:
+            extra_id = int(body.get("extra_id") or 0)
+        except (TypeError, ValueError):
+            return web.json_response({"ok": False, "error": "Invalid extra_id"}, status=400)
+        deleted = await db.delete_extra_hours(extra_id, user_id=user.id)
+        if deleted is None:
+            return web.json_response({"ok": False, "error": "Not found"}, status=404)
         state = await _build_state_payload(parsed, db, settings, report_service)
         return web.json_response(state, headers=_no_cache_headers())
 
@@ -1428,6 +1658,9 @@ def register_webapp_routes(
             today_matrix = {u.id: t_mat[u.id][today_str] for u in users if u.id in t_mat}
 
         auto_clear_cfg = await db.get_auto_clear_settings()
+        org_catalog_raw = await db.get_org_catalog()
+        org_catalog_payload = serialize_org_catalog(org_catalog_raw, admin_lang)
+        extra_entries_period = await db.get_extra_hours_range(start_str, end_str)
         users_by_id = {u.id: u for u in users}
 
         rows_payload = []
@@ -1440,19 +1673,24 @@ def register_webapp_routes(
             "concediu_today": 0,
             "medical_today": 0,
             "deducted_hours_period": 0.0,
+            "extra_hours_period": 0.0,
             "manual_edits": 0,
         }
         total_deducted_min_all = 0
+        total_extra_min_all = 0
 
         for u in users:
             cells = {}
             sum_worked_min = 0
             sum_deduct_min = 0
+            sum_extra_min = 0
             for d_str in dates:
                 rd = matrix[u.id][d_str]
                 sum_worked_min += rd.worked_minutes
                 sum_deduct_min += rd.deducted_minutes
+                sum_extra_min += rd.extra_minutes
                 total_deducted_min_all += rd.deducted_minutes
+                total_extra_min_all += rd.extra_minutes
                 if rd.is_manual_override:
                     kpi["manual_edits"] += 1
 
@@ -1468,6 +1706,10 @@ def register_webapp_routes(
                     "worked_hours": rd.worked_hours,
                     "worked_hours_str": format_hours_str(rd.worked_minutes),
                     "deducted_minutes": rd.deducted_minutes,
+                    "extra_minutes": rd.extra_minutes,
+                    "extra_hours": rd.extra_hours,
+                    "partial_leave_display": rd.partial_leave_display,
+                    "remote_rest_from": rd.remote_rest_from,
                     "worked_minutes_override": rd.worked_minutes_override,
                     "note": rd.note,
                     "exits": [_serialize_exit(e, settings, now) for e in rd.exits],
@@ -1519,6 +1761,14 @@ def register_webapp_routes(
                         "registered_date": u.start_date,
                         "registered_dmy": format_date_dmy(u.start_date) if u.start_date else "—",
                         "full_name": u.full_name,
+                        "department_key": u.department_key,
+                        "position_key": u.position_key,
+                        "department_label": get_department_label(
+                            org_catalog_raw, u.department_key, admin_lang
+                        ),
+                        "position_label": get_position_label(
+                            org_catalog_raw, u.department_key, u.position_key, admin_lang
+                        ),
                         "role": u.role,
                         "is_admin": u.is_admin,
                         "language": u.language,
@@ -1529,11 +1779,17 @@ def register_webapp_routes(
                     },
                     "total_worked_hours": round(sum_worked_min / 60.0, 2),
                     "total_deducted_hours": round(sum_deduct_min / 60.0, 2),
+                    "total_extra_hours": round(sum_extra_min / 60.0, 2),
                     "cells": cells,
                 }
             )
 
         kpi["deducted_hours_period"] = round(total_deducted_min_all / 60.0, 2)
+        kpi["extra_hours_period"] = round(total_extra_min_all / 60.0, 2)
+
+        departments_summary = compute_department_breakdown(
+            users, dates, matrix, org_catalog_raw, lang=admin_lang, ref_date=today_str
+        )
 
         leaves_payload = [
             {
@@ -1543,6 +1799,10 @@ def register_webapp_routes(
                 "event_type": lv.event_type,
                 "start_date": lv.start_date,
                 "end_date": lv.end_date,
+                "day_scope": lv.day_scope,
+                "start_time": lv.start_time,
+                "end_time": lv.end_time,
+                "duration_minutes": lv.duration_minutes,
                 "comment": lv.comment,
                 "created_at": lv.created_at,
             }
@@ -1555,11 +1815,35 @@ def register_webapp_routes(
             }
             for ex in exits
         ]
+        extra_payload = [
+            {
+                "id": eh.id,
+                "user_id": eh.user_id,
+                "full_name": users_by_id[eh.user_id].full_name if eh.user_id in users_by_id else "—",
+                "work_date": eh.work_date,
+                "work_dmy": format_date_dmy(eh.work_date),
+                "duration_minutes": eh.duration_minutes,
+                "hours": round(eh.duration_minutes / 60.0, 2),
+                "hours_str": format_hours_str(eh.duration_minutes),
+                "start_time": eh.start_time,
+                "end_time": eh.end_time,
+                "comment": eh.comment,
+                "created_by": eh.created_by,
+                "created_at": eh.created_at,
+            }
+            for eh in extra_entries_period
+        ]
 
         return web.json_response(
             {
                 "ok": True,
                 "language": admin_lang,
+                "company_name": settings.company_name,
+                "bot_username": settings.bot_username,
+                "bot_register_link": settings.bot_register_link,
+                "invite_url": settings.invite_page_url or "/invite",
+                "org_catalog": org_catalog_payload,
+                "departments_summary": departments_summary,
                 "period": {
                     "start": start_str,
                     "end": end_str,
@@ -1583,6 +1867,7 @@ def register_webapp_routes(
                 "rows": rows_payload,
                 "leaves": leaves_payload,
                 "exits": exits_payload,
+                "extra_entries": extra_payload,
             },
             headers=_no_cache_headers(),
         )
@@ -1726,6 +2011,15 @@ def register_webapp_routes(
         if not _is_valid_full_name(full_name):
             return web.json_response({"ok": False, "error": "Invalid full name"}, status=400)
         lang_code = normalize_lang(str(body.get("language") or auth_lang or "ro"))
+        department_key = str(body.get("department_key") or "").strip()
+        position_key = str(body.get("position_key") or "").strip()
+        org_catalog_raw = await db.get_org_catalog()
+        if (department_key or position_key) and not validate_dept_position(
+            org_catalog_raw, department_key, position_key
+        ):
+            return web.json_response(
+                {"ok": False, "error": t("err_invalid_dept_pos", lang_code)}, status=400
+            )
         raw_reg_date = str(body.get("registered_date") or "").strip()
         reg_date: str | None = None
         if raw_reg_date:
@@ -1738,6 +2032,8 @@ def register_webapp_routes(
                 full_name,
                 language=lang_code,
                 registered_date=reg_date,
+                department_key=department_key,
+                position_key=position_key,
             )
         except ValueError as exc:
             return web.json_response({"ok": False, "error": str(exc)}, status=400)
@@ -1751,6 +2047,14 @@ def register_webapp_routes(
                     "registered_date": created.start_date,
                     "registered_dmy": format_date_dmy(created.start_date) if created.start_date else "—",
                     "full_name": created.full_name,
+                    "department_key": created.department_key,
+                    "position_key": created.position_key,
+                    "department_label": get_department_label(
+                        org_catalog_raw, created.department_key, lang_code
+                    ),
+                    "position_label": get_position_label(
+                        org_catalog_raw, created.department_key, created.position_key, lang_code
+                    ),
                     "role": created.role,
                     "is_admin": created.is_admin,
                     "language": created.language,
@@ -1758,6 +2062,131 @@ def register_webapp_routes(
             },
             headers=_no_cache_headers(),
         )
+
+    async def api_admin_update_user_org(request: web.Request) -> web.Response:
+        body = await _read_json_body(request)
+        _, auth_lang = await _authenticate_admin(request, db, settings, body)
+        try:
+            user_id = int(body.get("user_id") or 0)
+        except (TypeError, ValueError):
+            return web.json_response({"ok": False, "error": "Invalid user_id"}, status=400)
+        department_key = str(body.get("department_key") or "").strip()
+        position_key = str(body.get("position_key") or "").strip()
+        org_catalog_raw = await db.get_org_catalog()
+        if not validate_dept_position(org_catalog_raw, department_key, position_key):
+            return web.json_response(
+                {"ok": False, "error": t("err_invalid_dept_pos", auth_lang)}, status=400
+            )
+        updated = await db.update_user_org(
+            user_id, department_key=department_key, position_key=position_key
+        )
+        if updated is None:
+            return web.json_response({"ok": False, "error": "Not found"}, status=404)
+        return web.json_response(
+            {
+                "ok": True,
+                "user_id": updated.id,
+                "department_key": updated.department_key,
+                "position_key": updated.position_key,
+                "department_label": get_department_label(
+                    org_catalog_raw, updated.department_key, auth_lang
+                ),
+                "position_label": get_position_label(
+                    org_catalog_raw, updated.department_key, updated.position_key, auth_lang
+                ),
+            },
+            headers=_no_cache_headers(),
+        )
+
+    async def api_admin_add_org_department(request: web.Request) -> web.Response:
+        body = await _read_json_body(request)
+        _, auth_lang = await _authenticate_admin(request, db, settings, body)
+        label_ru = str(body.get("label_ru") or "").strip()
+        label_ro = str(body.get("label_ro") or "").strip()
+        label_en = str(body.get("label_en") or "").strip()
+        dept_key = str(body.get("key") or "").strip() or None
+        raw_positions = body.get("positions")
+        positions: list[dict[str, str]] = []
+        if isinstance(raw_positions, list):
+            for p in raw_positions:
+                if isinstance(p, dict):
+                    positions.append(
+                        {
+                            "key": str(p.get("key") or "").strip(),
+                            "ru": str(p.get("ru") or p.get("label_ru") or "").strip(),
+                            "ro": str(p.get("ro") or p.get("label_ro") or "").strip(),
+                            "en": str(p.get("en") or p.get("label_en") or "").strip(),
+                        }
+                    )
+        try:
+            updated_catalog = await db.add_custom_org_department(
+                label_ru=label_ru,
+                label_ro=label_ro,
+                label_en=label_en,
+                dept_key=dept_key,
+                positions=positions,
+            )
+        except ValueError as exc:
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
+        return web.json_response(
+            {
+                "ok": True,
+                "org_catalog": serialize_org_catalog(updated_catalog, auth_lang),
+            },
+            headers=_no_cache_headers(),
+        )
+
+    async def api_admin_extra_add(request: web.Request) -> web.Response:
+        body = await _read_json_body(request)
+        admin_tg_id, _ = await _authenticate_admin(request, db, settings, body)
+        try:
+            user_id = int(body.get("user_id") or 0)
+        except (TypeError, ValueError):
+            return web.json_response({"ok": False, "error": "Invalid user_id"}, status=400)
+        work_date = str(body.get("work_date") or settings.today_str()).strip()
+        start_time = str(body.get("start_time") or "").strip() or None
+        end_time = str(body.get("end_time") or "").strip() or None
+        comment = str(body.get("comment") or "").strip()
+        duration_minutes: int | None = None
+        if body.get("duration_minutes") not in (None, ""):
+            try:
+                duration_minutes = int(body.get("duration_minutes"))
+            except (TypeError, ValueError):
+                return web.json_response({"ok": False, "error": "Invalid duration_minutes"}, status=400)
+        elif body.get("hours") not in (None, ""):
+            try:
+                duration_minutes = int(round(float(body.get("hours")) * 60))
+            except (TypeError, ValueError):
+                return web.json_response({"ok": False, "error": "Invalid hours"}, status=400)
+        try:
+            eh = await db.add_extra_hours(
+                user_id,
+                work_date=work_date,
+                duration_minutes=duration_minutes,
+                start_time=start_time,
+                end_time=end_time,
+                comment=comment,
+                created_by="admin",
+                actor_telegram_id=admin_tg_id,
+            )
+        except ValueError as exc:
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
+        return web.json_response(
+            {"ok": True, "id": eh.id, "duration_minutes": eh.duration_minutes},
+            headers=_no_cache_headers(),
+        )
+
+    async def api_admin_extra_delete(request: web.Request) -> web.Response:
+        body = await _read_json_body(request)
+        await _authenticate_admin(request, db, settings, body)
+        try:
+            extra_id = int(body.get("extra_id") or 0)
+        except (TypeError, ValueError):
+            return web.json_response({"ok": False, "error": "Invalid extra_id"}, status=400)
+        deleted = await db.delete_extra_hours(extra_id)
+        if deleted is None:
+            return web.json_response({"ok": False, "error": "Not found"}, status=404)
+        return web.json_response({"ok": True}, headers=_no_cache_headers())
 
     async def api_admin_update_start_date(request: web.Request) -> web.Response:
         body = await _read_json_body(request)
@@ -1994,6 +2423,124 @@ def register_webapp_routes(
             return web.json_response({"ok": False, "error": str(exc)}, status=400)
         return web.json_response({"ok": True, "auto_clear": cfg}, headers=_no_cache_headers())
 
+    # ------------------------------------------------------------------
+    # Crowe Portal Integration API (/api/portal/*, read-only Bearer auth)
+    # ------------------------------------------------------------------
+
+    async def api_portal_employees(request: web.Request) -> web.Response:
+        lang = await _authenticate_portal(request, db, settings)
+        today_str = settings.today_str()
+        users, dates, matrix, _, _ = await report_service.timesheet.resolve_period(
+            today_str, today_str
+        )
+        org_catalog_raw = await db.get_org_catalog()
+        departments_summary = compute_department_breakdown(
+            users, dates, matrix, org_catalog_raw, lang=lang, ref_date=today_str
+        )
+        employees = []
+        for u in users:
+            rd = matrix[u.id][today_str]
+            employees.append(
+                {
+                    "id": u.id,
+                    "telegram_id": u.telegram_id,
+                    "full_name": u.full_name,
+                    "department_key": u.department_key,
+                    "department_label": get_department_label(org_catalog_raw, u.department_key, lang),
+                    "position_key": u.position_key,
+                    "position_label": get_position_label(
+                        org_catalog_raw, u.department_key, u.position_key, lang
+                    ),
+                    "is_linked": u.is_linked,
+                    "registered_date": u.start_date,
+                    "today": {
+                        "date": today_str,
+                        "status": rd.status,
+                        "status_label": ts_status_label(rd.status, lang),
+                        "arrival_time": rd.arrival_time,
+                        "departure_time": rd.departure_time,
+                        "worked_hours": rd.worked_hours,
+                        "deducted_hours": rd.deducted_hours,
+                        "extra_hours": rd.extra_hours,
+                        "partial_leave_display": rd.partial_leave_display,
+                        "remote_rest_from": rd.remote_rest_from,
+                    },
+                }
+            )
+        return web.json_response(
+            {
+                "ok": True,
+                "company": settings.company_name,
+                "date": today_str,
+                "language": lang,
+                "departments": departments_summary,
+                "employees": employees,
+            },
+            headers=_no_cache_headers(),
+        )
+
+    async def api_portal_summary(request: web.Request) -> web.Response:
+        lang = await _authenticate_portal(request, db, settings)
+        today = settings.today()
+        raw_start = (request.query.get("start") or request.query.get("from") or "").strip()
+        raw_end = (request.query.get("end") or request.query.get("to") or "").strip()
+        dept_filter = (request.query.get("department") or "").strip().lower()
+        if not raw_start or not raw_end:
+            last_day = calendar.monthrange(today.year, today.month)[1]
+            start_str = today.replace(day=1).isoformat()
+            end_str = today.replace(day=last_day).isoformat()
+        else:
+            try:
+                d1 = date.fromisoformat(raw_start)
+                d2 = date.fromisoformat(raw_end)
+                if d2 < d1:
+                    d1, d2 = d2, d1
+                if (d2 - d1).days > 366:
+                    return web.json_response({"ok": False, "error": "Period max 366 days"}, status=400)
+                start_str, end_str = d1.isoformat(), d2.isoformat()
+            except ValueError:
+                return web.json_response({"ok": False, "error": "Invalid date"}, status=400)
+
+        users, dates, matrix, _, _ = await report_service.timesheet.resolve_period(start_str, end_str)
+        if dept_filter:
+            users = [u for u in users if (u.department_key or "").strip().lower() == dept_filter]
+        org_catalog_raw = await db.get_org_catalog()
+        departments_summary = compute_department_breakdown(
+            users, dates, matrix, org_catalog_raw, lang=lang, ref_date=today.isoformat()
+        )
+        employees = []
+        for u in users:
+            worked_min = sum(matrix[u.id][d].worked_minutes for d in dates)
+            deducted_min = sum(matrix[u.id][d].deducted_minutes for d in dates)
+            extra_min = sum(matrix[u.id][d].extra_minutes for d in dates)
+            employees.append(
+                {
+                    "id": u.id,
+                    "full_name": u.full_name,
+                    "department_key": u.department_key,
+                    "department_label": get_department_label(org_catalog_raw, u.department_key, lang),
+                    "position_key": u.position_key,
+                    "position_label": get_position_label(
+                        org_catalog_raw, u.department_key, u.position_key, lang
+                    ),
+                    "worked_hours": round(worked_min / 60.0, 2),
+                    "deducted_hours": round(deducted_min / 60.0, 2),
+                    "extra_hours": round(extra_min / 60.0, 2),
+                    "total_with_extra_hours": round((worked_min + extra_min) / 60.0, 2),
+                }
+            )
+        return web.json_response(
+            {
+                "ok": True,
+                "company": settings.company_name,
+                "period": {"start": start_str, "end": end_str},
+                "language": lang,
+                "departments": departments_summary,
+                "employees": employees,
+            },
+            headers=_no_cache_headers(),
+        )
+
     # Employee routes
     app.router.add_post("/api/webapp/state", api_state)
     app.router.add_post("/api/webapp/register", api_register)
@@ -2006,6 +2553,8 @@ def register_webapp_routes(
     app.router.add_post("/api/webapp/exit", api_exit)
     app.router.add_post("/api/webapp/exit/return", api_exit_return)
     app.router.add_post("/api/webapp/exit/delete", api_exit_delete)
+    app.router.add_post("/api/webapp/extra", api_extra_add)
+    app.router.add_post("/api/webapp/extra/delete", api_extra_delete)
     app.router.add_post("/api/webapp/assistant", api_assistant)
     app.router.add_post("/api/webapp/assistant/clear", api_assistant_clear)
     app.router.add_post("/api/webapp/admin/roster", api_admin_roster)
@@ -2021,6 +2570,10 @@ def register_webapp_routes(
     app.router.add_post("/api/admin/exit/delete", api_admin_delete_exit)
     app.router.add_post("/api/admin/leave/delete", api_admin_delete_leave)
     app.router.add_post("/api/admin/user/create", api_admin_create_user)
+    app.router.add_post("/api/admin/user/org", api_admin_update_user_org)
+    app.router.add_post("/api/admin/org/department", api_admin_add_org_department)
+    app.router.add_post("/api/admin/extra", api_admin_extra_add)
+    app.router.add_post("/api/admin/extra/delete", api_admin_extra_delete)
     app.router.add_post("/api/admin/user/start-date", api_admin_update_start_date)
     app.router.add_post("/api/admin/user/rename", api_admin_rename_user)
     app.router.add_post("/api/admin/user/delete", api_admin_delete_user)
@@ -2029,3 +2582,7 @@ def register_webapp_routes(
     app.router.add_get("/api/admin/auto-clear", api_admin_auto_clear)
     app.router.add_post("/api/admin/auto-clear", api_admin_auto_clear)
     app.router.add_get("/api/admin/export", api_admin_export)
+
+    # Crowe Portal Integration API
+    app.router.add_get("/api/portal/employees", api_portal_employees)
+    app.router.add_get("/api/portal/summary", api_portal_summary)

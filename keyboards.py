@@ -218,6 +218,65 @@ def registration_enter_name_keyboard(lang: str = DEFAULT_LANGUAGE) -> InlineKeyb
     return builder.as_markup()
 
 
+def registration_department_keyboard(
+    catalog: list[dict],
+    lang: str = DEFAULT_LANGUAGE,
+) -> InlineKeyboardMarkup:
+    lc = normalize_lang(lang)
+    builder = InlineKeyboardBuilder()
+    for dept in catalog:
+        label = (dept.get("labels") or {}).get(lc) or (dept.get("labels") or {}).get("ru") or dept["key"]
+        builder.row(
+            InlineKeyboardButton(
+                text=f"🏢 {label}"[:64],
+                callback_data=f"reg:dept:{dept['key']}",
+            )
+        )
+    builder.row(
+        InlineKeyboardButton(
+            text=t("ibtn_reg_edit_name", lang),
+            callback_data="reg:edit_name",
+        ),
+        InlineKeyboardButton(
+            text=t("ibtn_change_lang", lang),
+            callback_data="reg:change_lang",
+        ),
+    )
+    return builder.as_markup()
+
+
+def registration_position_keyboard(
+    catalog: list[dict],
+    dept_key: str,
+    lang: str = DEFAULT_LANGUAGE,
+) -> InlineKeyboardMarkup:
+    lc = normalize_lang(lang)
+    builder = InlineKeyboardBuilder()
+    for dept in catalog:
+        if dept.get("key") != dept_key:
+            continue
+        for pos in dept.get("positions") or []:
+            label = (pos.get("labels") or {}).get(lc) or (pos.get("labels") or {}).get("ru") or pos["key"]
+            builder.row(
+                InlineKeyboardButton(
+                    text=f"💼 {label}"[:64],
+                    callback_data=f"reg:pos:{pos['key']}",
+                )
+            )
+        break
+    builder.row(
+        InlineKeyboardButton(
+            text=t("ibtn_reg_change_dept", lang),
+            callback_data="reg:pick_dept",
+        ),
+        InlineKeyboardButton(
+            text=t("ibtn_reg_edit_name", lang),
+            callback_data="reg:edit_name",
+        ),
+    )
+    return builder.as_markup()
+
+
 def registration_confirm_name_keyboard(lang: str = DEFAULT_LANGUAGE) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     builder.row(
@@ -225,9 +284,15 @@ def registration_confirm_name_keyboard(lang: str = DEFAULT_LANGUAGE) -> InlineKe
             text=t("ibtn_reg_confirm", lang),
             callback_data="reg:confirm",
         ),
+    )
+    builder.row(
         InlineKeyboardButton(
             text=t("ibtn_reg_edit_name", lang),
             callback_data="reg:edit_name",
+        ),
+        InlineKeyboardButton(
+            text=t("ibtn_reg_change_dept", lang),
+            callback_data="reg:pick_dept",
         ),
     )
     builder.row(
@@ -503,6 +568,45 @@ def leave_confirm_keyboard(lang: str = DEFAULT_LANGUAGE) -> InlineKeyboardMarkup
     return builder.as_markup()
 
 
+def exit_will_return_keyboard(lang: str = DEFAULT_LANGUAGE) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.row(
+        InlineKeyboardButton(
+            text=t("ibtn_exit_return_yes", lang),
+            callback_data="ex_ret:yes",
+        )
+    )
+    builder.row(
+        InlineKeyboardButton(
+            text=t("ibtn_exit_return_no", lang),
+            callback_data="ex_ret:no",
+        )
+    )
+    builder.row(InlineKeyboardButton(text=t("ibtn_cancel", lang), callback_data="ex:cancel"))
+    return builder.as_markup()
+
+
+def exit_no_return_mode_keyboard(lang: str = DEFAULT_LANGUAGE) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.row(
+        InlineKeyboardButton(
+            text=t("ibtn_exit_remote_rest", lang),
+            callback_data="ex_noret:remote_rest",
+        )
+    )
+    builder.row(
+        InlineKeyboardButton(
+            text=t("ibtn_exit_absent_rest", lang),
+            callback_data="ex_noret:absent_rest",
+        )
+    )
+    builder.row(
+        InlineKeyboardButton(text=t("ibtn_back", lang), callback_data="ex:back_ret"),
+        InlineKeyboardButton(text=t("ibtn_cancel", lang), callback_data="ex:cancel"),
+    )
+    return builder.as_markup()
+
+
 def exit_reason_keyboard(lang: str = DEFAULT_LANGUAGE) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     builder.row(
@@ -517,7 +621,10 @@ def exit_reason_keyboard(lang: str = DEFAULT_LANGUAGE) -> InlineKeyboardMarkup:
             callback_data="ex_reason:personal",
         )
     )
-    builder.row(InlineKeyboardButton(text=t("ibtn_cancel", lang), callback_data="ex:cancel"))
+    builder.row(
+        InlineKeyboardButton(text=t("ibtn_back", lang), callback_data="ex:back_ret"),
+        InlineKeyboardButton(text=t("ibtn_cancel", lang), callback_data="ex:cancel"),
+    )
     return builder.as_markup()
 
 

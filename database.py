@@ -23,8 +23,10 @@ VALID_TIMESHEET_STATUSES: tuple[str, ...] = (
     "absent",
     "day_off",
 )
-VALID_LEAVE_TYPES: tuple[str, ...] = ("concediu", "medical", "remote")
+VALID_LEAVE_TYPES: tuple[str, ...] = ("concediu", "medical", "remote", "absent")
+VALID_DAY_SCOPES: tuple[str, ...] = ("full", "partial", "rest_of_day")
 VALID_EXIT_REASONS: tuple[str, ...] = ("business", "personal")
+VALID_AFTER_EXIT_MODES: tuple[str, ...] = ("return", "remote_rest", "absent_rest")
 VALID_ARRIVAL_MODES: tuple[str, ...] = ("exact", "range")
 VALID_DEPARTURE_MARKERS: tuple[str, ...] = ("self", "admin", "auto")
 VALID_AUTO_CLEAR_SCOPES: tuple[str, ...] = ("all", "selected")
@@ -81,6 +83,8 @@ class User:
     created_at: str
     language: str = DEFAULT_LANGUAGE
     registered_date: str | None = None
+    department_key: str = ""
+    position_key: str = ""
 
     @property
     def is_admin(self) -> bool:
@@ -237,6 +241,10 @@ class LeaveEvent:
     comment: str
     created_by_telegram_id: int | None
     created_at: str
+    day_scope: str = "full"  # full | partial | rest_of_day
+    start_time: str | None = None  # HH:MM
+    end_time: str | None = None  # HH:MM
+    duration_minutes: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -254,6 +262,21 @@ class OfficeExit:
     reminded: bool
     created_at: str
     returned_at: str | None = None
+    will_return: bool = True
+    after_exit_mode: str = "return"  # return | remote_rest | absent_rest
+
+
+@dataclass(frozen=True, slots=True)
+class ExtraHourEntry:
+    id: int
+    user_id: int
+    work_date: str
+    minutes: int
+    start_time: str | None
+    end_time: str | None
+    comment: str
+    created_by_telegram_id: int | None
+    created_at: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -343,7 +366,9 @@ class Database:
                     role TEXT NOT NULL DEFAULT 'employee',
                     created_at TEXT NOT NULL,
                     language TEXT NOT NULL DEFAULT 'ru',
-                    registered_date TEXT
+                    registered_date TEXT,
+                    department_key TEXT NOT NULL DEFAULT '',
+                    position_key TEXT NOT NULL DEFAULT ''
                 );
 
                 CREATE TABLE IF NOT EXISTS work_days (
@@ -419,7 +444,11 @@ class Database:
                     end_date TEXT NOT NULL,
                     comment TEXT NOT NULL DEFAULT '',
                     created_by_telegram_id INTEGER,
-                    created_at TEXT NOT NULL
+                    created_at TEXT NOT NULL,
+                    day_scope TEXT NOT NULL DEFAULT 'full',
+                    start_time TEXT,
+                    end_time TEXT,
+                    duration_minutes INTEGER
                 );
 
                 CREATE TABLE IF NOT EXISTS office_exits (
@@ -435,7 +464,21 @@ class Database:
                     comment TEXT NOT NULL DEFAULT '',
                     reminded INTEGER NOT NULL DEFAULT 0,
                     created_at TEXT NOT NULL,
-                    returned_at TEXT
+                    returned_at TEXT,
+                    will_return INTEGER NOT NULL DEFAULT 1,
+                    after_exit_mode TEXT NOT NULL DEFAULT 'return'
+                );
+
+                CREATE TABLE IF NOT EXISTS extra_hours (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    work_date TEXT NOT NULL,
+                    minutes INTEGER NOT NULL,
+                    start_time TEXT,
+                    end_time TEXT,
+                    comment TEXT NOT NULL DEFAULT '',
+                    created_by_telegram_id INTEGER,
+                    created_at TEXT NOT NULL
                 );
 
                 CREATE TABLE IF NOT EXISTS app_settings (
@@ -506,6 +549,10 @@ class Database:
                     ON presence_sessions(work_date);
                 CREATE INDEX IF NOT EXISTS idx_assistant_messages_user
                     ON assistant_messages(user_id, id);
+                CREATE INDEX IF NOT EXISTS idx_extra_hours_user_date
+                    ON extra_hours(user_id, work_date);
+                CREATE INDEX IF NOT EXISTS idx_extra_hours_date
+                    ON extra_hours(work_date);
                 """
             )
             cursor = await self.conn.execute("PRAGMA table_info(users);")
@@ -518,6 +565,14 @@ class Database:
                 )
             if "registered_date" not in user_cols:
                 await self.conn.execute("ALTER TABLE users ADD COLUMN registered_date TEXT;")
+            if "department_key" not in user_cols:
+                await self.conn.execute(
+                    "ALTER TABLE users ADD COLUMN department_key TEXT NOT NULL DEFAULT '';"
+                )
+            if "position_key" not in user_cols:
+                await self.conn.execute(
+                    "ALTER TABLE users ADD COLUMN position_key TEXT NOT NULL DEFAULT '';"
+                )
 
             # Миграция старых БД: снимаем NOT NULL с users.telegram_id для профилей, добавленных админом
             tg_col = user_cols.get("telegram_id")
@@ -534,18 +589,23 @@ class Database:
                             role TEXT NOT NULL DEFAULT 'employee',
                             created_at TEXT NOT NULL,
                             language TEXT NOT NULL DEFAULT 'ru',
-                            registered_date TEXT
+                            registered_date TEXT,
+                            department_key TEXT NOT NULL DEFAULT '',
+                            position_key TEXT NOT NULL DEFAULT ''
                         );
                         """
                     )
                     await self.conn.execute(
                         """
                         INSERT INTO users_new (
-                            id, telegram_id, full_name, role, created_at, language, registered_date
+                            id, telegram_id, full_name, role, created_at, language, registered_date,
+                            department_key, position_key
                         )
                         SELECT
                             id, telegram_id, full_name, role, created_at, language,
-                            COALESCE(registered_date, substr(created_at, 1, 10))
+                            COALESCE(registered_date, substr(created_at, 1, 10)),
+                            COALESCE(department_key, ''),
+                            COALESCE(position_key, '')
                         FROM users;
                         """
                     )
@@ -588,6 +648,34 @@ class Database:
                 await self.conn.execute(
                     "ALTER TABLE office_exits ADD COLUMN returned_at TEXT;"
                 )
+            if "will_return" not in ex_cols:
+                await self.conn.execute(
+                    "ALTER TABLE office_exits ADD COLUMN will_return INTEGER NOT NULL DEFAULT 1;"
+                )
+            if "after_exit_mode" not in ex_cols:
+                await self.conn.execute(
+                    "ALTER TABLE office_exits ADD COLUMN after_exit_mode TEXT NOT NULL DEFAULT 'return';"
+                )
+
+            lv_cursor = await self.conn.execute("PRAGMA table_info(leave_events);")
+            lv_cols = {str(r["name"]) for r in await lv_cursor.fetchall()}
+            await lv_cursor.close()
+            if "day_scope" not in lv_cols:
+                await self.conn.execute(
+                    "ALTER TABLE leave_events ADD COLUMN day_scope TEXT NOT NULL DEFAULT 'full';"
+                )
+            if "start_time" not in lv_cols:
+                await self.conn.execute(
+                    "ALTER TABLE leave_events ADD COLUMN start_time TEXT;"
+                )
+            if "end_time" not in lv_cols:
+                await self.conn.execute(
+                    "ALTER TABLE leave_events ADD COLUMN end_time TEXT;"
+                )
+            if "duration_minutes" not in lv_cols:
+                await self.conn.execute(
+                    "ALTER TABLE leave_events ADD COLUMN duration_minutes INTEGER;"
+                )
             await self.conn.commit()
 
     # ------------------------------------------------------------------
@@ -600,6 +688,8 @@ class Database:
         raw_lang = row["language"] if "language" in keys else DEFAULT_LANGUAGE
         raw_tg = row["telegram_id"]
         raw_reg = row["registered_date"] if "registered_date" in keys else None
+        dept_key = str(row["department_key"] or "") if "department_key" in keys else ""
+        pos_key = str(row["position_key"] or "") if "position_key" in keys else ""
         return User(
             id=int(row["id"]),
             telegram_id=int(raw_tg) if raw_tg is not None else None,
@@ -608,6 +698,8 @@ class Database:
             created_at=str(row["created_at"]),
             language=normalize_lang(raw_lang),
             registered_date=str(raw_reg)[:10] if raw_reg else None,
+            department_key=dept_key,
+            position_key=pos_key,
         )
 
     @staticmethod
@@ -701,6 +793,8 @@ class Database:
         *,
         language: str = DEFAULT_LANGUAGE,
         registered_date: str | None = None,
+        department_key: str = "",
+        position_key: str = "",
     ) -> User:
         role = "admin" if self.settings.is_admin_id(telegram_id) else "employee"
         now_dt = self.settings.now()
@@ -711,17 +805,24 @@ class Database:
             else now_dt.date().isoformat()
         )
         lang_code = normalize_lang(language)
+        d_key = str(department_key or "").strip().lower()
+        p_key = str(position_key or "").strip().lower()
         async with self._lock:
             await self.conn.execute(
                 """
-                INSERT INTO users (telegram_id, full_name, role, created_at, language, registered_date)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO users (
+                    telegram_id, full_name, role, created_at, language, registered_date,
+                    department_key, position_key
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(telegram_id) DO UPDATE SET
                     full_name = excluded.full_name,
                     role = excluded.role,
-                    language = excluded.language
+                    language = excluded.language,
+                    department_key = CASE WHEN excluded.department_key != '' THEN excluded.department_key ELSE users.department_key END,
+                    position_key = CASE WHEN excluded.position_key != '' THEN excluded.position_key ELSE users.position_key END
                 """,
-                (telegram_id, full_name.strip(), role, created_at, lang_code, reg_date),
+                (telegram_id, full_name.strip(), role, created_at, lang_code, reg_date, d_key, p_key),
             )
             await self.conn.commit()
         user = await self.get_user_by_telegram_id(telegram_id)
@@ -734,6 +835,8 @@ class Database:
         *,
         language: str = DEFAULT_LANGUAGE,
         registered_date: str | None = None,
+        department_key: str = "",
+        position_key: str = "",
     ) -> User:
         """Создаёт профиль сотрудника администратором до его входа в Telegram-бот."""
         cleaned_name = " ".join(str(full_name or "").split())
@@ -747,13 +850,18 @@ class Database:
         )
         created_at = now_dt.isoformat()
         lang_code = normalize_lang(language)
+        d_key = str(department_key or "").strip().lower()
+        p_key = str(position_key or "").strip().lower()
         async with self._lock:
             cur = await self.conn.execute(
                 """
-                INSERT INTO users (telegram_id, full_name, role, created_at, language, registered_date)
-                VALUES (NULL, ?, 'employee', ?, ?, ?)
+                INSERT INTO users (
+                    telegram_id, full_name, role, created_at, language, registered_date,
+                    department_key, position_key
+                )
+                VALUES (NULL, ?, 'employee', ?, ?, ?, ?, ?)
                 """,
-                (cleaned_name, created_at, lang_code, reg_date),
+                (cleaned_name, created_at, lang_code, reg_date, d_key, p_key),
             )
             new_id = int(cur.lastrowid)
             await self.conn.commit()
@@ -812,6 +920,8 @@ class Database:
         telegram_id: int,
         *,
         language: str | None = None,
+        department_key: str | None = None,
+        position_key: str | None = None,
     ) -> User | None:
         """
         Привязывает Telegram-аккаунт сотрудника к заранее созданному администратором профилю.
@@ -835,13 +945,17 @@ class Database:
                 return None
 
             lang_code = normalize_lang(language) if language else normalize_lang(row["language"])
+            cur_dept = str(row["department_key"] or "") if "department_key" in row.keys() else ""
+            cur_pos = str(row["position_key"] or "") if "position_key" in row.keys() else ""
+            eff_dept = str(department_key or "").strip().lower() or cur_dept
+            eff_pos = str(position_key or "").strip().lower() or cur_pos
             await self.conn.execute(
                 """
                 UPDATE users
-                SET telegram_id = ?, role = ?, language = ?
+                SET telegram_id = ?, role = ?, language = ?, department_key = ?, position_key = ?
                 WHERE id = ? AND telegram_id IS NULL
                 """,
-                (telegram_id, role, lang_code, user_id),
+                (telegram_id, role, lang_code, eff_dept, eff_pos, user_id),
             )
             await self.conn.commit()
         return await self.get_user_by_id(user_id)
@@ -919,6 +1033,107 @@ class Database:
             )
             await self.conn.commit()
         return await self.get_user_by_id(user_id)
+
+    async def update_user_org(
+        self,
+        user_id: int,
+        department_key: str,
+        position_key: str,
+    ) -> User | None:
+        """Обновляет департамент и должность сотрудника (например, при переводе HR-админом)."""
+        d_key = str(department_key or "").strip().lower()
+        p_key = str(position_key or "").strip().lower()
+        async with self._lock:
+            await self.conn.execute(
+                "UPDATE users SET department_key = ?, position_key = ? WHERE id = ?",
+                (d_key, p_key, user_id),
+            )
+            await self.conn.commit()
+        return await self.get_user_by_id(user_id)
+
+    async def get_org_catalog(self) -> list[dict[str, Any]]:
+        """Возвращает актуальный каталог департаментов и должностей (базовые + env + БД)."""
+        from org_structure import build_org_catalog
+
+        db_custom_json = await self.get_app_setting("custom_org_catalog")
+        return build_org_catalog(
+            env_extra_json=getattr(self.settings, "extra_departments_json", ""),
+            db_custom_json=db_custom_json,
+        )
+
+    async def add_custom_org_department(
+        self,
+        *,
+        key: str = "",
+        name_ru: str,
+        name_ro: str,
+        name_en: str = "",
+        positions: list[dict[str, Any]],
+    ) -> list[dict[str, Any]]:
+        """Добавляет или расширяет отдел/должности (например, Stagiari / Стажёры) в app_settings."""
+        from org_structure import parse_extra_departments_json, slugify_org_key
+
+        clean_ru = " ".join(str(name_ru or "").split())[:120]
+        clean_ro = " ".join(str(name_ro or "").split())[:120]
+        clean_en = " ".join(str(name_en or clean_ro or clean_ru).split())[:120]
+        if not clean_ru and not clean_ro:
+            raise ValueError("Department name is required")
+        if not clean_ru:
+            clean_ru = clean_ro
+        if not clean_ro:
+            clean_ro = clean_ru
+
+        dept_key = slugify_org_key(key or clean_ro or clean_ru, fallback="dept")
+        norm_positions: list[dict[str, Any]] = []
+        for p in positions:
+            if isinstance(p, str):
+                lbl = " ".join(p.split())[:120]
+                if lbl:
+                    norm_positions.append(
+                        {
+                            "key": slugify_org_key(lbl, fallback="role"),
+                            "names": {"ru": lbl, "ro": lbl, "en": lbl},
+                        }
+                    )
+            elif isinstance(p, dict):
+                p_ru = " ".join(str(p.get("name_ru") or p.get("name") or p.get("name_ro") or "").split())[:120]
+                p_ro = " ".join(str(p.get("name_ro") or p.get("name") or p.get("name_ru") or "").split())[:120]
+                p_en = " ".join(str(p.get("name_en") or p_ro or p_ru).split())[:120]
+                if p_ru or p_ro:
+                    norm_positions.append(
+                        {
+                            "key": slugify_org_key(str(p.get("key") or p_en or p_ro or p_ru), fallback="role"),
+                            "names": {"ru": p_ru or p_ro, "ro": p_ro or p_ru, "en": p_en or p_ro or p_ru},
+                        }
+                    )
+        if not norm_positions:
+            raise ValueError("At least one position is required")
+
+        raw_existing = await self.get_app_setting("custom_org_catalog")
+        existing = parse_extra_departments_json(raw_existing)
+        found = False
+        for item in existing:
+            if item["key"] == dept_key:
+                item["names"] = {"ru": clean_ru, "ro": clean_ro, "en": clean_en}
+                item["short_names"] = {"ru": clean_ru, "ro": clean_ro, "en": clean_en}
+                pos_keys = {p["key"] for p in item["positions"]}
+                for np in norm_positions:
+                    if np["key"] not in pos_keys:
+                        item["positions"].append(np)
+                        pos_keys.add(np["key"])
+                found = True
+                break
+        if not found:
+            existing.append(
+                {
+                    "key": dept_key,
+                    "names": {"ru": clean_ru, "ro": clean_ro, "en": clean_en},
+                    "short_names": {"ru": clean_ru, "ro": clean_ro, "en": clean_en},
+                    "positions": norm_positions,
+                }
+            )
+        await self.set_app_setting("custom_org_catalog", json.dumps(existing, ensure_ascii=False))
+        return await self.get_org_catalog()
 
     async def delete_user(self, user_id: int) -> bool:
         async with self._lock:
@@ -1975,6 +2190,11 @@ class Database:
 
     @staticmethod
     def _row_to_leave_event(row: aiosqlite.Row) -> LeaveEvent:
+        keys = row.keys()
+        raw_scope = str(row["day_scope"] or "full") if "day_scope" in keys else "full"
+        if raw_scope not in VALID_DAY_SCOPES:
+            raw_scope = "full"
+        raw_dur = row["duration_minutes"] if "duration_minutes" in keys else None
         return LeaveEvent(
             id=int(row["id"]),
             user_id=int(row["user_id"]),
@@ -1988,10 +2208,23 @@ class Database:
                 else None
             ),
             created_at=str(row["created_at"]),
+            day_scope=raw_scope,
+            start_time=(str(row["start_time"]) if ("start_time" in keys and row["start_time"]) else None),
+            end_time=(str(row["end_time"]) if ("end_time" in keys and row["end_time"]) else None),
+            duration_minutes=(int(raw_dur) if raw_dur is not None else None),
         )
 
     @staticmethod
     def _row_to_office_exit(row: aiosqlite.Row) -> OfficeExit:
+        keys = row.keys()
+        will_return = bool(row["will_return"]) if ("will_return" in keys and row["will_return"] is not None) else True
+        after_mode = (
+            str(row["after_exit_mode"] or "return")
+            if "after_exit_mode" in keys
+            else "return"
+        )
+        if after_mode not in VALID_AFTER_EXIT_MODES:
+            after_mode = "return"
         return OfficeExit(
             id=int(row["id"]),
             user_id=int(row["user_id"]),
@@ -2013,8 +2246,54 @@ class Database:
             comment=str(row["comment"] or ""),
             reminded=bool(row["reminded"]),
             created_at=str(row["created_at"]),
-            returned_at=row["returned_at"] if "returned_at" in row.keys() else None,
+            returned_at=row["returned_at"] if "returned_at" in keys else None,
+            will_return=will_return,
+            after_exit_mode=after_mode,
         )
+
+    @staticmethod
+    def _row_to_extra_hour(row: aiosqlite.Row) -> ExtraHourEntry:
+        return ExtraHourEntry(
+            id=int(row["id"]),
+            user_id=int(row["user_id"]),
+            work_date=str(row["work_date"]),
+            start_time=str(row["start_time"]) if row["start_time"] else None,
+            end_time=str(row["end_time"]) if row["end_time"] else None,
+            minutes=int(row["minutes"] or 0),
+            comment=str(row["comment"] or ""),
+            created_by_telegram_id=(
+                int(row["created_by_telegram_id"])
+                if row["created_by_telegram_id"] is not None
+                else None
+            ),
+            created_at=str(row["created_at"]),
+        )
+
+    @staticmethod
+    def _hm_to_minutes(hm: str) -> int:
+        norm = normalize_arrival_hhmm(hm)
+        hh, mm = norm.split(":")
+        return int(hh) * 60 + int(mm)
+
+    def _compute_remaining_work_minutes(self, from_hm: str) -> int:
+        """Вычисляет оставшиеся рабочие минуты с from_hm до конца рабочего дня с учётом обеденного окна."""
+        std_min = self.settings.standard_work_minutes
+        ws_min = self._hm_to_minutes(self.settings.work_start_str)
+        we_min = self._hm_to_minutes(self.settings.work_end_str)
+        cur_min = self._hm_to_minutes(from_hm)
+        if cur_min >= we_min:
+            return 0
+        eff_cur = max(cur_min, ws_min)
+        raw_rem = max(0, we_min - eff_cur)
+        span = max(0, we_min - ws_min)
+        break_min = max(0, span - std_min)
+        if break_min > 0:
+            # Стандартное обеденное окно 13:00–(13:00+break_min)
+            lunch_start = max(ws_min, 13 * 60)
+            lunch_end = min(we_min, lunch_start + break_min)
+            overlap = max(0, min(we_min, lunch_end) - max(eff_cur, lunch_start))
+            raw_rem = max(0, raw_rem - overlap)
+        return min(std_min, max(0, raw_rem))
 
     @staticmethod
     def _expand_dates(start_iso: str, end_iso: str) -> list[str]:
@@ -2111,23 +2390,65 @@ class Database:
         end_date: str,
         comment: str = "",
         actor_telegram_id: int | None = None,
+        day_scope: str = "full",
+        start_time: str | None = None,
+        end_time: str | None = None,
+        duration_minutes: int | None = None,
         now: datetime | None = None,
     ) -> tuple[LeaveEvent, list[str]]:
         if event_type not in VALID_LEAVE_TYPES:
             raise ValueError(f"Invalid leave event type: {event_type}")
+        scope = str(day_scope or "full").strip().lower()
+        if scope not in VALID_DAY_SCOPES:
+            raise ValueError(f"Invalid day scope: {day_scope}")
         target_dates = self._expand_dates(start_date, end_date)
         now_dt = now or self.settings.now()
         now_iso = now_dt.isoformat()
+        now_hm = now_dt.strftime("%H:%M")
         cleaned_comment = " ".join(comment.split())[:200]
+        std_min = self.settings.standard_work_minutes
+
+        norm_start: str | None = None
+        norm_end: str | None = None
+        resolved_dur: int | None = None
+
+        if scope == "partial":
+            if start_time and end_time:
+                norm_start = normalize_arrival_hhmm(start_time)
+                norm_end = normalize_arrival_hhmm(end_time)
+                s_m = self._hm_to_minutes(norm_start)
+                e_m = self._hm_to_minutes(norm_end)
+                if e_m <= s_m:
+                    raise ValueError("Partial day end time must be after start time")
+                resolved_dur = min(std_min, max(1, e_m - s_m))
+            elif duration_minutes is not None:
+                resolved_dur = min(std_min, max(1, int(duration_minutes)))
+                if start_time:
+                    norm_start = normalize_arrival_hhmm(start_time)
+            else:
+                raise ValueError("Partial day requires start_time/end_time or duration_minutes")
+        elif scope == "rest_of_day":
+            norm_start = normalize_arrival_hhmm(start_time) if start_time else now_hm
+            norm_end = normalize_arrival_hhmm(end_time) if end_time else self.settings.work_end_str
+            if duration_minutes is not None:
+                resolved_dur = min(std_min, max(0, int(duration_minutes)))
+            else:
+                resolved_dur = self._compute_remaining_work_minutes(norm_start)
+                if resolved_dur == 0:
+                    s_m = self._hm_to_minutes(norm_start)
+                    e_m = self._hm_to_minutes(norm_end)
+                    if e_m > s_m:
+                        resolved_dur = min(std_min, e_m - s_m)
 
         async with self._lock:
             cur = await self.conn.execute(
                 """
                 INSERT INTO leave_events (
                     user_id, event_type, start_date, end_date,
-                    comment, created_by_telegram_id, created_at
+                    comment, created_by_telegram_id, created_at,
+                    day_scope, start_time, end_time, duration_minutes
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     user_id,
@@ -2137,50 +2458,77 @@ class Database:
                     cleaned_comment,
                     actor_telegram_id,
                     now_iso,
+                    scope,
+                    norm_start,
+                    norm_end,
+                    resolved_dur,
                 ),
             )
             event_id = int(cur.lastrowid)
 
             today_str = now_dt.date().isoformat()
-            now_hm = now_dt.strftime("%H:%M")
-            for d_str in target_dates:
-                # Если сотрудник отработал часть сегодняшнего дня в офисе, а затем ушёл на больничный/отпуск —
-                # закрываем открытую сессию присутствия на текущем времени, чтобы отработанные часы сохранились.
-                if event_type in ("medical", "concediu") and d_str == today_str:
-                    await self._close_open_sessions_on_leave_unlocked(
-                        user_id,
-                        d_str,
-                        close_hm=now_hm,
-                        now_iso=now_iso,
+            if scope == "full":
+                for d_str in target_dates:
+                    # Если сотрудник отработал часть сегодняшнего дня в офисе, а затем ушёл на больничный/отпуск —
+                    # закрываем открытую сессию присутствия на текущем времени, чтобы отработанные часы сохранились.
+                    if event_type in ("medical", "concediu") and d_str == today_str:
+                        await self._close_open_sessions_on_leave_unlocked(
+                            user_id,
+                            d_str,
+                            close_hm=now_hm,
+                            now_iso=now_iso,
+                        )
+                    await self.conn.execute(
+                        """
+                        INSERT INTO daily_timesheets (
+                            user_id, work_date, status, deducted_minutes,
+                            worked_minutes_override, note, is_manual_override,
+                            updated_by_telegram_id, updated_at
+                        )
+                        VALUES (?, ?, ?, 0, NULL, ?, 0, ?, ?)
+                        ON CONFLICT(user_id, work_date) DO UPDATE SET
+                            status = excluded.status,
+                            worked_minutes_override = NULL,
+                            note = CASE
+                                WHEN excluded.note != '' THEN excluded.note
+                                ELSE daily_timesheets.note
+                            END,
+                            is_manual_override = 0,
+                            updated_by_telegram_id = excluded.updated_by_telegram_id,
+                            updated_at = excluded.updated_at
+                        """,
+                        (
+                            user_id,
+                            d_str,
+                            event_type,
+                            cleaned_comment,
+                            actor_telegram_id,
+                            now_iso,
+                        ),
                     )
-                await self.conn.execute(
-                    """
-                    INSERT INTO daily_timesheets (
-                        user_id, work_date, status, deducted_minutes,
-                        worked_minutes_override, note, is_manual_override,
-                        updated_by_telegram_id, updated_at
-                    )
-                    VALUES (?, ?, ?, 0, NULL, ?, 0, ?, ?)
-                    ON CONFLICT(user_id, work_date) DO UPDATE SET
-                        status = excluded.status,
-                        worked_minutes_override = NULL,
-                        note = CASE
-                            WHEN excluded.note != '' THEN excluded.note
-                            ELSE daily_timesheets.note
-                        END,
-                        is_manual_override = 0,
-                        updated_by_telegram_id = excluded.updated_by_telegram_id,
-                        updated_at = excluded.updated_at
-                    """,
-                    (
-                        user_id,
-                        d_str,
-                        event_type,
-                        cleaned_comment,
-                        actor_telegram_id,
-                        now_iso,
-                    ),
-                )
+            else:
+                # Для части дня / остатка дня не перетираем полный статус дня на 0 часов —
+                # гарантируем наличие строки 'present' (или сохраняем текущий статус),
+                # а точный расчёт часов выполняет TimesheetService.resolve_day по leave_events.
+                for d_str in target_dates:
+                    if cleaned_comment:
+                        await self.conn.execute(
+                            """
+                            INSERT INTO daily_timesheets (
+                                user_id, work_date, status, deducted_minutes,
+                                worked_minutes_override, note, is_manual_override,
+                                updated_by_telegram_id, updated_at
+                            )
+                            VALUES (?, ?, 'present', 0, NULL, ?, 0, ?, ?)
+                            ON CONFLICT(user_id, work_date) DO UPDATE SET
+                                note = CASE
+                                    WHEN daily_timesheets.note = '' THEN excluded.note
+                                    ELSE daily_timesheets.note
+                                END,
+                                updated_at = excluded.updated_at
+                            """,
+                            (user_id, d_str, cleaned_comment, actor_telegram_id, now_iso),
+                        )
 
             await self.conn.commit()
             ev_cur = await self.conn.execute(
@@ -2215,68 +2563,70 @@ class Database:
 
             await self.conn.execute("DELETE FROM leave_events WHERE id = ?", (event_id,))
 
-            affected_dates = self._expand_dates(ev.start_date, ev.end_date)
-            for d_str in affected_dates:
-                # Проверяем, нет ли другого leave_event на эту дату
-                async with self.conn.execute(
-                    """
-                    SELECT event_type, comment FROM leave_events
-                    WHERE user_id = ? AND start_date <= ? AND end_date >= ?
-                    ORDER BY id DESC LIMIT 1
-                    """,
-                    (ev.user_id, d_str, d_str),
-                ) as other_cur:
-                    other_row = await other_cur.fetchone()
-                async with self.conn.execute(
-                    "SELECT * FROM daily_timesheets WHERE user_id = ? AND work_date = ?",
-                    (ev.user_id, d_str),
-                ) as ts_cur:
-                    ts_row = await ts_cur.fetchone()
-                if ts_row is None or bool(ts_row["is_manual_override"]):
-                    continue
-                if other_row is not None:
-                    await self.conn.execute(
+            if ev.day_scope == "full":
+                affected_dates = self._expand_dates(ev.start_date, ev.end_date)
+                for d_str in affected_dates:
+                    # Проверяем, нет ли другого полнодневного leave_event на эту дату
+                    async with self.conn.execute(
                         """
-                        UPDATE daily_timesheets
-                        SET status = ?, note = ?, updated_at = ?
-                        WHERE id = ?
+                        SELECT event_type, comment FROM leave_events
+                        WHERE user_id = ? AND start_date <= ? AND end_date >= ?
+                          AND COALESCE(day_scope, 'full') = 'full'
+                        ORDER BY id DESC LIMIT 1
                         """,
-                        (
-                            str(other_row["event_type"]),
-                            str(other_row["comment"] or ""),
-                            now_iso,
-                            int(ts_row["id"]),
-                        ),
-                    )
-                else:
-                    await self.conn.execute(
-                        """
-                        UPDATE daily_timesheets
-                        SET status = 'present', note = '', updated_at = ?
-                        WHERE id = ?
-                        """,
-                        (now_iso, int(ts_row["id"])),
-                    )
-                    # Если сегодня отменяется больничный/отпуск, а уход не отмечен —
-                    # переоткрываем сессию присутствия, которая была закрыта при оформлении отпуска/больничного.
-                    if (
-                        ev.event_type in ("medical", "concediu")
-                        and d_str == today_str
-                        and not ts_row["departure_time"]
-                    ):
-                        sessions = await self._get_presence_sessions_unlocked(ev.user_id, d_str)
-                        if sessions and sessions[-1].end_time is not None:
-                            await self.conn.execute(
-                                """
-                                UPDATE presence_sessions
-                                SET end_time = NULL, end_marked_by = NULL
-                                WHERE id = ?
-                                """,
-                                (sessions[-1].id,),
-                            )
-                    await self._recompute_day_deductions_unlocked(
-                        ev.user_id, d_str, now_iso
-                    )
+                        (ev.user_id, d_str, d_str),
+                    ) as other_cur:
+                        other_row = await other_cur.fetchone()
+                    async with self.conn.execute(
+                        "SELECT * FROM daily_timesheets WHERE user_id = ? AND work_date = ?",
+                        (ev.user_id, d_str),
+                    ) as ts_cur:
+                        ts_row = await ts_cur.fetchone()
+                    if ts_row is None or bool(ts_row["is_manual_override"]):
+                        continue
+                    if other_row is not None:
+                        await self.conn.execute(
+                            """
+                            UPDATE daily_timesheets
+                            SET status = ?, note = ?, updated_at = ?
+                            WHERE id = ?
+                            """,
+                            (
+                                str(other_row["event_type"]),
+                                str(other_row["comment"] or ""),
+                                now_iso,
+                                int(ts_row["id"]),
+                            ),
+                        )
+                    else:
+                        await self.conn.execute(
+                            """
+                            UPDATE daily_timesheets
+                            SET status = 'present', note = '', updated_at = ?
+                            WHERE id = ?
+                            """,
+                            (now_iso, int(ts_row["id"])),
+                        )
+                        # Если сегодня отменяется больничный/отпуск, а уход не отмечен —
+                        # переоткрываем сессию присутствия, которая была закрыта при оформлении отпуска/больничного.
+                        if (
+                            ev.event_type in ("medical", "concediu")
+                            and d_str == today_str
+                            and not ts_row["departure_time"]
+                        ):
+                            sessions = await self._get_presence_sessions_unlocked(ev.user_id, d_str)
+                            if sessions and sessions[-1].end_time is not None:
+                                await self.conn.execute(
+                                    """
+                                    UPDATE presence_sessions
+                                    SET end_time = NULL, end_marked_by = NULL
+                                    WHERE id = ?
+                                    """,
+                                    (sessions[-1].id,),
+                                )
+                        await self._recompute_day_deductions_unlocked(
+                            ev.user_id, d_str, now_iso
+                        )
 
             await self.conn.commit()
             return ev
@@ -2348,20 +2698,25 @@ class Database:
         duration_minutes: int | None = None,
         expected_minutes: int | None = None,
         comment: str = "",
+        will_return: bool = True,
+        after_exit_mode: str = "return",
         now: datetime | None = None,
     ) -> OfficeExit:
         if reason_type not in VALID_EXIT_REASONS:
             raise ValueError(f"Invalid exit reason: {reason_type}")
+        eff_mode = str(after_exit_mode or "return").strip().lower()
+        if eff_mode not in VALID_AFTER_EXIT_MODES:
+            eff_mode = "return"
         now_dt = now or self.settings.now()
         now_iso = now_dt.isoformat()
         start_iso = start_time or now_iso
-        is_deductible = reason_type == "personal"
+        is_deductible = reason_type == "personal" and eff_mode != "remote_rest"
         cleaned_comment = " ".join(comment.split())[:200]
 
         resolved_duration = duration_minutes
         resolved_end = end_time
         if resolved_duration is not None:
-            resolved_duration = max(1, min(24 * 60, int(resolved_duration)))
+            resolved_duration = max(0, min(24 * 60, int(resolved_duration)))
             if resolved_end is None:
                 start_dt = parse_iso_dt(start_iso, self.settings.tz)
                 resolved_end = (start_dt + timedelta(minutes=resolved_duration)).isoformat()
@@ -2389,9 +2744,9 @@ class Database:
                 INSERT INTO office_exits (
                     user_id, work_date, reason_type, is_deductible,
                     start_time, end_time, duration_minutes, expected_minutes,
-                    comment, reminded, created_at
+                    comment, reminded, created_at, will_return, after_exit_mode
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
                 """,
                 (
                     user_id,
@@ -2404,6 +2759,8 @@ class Database:
                     expected_minutes,
                     cleaned_comment,
                     now_iso,
+                    1 if will_return else 0,
+                    eff_mode,
                 ),
             )
             exit_id = int(cur.lastrowid)
@@ -2419,6 +2776,125 @@ class Database:
             row = await row_cur.fetchone()
             assert row is not None
             return self._row_to_office_exit(row)
+
+    async def record_exit_no_return(
+        self,
+        user_id: int,
+        *,
+        work_date: str,
+        after_exit_mode: str = "remote_rest",
+        reason_type: str = "personal",
+        comment: str = "",
+        actor_telegram_id: int | None = None,
+        now: datetime | None = None,
+    ) -> tuple[OfficeExit, LeaveEvent | None]:
+        """
+        Фиксирует выход из офиса без возврата сегодня:
+        - remote_rest: остаток дня удалённо (рабочие часы сохраняются, создаётся leave_event rest_of_day/remote)
+        - absent_rest: уход/отсутствие до конца дня (оставшееся время до конца рабочего дня вычитается)
+        """
+        eff_mode = str(after_exit_mode or "remote_rest").strip().lower()
+        if eff_mode not in ("remote_rest", "absent_rest"):
+            raise ValueError(f"Invalid after_exit_mode: {after_exit_mode}")
+        eff_reason = reason_type if reason_type in VALID_EXIT_REASONS else "personal"
+        now_dt = now or self.settings.now()
+        now_iso = now_dt.isoformat()
+        now_hm = now_dt.strftime("%H:%M")
+        cleaned_comment = " ".join(comment.split())[:200]
+        remaining_min = self._compute_remaining_work_minutes(now_hm)
+        work_end_dt = self.settings.work_end_dt(work_date)
+
+        if eff_mode == "remote_rest":
+            async with self._lock:
+                await self._close_open_exits_and_workdays_unlocked(user_id, work_date, now_dt)
+                cur = await self.conn.execute(
+                    """
+                    INSERT INTO office_exits (
+                        user_id, work_date, reason_type, is_deductible,
+                        start_time, end_time, duration_minutes, expected_minutes,
+                        comment, reminded, created_at, returned_at, will_return, after_exit_mode
+                    )
+                    VALUES (?, ?, ?, 0, ?, ?, 0, NULL, ?, 1, ?, ?, 0, 'remote_rest')
+                    """,
+                    (
+                        user_id,
+                        work_date,
+                        "business" if eff_reason == "business" else "personal",
+                        now_iso,
+                        now_iso,
+                        cleaned_comment,
+                        now_iso,
+                        now_iso,
+                    ),
+                )
+                exit_id = int(cur.lastrowid)
+                lv_cur = await self.conn.execute(
+                    """
+                    INSERT INTO leave_events (
+                        user_id, event_type, start_date, end_date,
+                        comment, created_by_telegram_id, created_at,
+                        day_scope, start_time, end_time, duration_minutes
+                    )
+                    VALUES (?, 'remote', ?, ?, ?, ?, ?, 'rest_of_day', ?, ?, ?)
+                    """,
+                    (
+                        user_id,
+                        work_date,
+                        work_date,
+                        cleaned_comment,
+                        actor_telegram_id,
+                        now_iso,
+                        now_hm,
+                        self.settings.work_end_str,
+                        remaining_min,
+                    ),
+                )
+                lv_id = int(lv_cur.lastrowid)
+                await self.conn.commit()
+                ex_row = await (await self.conn.execute("SELECT * FROM office_exits WHERE id = ?", (exit_id,))).fetchone()
+                lv_row = await (await self.conn.execute("SELECT * FROM leave_events WHERE id = ?", (lv_id,))).fetchone()
+                assert ex_row is not None and lv_row is not None
+                return self._row_to_office_exit(ex_row), self._row_to_leave_event(lv_row)
+
+        # absent_rest: сотрудник уходит из офиса и сегодня не вернётся и не работает удалённо
+        async with self._lock:
+            await self._close_open_exits_and_workdays_unlocked(user_id, work_date, now_dt)
+            end_iso = max(now_dt, work_end_dt).isoformat()
+            cur = await self.conn.execute(
+                """
+                INSERT INTO office_exits (
+                    user_id, work_date, reason_type, is_deductible,
+                    start_time, end_time, duration_minutes, expected_minutes,
+                    comment, reminded, created_at, returned_at, will_return, after_exit_mode
+                )
+                VALUES (?, ?, 'personal', 1, ?, ?, ?, NULL, ?, 1, ?, ?, 0, 'absent_rest')
+                """,
+                (
+                    user_id,
+                    work_date,
+                    now_iso,
+                    end_iso,
+                    remaining_min,
+                    cleaned_comment,
+                    now_iso,
+                    end_iso,
+                ),
+            )
+            exit_id = int(cur.lastrowid)
+            await self._upsert_departure_unlocked(
+                user_id,
+                work_date,
+                norm_dep=now_hm,
+                marked_by="self",
+                actor_telegram_id=actor_telegram_id,
+                cleaned_note=cleaned_comment,
+                now_dt=now_dt,
+            )
+            await self._recompute_day_deductions_unlocked(user_id, work_date, now_iso)
+            await self.conn.commit()
+            ex_row = await (await self.conn.execute("SELECT * FROM office_exits WHERE id = ?", (exit_id,))).fetchone()
+            assert ex_row is not None
+            return self._row_to_office_exit(ex_row), None
 
     async def close_open_office_exit(
         self,
@@ -3048,6 +3524,7 @@ class Database:
             """
             SELECT * FROM leave_events
             WHERE user_id = ? AND start_date <= ? AND end_date >= ?
+              AND COALESCE(day_scope, 'full') = 'full'
             """,
             (user_id, work_date, work_date),
         ) as cur:
@@ -4119,6 +4596,147 @@ class Database:
             await cursor.close()
             await self.conn.commit()
             return deleted
+
+    # ------------------------------------------------------------------
+    # Extra / Дополнительные часы (Overtime)
+    # ------------------------------------------------------------------
+
+    async def add_extra_hours(
+        self,
+        user_id: int,
+        work_date: str,
+        *,
+        minutes: int | None = None,
+        start_time: str | None = None,
+        end_time: str | None = None,
+        comment: str = "",
+        actor_telegram_id: int | None = None,
+        now: datetime | None = None,
+    ) -> ExtraHourEntry:
+        date.fromisoformat(work_date)
+        norm_start: str | None = None
+        norm_end: str | None = None
+        if start_time and end_time:
+            norm_start = normalize_arrival_hhmm(start_time)
+            norm_end = normalize_arrival_hhmm(end_time)
+            s_m = self._hm_to_minutes(norm_start)
+            e_m = self._hm_to_minutes(norm_end)
+            if e_m <= s_m:
+                raise ValueError("Extra hours end_time must be after start_time")
+            eff_minutes = min(16 * 60, max(1, e_m - s_m))
+        elif minutes is not None:
+            eff_minutes = min(16 * 60, max(1, int(minutes)))
+            if start_time:
+                norm_start = normalize_arrival_hhmm(start_time)
+        else:
+            raise ValueError("Extra hours require minutes or start_time/end_time")
+
+        cleaned_comment = " ".join(str(comment or "").split())[:240]
+        now_iso = (now or self.settings.now()).isoformat()
+        async with self._lock:
+            cur = await self.conn.execute(
+                """
+                INSERT INTO extra_hours (
+                    user_id, work_date, start_time, end_time,
+                    minutes, comment, created_by_telegram_id, created_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    user_id,
+                    work_date,
+                    norm_start,
+                    norm_end,
+                    eff_minutes,
+                    cleaned_comment,
+                    actor_telegram_id,
+                    now_iso,
+                ),
+            )
+            entry_id = int(cur.lastrowid)
+            await self.conn.commit()
+            row = await (
+                await self.conn.execute("SELECT * FROM extra_hours WHERE id = ?", (entry_id,))
+            ).fetchone()
+            assert row is not None
+            return self._row_to_extra_hour(row)
+
+    async def list_user_extra_hours(
+        self,
+        user_id: int,
+        *,
+        from_date: str | None = None,
+        limit: int = 30,
+    ) -> list[ExtraHourEntry]:
+        safe_limit = max(1, min(int(limit), 200))
+        if from_date is not None:
+            rows = await self._fetchall(
+                """
+                SELECT * FROM extra_hours
+                WHERE user_id = ? AND work_date >= ?
+                ORDER BY work_date DESC, id DESC
+                LIMIT ?
+                """,
+                (user_id, from_date, safe_limit),
+            )
+        else:
+            rows = await self._fetchall(
+                """
+                SELECT * FROM extra_hours
+                WHERE user_id = ?
+                ORDER BY work_date DESC, id DESC
+                LIMIT ?
+                """,
+                (user_id, safe_limit),
+            )
+        return [self._row_to_extra_hour(r) for r in rows]
+
+    async def get_extra_hours_range(
+        self,
+        start_date: str,
+        end_date: str,
+        *,
+        user_id: int | None = None,
+    ) -> list[ExtraHourEntry]:
+        if user_id is not None:
+            rows = await self._fetchall(
+                """
+                SELECT * FROM extra_hours
+                WHERE user_id = ? AND work_date BETWEEN ? AND ?
+                ORDER BY work_date ASC, id ASC
+                """,
+                (user_id, start_date, end_date),
+            )
+        else:
+            rows = await self._fetchall(
+                """
+                SELECT * FROM extra_hours
+                WHERE work_date BETWEEN ? AND ?
+                ORDER BY work_date ASC, user_id ASC, id ASC
+                """,
+                (start_date, end_date),
+            )
+        return [self._row_to_extra_hour(r) for r in rows]
+
+    async def delete_extra_hours(
+        self,
+        entry_id: int,
+        *,
+        user_id: int | None = None,
+    ) -> ExtraHourEntry | None:
+        async with self._lock:
+            row = await (
+                await self.conn.execute("SELECT * FROM extra_hours WHERE id = ?", (entry_id,))
+            ).fetchone()
+            if row is None:
+                return None
+            entry = self._row_to_extra_hour(row)
+            if user_id is not None and entry.user_id != user_id:
+                return None
+            await self.conn.execute("DELETE FROM extra_hours WHERE id = ?", (entry_id,))
+            await self.conn.commit()
+            return entry
+
 
 
 

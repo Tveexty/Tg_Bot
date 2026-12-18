@@ -1,1088 +1,635 @@
 <!DOCTYPE html>
-<html lang="ru" data-theme="dark">
+<html lang="ru" data-theme="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>TimeTrack — Учёт рабочего времени</title>
-  <meta name="description" content="Интерактивное Telegram Mini App учёта рабочего времени (презумпция присутствия)." />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Crowe Portal · Учёт рабочего времени</title>
+  <meta name="description" content="Корпоративный сервис учёта рабочего времени Crowe: присутствие, выходы, частичные дни, удалёнка и Extra-часы." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="/app/style.css?v=11" />
+  <link rel="stylesheet" href="/app/style.css?v=12" />
 </head>
 <body>
-  <div id="app" class="app-root">
-    <!-- Фирменная золотистая дугообразная шапка -->
-    <header class="curved-hero">
-      <div class="hero-top-controls">
-        <div class="lang-pill" id="headerLangSwitch" role="tablist" aria-label="Language">
-          <div class="lang-pill-thumb" id="headerLangThumb"></div>
-          <button type="button" class="lang-btn" data-lang="ro" role="tab">RO</button>
-          <button type="button" class="lang-btn" data-lang="ru" role="tab">RU</button>
-          <button type="button" class="lang-btn" data-lang="en" role="tab">EN</button>
-        </div>
+  <div id="app" class="portal-shell">
+    <!-- Mobile backdrop for left sidebar drawer -->
+    <div id="sidebarBackdrop" class="sidebar-backdrop hidden"></div>
 
-        <div class="hero-top-right">
-          <button type="button" class="hero-assist-btn" id="btnHeaderAssistant" aria-label="Assistant" title="Assistant">
-            <svg class="assist-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 3l1.9 4.7L18.5 9.5l-4.6 1.8L12 16l-1.9-4.7L5.5 9.5l4.6-1.8L12 3z" />
-              <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z" />
-            </svg>
-            <span id="btnHeaderAssistantText">Помощник</span>
-          </button>
-
-          <button type="button" class="hero-round-btn" id="btnHeaderTheme" aria-label="Toggle theme" title="Theme">
-            <svg id="themeIconSun" class="theme-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="4" />
-              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
-            </svg>
-            <svg id="themeIconMoon" class="theme-svg hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-            </svg>
-          </button>
+    <!-- Left-column corporate navigation sidebar (Crowe Portal layout) -->
+    <aside id="portalSidebar" class="portal-sidebar" aria-label="Primary navigation">
+      <div class="sidebar-brand">
+        <div class="brand-mark">C</div>
+        <div class="brand-meta">
+          <strong class="brand-name">Crowe Portal</strong>
+          <span class="brand-sub" id="sidebarBrandSub">Учёт рабочего времени</span>
         </div>
+        <button type="button" class="icon-btn sidebar-close-btn" id="btnCloseSidebar" aria-label="Close menu">✕</button>
       </div>
 
-      <div class="hero-brand-center">
-        <div class="hero-brand-title">
-          <span class="hero-brand-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="9.5" />
-              <polyline points="12 6.5 12 12 15.8 14.2" />
-            </svg>
-          </span>
-          <span>TimeTrack</span>
-        </div>
-        <p class="hero-brand-sub" id="heroBrandSub">Учёт рабочего времени</p>
-        <div class="hero-date-pill">
-          <svg class="pill-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <nav class="sidebar-nav" id="sidebarNav">
+        <button type="button" class="nav-item active" data-tab="tabHome">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5" />
+            <polyline points="12 7 12 12 15.5 14" />
+          </svg>
+          <span data-i18n="navHome">Сегодня</span>
+        </button>
+
+        <button type="button" class="nav-item" data-tab="tabCalendar">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect x="3" y="4" width="18" height="18" rx="3" />
             <line x1="16" y1="2" x2="16" y2="6" />
             <line x1="8" y1="2" x2="8" y2="6" />
             <line x1="3" y1="10" x2="21" y2="10" />
           </svg>
-          <span id="heroDatePillText">Загрузка...</span>
-        </div>
-      </div>
+          <span data-i18n="navCalendar">Календарь</span>
+        </button>
 
-      <svg class="hero-curve" viewBox="0 0 400 28" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M0,0 Q200,36 400,0 L400,28 L0,28 Z" />
-      </svg>
-    </header>
+        <button type="button" class="nav-item" data-tab="tabHistory">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+            <line x1="16" y1="13" x2="8" y2="13" />
+            <line x1="16" y1="17" x2="8" y2="17" />
+          </svg>
+          <span data-i18n="navHistory">Заявки и Extra</span>
+        </button>
 
-    <div class="app-body">
-      <!-- Экран открытия вне Telegram -->
-      <main id="telegramOnlyView" class="view-stack hidden">
-        <section class="card tg-only-card animate-in">
-          <div class="tg-only-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M22 2L11 13" />
-              <polygon points="22 2 15 22 11 13 2 9 22 2" />
-            </svg>
-          </div>
-          <h2 class="tg-only-title" id="tgOnlyTitle">Откройте через Telegram</h2>
-          <p class="tg-only-desc" id="tgOnlyDesc">TimeTrack Mini App работает внутри Telegram-бота @CroweTime_bot. Откройте бота и нажмите кнопку запуска приложения для синхронизации рабочего времени.</p>
-          <a href="https://t.me/CroweTime_bot" target="_blank" rel="noopener noreferrer" class="btn btn-gold tg-only-link" id="tgOnlyBotLink">
-            <span id="tgOnlyBotBtnText">Открыть @CroweTime_bot</span>
-          </a>
-        </section>
-      </main>
+        <button type="button" class="nav-item" data-tab="tabAssistant">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+          </svg>
+          <span data-i18n="navAssistant">Ассистент</span>
+        </button>
 
-      <!-- Скелетон загрузки -->
-      <main id="loadingView" class="view-stack">
-        <div class="card skeleton-card">
-          <div class="skeleton-line w-45"></div>
-          <div class="skeleton-line w-80 tall"></div>
-          <div class="skeleton-line w-60"></div>
-        </div>
-        <div class="actions-grid">
-          <div class="card skeleton-tile"></div>
-          <div class="card skeleton-tile"></div>
-          <div class="card skeleton-tile"></div>
-          <div class="card skeleton-tile"></div>
-        </div>
-      </main>
-
-      <!-- Экран регистрации для новых сотрудников -->
-      <main id="onboardingView" class="view-stack hidden">
-        <section class="card onboarding-card animate-in">
-          <div class="onb-badge" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-              <circle cx="12" cy="7" r="4" />
-            </svg>
-          </div>
-          <h2 class="onb-title" id="onbTitle">Добро пожаловать!</h2>
-          <p class="onb-sub" id="onbSubtitle">Выберите язык и представьтесь, чтобы отмечать отпуск, больничный, удалёнку и выходы.</p>
-
-          <div class="lang-grid-3" id="onbLangGrid">
-            <button type="button" class="lang-card" data-lang="ro">
-              <span class="lang-card-code">RO</span>
-              <span class="lang-card-name">Română</span>
-            </button>
-            <button type="button" class="lang-card" data-lang="ru">
-              <span class="lang-card-code">RU</span>
-              <span class="lang-card-name">Русский</span>
-            </button>
-            <button type="button" class="lang-card" data-lang="en">
-              <span class="lang-card-code">EN</span>
-              <span class="lang-card-name">English</span>
-            </button>
-          </div>
-
-          <div id="onbInputStep" class="onb-step">
-            <label for="onbFullNameInput" class="field-label" id="onbNameLabel">Имя и Фамилия</label>
-            <input type="text" id="onbFullNameInput" class="text-input" maxlength="100" autocomplete="name" placeholder="Максим Кистол" />
-            <p class="field-error hidden" id="onbNameError"></p>
-            <button type="button" class="btn btn-gold btn-full btn-lg" id="onbContinueBtn">
-              <span id="onbContinueText">Продолжить</span>
-            </button>
-          </div>
-
-          <div id="onbConfirmStep" class="onb-step hidden">
-            <div class="verify-box">
-              <span class="verify-label" id="onbVerifyLabel">Проверьте ФИО</span>
-              <strong class="verify-value" id="onbVerifyValue"></strong>
-              <span class="verify-hint" id="onbVerifyHint">Если есть опечатка — нажмите «Изменить».</span>
-            </div>
-            <div class="btn-row">
-              <button type="button" class="btn btn-secondary" id="onbEditBtn">
-                <span id="onbEditText">Изменить</span>
-              </button>
-              <button type="button" class="btn btn-gold" id="onbConfirmBtn">
-                <span id="onbConfirmText">Подтвердить</span>
-              </button>
-            </div>
-          </div>
-
-          <div id="onbClaimStep" class="onb-step hidden">
-            <div class="verify-box claim-box">
-              <span class="verify-label" id="onbClaimLabel">Вы уже есть в базе данных?</span>
-              <p class="claim-prompt" id="onbClaimPrompt"></p>
-              <div id="onbClaimMatches" class="claim-matches-list"></div>
-            </div>
-            <button type="button" class="btn btn-secondary btn-full" id="onbClaimCreateNewBtn">
-              <span id="onbClaimCreateNewText">Нет, создать новый профиль</span>
-            </button>
-            <button type="button" class="btn btn-ghost btn-full" id="onbClaimBackBtn" style="margin-top:6px">
-              <span id="onbClaimBackText">← Изменить ФИО</span>
-            </button>
-          </div>
-        </section>
-      </main>
-
-      <!-- Основное приложение -->
-      <main id="mainView" class="view-stack hidden">
-        <!-- Вкладка 1: Главная -->
-        <section id="tabHome" class="tab-panel active" role="tabpanel">
-          <!-- Приветствие с золотым аватаром -->
-          <div class="greeting-row">
-            <div class="greeting-left">
-              <div class="gold-avatar" id="userAvatar">TT</div>
-              <p class="greeting-text">
-                <span id="greetingPrefix">Привет,</span> <strong id="userDisplayName">—</strong>!
-              </p>
-            </div>
-            <span class="live-clock mono" id="liveClock">09:00</span>
-          </div>
-
-          <!-- Карточка статуса на сегодня -->
-          <article class="status-hero-card" id="todayStatusCard" data-status="present">
-            <span class="status-hero-kicker" id="todayStatusKicker">Статус на сегодня:</span>
-            <div class="status-hero-main">
-              <span class="status-hero-icon" id="todayStatusIcon" aria-hidden="true"></span>
-              <strong class="status-hero-title" id="todayStatusTitle">Присутствует — 00:00:00</strong>
-            </div>
-            <p class="status-hero-sub" id="todayStatusSub">С 09:00 (авто) · норма дня 9 ч</p>
-            <div class="status-arrival-pill hidden" id="todayArrivalPill">
-              <svg class="pill-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="9.5" />
-                <polyline points="12 7 12 12 15.5 14" />
-              </svg>
-              <span id="todayArrivalPillText">Приход зафиксирован: 09:00</span>
-            </div>
-            <div class="status-arrival-pill departure-pill hidden" id="todayDeparturePill">
-              <svg class="pill-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                <polyline points="16 17 21 12 16 7" />
-                <line x1="21" y1="12" x2="9" y2="12" />
-              </svg>
-              <span id="todayDeparturePillText">Уход зафиксирован: 18:00</span>
-            </div>
-            <div class="status-arrival-pill sessions-pill hidden" id="todaySessionsPill">
-              <svg class="pill-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
-              </svg>
-              <span id="todaySessionsPillText" class="mono">09:00–12:00; 15:00–18:00</span>
-            </div>
-            <div class="hero-presence-actions">
-              <button type="button" class="checkin-hero-btn" id="btnCheckInOffice">
-                <svg class="pill-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-                <span id="btnCheckInOfficeText">Присутствую на рабочем месте</span>
-              </button>
-              <button type="button" class="checkout-hero-btn hidden" id="btnCheckOutOffice">
-                <svg class="pill-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                  <polyline points="16 17 21 12 16 7" />
-                  <line x1="21" y1="12" x2="9" y2="12" />
-                </svg>
-                <span id="btnCheckOutOfficeText">Я ушёл (завершить день)</span>
-              </button>
-              <button type="button" class="checkout-hero-btn restore-hero-btn hidden" id="btnUndoCheckOut">
-                <svg class="pill-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polyline points="1 4 1 10 7 10" />
-                  <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
-                </svg>
-                <span id="btnUndoCheckOutText">Я ещё на работе (вернуть)</span>
-              </button>
-            </div>
-            <p class="status-hero-tip" id="todayStatusHint">Отмечайте приход и уход здесь — время дня считается автоматически.</p>
-          </article>
-
-          <!-- Баннер открытого выхода из офиса (если сотрудник сейчас вышел) -->
-          <article class="card open-exit-card hidden" id="openExitCard">
-            <div class="open-exit-top">
-              <div class="open-exit-icon" id="openExitIcon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                  <polyline points="16 17 21 12 16 7" />
-                  <line x1="21" y1="12" x2="9" y2="12" />
-                </svg>
-              </div>
-              <div class="open-exit-meta">
-                <span class="open-exit-kicker" id="openExitKicker">Вы сейчас вне офиса</span>
-                <strong class="open-exit-title" id="openExitTitle">По личным делам</strong>
-                <p class="open-exit-sub" id="openExitSub">С 14:10 · прошло 15 мин</p>
-              </div>
-            </div>
-            <p class="card-caption open-exit-tip" id="openExitHint">Нажмите «Вернуться», когда придёте обратно — фактическое время отсутствия сохранится.</p>
-            <button type="button" class="btn btn-emerald btn-full btn-lg" id="btnReturnOffice">
-              <span id="btnReturnOfficeText">Вернулся в офис</span>
-            </button>
-          </article>
-
-          <!-- 4 основные кнопки сотрудника (Сетка 2x2) -->
-          <section class="actions-block">
-            <div class="block-head-stack">
-              <h2 class="block-kicker" id="lblActionsKicker">Отметить отсутствие или режим</h2>
-              <p class="block-sub-hint" id="lblActionsDesc">Выберите нужный пункт, чтобы отметить даты или выход в табеле.</p>
-            </div>
-            <div class="actions-grid">
-              <button type="button" class="menu-card card-concediu" id="btnOpenConcediu">
-                <span class="menu-card-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M12 3a9 9 0 0 1 9 9H3a9 9 0 0 1 9-9z" />
-                    <path d="M12 12v8a2 2 0 0 1-4 0" />
-                    <line x1="12" y1="3" x2="12" y2="2" />
-                  </svg>
-                </span>
-                <strong class="menu-card-title" id="titleConcediu">Отпуск</strong>
-                <span class="menu-card-sub" id="subConcediu">Выберите день или период отдыха</span>
-              </button>
-
-              <button type="button" class="menu-card card-medical" id="btnOpenMedical">
-                <span class="menu-card-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="3" y="4" width="18" height="16" rx="3" />
-                    <path d="M12 8v8M8 12h8" />
-                  </svg>
-                </span>
-                <strong class="menu-card-title" id="titleMedical">Больничный</strong>
-                <span class="menu-card-sub" id="subMedical">Отметьте дни болезни в табеле</span>
-              </button>
-
-              <button type="button" class="menu-card card-remote" id="btnOpenRemote">
-                <span class="menu-card-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M3 10.5L12 3l9 7.5" />
-                    <path d="M5 9.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19V9.5" />
-                    <rect x="9" y="13" width="6" height="4.5" rx="0.8" />
-                  </svg>
-                </span>
-                <strong class="menu-card-title" id="titleRemote">Удалёнка</strong>
-                <span class="menu-card-sub" id="subRemote">Работа из дома — полный день</span>
-              </button>
-
-              <button type="button" class="menu-card card-exit" id="btnOpenExit">
-                <span class="menu-card-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                    <polyline points="16 17 21 12 16 7" />
-                    <line x1="21" y1="12" x2="9" y2="12" />
-                  </svg>
-                </span>
-                <strong class="menu-card-title" id="titleExit">Выход из офиса</strong>
-                <span class="menu-card-sub" id="subExit">Отметьте уход и возврат в офис</span>
-              </button>
-            </div>
-          </section>
-
-          <!-- Выходы из офиса сегодня -->
-          <section class="card today-exits-card hidden" id="todayExitsCard">
-            <h3 class="card-heading" id="lblTodayExits">Выходы из офиса сегодня</h3>
-            <p class="card-caption section-desc" id="todayExitsDesc">Когда вернётесь — нажмите «Вернуться», чтобы сохранить фактическое время отсутствия.</p>
-            <div id="todayExitsList" class="records-list"></div>
-          </section>
-        </section>
-
-        <!-- Вкладка 2: Личный календарь и записи -->
-        <section id="tabCalendar" class="tab-panel" role="tabpanel">
-          <div class="month-nav-bar card">
-            <button type="button" class="month-arrow" id="btnPrevMonth" aria-label="Previous month">‹</button>
-            <div class="month-title-box">
-              <strong id="calMonthTitle">Декабрь 2026</strong>
-              <span id="calMonthSummary" class="month-sub-stat">0 / 0 дн. · 0 ч</span>
-            </div>
-            <button type="button" class="month-arrow" id="btnNextMonth" aria-label="Next month">›</button>
-          </div>
-
-          <!-- Посещаемость за месяц (сколько дней пришёл в офис) -->
-          <article class="card attendance-summary-card" id="calAttendanceCard">
-            <div class="attendance-head">
-              <div class="attendance-title-wrap">
-                <span class="attendance-kicker" id="lblAttendedKicker">Пришёл в офис</span>
-                <strong class="attendance-big mono" id="valAttendedDays">0 дн.</strong>
-              </div>
-              <span class="attendance-pill mono" id="valAttendedOf">из 0 раб. дн.</span>
-            </div>
-            <div class="attendance-bar-track" aria-hidden="true">
-              <div class="attendance-bar-fill" id="attendanceBarFill" style="width: 0%"></div>
-            </div>
-            <p class="attendance-sub" id="valAttendedSub">Пройдено: 0 ч · За весь месяц: 0 дн. (0 ч)</p>
-          </article>
-
-          <div class="mini-kpi-grid">
-            <div class="card mini-kpi">
-              <span class="mini-kpi-label" id="kpiLblHours">Часы</span>
-              <strong class="mini-kpi-val mono" id="kpiValHours">0 ч</strong>
-            </div>
-            <div class="card mini-kpi">
-              <span class="mini-kpi-label" id="kpiLblConcediu">Отпуск</span>
-              <strong class="mini-kpi-val mono amber" id="kpiValConcediu">0</strong>
-            </div>
-            <div class="card mini-kpi">
-              <span class="mini-kpi-label" id="kpiLblMedical">Больн.</span>
-              <strong class="mini-kpi-val mono rose" id="kpiValMedical">0</strong>
-            </div>
-            <div class="card mini-kpi">
-              <span class="mini-kpi-label" id="kpiLblRemote">Удалёнка</span>
-              <strong class="mini-kpi-val mono sky" id="kpiValRemote">0</strong>
-            </div>
-          </div>
-
-          <article class="card cal-card">
-            <p class="card-caption cal-tip" id="calGridHint">Нажмите на любой день, чтобы увидеть часы или быстро отметить статус.</p>
-            <div class="cal-weekdays" id="personalCalWeekdays"></div>
-            <div class="cal-grid" id="personalCalGrid"></div>
-            <div class="cal-legend">
-              <span><i class="dot present"></i><em id="legPresent">Офис</em></span>
-              <span><i class="dot remote"></i><em id="legRemote">Удалёнка</em></span>
-              <span><i class="dot concediu"></i><em id="legConcediu">Отпуск</em></span>
-              <span><i class="dot medical"></i><em id="legMedical">Больничный</em></span>
-            </div>
-          </article>
-
-          <!-- Интерактивная карточка выбранного дня календаря -->
-          <article class="card day-detail-card hidden" id="calDayDetailCard">
-            <div class="day-detail-head">
-              <div>
-                <strong class="day-detail-date" id="dayDetailDate">—</strong>
-                <span class="day-detail-hours mono" id="dayDetailHours">—</span>
-              </div>
-              <span class="day-detail-badge" id="dayDetailBadge">—</span>
-            </div>
-            <p class="day-detail-arrival hidden" id="dayDetailArrival"></p>
-            <p class="day-detail-note hidden" id="dayDetailNote"></p>
-            <div class="day-detail-actions">
-              <button type="button" class="quick-day-btn q-concediu" id="btnDayQuickConcediu">Отпуск</button>
-              <button type="button" class="quick-day-btn q-medical" id="btnDayQuickMedical">Больничный</button>
-              <button type="button" class="quick-day-btn q-remote" id="btnDayQuickRemote">Удалёнка</button>
-            </div>
-          </article>
-
-          <article class="card">
-            <h3 class="card-heading" id="lblMyLeavesTitle">Мои записи и отпуска</h3>
-            <p class="card-caption section-desc" id="myLeavesDesc">Запланированные отпуска, больничные и удалёнка. Любую запись можно удалить.</p>
-            <div id="myLeavesList" class="records-list"></div>
-          </article>
-        </section>
-
-        <!-- Вкладка 3 (только для админов): Кто сейчас в офисе -->
-        <section id="tabOffice" class="tab-panel" role="tabpanel">
-          <article class="card roster-header-card">
-            <div class="roster-header-top">
-              <div class="roster-header-info">
-                <h2 class="roster-title" id="lblOfficeRosterTitle">Кто сейчас в офисе</h2>
-                <p class="roster-meta" id="officeRosterMeta">—</p>
-                <p class="card-caption roster-desc" id="officeRosterDesc">Переключайте статусы ниже, чтобы отметить приход или завершить день.</p>
-              </div>
-              <button type="button" class="roster-refresh-btn" id="btnRefreshRoster" aria-label="Refresh">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polyline points="23 4 23 10 17 10" />
-                  <polyline points="1 20 1 14 7 14" />
-                  <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
-                </svg>
-              </button>
-            </div>
-
-            <div class="roster-filters" id="officeFilterBar" role="tablist">
-              <button type="button" class="roster-chip active chip-in" data-bucket="in_office" role="tab">
-                <span class="roster-chip-label" id="lblFilterInOffice">В офисе</span>
-                <strong class="roster-chip-count mono" id="cntOfficeIn">0</strong>
-              </button>
-              <button type="button" class="roster-chip chip-remote" data-bucket="remote" role="tab">
-                <span class="roster-chip-label" id="lblFilterRemote">Удалёнка</span>
-                <strong class="roster-chip-count mono" id="cntOfficeRemote">0</strong>
-              </button>
-              <button type="button" class="roster-chip chip-out" data-bucket="out_now" role="tab">
-                <span class="roster-chip-label" id="lblFilterOut">Вышли</span>
-                <strong class="roster-chip-count mono" id="cntOfficeOut">0</strong>
-              </button>
-              <button type="button" class="roster-chip chip-departed" data-bucket="departed" role="tab">
-                <span class="roster-chip-label" id="lblFilterDeparted">Ушли</span>
-                <strong class="roster-chip-count mono" id="cntOfficeDeparted">0</strong>
-              </button>
-              <button type="button" class="roster-chip chip-away" data-bucket="away" role="tab">
-                <span class="roster-chip-label" id="lblFilterAway">Отсутствуют</span>
-                <strong class="roster-chip-count mono" id="cntOfficeAway">0</strong>
-              </button>
-            </div>
-
-            <div class="roster-search-wrap">
-              <svg class="roster-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="11" cy="11" r="7.5" />
-                <line x1="21" y1="21" x2="16.65" y2="16.65" />
-              </svg>
-              <input type="search" id="officeSearchInput" class="roster-search-input" maxlength="80" autocomplete="off" placeholder="Поиск по ФИО..." />
-            </div>
-
-            <div class="roster-admin-bar">
-              <button type="button" class="roster-bar-btn danger" id="btnRosterClearAll">
-                <span id="btnRosterClearAllText">🧹 Убрать у всех</span>
-              </button>
-              <button type="button" class="roster-bar-btn schedule" id="btnRosterAutoClear">
-                <span id="btnRosterAutoClearText">⏰ Авто-сброс: 22:00</span>
-              </button>
-            </div>
-          </article>
-
-          <div id="officeRosterList" class="roster-list"></div>
-
-          <button type="button" class="btn btn-secondary btn-full roster-admin-btn" id="btnOfficeOpenAdmin">
-            <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="3" y="3" width="18" height="18" rx="3" />
-              <path d="M8 15v-4M12 15V9M16 15v-6" />
-            </svg>
-            <span id="btnOfficeOpenAdminText">Открыть Веб-Админку</span>
-          </button>
-        </section>
-
-        <!-- Вкладка 4: Профиль сотрудника -->
-        <section id="tabProfile" class="tab-panel" role="tabpanel">
-          <!-- Карточка сотрудника + статус на сегодня -->
-          <article class="card profile-hero-card">
-            <div class="profile-hero-top">
-              <div class="gold-avatar lg" id="profAvatar">TT</div>
-              <div class="profile-hero-meta">
-                <h2 class="prof-name" id="profName">—</h2>
-                <p class="prof-role-line" id="profRoleLine">
-                  <span id="profRole">Сотрудник</span>
-                  <span class="meta-sep" aria-hidden="true">·</span>
-                  <span id="profMemberSince">—</span>
-                </p>
-                <p class="prof-handle mono" id="profHandle">—</p>
-              </div>
-            </div>
-
-            <div class="prof-today-strip" id="profTodayStrip">
-              <div class="prof-today-left">
-                <span class="prof-today-kicker" id="profTodayKicker">Сегодня</span>
-                <strong class="prof-today-status" id="profTodayStatus">—</strong>
-                <span class="prof-today-detail" id="profTodayDetail">—</span>
-              </div>
-              <div class="prof-today-right">
-                <strong class="prof-today-hours mono" id="profTodayHours">0 / 9 ч</strong>
-                <button type="button" class="prof-link-btn" id="btnProfGoHome">На главную ›</button>
-              </div>
-            </div>
-          </article>
-
-          <!-- Личная статистика за месяц и год -->
-          <article class="card prof-stats-card">
-            <div class="prof-section-head">
-              <div>
-                <h3 class="card-heading" id="profStatsTitle">Моя статистика</h3>
-                <p class="card-caption" id="profStatsPeriod">—</p>
-              </div>
-              <span class="prof-balance mono" id="profHoursBalance">—</span>
-            </div>
-
-            <div class="prof-progress-wrap">
-              <div class="prof-progress-row">
-                <span id="profProgressLabel">Отработано за месяц</span>
-                <strong class="mono" id="profProgressValue">0 ч / 0 ч</strong>
-              </div>
-              <div class="attendance-bar-track" aria-hidden="true">
-                <div class="attendance-bar-fill" id="profProgressFill" style="width: 0%"></div>
-              </div>
-            </div>
-
-            <div class="prof-kpi-grid">
-              <div class="prof-kpi-tile">
-                <span class="prof-kpi-label" id="profKpiOfficeLbl">В офисе</span>
-                <strong class="prof-kpi-val mono emerald" id="profKpiOfficeVal">0 дн.</strong>
-                <span class="prof-kpi-sub mono" id="profKpiOfficeSub">из 0 раб. дн.</span>
-              </div>
-              <div class="prof-kpi-tile">
-                <span class="prof-kpi-label" id="profKpiRemoteLbl">Удалёнка</span>
-                <strong class="prof-kpi-val mono sky" id="profKpiRemoteVal">0 дн.</strong>
-                <span class="prof-kpi-sub" id="profKpiRemoteSub">за этот месяц</span>
-              </div>
-              <div class="prof-kpi-tile">
-                <span class="prof-kpi-label" id="profKpiLeaveLbl">Отпуск / Больн.</span>
-                <strong class="prof-kpi-val mono amber" id="profKpiLeaveVal">0 / 0</strong>
-                <span class="prof-kpi-sub" id="profKpiLeaveSub">дн. в месяце</span>
-              </div>
-              <div class="prof-kpi-tile">
-                <span class="prof-kpi-label" id="profKpiAvgArrLbl">Средний приход</span>
-                <strong class="prof-kpi-val mono" id="profKpiAvgArrVal">—</strong>
-                <span class="prof-kpi-sub" id="profKpiAvgArrSub">по отметкам</span>
-              </div>
-            </div>
-
-            <div class="info-rows prof-detail-rows">
-              <div class="info-row">
-                <span id="profLblExitsMonth">Выходы из офиса (месяц)</span>
-                <strong class="mono" id="profValExitsMonth">0</strong>
-              </div>
-              <div class="info-row">
-                <span id="profLblDeductedMonth">Вычеты за месяц</span>
-                <strong class="mono" id="profValDeductedMonth">0 ч</strong>
-              </div>
-              <div class="info-row">
-                <span id="profLblYearTotals">Итого за год</span>
-                <strong class="mono" id="profValYearTotals">—</strong>
-              </div>
-            </div>
-          </article>
-
-          <!-- Ближайшие отпуска и записи -->
-          <article class="card prof-upcoming-card">
-            <div class="prof-section-head">
-              <div>
-                <h3 class="card-heading" id="profUpcomingTitle">Ближайшие записи</h3>
-                <p class="card-caption" id="profUpcomingSub">Отпуск, больничный и запланированная удалёнка</p>
-              </div>
-              <span class="prof-upcoming-count mono" id="profUpcomingCount">0</span>
-            </div>
-            <div id="profUpcomingList" class="records-list"></div>
-            <button type="button" class="btn btn-secondary btn-full" id="btnProfOpenCalendar">
-              <span id="btnProfOpenCalendarText">Открыть календарь и записи</span>
-            </button>
-          </article>
-
-          <!-- Кнопка перехода в Веб-Админку (видна только администраторам) -->
-          <article class="card admin-promo-card hidden" id="adminPromoCard">
-            <div class="admin-promo-head">
-              <span class="admin-promo-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="3" y="3" width="18" height="18" rx="3" />
-                  <path d="M8 15v-4M12 15V9M16 15v-6" />
-                </svg>
-              </span>
-              <div>
-                <h3 class="card-heading" id="adminPromoTitle">Веб-Админка табеля</h3>
-                <p class="card-caption" id="adminPromoSub">Редактирование дней, часов и выгрузка 2 форматов Excel</p>
-              </div>
-            </div>
-            <button type="button" class="btn btn-gold btn-full" id="btnOpenAdminPanel">
-              <span id="btnOpenAdminPanelText">Открыть Веб-Админку</span>
-            </button>
-          </article>
-
-          <!-- Настройки интерфейса: язык и тема -->
-          <article class="card settings-card">
-            <h3 class="card-heading" id="profLangTitle">Язык и оформление</h3>
-            <p class="card-caption" id="profLangSub">Синхронизируется с Telegram-ботом</p>
-            <div class="lang-grid-3" id="profLangGrid">
-              <button type="button" class="lang-card" data-lang="ro">
-                <span class="lang-card-code">RO</span>
-                <span class="lang-card-name">Română</span>
-              </button>
-              <button type="button" class="lang-card" data-lang="ru">
-                <span class="lang-card-code">RU</span>
-                <span class="lang-card-name">Русский</span>
-              </button>
-              <button type="button" class="lang-card" data-lang="en">
-                <span class="lang-card-code">EN</span>
-                <span class="lang-card-name">English</span>
-              </button>
-            </div>
-            <div class="prof-theme-row">
-              <span class="prof-theme-label" id="profThemeLabel">Тема приложения</span>
-              <div class="segmented-2 prof-theme-switch" id="profThemeSwitch" data-pos="0">
-                <div class="segmented-thumb"></div>
-                <button type="button" class="seg-btn active" data-theme-choice="dark" id="btnProfThemeDark">Тёмная</button>
-                <button type="button" class="seg-btn" data-theme-choice="light" id="btnProfThemeLight">Светлая</button>
-              </div>
-            </div>
-          </article>
-
-          <!-- График и правила учёта -->
-          <article class="card settings-card">
-            <h3 class="card-heading" id="profNormTitle">График и правила учёта</h3>
-            <p class="card-caption" id="profNormDesc">В рабочие дни норма засчитывается автоматически, а личные выходы вычитаются.</p>
-            <div class="info-rows">
-              <div class="info-row">
-                <span id="profLblNorm">Норма по умолчанию</span>
-                <strong class="mono" id="profValNorm">9 ч / день</strong>
-              </div>
-              <div class="info-row">
-                <span id="profLblHours">Рабочий график</span>
-                <strong class="mono" id="profValHours">09:00 – 18:00</strong>
-              </div>
-              <div class="info-row">
-                <span id="profLblLunch">Обеденный перерыв</span>
-                <strong class="mono" id="profValLunch">30 мин</strong>
-              </div>
-              <div class="info-row">
-                <span id="profLblTz">Часовой пояс</span>
-                <strong class="mono" id="profValTz">Europe/Chisinau</strong>
-              </div>
-              <div class="info-row">
-                <span id="profLblBot">Telegram-бот</span>
-                <a href="https://t.me/CroweTime_bot" target="_blank" rel="noopener noreferrer" class="prof-bot-link mono" id="profValBot">@CroweTime_bot</a>
-              </div>
-            </div>
-          </article>
-        </section>
-      </main>
-    </div>
-
-    <!-- Нижняя плавающая навигация -->
-    <nav id="bottomNav" class="bottom-nav hidden" aria-label="Navigation">
-      <div class="bottom-nav-indicator" id="bottomNavIndicator"></div>
-      <button type="button" class="nav-item active" data-tab="tabHome">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M3 10.5L12 3l9 7.5" />
-          <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5" />
-        </svg>
-        <span id="navHomeLabel">Главная</span>
-      </button>
-      <button type="button" class="nav-item" data-tab="tabCalendar">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="3" y="4" width="18" height="18" rx="3" />
-          <line x1="16" y1="2" x2="16" y2="6" />
-          <line x1="8" y1="2" x2="8" y2="6" />
-          <line x1="3" y1="10" x2="21" y2="10" />
-        </svg>
-        <span id="navCalLabel">Календарь</span>
-      </button>
-      <button type="button" class="nav-item hidden" id="navOfficeBtn" data-tab="tabOffice">
-        <span class="nav-icon-wrap">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <button type="button" class="nav-item hidden" data-tab="tabOffice" id="navItemOffice">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
             <circle cx="9" cy="7" r="4" />
             <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
             <path d="M16 3.13a4 4 0 0 1 0 7.75" />
           </svg>
-          <span class="nav-badge hidden mono" id="navOfficeBadge">0</span>
-        </span>
-        <span id="navOfficeLabel">В офисе</span>
-      </button>
-      <button type="button" class="nav-item" data-tab="tabProfile">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-          <circle cx="12" cy="7" r="4" />
-        </svg>
-        <span id="navProfileLabel">Профиль</span>
-      </button>
-    </nav>
-  </div>
+          <span data-i18n="navOffice">В офисе (HR)</span>
+        </button>
+      </nav>
 
-  <!-- Backdrop -->
-  <div id="sheetBackdrop" class="sheet-backdrop" aria-hidden="true"></div>
+      <div class="sidebar-divider"></div>
 
-  <!-- Bottom Sheet 1: Отпуск / Больничный / Удалёнка (Календарь) -->
-  <div id="leaveSheet" class="bottom-sheet" data-accent="concediu" role="dialog" aria-modal="true">
-    <div class="sheet-handle"></div>
-    <div class="sheet-header">
-      <div>
-        <h2 class="sheet-title" id="leaveSheetTitle">Отпуск</h2>
-        <p class="sheet-subtitle" id="leaveSheetSub">Выберите один день или период дат</p>
-      </div>
-      <button type="button" class="sheet-close" data-close-sheet aria-label="Close">✕</button>
-    </div>
-
-    <div class="sheet-body">
-      <div class="segmented-2" id="leaveScopeToggle" data-pos="0">
-        <div class="segmented-thumb"></div>
-        <button type="button" class="seg-btn active" data-scope="one" id="btnScopeOne">Один день</button>
-        <button type="button" class="seg-btn" data-scope="period" id="btnScopePeriod">Период (С / По)</button>
-      </div>
-
-      <div class="picker-summary-bar" id="leavePickerSummary">
-        <span id="leavePickerSummaryText">Выберите дату в календаре</span>
-      </div>
-
-      <div class="sheet-calendar">
-        <div class="sheet-cal-head">
-          <button type="button" class="month-arrow sm" id="btnSheetCalPrev">‹</button>
-          <strong id="sheetCalMonthLabel">Декабрь 2026</strong>
-          <button type="button" class="month-arrow sm" id="btnSheetCalNext">›</button>
-        </div>
-        <div class="cal-weekdays" id="sheetCalWeekdays"></div>
-        <div class="cal-grid picker-grid" id="sheetCalGrid"></div>
-      </div>
-
-      <div class="sheet-field">
-        <label for="leaveCommentInput" class="field-label" id="lblLeaveComment">Комментарий (необязательно)</label>
-        <input type="text" id="leaveCommentInput" class="text-input" maxlength="160" placeholder="Например: плановый отпуск..." />
-      </div>
-
-      <button type="button" class="btn btn-gold btn-full btn-lg" id="btnSubmitLeave">
-        <span id="btnSubmitLeaveText">Сохранить запись</span>
-      </button>
-    </div>
-  </div>
-
-  <!-- Bottom Sheet 2: Выход из офиса (По рабочим делам / По личным делам) -->
-  <div id="exitSheet" class="bottom-sheet" role="dialog" aria-modal="true">
-    <div class="sheet-handle"></div>
-    <div class="sheet-header">
-      <div>
-        <h2 class="sheet-title" id="exitSheetTitle">Выход из офиса</h2>
-        <p class="sheet-subtitle" id="exitSheetSub">Выберите причину выхода из офиса</p>
-      </div>
-      <button type="button" class="sheet-close" data-close-sheet aria-label="Close">✕</button>
-    </div>
-
-    <div class="sheet-body">
-      <div class="exit-reason-cards">
-        <button type="button" class="reason-option active" data-reason="business" id="optExitBusiness">
-          <div class="reason-opt-top">
-            <span class="reason-opt-icon ok" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="2" y="7" width="20" height="14" rx="2" />
-                <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2" />
-              </svg>
-            </span>
-            <span class="reason-opt-badge ok" id="badgeExitBusiness">9ч сохраняется</span>
-          </div>
-          <strong class="reason-opt-title" id="titleExitBusiness">По рабочим делам</strong>
-          <span class="reason-opt-desc" id="descExitBusiness">Фиксируется в логах, часы не вычитаются</span>
+      <div class="sidebar-secondary">
+        <button type="button" class="nav-item" id="btnSidebarInfo">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="16" x2="12" y2="12" />
+            <line x1="12" y1="8" x2="12.01" y2="8" />
+          </svg>
+          <span data-i18n="navInfo">Инструкция</span>
         </button>
 
-        <button type="button" class="reason-option" data-reason="personal" id="optExitPersonal">
-          <div class="reason-opt-top">
-            <span class="reason-opt-icon warn" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="9" />
-                <polyline points="12 7 12 12 15 14" />
-              </svg>
-            </span>
-            <span class="reason-opt-badge warn" id="badgeExitPersonal">Вычет часов</span>
-          </div>
-          <strong class="reason-opt-title" id="titleExitPersonal">По личным делам</strong>
-          <span class="reason-opt-desc" id="descExitPersonal">Время отсутствия вычитается из дня</span>
-        </button>
+        <a href="/invite" target="_blank" rel="noopener noreferrer" class="nav-item nav-link" id="linkSidebarInvite">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" />
+            <rect x="14" y="3" width="7" height="7" />
+            <rect x="3" y="14" width="7" height="7" />
+            <path d="M14 14h3v3h-3zM20 14v3h-3M14 20h6" />
+          </svg>
+          <span data-i18n="navInvite">QR-приглашение</span>
+        </a>
+
+        <a href="/admin" target="_blank" rel="noopener noreferrer" class="nav-item nav-link hidden" id="linkSidebarAdmin">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="2" />
+            <path d="M3 9h18M9 21V9" />
+          </svg>
+          <span data-i18n="navAdminPortal">HR Админ-панель</span>
+        </a>
       </div>
 
-      <!-- Настройки для «По личным делам» (3 режима: Часы / Интервал / Сейчас) -->
-      <div id="personalExitOptions" class="personal-exit-box hidden">
-        <div class="segmented-3" id="personalModeToggle" data-pos="0">
-          <div class="segmented-thumb"></div>
-          <button type="button" class="seg-btn active" data-pmode="hours" id="btnPmodeHours">Часы</button>
-          <button type="button" class="seg-btn" data-pmode="interval" id="btnPmodeInterval">Интервал</button>
-          <button type="button" class="seg-btn" data-pmode="now" id="btnPmodeNow">Сейчас</button>
+      <div class="sidebar-user hidden" id="sidebarUserCard">
+        <div class="navy-avatar" id="sidebarAvatar">CR</div>
+        <div class="sidebar-user-meta">
+          <strong class="sidebar-user-name" id="sidebarUserName">—</strong>
+          <span class="sidebar-user-role" id="sidebarUserOrg">—</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Column -->
+    <div class="portal-main">
+      <header class="portal-topbar">
+        <div class="topbar-left">
+          <button type="button" class="icon-btn mobile-menu-btn" id="btnOpenSidebar" aria-label="Menu">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+          <div>
+            <h1 class="topbar-title" id="topbarTitle">Учёт рабочего времени</h1>
+            <p class="topbar-date" id="topbarDate">Загрузка...</p>
+          </div>
         </div>
 
-        <div id="personalSliderBlock" class="slider-card">
-          <div class="slider-readout-row">
-            <strong class="slider-big-val mono" id="exitSliderVal">1 ч 00 мин</strong>
-            <span class="slider-net-pill" id="exitNetPreview">Итого за день: 8 ч</span>
-          </div>
-          <input type="range" id="exitDurationSlider" class="custom-range" min="15" max="360" step="15" value="60" />
-          <div class="preset-row" id="exitPresetRow">
-            <button type="button" class="preset-btn" data-min="30">30m</button>
-            <button type="button" class="preset-btn active" data-min="60">1h</button>
-            <button type="button" class="preset-btn" data-min="90">1.5h</button>
-            <button type="button" class="preset-btn" data-min="120">2h</button>
-            <button type="button" class="preset-btn" data-min="180">3h</button>
-          </div>
-        </div>
+        <div class="topbar-right">
+          <span class="live-clock mono" id="liveClock">09:00</span>
 
-        <div id="personalIntervalBlock" class="slider-card hidden">
-          <div class="time-interval-grid">
-            <div class="time-field">
-              <label for="exitStartTime" class="field-label" id="lblExitFrom">Выход</label>
-              <input type="time" id="exitStartTime" class="text-input mono time-input" value="14:00" />
+          <button type="button" class="topbar-info-btn" id="btnTopbarInfo">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="16" x2="12" y2="12" />
+              <line x1="12" y1="8" x2="12.01" y2="8" />
+            </svg>
+            <span data-i18n="btnInfoShort">Инструкция</span>
+          </button>
+
+          <div class="lang-segmented" id="headerLangSwitch" role="group" aria-label="Language">
+            <button type="button" class="lang-btn" data-lang="ru">RU</button>
+            <button type="button" class="lang-btn" data-lang="ro">RO</button>
+            <button type="button" class="lang-btn" data-lang="en">EN</button>
+          </div>
+
+          <button type="button" class="icon-btn" id="btnToggleTheme" aria-label="Toggle theme" title="Theme">
+            <svg id="iconMoon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
+            <svg id="iconSun" class="hidden" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="portal-content">
+        <!-- Telegram-only Gate (preserved for production security) -->
+        <section id="telegramOnlyView" class="gate-card hidden">
+          <div class="gate-icon">TG</div>
+          <h2 id="tgOnlyTitle">Откройте через Telegram</h2>
+          <p id="tgOnlyDesc">Корпоративное приложение Crowe TimeTrack работает внутри Telegram-бота @CroweTime_bot. Откройте бота или отсканируйте QR-код компании.</p>
+          <div class="gate-actions">
+            <a href="https://t.me/CroweTime_bot?start=register" target="_blank" rel="noopener noreferrer" class="btn btn-primary" id="tgOnlyBotLink">Открыть @CroweTime_bot</a>
+            <a href="/invite" class="btn btn-outline" id="tgOnlyInviteLink">Открыть QR-приглашение</a>
+          </div>
+        </section>
+
+        <!-- Loading Skeleton -->
+        <section id="loadingView" class="loading-stack">
+          <div class="card skeleton-box h-140"></div>
+          <div class="quick-grid">
+            <div class="card skeleton-box h-96"></div>
+            <div class="card skeleton-box h-96"></div>
+            <div class="card skeleton-box h-96"></div>
+            <div class="card skeleton-box h-96"></div>
+          </div>
+        </section>
+
+        <!-- Strict 3-Step Employee Registration (Name -> Department -> Position) -->
+        <section id="onboardingView" class="card onboarding-card hidden">
+          <div class="onb-header">
+            <span class="onb-kicker" id="onbKicker">Crowe Portal · Регистрация сотрудника</span>
+            <h2 id="onbTitle">Добро пожаловать в Crowe TimeTrack</h2>
+            <p id="onbSubtitle">Укажите Имя и Фамилию, выберите Департамент и Должность из корпоративного списка HR.</p>
+          </div>
+
+          <div class="onb-steps-bar" aria-label="Steps">
+            <div class="step-item active" data-step="1"><span class="step-dot">1</span><span data-i18n="stepName">ФИО</span></div>
+            <div class="step-item" data-step="2"><span class="step-dot">2</span><span data-i18n="stepDept">Департамент</span></div>
+            <div class="step-item" data-step="3"><span class="step-dot">3</span><span data-i18n="stepPos">Должность</span></div>
+          </div>
+
+          <form id="onboardingForm" class="onb-form" novalidate>
+            <div class="form-group">
+              <label for="onbFullNameInput" class="form-label" id="onbNameLabel">1. Имя и Фамилия</label>
+              <input type="text" id="onbFullNameInput" class="input" maxlength="100" autocomplete="name" placeholder="Например: Alina Degteva" />
             </div>
-            <span class="time-sep">—</span>
-            <div class="time-field">
-              <label for="exitEndTime" class="field-label" id="lblExitTo">Возврат</label>
-              <input type="time" id="exitEndTime" class="text-input mono time-input" value="15:30" />
+
+            <div class="form-group">
+              <label for="onbDeptSelect" class="form-label" id="onbDeptLabel">2. Департамент (выбор из списка)</label>
+              <select id="onbDeptSelect" class="input select-input" required></select>
             </div>
-          </div>
-          <div class="slider-readout-row">
-            <strong class="slider-big-val mono" id="exitIntervalDur">1 ч 30 мин</strong>
-            <span class="slider-net-pill" id="exitIntervalNetPreview">Итого за день: 7.5 ч</span>
-          </div>
-        </div>
 
-        <p id="personalNowHint" class="info-hint hidden">
-          Зафиксируем время выхода сейчас. Когда вернётесь — нажмите «Вернулся в офис», и часы вычтутся автоматически.
-        </p>
-      </div>
+            <div class="form-group">
+              <label for="onbPosSelect" class="form-label" id="onbPosLabel">3. Должность / функция</label>
+              <select id="onbPosSelect" class="input select-input" required disabled></select>
+            </div>
 
-      <div class="sheet-field">
-        <label for="exitCommentInput" class="field-label" id="lblExitComment">Комментарий (необязательно)</label>
-        <input type="text" id="exitCommentInput" class="text-input" maxlength="160" placeholder="Встреча, банк, поликлиника..." />
-      </div>
+            <p class="form-error hidden" id="onbError"></p>
 
-      <button type="button" class="btn btn-gold btn-full btn-lg" id="btnSubmitExit">
-        <span id="btnSubmitExitText">Зафиксировать выход</span>
-      </button>
-    </div>
-  </div>
+            <div id="onbSummaryBox" class="summary-box hidden">
+              <div class="summary-row"><span data-i18n="sumName">Сотрудник</span><strong id="sumNameVal">—</strong></div>
+              <div class="summary-row"><span data-i18n="sumDept">Департамент</span><strong id="sumDeptVal">—</strong></div>
+              <div class="summary-row"><span data-i18n="sumPos">Должность</span><strong id="sumPosVal">—</strong></div>
+            </div>
 
-  <!-- Bottom Sheet 3 (только для админов): Отметить приход сотрудника (точное время или период) -->
-  <div id="adminArrivalSheet" class="bottom-sheet" role="dialog" aria-modal="true">
-    <div class="sheet-handle"></div>
-    <div class="sheet-header">
-      <div>
-        <h2 class="sheet-title" id="admArrSheetTitle">Отметить приход</h2>
-        <p class="sheet-subtitle" id="admArrSheetSub">Укажите точное время прихода или период</p>
-      </div>
-      <button type="button" class="sheet-close" data-close-sheet aria-label="Close">✕</button>
-    </div>
+            <button type="submit" class="btn btn-primary btn-lg btn-full" id="onbSubmitBtn">Завершить регистрацию</button>
+          </form>
 
-    <div class="sheet-body">
-      <div class="sheet-field">
-        <label for="admArrDate" class="field-label" id="lblAdmArrDate">Дата</label>
-        <input type="date" id="admArrDate" class="text-input mono" />
-      </div>
-
-      <div class="segmented-2" id="admArrModeToggle" data-pos="0">
-        <div class="segmented-thumb"></div>
-        <button type="button" class="seg-btn active" data-amode="exact" id="btnAdmArrExact">Точное время</button>
-        <button type="button" class="seg-btn" data-amode="range" id="btnAdmArrRange">Период прихода</button>
-      </div>
-
-      <!-- Вариант 1: Точное время (например, 09:00 или 09:10) -->
-      <div id="admArrExactBlock" class="slider-card">
-        <label for="admArrExactTime" class="field-label" id="lblAdmArrExactTime">Во сколько пришёл сотрудник</label>
-        <input type="time" id="admArrExactTime" class="text-input mono time-input" value="09:00" />
-        <div class="arrival-presets-grid" id="admArrExactPresets">
-          <button type="button" class="preset-btn active" data-hm="09:00">09:00</button>
-          <button type="button" class="preset-btn" data-hm="09:10">09:10</button>
-          <button type="button" class="preset-btn" data-hm="09:15">09:15</button>
-          <button type="button" class="preset-btn" data-hm="09:30">09:30</button>
-          <button type="button" class="preset-btn" data-hm="10:00">10:00</button>
-          <button type="button" class="preset-btn" data-hm="now" id="btnAdmArrNowChip">Сейчас</button>
-        </div>
-      </div>
-
-      <!-- Вариант 2: Период, когда сотрудник мог прийти (например, 09:00 – 10:00) -->
-      <div id="admArrRangeBlock" class="slider-card hidden">
-        <div class="time-interval-grid">
-          <div class="time-field">
-            <label for="admArrRangeStart" class="field-label" id="lblAdmArrFrom">С</label>
-            <input type="time" id="admArrRangeStart" class="text-input mono time-input" value="09:00" />
-          </div>
-          <span class="time-sep">—</span>
-          <div class="time-field">
-            <label for="admArrRangeEnd" class="field-label" id="lblAdmArrTo">По</label>
-            <input type="time" id="admArrRangeEnd" class="text-input mono time-input" value="10:00" />
-          </div>
-        </div>
-        <div class="arrival-range-presets" id="admArrRangePresets">
-          <button type="button" class="preset-btn" data-start="09:00" data-end="09:15">09:00–09:15</button>
-          <button type="button" class="preset-btn" data-start="09:00" data-end="09:30">09:00–09:30</button>
-          <button type="button" class="preset-btn active" data-start="09:00" data-end="10:00">09:00–10:00</button>
-          <button type="button" class="preset-btn" data-start="09:30" data-end="10:00">09:30–10:00</button>
-        </div>
-      </div>
-
-      <div class="sheet-field">
-        <label for="admArrCommentInput" class="field-label" id="lblAdmArrComment">Комментарий (необязательно)</label>
-        <input type="text" id="admArrCommentInput" class="text-input" maxlength="180" placeholder="Например: пришёл в 9, заметили в 10..." />
-      </div>
-
-      <button type="button" class="btn btn-gold btn-full btn-lg" id="btnSubmitAdminArrival">
-        <span id="btnSubmitAdminArrivalText">Сохранить приход</span>
-      </button>
-
-      <button type="button" class="btn btn-secondary btn-full hidden" id="btnClearAdminArrival">
-        <span id="btnClearAdminArrivalText">Сбросить отметку прихода</span>
-      </button>
-    </div>
-  </div>
-
-  <!-- Bottom Sheet 4 (только для админов): Убрать присутствие конкретного сотрудника -->
-  <div id="adminClearOneSheet" class="bottom-sheet" role="dialog" aria-modal="true">
-    <div class="sheet-handle"></div>
-    <div class="sheet-header">
-      <div>
-        <h2 class="sheet-title" id="admClearOneTitle">Убрать присутствие</h2>
-        <p class="sheet-subtitle" id="admClearOneSub">Если сотрудник ушёл и забыл отметиться — укажите время ухода</p>
-      </div>
-      <button type="button" class="sheet-close" data-close-sheet aria-label="Close">✕</button>
-    </div>
-
-    <div class="sheet-body">
-      <div class="slider-card">
-        <label for="admClearOneTime" class="field-label" id="lblAdmClearOneTime">Во сколько ушёл сотрудник</label>
-        <input type="time" id="admClearOneTime" class="text-input mono time-input" value="18:00" />
-        <div class="arrival-presets-grid" id="admClearOnePresets">
-          <button type="button" class="preset-btn active" data-dep="now" id="btnAdmClearNowChip">Сейчас</button>
-          <button type="button" class="preset-btn" data-dep="17:30">17:30</button>
-          <button type="button" class="preset-btn" data-dep="18:00">18:00</button>
-          <button type="button" class="preset-btn" data-dep="18:30">18:30</button>
-          <button type="button" class="preset-btn" data-dep="19:00">19:00</button>
-          <button type="button" class="preset-btn" data-dep="20:00">20:00</button>
-        </div>
-      </div>
-
-      <p class="info-hint" id="admClearOneHint">
-        Сотрудник исчезнет из списка «В офисе», при этом его отработанные часы за день сохранятся в отчёте.
-      </p>
-
-      <button type="button" class="btn btn-danger-solid btn-full btn-lg" id="btnSubmitAdminClearOne">
-        <span id="btnSubmitAdminClearOneText">Убрать присутствие</span>
-      </button>
-    </div>
-  </div>
-
-  <!-- Bottom Sheet 5 (только для админов): Настройка ежедневного авто-сброса -->
-  <div id="adminAutoClearSheet" class="bottom-sheet" role="dialog" aria-modal="true">
-    <div class="sheet-handle"></div>
-    <div class="sheet-header">
-      <div>
-        <h2 class="sheet-title" id="admAutoClearTitle">Авто-сброс присутствия</h2>
-        <p class="sheet-subtitle" id="admAutoClearSub">Ежедневное снятие присутствия для тех, кто забыл отметить уход</p>
-      </div>
-      <button type="button" class="sheet-close" data-close-sheet aria-label="Close">✕</button>
-    </div>
-
-    <div class="sheet-body">
-      <label class="sheet-toggle-row" for="admAutoClearEnabled">
-        <span id="lblAdmAutoClearEnabled">Автоматически каждый день</span>
-        <input type="checkbox" id="admAutoClearEnabled" class="sheet-switch-input" checked />
-      </label>
-
-      <div class="slider-card">
-        <label for="admAutoClearTime" class="field-label" id="lblAdmAutoClearTime">Во сколько убирать всех</label>
-        <input type="time" id="admAutoClearTime" class="text-input mono time-input" value="22:00" />
-        <div class="arrival-presets-grid" id="admAutoClearPresets">
-          <button type="button" class="preset-btn" data-ac="19:00">19:00</button>
-          <button type="button" class="preset-btn" data-ac="20:00">20:00</button>
-          <button type="button" class="preset-btn" data-ac="21:00">21:00</button>
-          <button type="button" class="preset-btn active" data-ac="22:00">22:00</button>
-          <button type="button" class="preset-btn" data-ac="23:00">23:00</button>
-          <button type="button" class="preset-btn" data-ac="23:55">23:55</button>
-        </div>
-      </div>
-
-      <div class="slider-card">
-        <label class="field-label" id="lblAdmAutoClearScope">Кому применять авто-сброс</label>
-        <div class="segmented-2" id="admAutoClearScopeToggle" data-pos="0">
-          <div class="segmented-thumb"></div>
-          <button type="button" class="seg-btn active" id="btnAdmAutoClearAll" data-scope="all">Все сотрудники</button>
-          <button type="button" class="seg-btn" id="btnAdmAutoClearSelected" data-scope="selected">Определённые</button>
-        </div>
-
-        <div id="admAutoClearEmpBox" class="ac-emp-box hidden">
-          <div class="ac-emp-head">
-            <span class="ac-emp-count" id="admAutoClearEmpCount">Выбрано: 0</span>
-            <div class="ac-emp-quick-btns">
-              <button type="button" class="ac-mini-btn" id="btnAdmAcSelectAll">Всех</button>
-              <button type="button" class="ac-mini-btn" id="btnAdmAcClearAll">Снять</button>
+          <!-- Claim existing unlinked profile step -->
+          <div id="onbClaimStep" class="claim-panel hidden">
+            <h3 id="onbClaimTitle">Найден профиль в базе HR</h3>
+            <p id="onbClaimPrompt"></p>
+            <div id="onbClaimMatches" class="claim-list"></div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-outline" id="onbClaimBackBtn">Назад</button>
+              <button type="button" class="btn btn-primary" id="onbClaimCreateNewBtn">Создать новый профиль</button>
             </div>
           </div>
-          <div class="ac-emp-list" id="admAutoClearEmpList"></div>
-        </div>
+        </section>
+
+        <!-- Main Authenticated App Panels -->
+        <main id="mainView" class="hidden">
+          <!-- TAB 1: TODAY -->
+          <section id="tabHome" class="tab-panel active">
+            <!-- Open Office Exit Live Banner -->
+            <div id="openExitBanner" class="exit-banner hidden" role="alert">
+              <div class="exit-banner-info">
+                <strong id="openExitTitle">Вы сейчас вне офиса</strong>
+                <span id="openExitSub" class="mono">С 11:20 · прошло 00:15:00</span>
+              </div>
+              <button type="button" class="btn btn-primary" id="btnReturnToWork">Я вернулся на работу</button>
+            </div>
+
+            <!-- Hero Status + Quick Presence Actions -->
+            <article class="card status-card">
+              <div class="status-card-top">
+                <div class="status-identity">
+                  <div class="navy-avatar lg" id="heroAvatar">CR</div>
+                  <div>
+                    <div class="status-user-row">
+                      <h2 class="status-user-name" id="heroUserName">—</h2>
+                      <span class="status-badge" id="heroStatusBadge" data-status="present">Присутствует</span>
+                    </div>
+                    <p class="status-user-org" id="heroUserOrg">—</p>
+                  </div>
+                </div>
+                <div class="status-hours-box">
+                  <span class="hours-kicker" id="heroHoursLabel">Отработано сегодня</span>
+                  <strong class="hours-big mono" id="heroHoursVal">0.0 ч</strong>
+                  <span class="hours-sub mono" id="heroHoursSub">Норма 8 ч · 09:00–18:00</span>
+                </div>
+              </div>
+
+              <div class="status-meta-strip" id="heroMetaStrip"></div>
+
+              <div class="presence-actions">
+                <button type="button" class="btn btn-primary" id="btnCheckIn">Присутствую на работе</button>
+                <button type="button" class="btn btn-outline hidden" id="btnCheckOut">Я ушёл (завершить день)</button>
+                <button type="button" class="btn btn-outline hidden" id="btnUndoCheckOut">Я ещё на работе</button>
+                <button type="button" class="btn btn-gold-outline" id="btnOpenExitModal">Выход из офиса</button>
+              </div>
+            </article>
+
+            <!-- 4 Core Categories: Vacation, Sick Leave, Remote, Extra Hours -->
+            <div class="section-label-row">
+              <h3 class="section-heading" data-i18n="categoriesHeading">Отклонения, удалёнка и Extra-часы</h3>
+              <span class="section-hint" data-i18n="categoriesHint">Весь день, часть дня или доп. часы</span>
+            </div>
+
+            <div class="category-grid">
+              <button type="button" class="category-tile" data-leave="concediu">
+                <span class="cat-badge concediu">CO</span>
+                <strong data-i18n="catVacation">Отпуск</strong>
+                <span class="cat-sub" data-i18n="catVacationSub">Весь день, период или часть дня</span>
+              </button>
+
+              <button type="button" class="category-tile" data-leave="medical">
+                <span class="cat-badge medical">CM</span>
+                <strong data-i18n="catMedical">Больничный</strong>
+                <span class="cat-sub" data-i18n="catMedicalSub">1+ день или часть дня</span>
+              </button>
+
+              <button type="button" class="category-tile" data-leave="remote">
+                <span class="cat-badge remote">RM</span>
+                <strong data-i18n="catRemote">Удалёнка</strong>
+                <span class="cat-sub" data-i18n="catRemoteSub">Весь день или остаток дня</span>
+              </button>
+
+              <button type="button" class="category-tile" id="btnOpenExtraModal">
+                <span class="cat-badge extra">EX</span>
+                <strong data-i18n="catExtra">Extra (Доп. часы)</strong>
+                <span class="cat-sub" data-i18n="catExtraSub">Сверхурочно / выходной</span>
+              </button>
+            </div>
+
+            <!-- Month Summary KPI Strip -->
+            <div class="kpi-strip">
+              <div class="card kpi-card">
+                <span class="kpi-label" data-i18n="kpiWorked">Часы за месяц</span>
+                <strong class="kpi-val mono" id="kpiMonthHours">0 ч</strong>
+              </div>
+              <div class="card kpi-card">
+                <span class="kpi-label" data-i18n="kpiDays">Офис / Удалёнка</span>
+                <strong class="kpi-val mono" id="kpiMonthDays">0 / 0</strong>
+              </div>
+              <div class="card kpi-card">
+                <span class="kpi-label" data-i18n="kpiDeducted">Вычеты (ч)</span>
+                <strong class="kpi-val mono rose" id="kpiMonthDed">0 ч</strong>
+              </div>
+              <div class="card kpi-card">
+                <span class="kpi-label" data-i18n="kpiExtra">Extra-часы</span>
+                <strong class="kpi-val mono violet" id="kpiMonthExtra">0 ч</strong>
+              </div>
+            </div>
+
+            <!-- Today's Exits List -->
+            <section class="card list-card" id="todayExitsCard">
+              <div class="card-head-row">
+                <h3 class="section-heading" data-i18n="todayExitsHeading">Выходы за сегодня</h3>
+                <span class="muted-count mono" id="todayExitsCount">0</span>
+              </div>
+              <div id="todayExitsList" class="records-list"></div>
+            </section>
+          </section>
+
+          <!-- TAB 2: CALENDAR -->
+          <section id="tabCalendar" class="tab-panel">
+            <div class="card">
+              <div class="cal-toolbar">
+                <button type="button" class="btn btn-outline btn-sm" id="btnCalPrev">←</button>
+                <strong class="cal-month-title" id="calMonthLabel">—</strong>
+                <button type="button" class="btn btn-outline btn-sm" id="btnCalNext">→</button>
+              </div>
+              <div class="cal-weekdays" id="calWeekdays"></div>
+              <div class="cal-grid" id="calGrid"></div>
+              <div class="cal-day-detail hidden" id="calDayDetail"></div>
+            </div>
+          </section>
+
+          <!-- TAB 3: HISTORY & EXTRA -->
+          <section id="tabHistory" class="tab-panel">
+            <div class="two-col-stack">
+              <section class="card">
+                <div class="card-head-row">
+                  <h3 class="section-heading" data-i18n="leavesHistoryTitle">Мои заявки (отпуск, удалёнка, больничный)</h3>
+                </div>
+                <div id="leavesHistoryList" class="records-list"></div>
+              </section>
+
+              <section class="card">
+                <div class="card-head-row">
+                  <h3 class="section-heading" data-i18n="extraHistoryTitle">Мои Extra-часы (переработки)</h3>
+                  <button type="button" class="btn btn-primary btn-sm" id="btnAddExtraFromHistory">+ Extra</button>
+                </div>
+                <div id="extraHistoryList" class="records-list"></div>
+              </section>
+            </div>
+          </section>
+
+          <!-- TAB 4: TEXT ASSISTANT (no voice input) -->
+          <section id="tabAssistant" class="tab-panel">
+            <div class="card assistant-card">
+              <div class="card-head-row">
+                <div>
+                  <h3 class="section-heading" data-i18n="assistantTitle">Текстовый ассистент</h3>
+                  <p class="muted-text" data-i18n="assistantSub">Напишите свободным текстом на RU / RO / EN: например «завтра удалёнка» или «вышел на 1 час по личным».</p>
+                </div>
+                <button type="button" class="btn btn-outline btn-sm" id="btnClearAssistant" data-i18n="clearChat">Очистить</button>
+              </div>
+              <div id="assistantMessages" class="chat-feed"></div>
+              <form id="assistantForm" class="chat-form">
+                <input type="text" id="assistantInput" class="input" maxlength="500" placeholder="Напишите сообщение..." autocomplete="off" />
+                <button type="submit" class="btn btn-primary" id="btnSendAssistant" data-i18n="sendBtn">Отправить</button>
+              </form>
+            </div>
+          </section>
+
+          <!-- TAB 5: OFFICE ROSTER (Admins) -->
+          <section id="tabOffice" class="tab-panel">
+            <div class="card">
+              <div class="card-head-row">
+                <div>
+                  <h3 class="section-heading" data-i18n="officeRosterTitle">Кто сейчас в офисе</h3>
+                  <p class="muted-text" id="officeRosterCounts">—</p>
+                </div>
+                <div class="btn-row">
+                  <button type="button" class="btn btn-outline btn-sm" id="btnRefreshRoster" data-i18n="refreshBtn">Обновить</button>
+                  <a href="/admin" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" id="btnOpenFullAdmin" data-i18n="openAdminBtn">HR Портал</a>
+                </div>
+              </div>
+              <div id="officeRosterList" class="records-list"></div>
+            </div>
+          </section>
+        </main>
       </div>
-
-      <p class="info-hint" id="admAutoClearHint">
-        Те, кто работает после 18:00 и сам нажмёт «Я ушёл», сохранят своё точное время. В выбранное время авто-сброс уберёт только тех, кто забыл отметиться.
-      </p>
-
-      <button type="button" class="btn btn-gold btn-full btn-lg" id="btnSubmitAdminAutoClear">
-        <span id="btnSubmitAdminAutoClearText">Сохранить расписание</span>
-      </button>
     </div>
   </div>
 
-  <!-- Bottom Sheet 6: Умный помощник -->
-  <div id="assistantSheet" class="bottom-sheet assistant-sheet" role="dialog" aria-modal="true" aria-labelledby="assistantSheetTitle">
-    <div class="sheet-handle"></div>
-    <div class="sheet-header">
-      <div class="assistant-head-title-wrap">
-        <span class="assistant-head-badge" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 3l1.9 4.7L18.5 9.5l-4.6 1.8L12 16l-1.9-4.7L5.5 9.5l4.6-1.8L12 3z" />
-            <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z" />
-          </svg>
-        </span>
-        <div>
-          <h2 class="sheet-title" id="assistantSheetTitle">Помощник</h2>
-          <p class="sheet-subtitle" id="assistantSheetSub">Напишите своими словами — помощник сам оформит отпуск, удалёнку или выход</p>
-        </div>
+  <!-- MODAL 1: LEAVE / REMOTE (Full Day OR Partial Day / Rest of Day) -->
+  <div id="leaveModal" class="modal-backdrop hidden">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="leaveModalTitle">
+      <div class="modal-head">
+        <h3 id="leaveModalTitle">Оформление заявки</h3>
+        <button type="button" class="icon-btn" data-close-modal="leaveModal" aria-label="Close">✕</button>
       </div>
-      <div class="assistant-head-actions">
-        <button type="button" class="assistant-clear-btn hidden" id="btnAssistantClear" aria-label="Очистить историю" title="Очистить историю">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="3 6 5 6 21 6" />
-            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-            <path d="M10 11v6" />
-            <path d="M14 11v6" />
-            <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
-          </svg>
-        </button>
-        <button type="button" class="sheet-close" data-close-sheet aria-label="Close">✕</button>
-      </div>
-    </div>
+      <form id="leaveForm" class="modal-body">
+        <input type="hidden" id="leaveEventType" value="concediu" />
 
-    <div class="sheet-body assistant-body">
-      <div class="assistant-examples" id="assistantExamples"></div>
-      <div class="assistant-messages" id="assistantMessages" aria-live="polite"></div>
-      <form class="assistant-composer" id="assistantForm">
-        <input
-          type="text"
-          id="assistantInput"
-          class="text-input assistant-input"
-          maxlength="500"
-          autocomplete="off"
-          placeholder="Например: ухожу в отпуск с завтрашнего дня до следующего понедельника"
-        />
-        <button type="submit" class="btn btn-gold assistant-send-btn" id="btnAssistantSend" aria-label="Send">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line x1="22" y1="2" x2="11" y2="13" />
-            <polygon points="22 2 15 22 11 13 2 9 22 2" />
-          </svg>
-        </button>
+        <div class="form-group">
+          <span class="form-label" data-i18n="leaveScopeLabel">Формат дня</span>
+          <div class="segmented-control" id="leaveScopeSwitch">
+            <button type="button" class="seg-btn active" data-scope="full" data-i18n="scopeFull">Весь день</button>
+            <button type="button" class="seg-btn" data-scope="partial" data-i18n="scopePartial">Часть дня</button>
+            <button type="button" class="seg-btn" data-scope="rest_of_day" data-i18n="scopeRest">Остаток дня</button>
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="leaveStartDate" class="form-label" data-i18n="dateFrom">Дата с</label>
+            <input type="date" id="leaveStartDate" class="input" required />
+          </div>
+          <div class="form-group" id="leaveEndDateWrap">
+            <label for="leaveEndDate" class="form-label" data-i18n="dateTo">Дата по</label>
+            <input type="date" id="leaveEndDate" class="input" required />
+          </div>
+        </div>
+
+        <div id="leavePartialTimeWrap" class="form-row-2 hidden">
+          <div class="form-group">
+            <label for="leaveStartTime" class="form-label" data-i18n="timeFrom">Время с</label>
+            <input type="time" id="leaveStartTime" class="input mono" value="14:00" />
+          </div>
+          <div class="form-group">
+            <label for="leaveEndTime" class="form-label" data-i18n="timeTo">Время до</label>
+            <input type="time" id="leaveEndTime" class="input mono" value="18:00" />
+          </div>
+        </div>
+
+        <p id="leaveRestHint" class="helper-box hidden" data-i18n="leaveRestHint">Будет зафиксирован остаток рабочего дня начиная с текущего времени до конца смены.</p>
+
+        <div class="form-group">
+          <label for="leaveComment" class="form-label" data-i18n="commentLabel">Комментарий (необязательно)</label>
+          <input type="text" id="leaveComment" class="input" maxlength="200" placeholder="Причина или детали..." />
+        </div>
+
+        <div class="modal-foot">
+          <button type="button" class="btn btn-outline" data-close-modal="leaveModal" data-i18n="cancelBtn">Отмена</button>
+          <button type="submit" class="btn btn-primary" data-i18n="saveBtn">Сохранить</button>
+        </div>
       </form>
     </div>
   </div>
 
-  <!-- Анимация успеха -->
-  <div id="celebrationOverlay" class="celebration-overlay hidden" aria-hidden="true">
-    <div id="burstLayer" class="burst-layer"></div>
-    <div class="celebration-card">
-      <svg class="celebration-check" viewBox="0 0 64 64" fill="none">
-        <circle class="check-circle" cx="32" cy="32" r="27" stroke-width="4" />
-        <path class="check-mark" d="M20 33.5L28.5 42L45 24" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
-      </svg>
-      <p class="celebration-text" id="celebrationText">Готово!</p>
+  <!-- MODAL 2: OFFICE EXIT ("Will you return to work today?") -->
+  <div id="exitModal" class="modal-backdrop hidden">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="exitModalTitle">
+      <div class="modal-head">
+        <h3 id="exitModalTitle">Выход из офиса</h3>
+        <button type="button" class="icon-btn" data-close-modal="exitModal" aria-label="Close">✕</button>
+      </div>
+      <form id="exitForm" class="modal-body">
+        <div class="form-group">
+          <span class="form-label strong-q" data-i18n="exitReturnQuestion">Вернёшься ли ты сегодня на работу?</span>
+          <div class="segmented-control" id="exitReturnSwitch">
+            <button type="button" class="seg-btn active" data-ret="yes" data-i18n="exitRetYes">Да, вернусь</button>
+            <button type="button" class="seg-btn" data-ret="no" data-i18n="exitRetNo">Нет, не вернусь</button>
+          </div>
+        </div>
+
+        <!-- Branch A: Will return = YES -->
+        <div id="exitBranchYes">
+          <div class="form-group">
+            <span class="form-label" data-i18n="exitReasonLabel">Причина выхода</span>
+            <div class="choice-stack">
+              <label class="radio-card">
+                <input type="radio" name="exitReason" value="business" checked />
+                <div>
+                  <strong data-i18n="exitBusiness">По рабочим делам</strong>
+                  <span data-i18n="exitBusinessDesc">Встречи, банк, госорганы — часы не вычитаются</span>
+                </div>
+              </label>
+              <label class="radio-card">
+                <input type="radio" name="exitReason" value="personal" />
+                <div>
+                  <strong data-i18n="exitPersonal">По личным делам</strong>
+                  <span data-i18n="exitPersonalDesc">Таймер до возвращения или указанное время (вычет часов)</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div id="exitPersonalModeWrap" class="form-group hidden">
+            <span class="form-label" data-i18n="exitPersonalMode">Способ фиксации</span>
+            <div class="segmented-control" id="exitPersonalModeSwitch">
+              <button type="button" class="seg-btn active" data-pmode="now" data-i18n="exitModeNow">Выхожу сейчас</button>
+              <button type="button" class="seg-btn" data-pmode="hours" data-i18n="exitModeHours">Указать время</button>
+            </div>
+            <div id="exitDurationRow" class="form-row-2 hidden" style="margin-top:10px">
+              <div class="form-group">
+                <label for="exitStartHm" class="form-label" data-i18n="timeFrom">С</label>
+                <input type="time" id="exitStartHm" class="input mono" value="14:00" />
+              </div>
+              <div class="form-group">
+                <label for="exitEndHm" class="form-label" data-i18n="timeTo">До</label>
+                <input type="time" id="exitEndHm" class="input mono" value="15:00" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Branch B: Will return = NO -->
+        <div id="exitBranchNo" class="hidden">
+          <div class="form-group">
+            <span class="form-label" data-i18n="exitNoReturnLabel">Как зафиксировать остаток дня?</span>
+            <div class="choice-stack">
+              <label class="radio-card">
+                <input type="radio" name="exitNoReturnMode" value="remote_rest" checked />
+                <div>
+                  <strong data-i18n="exitRemoteRest">Остаток дня работаю удалённо</strong>
+                  <span data-i18n="exitRemoteRestDesc">Рабочий день продолжается из дома — часы сохраняются полностью</span>
+                </div>
+              </label>
+              <label class="radio-card">
+                <input type="radio" name="exitNoReturnMode" value="absent_rest" />
+                <div>
+                  <strong data-i18n="exitAbsentRest">Отсутствую до конца дня</strong>
+                  <span data-i18n="exitAbsentRestDesc">Смена закрывается сейчас, остаток рабочего дня вычитается</span>
+                </div>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="exitComment" class="form-label" data-i18n="commentLabel">Комментарий (необязательно)</label>
+          <input type="text" id="exitComment" class="input" maxlength="200" placeholder="Например: встреча в банке" />
+        </div>
+
+        <div class="modal-foot">
+          <button type="button" class="btn btn-outline" data-close-modal="exitModal" data-i18n="cancelBtn">Отмена</button>
+          <button type="submit" class="btn btn-primary" data-i18n="confirmExitBtn">Зафиксировать выход</button>
+        </div>
+      </form>
     </div>
   </div>
 
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <!-- MODAL 3: EXTRA HOURS (Overtime / Weekend) -->
+  <div id="extraModal" class="modal-backdrop hidden">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="extraModalTitle">
+      <div class="modal-head">
+        <h3 id="extraModalTitle">Extra — Дополнительные часы</h3>
+        <button type="button" class="icon-btn" data-close-modal="extraModal" aria-label="Close">✕</button>
+      </div>
+      <form id="extraForm" class="modal-body">
+        <div class="form-group">
+          <label for="extraDate" class="form-label" data-i18n="extraDateLabel">Дата переработки</label>
+          <input type="date" id="extraDate" class="input" required />
+        </div>
 
-  <script src="/app/app.js?v=16"></script>
+        <div class="form-group">
+          <span class="form-label" data-i18n="extraInputMode">Способ указания</span>
+          <div class="segmented-control" id="extraModeSwitch">
+            <button type="button" class="seg-btn active" data-emode="hours" data-i18n="extraByHours">Кол-во часов</button>
+            <button type="button" class="seg-btn" data-emode="range" data-i18n="extraByRange">Интервал (с — до)</button>
+          </div>
+        </div>
+
+        <div id="extraHoursWrap" class="form-group">
+          <label for="extraHoursInput" class="form-label" data-i18n="extraHoursLabel">Часы (например, 2 или 1.5)</label>
+          <input type="number" id="extraHoursInput" class="input mono" step="0.25" min="0.25" max="16" value="2" />
+        </div>
+
+        <div id="extraRangeWrap" class="form-row-2 hidden">
+          <div class="form-group">
+            <label for="extraStartTime" class="form-label" data-i18n="timeFrom">С</label>
+            <input type="time" id="extraStartTime" class="input mono" value="18:00" />
+          </div>
+          <div class="form-group">
+            <label for="extraEndTime" class="form-label" data-i18n="timeTo">До</label>
+            <input type="time" id="extraEndTime" class="input mono" value="20:00" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="extraComment" class="form-label" data-i18n="extraCommentLabel">Описание задачи / проект</label>
+          <input type="text" id="extraComment" class="input" maxlength="200" placeholder="Например: закрытие квартального отчёта" />
+        </div>
+
+        <div class="modal-foot">
+          <button type="button" class="btn btn-outline" data-close-modal="extraModal" data-i18n="cancelBtn">Отмена</button>
+          <button type="submit" class="btn btn-primary" data-i18n="saveBtn">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 4: EMPLOYEE GUIDE ("Информация / Инструкция") -->
+  <div id="infoModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-lg" role="dialog" aria-modal="true" aria-labelledby="infoModalTitle">
+      <div class="modal-head">
+        <h3 id="infoModalTitle">Инструкция по учёту рабочего времени</h3>
+        <button type="button" class="icon-btn" data-close-modal="infoModal" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body guide-list" id="infoGuideBody"></div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-primary" data-close-modal="infoModal" data-i18n="closeBtn">Понятно</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="/app/app.js?v=12"></script>
 </body>
 </html>

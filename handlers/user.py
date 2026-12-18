@@ -29,9 +29,11 @@ from i18n import (
 from keyboards import (
     cancel_input_keyboard,
     exit_comment_skip_keyboard,
+    exit_no_return_mode_keyboard,
     exit_personal_duration_keyboard,
     exit_personal_mode_keyboard,
     exit_reason_keyboard,
+    exit_will_return_keyboard,
     inline_calendar_keyboard,
     language_selection_keyboard,
     leave_confirm_keyboard,
@@ -40,8 +42,15 @@ from keyboards import (
     open_webapp_inline_keyboard,
     registration_claim_profile_keyboard,
     registration_confirm_name_keyboard,
+    registration_department_keyboard,
     registration_enter_name_keyboard,
+    registration_position_keyboard,
     user_status_actions_keyboard,
+)
+from org_structure import (
+    get_department_label,
+    get_position_label,
+    validate_dept_position,
 )
 from services.chat_cleaner import (
     clear_reply_keyboard_quietly,
@@ -56,9 +65,11 @@ router = Router(name="user")
 
 
 class UserStates(StatesGroup):
-    # Регистрация с перепроверкой ФИО и поиском дубликатов
+    # Регистрация: ФИО -> Департамент (список) -> Должность (список) -> Подтверждение
     choosing_language = State()
     waiting_full_name = State()
+    choosing_department = State()
+    choosing_position = State()
     confirming_full_name = State()
     confirming_existing_profile = State()
 
@@ -69,7 +80,7 @@ class UserStates(StatesGroup):
     choosing_period_end = State()
     confirming_leave = State()
 
-    # Ies din oficiu (По рабочим делам / По личным делам)
+    # Ies din oficiu (Вернёшься ли сегодня? -> По рабочим / По личным / Остаток дня)
     waiting_business_exit_comment = State()
     waiting_personal_now_comment = State()
     waiting_personal_custom_duration = State()
@@ -185,23 +196,59 @@ async def _send_unregistered_prompt(
         await message.answer(text, reply_markup=kb)
 
 
+async def _show_department_selection(
+    target_message: Message,
+    state: FSMContext,
+    full_name: str,
+    lang: str,
+    db: Database,
+    *,
+    edit_message: bool = False,
+) -> None:
+    catalog = await db.get_org_catalog()
+    await state.update_data(language=lang, pending_full_name=full_name)
+    await state.set_state(UserStates.choosing_department)
+    text = t("reg_choose_dept", lang, full_name=html.escape(full_name))
+    kb = registration_department_keyboard(catalog, lang)
+    if edit_message:
+        await _safe_edit(target_message, text, reply_markup=kb)
+    else:
+        await _reply_clean(target_message, db, text, reply_markup=kb)
+
+
 async def _show_name_confirmation(
     message: Message,
     state: FSMContext,
     full_name: str,
     lang: str,
     db: Database | None = None,
+    *,
+    department_key: str = "",
+    position_key: str = "",
+    edit_message: bool = False,
 ) -> None:
-    await state.update_data(language=lang, pending_full_name=full_name)
+    await state.update_data(
+        language=lang,
+        pending_full_name=full_name,
+        pending_department_key=department_key,
+        pending_position_key=position_key,
+    )
     await state.set_state(UserStates.confirming_full_name)
+    catalog = await db.get_org_catalog() if db is not None else []
+    dept_label = get_department_label(catalog, department_key, lang) or "—"
+    pos_label = get_position_label(catalog, department_key, position_key, lang) or "—"
     text = t(
-        "reg_confirm_name",
+        "reg_confirm_full",
         lang,
         full_name=html.escape(full_name),
+        department=html.escape(dept_label),
+        position=html.escape(pos_label),
         language_label=language_label(lang),
     )
     kb = registration_confirm_name_keyboard(lang)
-    if db is not None:
+    if edit_message:
+        await _safe_edit(message, text, reply_markup=kb)
+    elif db is not None:
         await _reply_clean(message, db, text, reply_markup=kb)
     else:
         await message.answer(text, reply_markup=kb)
@@ -337,20 +384,25 @@ async def cb_registration_choose_language(
 
     data = await state.get_data()
     pending_name = data.get("pending_full_name")
+    pending_dept = str(data.get("pending_department_key") or "")
+    pending_pos = str(data.get("pending_position_key") or "")
     await state.update_data(language=lang)
 
     if isinstance(pending_name, str) and pending_name.strip():
-        await state.set_state(UserStates.confirming_full_name)
-        if callback.message is not None:
-            await _safe_edit(
+        if pending_dept and pending_pos and callback.message is not None:
+            await _show_name_confirmation(
                 callback.message,
-                t(
-                    "reg_confirm_name",
-                    lang,
-                    full_name=html.escape(pending_name),
-                    language_label=language_label(lang),
-                ),
-                reply_markup=registration_confirm_name_keyboard(lang),
+                state,
+                pending_name,
+                lang,
+                db=db,
+                department_key=pending_dept,
+                position_key=pending_pos,
+                edit_message=True,
+            )
+        elif callback.message is not None:
+            await _show_department_selection(
+                callback.message, state, pending_name, lang, db, edit_message=True
             )
         await callback.answer()
         return
@@ -412,7 +464,135 @@ async def process_registration_name(
             reply_markup=registration_enter_name_keyboard(lang),
         )
         return
-    await _show_name_confirmation(message, state, full_name, lang, db=db)
+    # Строго переходим к шагу 2: выбор департамента из списка
+    await _show_department_selection(message, state, full_name, lang, db, edit_message=False)
+
+
+@router.message(UserStates.choosing_department, F.text, ~F.text.startswith("/"))
+async def msg_choosing_department_reminder(
+    message: Message,
+    state: FSMContext,
+    db: Database,
+) -> None:
+    if message.from_user is None:
+        return
+    data = await state.get_data()
+    lang = normalize_lang(str(data.get("language") or detect_lang(message.from_user.language_code)))
+    full_name = str(data.get("pending_full_name") or "").strip()
+    catalog = await db.get_org_catalog()
+    text = f"{t('reg_pick_from_list_hint', lang)}\n\n{t('reg_choose_dept', lang, full_name=html.escape(full_name))}"
+    await _reply_clean(
+        message, db, text, reply_markup=registration_department_keyboard(catalog, lang)
+    )
+
+
+@router.message(UserStates.choosing_position, F.text, ~F.text.startswith("/"))
+async def msg_choosing_position_reminder(
+    message: Message,
+    state: FSMContext,
+    db: Database,
+) -> None:
+    if message.from_user is None:
+        return
+    data = await state.get_data()
+    lang = normalize_lang(str(data.get("language") or detect_lang(message.from_user.language_code)))
+    full_name = str(data.get("pending_full_name") or "").strip()
+    dept_key = str(data.get("pending_department_key") or "").strip()
+    catalog = await db.get_org_catalog()
+    dept_label = get_department_label(catalog, dept_key, lang) or dept_key
+    text = (
+        f"{t('reg_pick_from_list_hint', lang)}\n\n"
+        f"{t('reg_choose_pos', lang, full_name=html.escape(full_name), department=html.escape(dept_label))}"
+    )
+    await _reply_clean(
+        message, db, text, reply_markup=registration_position_keyboard(catalog, dept_key, lang)
+    )
+
+
+@router.callback_query(F.data == "reg:pick_dept")
+async def cb_registration_pick_dept(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+) -> None:
+    data = await state.get_data()
+    lang = normalize_lang(str(data.get("language") or detect_lang(callback.from_user.language_code)))
+    full_name = str(data.get("pending_full_name") or "").strip()
+    if not _is_valid_full_name(full_name):
+        await state.set_state(UserStates.waiting_full_name)
+        if callback.message is not None:
+            await _safe_edit(
+                callback.message,
+                t("reg_session_expired", lang),
+                reply_markup=registration_enter_name_keyboard(lang),
+            )
+        await callback.answer()
+        return
+    if callback.message is not None:
+        await _show_department_selection(
+            callback.message, state, full_name, lang, db, edit_message=True
+        )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("reg:dept:"))
+async def cb_registration_choose_dept(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+) -> None:
+    data = await state.get_data()
+    lang = normalize_lang(str(data.get("language") or detect_lang(callback.from_user.language_code)))
+    full_name = str(data.get("pending_full_name") or "").strip()
+    dept_key = (callback.data or "").split(":", maxsplit=2)[2].strip()
+    catalog = await db.get_org_catalog()
+    dept_label = get_department_label(catalog, dept_key, lang)
+    if not dept_label:
+        await callback.answer(t("err_invalid_dept_pos", lang), show_alert=True)
+        return
+    await state.update_data(pending_department_key=dept_key, pending_position_key="")
+    await state.set_state(UserStates.choosing_position)
+    if callback.message is not None:
+        await _safe_edit(
+            callback.message,
+            t(
+                "reg_choose_pos",
+                lang,
+                full_name=html.escape(full_name),
+                department=html.escape(dept_label),
+            ),
+            reply_markup=registration_position_keyboard(catalog, dept_key, lang),
+        )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("reg:pos:"))
+async def cb_registration_choose_pos(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+) -> None:
+    data = await state.get_data()
+    lang = normalize_lang(str(data.get("language") or detect_lang(callback.from_user.language_code)))
+    full_name = str(data.get("pending_full_name") or "").strip()
+    dept_key = str(data.get("pending_department_key") or "").strip()
+    pos_key = (callback.data or "").split(":", maxsplit=2)[2].strip()
+    catalog = await db.get_org_catalog()
+    if not validate_dept_position(catalog, dept_key, pos_key):
+        await callback.answer(t("err_invalid_dept_pos", lang), show_alert=True)
+        return
+    if callback.message is not None:
+        await _show_name_confirmation(
+            callback.message,
+            state,
+            full_name,
+            lang,
+            db=db,
+            department_key=dept_key,
+            position_key=pos_key,
+            edit_message=True,
+        )
+    await callback.answer()
 
 
 @router.callback_query(F.data == "reg:edit_name")
@@ -494,6 +674,8 @@ async def cb_registration_confirm(
     data = await state.get_data()
     lang = normalize_lang(str(data.get("language") or detect_lang(callback.from_user.language_code)))
     full_name = str(data.get("pending_full_name") or "").strip()
+    dept_key = str(data.get("pending_department_key") or "").strip()
+    pos_key = str(data.get("pending_position_key") or "").strip()
 
     if not _is_valid_full_name(full_name):
         await state.set_state(UserStates.waiting_full_name)
@@ -506,11 +688,25 @@ async def cb_registration_confirm(
         await callback.answer()
         return
 
+    catalog = await db.get_org_catalog()
+    if not validate_dept_position(catalog, dept_key, pos_key):
+        if callback.message is not None:
+            await _show_department_selection(
+                callback.message, state, full_name, lang, db, edit_message=True
+            )
+        await callback.answer(t("err_invalid_dept_pos", lang), show_alert=True)
+        return
+
     # Проверяем, нет ли в БД предварительно добавленного профиля с таким же именем или фамилией
     matches = await db.find_matching_unlinked_users(full_name)
     if matches:
         await state.set_state(UserStates.confirming_existing_profile)
-        await state.update_data(language=lang, pending_full_name=full_name)
+        await state.update_data(
+            language=lang,
+            pending_full_name=full_name,
+            pending_department_key=dept_key,
+            pending_position_key=pos_key,
+        )
         if len(matches) == 1:
             cand = matches[0]
             reg_dmy = format_date_dmy(cand.start_date) if cand.start_date else "—"
@@ -536,7 +732,13 @@ async def cb_registration_confirm(
         await callback.answer()
         return
 
-    user = await db.register_user(callback.from_user.id, full_name, language=lang)
+    user = await db.register_user(
+        callback.from_user.id,
+        full_name,
+        language=lang,
+        department_key=dept_key,
+        position_key=pos_key,
+    )
     await _finish_registration(callback, state, db, settings, user, claimed=False)
     await callback.answer()
 
@@ -550,13 +752,21 @@ async def cb_registration_claim_profile(
 ) -> None:
     data = await state.get_data()
     lang = normalize_lang(str(data.get("language") or detect_lang(callback.from_user.language_code)))
+    dept_key = str(data.get("pending_department_key") or "").strip() or None
+    pos_key = str(data.get("pending_position_key") or "").strip() or None
     try:
         target_uid = int((callback.data or "").split(":", maxsplit=2)[2])
     except (IndexError, ValueError):
         await callback.answer(t("reg_claim_unavailable", lang), show_alert=True)
         return
 
-    claimed_user = await db.claim_unlinked_user(target_uid, callback.from_user.id, language=lang)
+    claimed_user = await db.claim_unlinked_user(
+        target_uid,
+        callback.from_user.id,
+        language=lang,
+        department_key=dept_key,
+        position_key=pos_key,
+    )
     if claimed_user is None:
         await callback.answer(t("reg_claim_unavailable", lang), show_alert=True)
         return
@@ -575,6 +785,8 @@ async def cb_registration_create_new(
     data = await state.get_data()
     lang = normalize_lang(str(data.get("language") or detect_lang(callback.from_user.language_code)))
     full_name = str(data.get("pending_full_name") or "").strip()
+    dept_key = str(data.get("pending_department_key") or "").strip()
+    pos_key = str(data.get("pending_position_key") or "").strip()
 
     if not _is_valid_full_name(full_name):
         await state.set_state(UserStates.waiting_full_name)
@@ -587,7 +799,22 @@ async def cb_registration_create_new(
         await callback.answer()
         return
 
-    user = await db.register_user(callback.from_user.id, full_name, language=lang)
+    catalog = await db.get_org_catalog()
+    if not validate_dept_position(catalog, dept_key, pos_key):
+        if callback.message is not None:
+            await _show_department_selection(
+                callback.message, state, full_name, lang, db, edit_message=True
+            )
+        await callback.answer(t("err_invalid_dept_pos", lang), show_alert=True)
+        return
+
+    user = await db.register_user(
+        callback.from_user.id,
+        full_name,
+        language=lang,
+        department_key=dept_key,
+        position_key=pos_key,
+    )
     await _finish_registration(callback, state, db, settings, user, claimed=False)
     await callback.answer()
 
@@ -1095,6 +1322,7 @@ async def msg_leave_comment_and_save(
 # ----------------------------------------------------------------------
 
 
+@router.message(Command("exit"))
 @router.message(F.text.in_(btn_texts("btn_exit_office", "btn_leave") | _LEGACY_EXIT_BTNS))
 async def handle_btn_exit_office(
     message: Message,
@@ -1102,6 +1330,7 @@ async def handle_btn_exit_office(
     db: Database,
     settings: Settings,
 ) -> None:
+    del settings
     await state.clear()
     if message.from_user is None:
         return
@@ -1109,13 +1338,124 @@ async def handle_btn_exit_office(
     if user is None:
         await _send_unregistered_prompt(message, state, db)
         return
-    std_hours = format_hours_str(settings.standard_work_minutes)
     await _reply_clean(
         message,
         db,
-        t("exit_choose_reason", user.language, hours=std_hours),
-        reply_markup=exit_reason_keyboard(user.language),
+        t("exit_will_return_prompt", user.language),
+        reply_markup=exit_will_return_keyboard(user.language),
     )
+
+
+@router.callback_query(F.data == "ex:back_ret")
+async def cb_exit_back_ret(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+) -> None:
+    await state.clear()
+    user = await _get_registered_user(callback.from_user.id, db)
+    if user is None:
+        await callback.answer()
+        return
+    if callback.message is not None:
+        await _safe_edit(
+            callback.message,
+            t("exit_will_return_prompt", user.language),
+            reply_markup=exit_will_return_keyboard(user.language),
+        )
+    await callback.answer()
+
+
+@router.callback_query(F.data == "ex_ret:yes")
+async def cb_exit_return_yes(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    await state.clear()
+    user = await _get_registered_user(callback.from_user.id, db)
+    if user is None:
+        await callback.answer(t("register_first_alert", DEFAULT_LANGUAGE), show_alert=True)
+        return
+    if callback.message is not None:
+        await _safe_edit(
+            callback.message,
+            t("exit_choose_reason", user.language, hours=format_hours_str(settings.standard_work_minutes)),
+            reply_markup=exit_reason_keyboard(user.language),
+        )
+    await callback.answer()
+
+
+@router.callback_query(F.data == "ex_ret:no")
+async def cb_exit_return_no(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    await state.clear()
+    user = await _get_registered_user(callback.from_user.id, db)
+    if user is None:
+        await callback.answer(t("register_first_alert", DEFAULT_LANGUAGE), show_alert=True)
+        return
+    now = settings.now()
+    if callback.message is not None:
+        await _safe_edit(
+            callback.message,
+            t(
+                "exit_no_return_choice_prompt",
+                user.language,
+                hm=format_hm(now, settings.tz),
+                work_end=settings.work_end_str,
+            ),
+            reply_markup=exit_no_return_mode_keyboard(user.language),
+        )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("ex_noret:"))
+async def cb_exit_no_return_mode(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    await state.clear()
+    user = await _get_registered_user(callback.from_user.id, db)
+    if user is None:
+        await callback.answer(t("register_first_alert", DEFAULT_LANGUAGE), show_alert=True)
+        return
+    mode = (callback.data or "").split(":", maxsplit=1)[1].strip()
+    if mode not in ("remote_rest", "absent_rest"):
+        await callback.answer()
+        return
+    now = settings.now()
+    res = await db.record_exit_no_return(
+        user.id,
+        work_date=now.date().isoformat(),
+        after_exit_mode=mode,
+        now=now,
+        actor_telegram_id=user.telegram_id,
+    )
+    hm = format_hm(now, settings.tz)
+    if mode == "remote_rest":
+        text = t("exit_remote_rest_saved", user.language, hm=hm, work_end=settings.work_end_str)
+    else:
+        ded_min = int(res.get("deducted_minutes") or 0)
+        ts_row = await db.get_timesheet(user.id, now.date().isoformat())
+        total_ded = ts_row.deducted_minutes if ts_row else ded_min
+        net_min = max(0, settings.standard_work_minutes - total_ded)
+        text = t(
+            "exit_absent_rest_saved",
+            user.language,
+            hm=hm,
+            deducted=format_duration_loc(ded_min, user.language),
+            net_hours=format_hours_str(net_min),
+        )
+    kb = await _build_user_menu(user, db)
+    await _replace_from_callback(callback, db, text, reply_markup=kb)
+    await callback.answer()
 
 
 @router.callback_query(F.data == "ex:cancel")

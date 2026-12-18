@@ -14,17 +14,25 @@ const STATIC_ROUTES = new Map([
   ['/app/', { file: 'index.html', contentType: 'text/html; charset=utf-8' }],
   ['/app/style.css', { file: 'style.css', contentType: 'text/css; charset=utf-8' }],
   ['/app/app.js', { file: 'app.js', contentType: 'application/javascript; charset=utf-8' }],
+  ['/app/qr.js', { file: 'qr.js', contentType: 'application/javascript; charset=utf-8' }],
   ['/admin', { file: 'admin.html', contentType: 'text/html; charset=utf-8' }],
   ['/admin/', { file: 'admin.html', contentType: 'text/html; charset=utf-8' }],
   ['/admin/style.css', { file: 'admin.css', contentType: 'text/css; charset=utf-8' }],
   ['/admin/app.js', { file: 'admin.js', contentType: 'application/javascript; charset=utf-8' }],
+  ['/admin/qr.js', { file: 'qr.js', contentType: 'application/javascript; charset=utf-8' }],
+  ['/invite', { file: 'invite.html', contentType: 'text/html; charset=utf-8' }],
+  ['/invite/', { file: 'invite.html', contentType: 'text/html; charset=utf-8' }],
+  ['/invite/qr.js', { file: 'qr.js', contentType: 'application/javascript; charset=utf-8' }],
 ]);
 
 const VERSIONED_ASSETS = [
   ['/app/style.css', 'style.css'],
   ['/app/app.js', 'app.js'],
+  ['/app/qr.js', 'qr.js'],
   ['/admin/style.css', 'admin.css'],
   ['/admin/app.js', 'admin.js'],
+  ['/admin/qr.js', 'qr.js'],
+  ['/invite/qr.js', 'qr.js'],
 ];
 
 const NO_CACHE_HEADERS = {
@@ -97,6 +105,16 @@ export function createPreviewServer() {
       const body = JSON.stringify({
         ok: false,
         error: 'Missing Telegram initData',
+      });
+      res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8', ...NO_CACHE_HEADERS });
+      res.end(method === 'HEAD' ? undefined : body);
+      return;
+    }
+
+    if (pathname.startsWith('/api/portal/')) {
+      const body = JSON.stringify({
+        ok: false,
+        error: 'Portal API authorization required (Bearer PORTAL_API_KEY).',
       });
       res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8', ...NO_CACHE_HEADERS });
       res.end(method === 'HEAD' ? undefined : body);

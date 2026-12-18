@@ -202,6 +202,9 @@ class Settings:
     gemini_api_key: str = ""
     allowed_public_hosts: frozenset[str] = frozenset()
     bot_username: str = "CroweTime_bot"
+    company_name: str = "Crowe"
+    portal_api_key: str = ""
+    extra_departments_json: str = ""
 
     def now(self) -> datetime:
         return datetime.now(self.tz)
@@ -285,6 +288,22 @@ class Settings:
         if url and url.startswith("https://"):
             return url
         return None
+
+    @property
+    def invite_page_url(self) -> str | None:
+        base = self.effective_public_base_url
+        if base:
+            return f"{base}/invite"
+        if self.webapp_url_override:
+            ov = self.webapp_url_override.rstrip("/")
+            if ov.endswith("/app"):
+                ov = ov[:-4]
+            return f"{ov}/invite"
+        return None
+
+    @property
+    def bot_register_link(self) -> str:
+        return f"https://t.me/{self.bot_username}?start=register"
 
     def make_admin_web_token(self, telegram_id: int, ttl_seconds: int = 86400) -> str:
         expires_at = int(datetime.now(self.tz).timestamp()) + max(300, int(ttl_seconds))
@@ -417,6 +436,9 @@ def load_settings(*, require_token: bool = True) -> Settings:
     gemini_api_key = raw_gemini_key.strip().strip('"').strip("'")
     allowed_public_hosts = _parse_allowed_hosts(os.getenv("ALLOWED_PUBLIC_HOSTS", ""))
     bot_username = (os.getenv("BOT_USERNAME") or "CroweTime_bot").strip().lstrip("@") or "CroweTime_bot"
+    company_name = (os.getenv("COMPANY_NAME") or "Crowe").strip() or "Crowe"
+    portal_api_key = (os.getenv("PORTAL_API_KEY") or "").strip().strip('"').strip("'")
+    extra_departments_json = (os.getenv("EXTRA_DEPARTMENTS_JSON") or "").strip()
 
     if bot_mode == "webhook" and not webhook_base_url:
         raise ValueError(
@@ -448,6 +470,9 @@ def load_settings(*, require_token: bool = True) -> Settings:
         gemini_api_key=gemini_api_key,
         allowed_public_hosts=allowed_public_hosts,
         bot_username=bot_username,
+        company_name=company_name,
+        portal_api_key=portal_api_key,
+        extra_departments_json=extra_departments_json,
     )
 
 
