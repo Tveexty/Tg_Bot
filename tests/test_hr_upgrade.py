@@ -368,24 +368,56 @@ class HrUpgradeTests(unittest.IsolatedAsyncioTestCase):
     async def test_portal_customization_persistence(self) -> None:
         defaults = await self.db.get_portal_customization()
         self.assertEqual(defaults["sidebar_accent"], "navy")
+        self.assertEqual(defaults["brand_accent"], "gold")
         self.assertEqual(defaults["table_density"], "comfortable")
+        self.assertEqual(defaults["work_days"], [1, 2, 3, 4, 5])
+        self.assertEqual(defaults["pdf_orientation"], "landscape")
 
         saved = await self.db.save_portal_customization({
             "company_name": "Crowe Moldova",
-            "sidebar_accent": "royal",
-            "table_density": "compact",
+            "portal_subtitle": "HR · Time Control",
+            "sidebar_accent": "cobalt",
+            "brand_accent": "emerald",
+            "table_density": "spacious",
+            "default_sort": "dept",
             "show_extra_col": False,
             "show_partial_col": True,
+            "show_kpi_strip": False,
+            "lunch_free_minutes": 45,
+            "late_grace_minutes": 15,
+            "hours_rounding": "15m",
+            "work_days": [1, 2, 3, 4, 5, 6],
+            "allow_partial_day": True,
+            "require_exit_comment": True,
+            "morning_reminder_time": "09:20",
+            "pdf_orientation": "portrait",
+            "report_signer_hr": "Gabriela HR",
+            "report_signer_director": "Ion Director",
         })
         self.assertEqual(saved["company_name"], "Crowe Moldova")
-        self.assertEqual(saved["sidebar_accent"], "royal")
-        self.assertEqual(saved["table_density"], "compact")
+        self.assertEqual(saved["sidebar_accent"], "cobalt")
+        self.assertEqual(saved["brand_accent"], "emerald")
+        self.assertEqual(saved["table_density"], "spacious")
+        self.assertEqual(saved["default_sort"], "dept")
         self.assertFalse(saved["show_extra_col"])
+        self.assertFalse(saved["show_kpi_strip"])
+        self.assertEqual(saved["lunch_free_minutes"], 45)
+        self.assertEqual(saved["late_grace_minutes"], 15)
+        self.assertEqual(saved["hours_rounding"], "15m")
+        self.assertEqual(saved["work_days"], [1, 2, 3, 4, 5, 6])
+        self.assertTrue(saved["require_exit_comment"])
+        self.assertEqual(saved["morning_reminder_time"], "09:20")
+        self.assertEqual(saved["pdf_orientation"], "portrait")
+        self.assertEqual(saved["report_signer_hr"], "Gabriela HR")
 
         reloaded = await self.db.get_portal_customization()
         self.assertEqual(reloaded["company_name"], "Crowe Moldova")
-        self.assertEqual(reloaded["sidebar_accent"], "royal")
-        self.assertEqual(reloaded["table_density"], "compact")
+        self.assertEqual(reloaded["sidebar_accent"], "cobalt")
+        self.assertEqual(reloaded["brand_accent"], "emerald")
+        self.assertEqual(reloaded["table_density"], "spacious")
+        self.assertEqual(reloaded["work_days"], [1, 2, 3, 4, 5, 6])
+        self.assertEqual(reloaded["pdf_orientation"], "portrait")
+        self.assertEqual(reloaded["report_signer_director"], "Ion Director")
         self.assertFalse(reloaded["show_extra_col"])
 
 

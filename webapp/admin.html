@@ -177,6 +177,8 @@
               </div>
 
               <div class="controls-right">
+                <button type="button" class="btn btn-outline btn-sm" id="btnQuickPdf" data-i18n="btnPdfShort">PDF</button>
+                <button type="button" class="btn btn-outline btn-sm" id="btnQuickPrint" data-i18n="btnPrintNow">Печать</button>
                 <button type="button" class="btn btn-primary btn-sm" id="btnExportDetailed" data-i18n="btnExportQuick">Скачать Excel</button>
                 <button type="button" class="btn btn-outline btn-sm" id="btnGoReports" data-i18n="btnAllReports">Все отчёты →</button>
               </div>
@@ -225,7 +227,7 @@
                       <th data-i18n="thStatus">Статус</th>
                       <th data-i18n="thArrival">Приход</th>
                       <th data-i18n="thDeparture">Уход</th>
-                      <th data-i18n="thExits">Выходы</th>
+                      <th class="col-exits" data-i18n="thExits">Выходы</th>
                       <th class="col-partial" data-i18n="thPartial">Часть дня</th>
                       <th data-i18n="thHours">Часы</th>
                       <th class="col-extra" data-i18n="thExtra">Extra</th>
@@ -288,22 +290,37 @@
               <article class="card report-card">
                 <div class="report-card-icon green">XLS</div>
                 <h3 data-i18n="repBriefTitle">Простой табель для подписи</h3>
-                <p data-i18n="repBriefDesc">Компактная таблица Excel: сотрудники, отделы, статусы по дням и итоговые дни — ничего лишнего.</p>
-                <button type="button" class="btn btn-primary btn-full" id="btnRepDownloadBrief" data-i18n="btnDownloadExcel">Скачать Excel</button>
+                <p data-i18n="repBriefDesc">Компактная таблица: сотрудники, отделы, статусы по дням и итоговые дни — ничего лишнего.</p>
+                <div class="report-card-actions">
+                  <button type="button" class="btn btn-primary" id="btnRepDownloadBrief" data-i18n="btnDownloadExcel">Скачать Excel</button>
+                  <div class="report-sub-actions">
+                    <button type="button" class="btn btn-outline btn-sm" id="btnRepPdfBrief" data-i18n="btnDownloadPdf">Скачать PDF</button>
+                    <button type="button" class="btn btn-outline btn-sm" id="btnRepPrintBrief" data-i18n="btnPrintNow">Печать</button>
+                  </div>
+                </div>
               </article>
 
               <article class="card report-card">
                 <div class="report-card-icon navy">HR+</div>
                 <h3 data-i18n="repDetailedTitle">Полный отчёт по часам и Extra</h3>
                 <p data-i18n="repDetailedDesc">Детальный расчёт для бухгалтерии: отработанные часы, вычеты, часть дня, удалёнка и переработки Extra.</p>
-                <button type="button" class="btn btn-primary btn-full" id="btnRepDownloadDetailed" data-i18n="btnDownloadExcel">Скачать Excel</button>
+                <div class="report-card-actions">
+                  <button type="button" class="btn btn-primary" id="btnRepDownloadDetailed" data-i18n="btnDownloadExcel">Скачать Excel</button>
+                  <div class="report-sub-actions">
+                    <button type="button" class="btn btn-outline btn-sm" id="btnRepPdfDetailed" data-i18n="btnDownloadPdf">Скачать PDF</button>
+                    <button type="button" class="btn btn-outline btn-sm" id="btnRepPrintDetailed" data-i18n="btnPrintNow">Печать</button>
+                  </div>
+                </div>
               </article>
 
-              <article class="card report-card">
+              <article class="card report-card report-card-highlight">
                 <div class="report-card-icon gold">PDF</div>
-                <h3 data-i18n="repHtmlTitle">Отчёт для печати / PDF</h3>
-                <p data-i18n="repHtmlDesc">Открывается прямо в браузере без Excel — удобно быстро просмотреть или сохранить в PDF (Ctrl+P).</p>
-                <button type="button" class="btn btn-outline btn-full" id="btnRepDownloadHtml" data-i18n="btnOpenPrint">Открыть для печати</button>
+                <h3 data-i18n="repHtmlTitle">Готовый PDF и прямая печать</h3>
+                <p data-i18n="repHtmlDesc">Мгновенно скачайте фирменный A4 PDF-файл с подписями или отправьте табель сразу на принтер в один клик.</p>
+                <div class="report-card-actions">
+                  <button type="button" class="btn btn-primary" id="btnRepDownloadPdfMain" data-i18n="btnDownloadPdf">Скачать PDF</button>
+                  <button type="button" class="btn btn-outline" id="btnRepPrintDirect" data-i18n="btnPrintImmediate">Распечатать сразу</button>
+                </div>
               </article>
             </div>
           </section>
@@ -457,22 +474,38 @@
             <div id="orgDeptCards" class="org-cards-grid"></div>
           </section>
 
-          <!-- SECTION 4B: CUSTOMIZATION & SETTINGS -->
+          <!-- SECTION 4B: COMPREHENSIVE HR CUSTOMIZATION CENTER -->
           <section id="secSettings" class="admin-section">
             <div class="section-toolbar">
               <div>
-                <h2 class="section-title" data-i18n="settingsTitle">Кастомизация админ-панели и график</h2>
-                <p class="section-sub" data-i18n="settingsSub">Настройте оформление в стиле Crowe Portal, отображение колонок и рабочий график компании</p>
+                <h2 class="section-title" data-i18n="settingsTitle">Центр настроек HR-портала</h2>
+                <p class="section-sub" data-i18n="settingsSub">Гибкая настройка внешнего вида, колонок таблицы, рабочего графика, правил учёта, напоминаний и PDF-отчётов</p>
+              </div>
+              <div class="btn-row">
+                <button type="button" class="btn btn-outline btn-sm" id="btnExportSettingsJson" data-i18n="btnExportJson">Экспорт JSON</button>
+                <label class="btn btn-outline btn-sm file-btn-label">
+                  <span data-i18n="btnImportJson">Импорт JSON</span>
+                  <input type="file" id="inpImportSettingsJson" accept="application/json" hidden />
+                </label>
+                <button type="button" class="btn btn-outline btn-sm" id="btnResetCust" data-i18n="resetBtn">Сбросить</button>
+                <button type="submit" form="customizationForm" class="btn btn-primary btn-sm" id="btnSaveSettingsTop" data-i18n="saveSettingsBtn">Сохранить настройки</button>
               </div>
             </div>
 
             <form id="customizationForm" class="settings-grid">
+              <!-- Card 1: Branding & Appearance -->
               <div class="card">
-                <h3 class="settings-card-title" data-i18n="custLookTitle">Внешний вид и таблица</h3>
+                <h3 class="settings-card-title" data-i18n="custLookTitle">1. Брендинг и оформление портала</h3>
 
-                <div class="form-group">
-                  <label for="custCompanyName" class="form-label" data-i18n="custCompanyLabel">Название компании / портала</label>
-                  <input type="text" id="custCompanyName" class="input" maxlength="60" value="Crowe Portal" />
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="custCompanyName" class="form-label" data-i18n="custCompanyLabel">Название компании / портала</label>
+                    <input type="text" id="custCompanyName" class="input" maxlength="60" value="Crowe Portal" />
+                  </div>
+                  <div class="form-group">
+                    <label for="custPortalSub" class="form-label" data-i18n="custSubLabel">Подзаголовок в шапке</label>
+                    <input type="text" id="custPortalSub" class="input" maxlength="90" value="HR · Учёт рабочего времени" />
+                  </div>
                 </div>
 
                 <div class="form-group">
@@ -486,6 +519,14 @@
                       <span class="swatch-dot" style="background:#1E3A8A"></span>
                       <span>Royal Blue</span>
                     </button>
+                    <button type="button" class="swatch-btn" data-accent="cobalt">
+                      <span class="swatch-dot" style="background:#1D4ED8"></span>
+                      <span>Ocean Cobalt</span>
+                    </button>
+                    <button type="button" class="swatch-btn" data-accent="indigo">
+                      <span class="swatch-dot" style="background:#312E81"></span>
+                      <span>Midnight Indigo</span>
+                    </button>
                     <button type="button" class="swatch-btn" data-accent="slate">
                       <span class="swatch-dot" style="background:#0F172A"></span>
                       <span>Deep Slate</span>
@@ -494,32 +535,109 @@
                 </div>
 
                 <div class="form-group">
-                  <span class="form-label" data-i18n="custDensityLabel">Плотность строк таблицы</span>
-                  <div class="segmented-switch" id="custDensitySwitch">
-                    <button type="button" class="seg-btn active" data-density="comfortable" data-i18n="densityComf">Комфортная</button>
-                    <button type="button" class="seg-btn" data-density="compact" data-i18n="densityCompact">Компактная</button>
+                  <span class="form-label" data-i18n="custBrandAccentLabel">Акцентный цвет значка и полосы</span>
+                  <div class="swatch-row" id="brandAccentSwatches">
+                    <button type="button" class="swatch-btn active" data-baccent="gold">
+                      <span class="swatch-dot" style="background:#F59E0B"></span>
+                      <span>Crowe Gold</span>
+                    </button>
+                    <button type="button" class="swatch-btn" data-baccent="emerald">
+                      <span class="swatch-dot" style="background:#10B981"></span>
+                      <span>Emerald</span>
+                    </button>
+                    <button type="button" class="swatch-btn" data-baccent="sky">
+                      <span class="swatch-dot" style="background:#38BDF8"></span>
+                      <span>Sky Blue</span>
+                    </button>
+                    <button type="button" class="swatch-btn" data-baccent="coral">
+                      <span class="swatch-dot" style="background:#F43F5E"></span>
+                      <span>Coral</span>
+                    </button>
                   </div>
                 </div>
 
+                <div class="form-row-2" style="margin-bottom:0">
+                  <div class="form-group" style="margin-bottom:0">
+                    <label for="custDefaultTheme" class="form-label" data-i18n="custDefaultThemeLbl">Тема по умолчанию</label>
+                    <select id="custDefaultTheme" class="input">
+                      <option value="light" data-i18n="themeLight">Светлая</option>
+                      <option value="dark" data-i18n="themeDark">Тёмная</option>
+                    </select>
+                  </div>
+                  <div class="form-group" style="margin-bottom:0">
+                    <label for="custDefaultLang" class="form-label" data-i18n="custDefaultLangLbl">Язык по умолчанию</label>
+                    <select id="custDefaultLang" class="input">
+                      <option value="ru">Русский (RU)</option>
+                      <option value="ro">Română (RO)</option>
+                      <option value="en">English (EN)</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Card 2: Table & UI Display -->
+              <div class="card">
+                <h3 class="settings-card-title" data-i18n="custTableTitle">2. Таблица табеля и интерфейс</h3>
+
+                <div class="form-group">
+                  <span class="form-label" data-i18n="custDensityLabel">Плотность строк таблицы</span>
+                  <div class="segmented-switch" id="custDensitySwitch">
+                    <button type="button" class="seg-btn" data-density="compact" data-i18n="densityCompact">Компактная</button>
+                    <button type="button" class="seg-btn active" data-density="comfortable" data-i18n="densityComf">Комфортная</button>
+                    <button type="button" class="seg-btn" data-density="spacious" data-i18n="densitySpacious">Просторная</button>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label for="custDefaultSort" class="form-label" data-i18n="custSortLabel">Сортировка сотрудников по умолчанию</label>
+                  <select id="custDefaultSort" class="input">
+                    <option value="name" data-i18n="sortByName">По ФИО (А → Я)</option>
+                    <option value="dept" data-i18n="sortByDept">По департаменту</option>
+                    <option value="status" data-i18n="sortByStatus">По статусу присутствия</option>
+                    <option value="hours" data-i18n="sortByHours">По часам (убывание)</option>
+                  </select>
+                </div>
+
                 <div class="form-group" style="margin-bottom:0">
-                  <span class="form-label" data-i18n="custColsLabel">Видимые колонки табеля</span>
-                  <div class="checkbox-stack">
+                  <span class="form-label" data-i18n="custColsLabel">Видимые элементы и колонки табеля</span>
+                  <div class="checkbox-grid-2">
                     <label class="checkbox-row">
-                      <input type="checkbox" id="custShowExtra" checked />
-                      <span data-i18n="custShowExtraLbl">Показывать колонку «Extra-часы»</span>
+                      <input type="checkbox" id="custShowKpi" checked />
+                      <span data-i18n="custShowKpiLbl">Верхние KPI-карточки</span>
+                    </label>
+                    <label class="checkbox-row">
+                      <input type="checkbox" id="custShowAvatars" checked />
+                      <span data-i18n="custShowAvatarsLbl">Аватары инициалов</span>
+                    </label>
+                    <label class="checkbox-row">
+                      <input type="checkbox" id="custShowDept" checked />
+                      <span data-i18n="custShowDeptLbl">Отдел под именем</span>
+                    </label>
+                    <label class="checkbox-row">
+                      <input type="checkbox" id="custShowExits" checked />
+                      <span data-i18n="custShowExitsLbl">Колонка «Выходы»</span>
                     </label>
                     <label class="checkbox-row">
                       <input type="checkbox" id="custShowPartial" checked />
-                      <span data-i18n="custShowPartialLbl">Показывать колонку «Часть дня»</span>
+                      <span data-i18n="custShowPartialLbl">Колонка «Часть дня»</span>
+                    </label>
+                    <label class="checkbox-row">
+                      <input type="checkbox" id="custShowExtra" checked />
+                      <span data-i18n="custShowExtraLbl">Колонка «Extra-часы»</span>
+                    </label>
+                    <label class="checkbox-row">
+                      <input type="checkbox" id="custHighlightLate" checked />
+                      <span data-i18n="custHighlightLateLbl">Подсвечивать опоздания</span>
                     </label>
                   </div>
                 </div>
               </div>
 
+              <!-- Card 3: Work Schedule & Hours Rules -->
               <div class="card">
-                <h3 class="settings-card-title" data-i18n="custScheduleTitle">Рабочий график и авто-сброс</h3>
+                <h3 class="settings-card-title" data-i18n="custScheduleTitle">3. Рабочий график и правила учёта</h3>
 
-                <div class="form-row-2">
+                <div class="form-row-3">
                   <div class="form-group">
                     <label for="custWorkStart" class="form-label" data-i18n="custWorkStartLbl">Начало смены</label>
                     <input type="time" id="custWorkStart" class="input mono" value="09:00" />
@@ -528,30 +646,158 @@
                     <label for="custWorkEnd" class="form-label" data-i18n="custWorkEndLbl">Конец смены</label>
                     <input type="time" id="custWorkEnd" class="input mono" value="18:00" />
                   </div>
+                  <div class="form-group">
+                    <label for="custNormHours" class="form-label" data-i18n="custNormLbl">Норма (ч)</label>
+                    <input type="number" id="custNormHours" class="input mono" min="4" max="12" step="0.5" value="8" />
+                  </div>
+                </div>
+
+                <div class="form-row-3">
+                  <div class="form-group">
+                    <label for="custLunchMin" class="form-label" data-i18n="custLunchLbl">Обед (мин)</label>
+                    <input type="number" id="custLunchMin" class="input mono" min="0" max="180" step="5" value="30" />
+                  </div>
+                  <div class="form-group">
+                    <label for="custLateGrace" class="form-label" data-i18n="custGraceLbl">Допуск опозд. (мин)</label>
+                    <input type="number" id="custLateGrace" class="input mono" min="0" max="120" step="5" value="10" />
+                  </div>
+                  <div class="form-group">
+                    <label for="custRounding" class="form-label" data-i18n="custRoundingLbl">Округление часов</label>
+                    <select id="custRounding" class="input">
+                      <option value="exact" data-i18n="roundExact">Точно (мин)</option>
+                      <option value="15m" data-i18n="round15">До 15 мин</option>
+                      <option value="30m" data-i18n="round30">До 30 мин</option>
+                    </select>
+                  </div>
                 </div>
 
                 <div class="form-group">
-                  <label for="custNormHours" class="form-label" data-i18n="custNormLbl">Дневная норма часов</label>
-                  <input type="number" id="custNormHours" class="input mono" min="4" max="12" step="0.5" value="8" />
+                  <span class="form-label" data-i18n="custWorkDaysLbl">Рабочие дни компании</span>
+                  <div class="weekday-toggle-row" id="custWorkDays">
+                    <button type="button" class="wd-chip active" data-wd="1">Пн</button>
+                    <button type="button" class="wd-chip active" data-wd="2">Вт</button>
+                    <button type="button" class="wd-chip active" data-wd="3">Ср</button>
+                    <button type="button" class="wd-chip active" data-wd="4">Чт</button>
+                    <button type="button" class="wd-chip active" data-wd="5">Пт</button>
+                    <button type="button" class="wd-chip" data-wd="6">Сб</button>
+                    <button type="button" class="wd-chip" data-wd="7">Вс</button>
+                  </div>
                 </div>
 
                 <div class="settings-divider"></div>
 
-                <div class="form-group">
+                <div class="form-row-2" style="align-items:center;margin-bottom:0">
                   <label class="checkbox-row">
                     <input type="checkbox" id="custAutoClearEnabled" checked />
-                    <span data-i18n="custAutoClearLbl">Включить ежедневный авто-сброс присутствия</span>
+                    <span data-i18n="custAutoClearLbl">Ежедневный авто-сброс присутствия</span>
+                  </label>
+                  <div class="form-group" style="margin-bottom:0">
+                    <label for="custAutoClearTime" class="form-label" data-i18n="custAutoClearTimeLbl">Время авто-сброса</label>
+                    <input type="time" id="custAutoClearTime" class="input mono" value="22:00" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- Card 4: Policies & Bot Reminders -->
+              <div class="card">
+                <h3 class="settings-card-title" data-i18n="custPolicyTitle">4. Политика заявок и напоминания</h3>
+
+                <div class="checkbox-stack" style="margin-bottom:14px">
+                  <label class="checkbox-row">
+                    <input type="checkbox" id="custAllowPartial" checked />
+                    <span data-i18n="custAllowPartialLbl">Разрешить оформление части дня (по часам)</span>
+                  </label>
+                  <label class="checkbox-row">
+                    <input type="checkbox" id="custAllowRemoteRest" checked />
+                    <span data-i18n="custAllowRemoteRestLbl">Разрешить «Остаток дня удалённо» при выходе</span>
+                  </label>
+                  <label class="checkbox-row">
+                    <input type="checkbox" id="custAllowExtra" checked />
+                    <span data-i18n="custAllowExtraLbl">Разрешить сотрудникам добавлять Extra-часы</span>
+                  </label>
+                  <label class="checkbox-row">
+                    <input type="checkbox" id="custRequireExitComment" />
+                    <span data-i18n="custReqCommentLbl">Обязательный комментарий при личном выходе</span>
+                  </label>
+                  <label class="checkbox-row">
+                    <input type="checkbox" id="custEnableNotes" checked />
+                    <span data-i18n="custEnableNotesLbl">Включить заметки в календаре сотрудников</span>
                   </label>
                 </div>
 
-                <div class="form-group">
-                  <label for="custAutoClearTime" class="form-label" data-i18n="custAutoClearTimeLbl">Время авто-сброса</label>
-                  <input type="time" id="custAutoClearTime" class="input mono" value="22:00" />
+                <div class="settings-divider"></div>
+
+                <div class="form-row-2" style="align-items:center">
+                  <label class="checkbox-row">
+                    <input type="checkbox" id="custMorningRemEnabled" checked />
+                    <span data-i18n="custMorningRemLbl">Утреннее напоминание о приходе</span>
+                  </label>
+                  <input type="time" id="custMorningRemTime" class="input mono" value="09:15" aria-label="Morning reminder time" />
+                </div>
+                <div class="form-row-2" style="align-items:center;margin-bottom:0;margin-top:10px">
+                  <label class="checkbox-row">
+                    <input type="checkbox" id="custEveningRemEnabled" />
+                    <span data-i18n="custEveningRemLbl">Вечернее напоминание закрыть день</span>
+                  </label>
+                  <input type="time" id="custEveningRemTime" class="input mono" value="18:10" aria-label="Evening reminder time" />
+                </div>
+              </div>
+
+              <!-- Card 5: Reports, PDF & Print Settings (Full Width) -->
+              <div class="card settings-card-wide">
+                <h3 class="settings-card-title" data-i18n="custReportsTitle">5. Настройки отчётов, PDF и печати</h3>
+
+                <div class="form-row-3">
+                  <div class="form-group">
+                    <label for="custRepFormat" class="form-label" data-i18n="custRepFormatLbl">Формат отчёта по умолчанию</label>
+                    <select id="custRepFormat" class="input">
+                      <option value="detailed" data-i18n="repDetailedOpt">Полный отчёт (часы + Extra)</option>
+                      <option value="brief" data-i18n="repBriefOpt">Простой табель для подписи</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="custRepLang" class="form-label" data-i18n="custRepLangLbl">Язык PDF и печати</label>
+                    <select id="custRepLang" class="input">
+                      <option value="auto" data-i18n="repLangAuto">Как в интерфейсе</option>
+                      <option value="ru">Русский (RU)</option>
+                      <option value="ro">Română (RO)</option>
+                      <option value="en">English (EN)</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="custPdfOrientation" class="form-label" data-i18n="custPdfOrientLbl">Ориентация листа PDF / печати</label>
+                    <select id="custPdfOrientation" class="input">
+                      <option value="landscape" data-i18n="orientLandscape">Альбомная (A4 Landscape)</option>
+                      <option value="portrait" data-i18n="orientPortrait">Книжная (A4 Portrait)</option>
+                    </select>
+                  </div>
                 </div>
 
-                <div class="btn-row" style="margin-top:16px">
-                  <button type="submit" class="btn btn-primary" data-i18n="saveSettingsBtn">Сохранить настройки</button>
-                  <button type="button" class="btn btn-outline" id="btnResetCust" data-i18n="resetBtn">Сбросить</button>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="custSignerHr" class="form-label" data-i18n="custSignerHrLbl">Подписант 1 (HR / ответственный)</label>
+                    <input type="text" id="custSignerHr" class="input" maxlength="80" value="HR Manager" />
+                  </div>
+                  <div class="form-group">
+                    <label for="custSignerDir" class="form-label" data-i18n="custSignerDirLbl">Подписант 2 (руководитель)</label>
+                    <input type="text" id="custSignerDir" class="input" maxlength="80" value="Managing Partner" />
+                  </div>
+                </div>
+
+                <div class="settings-footer-bar">
+                  <div class="checkbox-inline-group">
+                    <label class="checkbox-row">
+                      <input type="checkbox" id="custRepIncludeExtra" checked />
+                      <span data-i18n="custRepExtraLbl">Включать Extra-часы в PDF и печать</span>
+                    </label>
+                    <label class="checkbox-row">
+                      <input type="checkbox" id="custRepIncludeSigs" checked />
+                      <span data-i18n="custRepSigsLbl">Добавлять блок подписей внизу документа</span>
+                    </label>
+                  </div>
+                  <div class="btn-row">
+                    <button type="submit" class="btn btn-primary" id="btnSaveSettings" data-i18n="saveSettingsBtn">Сохранить настройки</button>
+                  </div>
                 </div>
               </div>
             </form>

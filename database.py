@@ -1221,69 +1221,174 @@ class Database:
         return await self.get_org_catalog()
 
     async def get_portal_customization(self) -> dict[str, Any]:
-        """Возвращает пользовательские настройки админ-панели и компании."""
+        """Возвращает расширенные настройки кастомизации HR-портала и правил учёта."""
         defaults: dict[str, Any] = {
-            "company_name": getattr(self.settings, "company_name", "Crowe") or "Crowe",
-            "sidebar_accent": "navy",  # navy | royal | slate
-            "table_density": "comfortable",  # comfortable | compact
-            "show_extra_col": True,
+            # Branding & theme
+            "company_name": getattr(self.settings, "company_name", "Crowe Portal") or "Crowe Portal",
+            "portal_subtitle": "HR · Учёт рабочего времени",
+            "sidebar_accent": "navy",        # navy | royal | slate | cobalt | indigo
+            "brand_accent": "gold",          # gold | emerald | sky | coral
+            "default_theme": "light",        # light | dark
+            "default_lang": "ru",            # ru | ro | en
+            # Table & UI
+            "table_density": "comfortable",  # comfortable | compact | spacious
+            "default_sort": "name",          # name | dept | status | hours
+            "show_kpi_strip": True,
+            "show_avatars": True,
+            "show_dept_col": True,
+            "show_exits_col": True,
             "show_partial_col": True,
+            "show_extra_col": True,
+            "highlight_late": True,
+            # Work schedule & rules
             "work_start": self.settings.work_start_str,
             "work_end": self.settings.work_end_str,
             "work_hours": float(self.settings.standard_work_hours),
+            "lunch_free_minutes": int(getattr(self.settings, "lunch_free_minutes", 30) or 30),
+            "late_grace_minutes": int(getattr(self.settings, "reminder_grace_minutes", 10) or 10),
+            "work_days": [1, 2, 3, 4, 5],
+            "hours_rounding": "exact",       # exact | 15m | 30m
+            # Policies & notifications
+            "allow_partial_day": True,
+            "allow_remote_rest": True,
+            "allow_extra_hours": True,
+            "require_exit_comment": False,
+            "enable_calendar_notes": True,
+            "morning_reminder_enabled": True,
+            "morning_reminder_time": "09:15",
+            "evening_reminder_enabled": False,
+            "evening_reminder_time": "18:10",
+            # Reports, PDF & Print
+            "report_default_format": "detailed",  # brief | detailed
+            "report_lang": "auto",                # auto | ru | ro | en
+            "pdf_orientation": "landscape",       # landscape | portrait
+            "report_include_extra": True,
+            "report_include_signatures": True,
+            "report_signer_hr": "HR Manager",
+            "report_signer_director": "Managing Partner",
         }
         raw = await self.get_app_setting("portal_customization")
         if raw:
             try:
                 parsed = json.loads(raw)
                 if isinstance(parsed, dict):
-                    if isinstance(parsed.get("company_name"), str) and parsed["company_name"].strip():
-                        defaults["company_name"] = " ".join(parsed["company_name"].split())[:60]
-                    if parsed.get("sidebar_accent") in ("navy", "royal", "slate"):
-                        defaults["sidebar_accent"] = parsed["sidebar_accent"]
-                    if parsed.get("table_density") in ("comfortable", "compact"):
-                        defaults["table_density"] = parsed["table_density"]
-                    if isinstance(parsed.get("show_extra_col"), bool):
-                        defaults["show_extra_col"] = parsed["show_extra_col"]
-                    if isinstance(parsed.get("show_partial_col"), bool):
-                        defaults["show_partial_col"] = parsed["show_partial_col"]
-                    if isinstance(parsed.get("work_start"), str) and len(parsed["work_start"]) == 5:
-                        defaults["work_start"] = parsed["work_start"]
-                    if isinstance(parsed.get("work_end"), str) and len(parsed["work_end"]) == 5:
-                        defaults["work_end"] = parsed["work_end"]
-                    if isinstance(parsed.get("work_hours"), (int, float)) and 1 <= float(parsed["work_hours"]) <= 16:
-                        defaults["work_hours"] = round(float(parsed["work_hours"]), 2)
+                    defaults = self._merge_portal_customization(defaults, parsed)
             except Exception:
                 pass
         return defaults
 
-    async def save_portal_customization(self, updates: dict[str, Any]) -> dict[str, Any]:
-        """Сохраняет валидированные настройки кастомизации портала в app_settings."""
-        current = await self.get_portal_customization()
-        if isinstance(updates.get("company_name"), str):
-            cleaned_name = " ".join(updates["company_name"].split())[:60]
-            if cleaned_name:
-                current["company_name"] = cleaned_name
-        if updates.get("sidebar_accent") in ("navy", "royal", "slate"):
-            current["sidebar_accent"] = updates["sidebar_accent"]
-        if updates.get("table_density") in ("comfortable", "compact"):
-            current["table_density"] = updates["table_density"]
-        if isinstance(updates.get("show_extra_col"), bool):
-            current["show_extra_col"] = updates["show_extra_col"]
-        if isinstance(updates.get("show_partial_col"), bool):
-            current["show_partial_col"] = updates["show_partial_col"]
-        for tk in ("work_start", "work_end"):
-            if isinstance(updates.get(tk), str) and len(updates[tk].strip()) == 5 and ":" in updates[tk]:
-                current[tk] = updates[tk].strip()
-        if updates.get("work_hours") is not None:
+    @staticmethod
+    def _merge_portal_customization(base: dict[str, Any], updates: dict[str, Any]) -> dict[str, Any]:
+        out = dict(base)
+
+        def _clean_str(val: Any, max_len: int) -> str | None:
+            if not isinstance(val, str):
+                return None
+            cleaned = " ".join(val.split())[:max_len]
+            return cleaned if cleaned else None
+
+        def _clean_hm(val: Any) -> str | None:
+            if not isinstance(val, str):
+                return None
+            s = val.strip()
+            if len(s) == 5 and s[2] == ":" and s[:2].isdigit() and s[3:].isdigit():
+                hh, mm = int(s[:2]), int(s[3:])
+                if 0 <= hh <= 23 and 0 <= mm <= 59:
+                    return f"{hh:02d}:{mm:02d}"
+            return None
+
+        # Aliases from frontend or older payloads
+        normalized = dict(updates)
+        if "show_extra_column" in normalized and "show_extra_col" not in normalized:
+            normalized["show_extra_col"] = normalized["show_extra_column"]
+        if "show_partial_column" in normalized and "show_partial_col" not in normalized:
+            normalized["show_partial_col"] = normalized["show_partial_column"]
+        if "standard_work_hours" in normalized and "work_hours" not in normalized:
+            normalized["work_hours"] = normalized["standard_work_hours"]
+
+        for str_key, limit in (
+            ("company_name", 60),
+            ("portal_subtitle", 90),
+            ("report_signer_hr", 80),
+            ("report_signer_director", 80),
+        ):
+            v = _clean_str(normalized.get(str_key), limit)
+            if v is not None:
+                out[str_key] = v
+
+        enums: dict[str, tuple[str, ...]] = {
+            "sidebar_accent": ("navy", "royal", "slate", "cobalt", "indigo"),
+            "brand_accent": ("gold", "emerald", "sky", "coral"),
+            "default_theme": ("light", "dark"),
+            "default_lang": ("ru", "ro", "en"),
+            "table_density": ("comfortable", "compact", "spacious"),
+            "default_sort": ("name", "dept", "status", "hours"),
+            "hours_rounding": ("exact", "15m", "30m"),
+            "report_default_format": ("brief", "detailed"),
+            "report_lang": ("auto", "ru", "ro", "en"),
+            "pdf_orientation": ("landscape", "portrait"),
+        }
+        for ek, allowed in enums.items():
+            if normalized.get(ek) in allowed:
+                out[ek] = normalized[ek]
+
+        bool_keys = (
+            "show_kpi_strip",
+            "show_avatars",
+            "show_dept_col",
+            "show_exits_col",
+            "show_partial_col",
+            "show_extra_col",
+            "highlight_late",
+            "allow_partial_day",
+            "allow_remote_rest",
+            "allow_extra_hours",
+            "require_exit_comment",
+            "enable_calendar_notes",
+            "morning_reminder_enabled",
+            "evening_reminder_enabled",
+            "report_include_extra",
+            "report_include_signatures",
+        )
+        for bk in bool_keys:
+            if isinstance(normalized.get(bk), bool):
+                out[bk] = normalized[bk]
+
+        for tk in ("work_start", "work_end", "morning_reminder_time", "evening_reminder_time"):
+            hm = _clean_hm(normalized.get(tk))
+            if hm is not None:
+                out[tk] = hm
+
+        if normalized.get("work_hours") is not None:
             try:
-                wh = float(updates["work_hours"])
-                if 1 <= wh <= 16:
-                    current["work_hours"] = round(wh, 2)
+                wh = float(normalized["work_hours"])
+                if 1.0 <= wh <= 16.0:
+                    out["work_hours"] = round(wh, 2)
             except (TypeError, ValueError):
                 pass
-        await self.set_app_setting("portal_customization", json.dumps(current, ensure_ascii=False))
-        return current
+
+        for int_key, lo, hi in (("lunch_free_minutes", 0, 180), ("late_grace_minutes", 0, 120)):
+            if normalized.get(int_key) is not None:
+                try:
+                    iv = int(normalized[int_key])
+                    if lo <= iv <= hi:
+                        out[int_key] = iv
+                except (TypeError, ValueError):
+                    pass
+
+        if isinstance(normalized.get("work_days"), list):
+            days = sorted({int(x) for x in normalized["work_days"] if isinstance(x, int) and 1 <= x <= 7})
+            if days:
+                out["work_days"] = days
+
+        return out
+
+    async def save_portal_customization(self, updates: dict[str, Any]) -> dict[str, Any]:
+        """Сохраняет валидированные расширенные настройки кастомизации портала в app_settings."""
+        current = await self.get_portal_customization()
+        merged = self._merge_portal_customization(current, updates if isinstance(updates, dict) else {})
+        await self.set_app_setting("portal_customization", json.dumps(merged, ensure_ascii=False))
+        return merged
 
     async def delete_user(self, user_id: int) -> bool:
         async with self._lock:

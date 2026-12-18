@@ -29,14 +29,17 @@
       navInvite: 'QR-приглашение',
       navAdminPortal: 'HR Админ-панель',
       btnInfoShort: 'Инструкция',
-      homeAssistTitle: 'Быстрый ассистент',
-      openChatLink: 'Открыть чат →',
-      homeAssistPlaceholder: 'Напр.: завтра удалёнка или вышел на 1 час...',
-      homeAssistChips: ['Завтра удалёнка', 'Вышел по работе', 'Отпуск на 1 день'],
+      backBtn: '← Назад',
+      presetToday: 'Сегодня',
+      presetTomorrow: 'Завтра',
+      presetYesterday: 'Вчера',
+      preset3Days: '3 дня',
+      presetWeek: 'Неделя',
+      monthsGen: ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'],
       calNotesTitle: 'Заметки на день',
-      calNotePlaceholder: 'Добавить заметку на этот день...',
+      calNotePlaceholder: 'Напишите заметку на этот день...',
       addNoteBtn: 'Добавить',
-      noNotes: 'Заметок на этот день нет.',
+      noNotes: 'На этот день заметок пока нет.',
       noteAddedToast: 'Заметка сохранена',
       noteDeletedToast: 'Заметка удалена',
       stepName: 'ФИО',
@@ -168,14 +171,17 @@
       navInvite: 'Invitație QR',
       navAdminPortal: 'Panou HR Admin',
       btnInfoShort: 'Instrucțiune',
-      homeAssistTitle: 'Asistent rapid',
-      openChatLink: 'Deschide chat →',
-      homeAssistPlaceholder: 'Ex.: mâine la distanță sau ies 1 oră...',
-      homeAssistChips: ['Mâine la distanță', 'Ies în serviciu', 'Concediu 1 zi'],
+      backBtn: '← Înapoi',
+      presetToday: 'Azi',
+      presetTomorrow: 'Mâine',
+      presetYesterday: 'Ieri',
+      preset3Days: '3 zile',
+      presetWeek: 'Săptămână',
+      monthsGen: ['ianuarie', 'februarie', 'martie', 'aprilie', 'mai', 'iunie', 'iulie', 'august', 'septembrie', 'octombrie', 'noiembrie', 'decembrie'],
       calNotesTitle: 'Notițe pentru zi',
-      calNotePlaceholder: 'Adaugă o notiță pentru această zi...',
+      calNotePlaceholder: 'Scrieți o notiță pentru această zi...',
       addNoteBtn: 'Adaugă',
-      noNotes: 'Nu sunt notițe pentru această zi.',
+      noNotes: 'Nu există notițe pentru această zi.',
       noteAddedToast: 'Notița a fost salvată',
       noteDeletedToast: 'Notița a fost ștearsă',
       stepName: 'Nume',
@@ -307,12 +313,15 @@
       navInvite: 'QR Invite',
       navAdminPortal: 'HR Admin Panel',
       btnInfoShort: 'Guide',
-      homeAssistTitle: 'Quick Assistant',
-      openChatLink: 'Open chat →',
-      homeAssistPlaceholder: 'E.g., remote tomorrow or stepped out 1h...',
-      homeAssistChips: ['Remote tomorrow', 'Work exit now', '1 day vacation'],
+      backBtn: '← Back',
+      presetToday: 'Today',
+      presetTomorrow: 'Tomorrow',
+      presetYesterday: 'Yesterday',
+      preset3Days: '3 days',
+      presetWeek: 'Week',
+      monthsGen: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
       calNotesTitle: 'Day Notes',
-      calNotePlaceholder: 'Add a note for this day...',
+      calNotePlaceholder: 'Write a note for this day...',
       addNoteBtn: 'Add',
       noNotes: 'No notes for this day yet.',
       noteAddedToast: 'Note saved',
@@ -603,20 +612,6 @@
     return svg;
   }
 
-  function renderHomeAssistChips() {
-    const mount = $('homeAssistChips');
-    if (!mount) return;
-    mount.textContent = '';
-    (tr('homeAssistChips') || []).forEach((label) => {
-      const chip = document.createElement('button');
-      chip.type = 'button';
-      chip.className = 'assist-chip';
-      chip.textContent = label;
-      chip.addEventListener('click', () => sendQuickAssistantMessage(label));
-      mount.appendChild(chip);
-    });
-  }
-
   function applyLanguageTexts() {
     document.documentElement.lang = state.lang;
     $('sidebarBrandSub').textContent = tr('brandSub');
@@ -644,11 +639,8 @@
     $('extraModalTitle').textContent = tr('extraModalTitle');
     $('infoModalTitle').textContent = tr('infoModalTitle');
 
-    const homeInp = $('homeAssistantInput');
-    if (homeInp) homeInp.placeholder = tr('homeAssistPlaceholder');
     const noteInp = $('calNoteInput');
     if (noteInp) noteInp.placeholder = tr('calNotePlaceholder');
-    renderHomeAssistChips();
 
     // Guide modal body with crisp SVG icon badges (safe DOM)
     const guideMount = $('infoGuideBody');
@@ -686,7 +678,7 @@
     }
 
     const activeBtn = document.querySelector(`#sidebarNav .nav-item[data-tab="${state.activeTab}"] span`);
-    if (activeBtn) $('topbarTitle').textContent = activeBtn.textContent;
+    if (activeBtn && $('topbarTitle')) $('topbarTitle').textContent = activeBtn.textContent;
 
     if (state.data) {
       populateOnboardingCatalog();
@@ -1126,12 +1118,10 @@
     $('telegramOnlyView').classList.add('hidden');
 
     if (d.schedule) {
-      const shortDate = window.innerWidth <= 420 && d.schedule.today_dmy
-        ? d.schedule.today_dmy.slice(0, 5)
-        : d.schedule.today_dmy;
-      $('topbarDate').textContent = `${shortDate} · ${d.schedule.work_start}–${d.schedule.work_end}`;
+      const shortDate = d.schedule.today_dmy ? d.schedule.today_dmy.slice(0, 5) : '';
+      if ($('topbarDate')) $('topbarDate').textContent = shortDate || todayIso().slice(5);
       const inviteHref = d.schedule.invite_url || '/invite';
-      $('linkSidebarInvite').href = inviteHref;
+      if ($('linkSidebarInvite')) $('linkSidebarInvite').href = inviteHref;
     }
 
     if (!d.registered) {
@@ -1286,13 +1276,40 @@
     return notes.filter((n) => n.note_date === isoDate);
   }
 
+  function formatHumanDate(isoDate) {
+    if (!isoDate || isoDate.length < 10) return isoDate || '—';
+    const [y, m, d] = isoDate.split('-').map(Number);
+    const months = tr('monthsGen') || tr('months') || [];
+    const mName = months[m - 1] || String(m);
+    return `${d} ${mName} ${y}`;
+  }
+
+  function createTrashSvg() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('width', '15');
+    svg.setAttribute('height', '15');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    const p1 = document.createElementNS(ns, 'polyline');
+    p1.setAttribute('points', '3 6 5 6 21 6');
+    const p2 = document.createElementNS(ns, 'path');
+    p2.setAttribute('d', 'M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2');
+    svg.append(p1, p2);
+    return svg;
+  }
+
   function renderCalendarDayDetail(day) {
     const det = $('calDayDetail');
     if (!det || !day) return;
     state.selectedCalDate = day.date;
     det.classList.remove('hidden');
 
-    $('calDetailDate').textContent = day.date;
+    $('calDetailDate').textContent = formatHumanDate(day.date);
     const badge = $('calDetailStatus');
     badge.setAttribute('data-status', day.status || 'no_data');
     badge.textContent = (tr('statusLabels') || {})[day.status] || day.status || '—';
@@ -1306,9 +1323,10 @@
     const list = $('calNotesList');
     list.textContent = '';
     const dayNotes = getNotesForDate(day.date);
+    if ($('calNotesCount')) $('calNotesCount').textContent = String(dayNotes.length);
     if (!dayNotes.length) {
-      const empty = document.createElement('p');
-      empty.className = 'muted-text';
+      const empty = document.createElement('div');
+      empty.className = 'cal-note-empty';
       empty.textContent = tr('noNotes');
       list.appendChild(empty);
     } else {
@@ -1320,8 +1338,10 @@
         txt.textContent = n.text;
         const del = document.createElement('button');
         del.type = 'button';
-        del.className = 'btn btn-danger-text btn-sm';
-        del.textContent = tr('deleteBtn');
+        del.className = 'cal-note-del-btn';
+        del.setAttribute('aria-label', tr('deleteBtn'));
+        del.title = tr('deleteBtn');
+        del.appendChild(createTrashSvg());
         del.addEventListener('click', async () => {
           try {
             state.data = await apiCall('/api/webapp/note/delete', { note_id: n.id, month: state.data?.month?.ym });
@@ -1550,9 +1570,9 @@
     });
   }
 
-  // ---- Navigation & Modals (Swipe + Bottom Bar + Desktop Sidebar) ----
+  // ---- Navigation & Modals (Swipe + Bottom Bar + Topbar Assistant + Desktop Sidebar) ----
   function getVisibleTabs() {
-    const tabs = ['tabHome', 'tabCalendar', 'tabHistory', 'tabAssistant'];
+    const tabs = ['tabHome', 'tabCalendar', 'tabHistory'];
     if (state.data && state.data.user && state.data.user.is_admin) {
       tabs.push('tabOffice');
     }
@@ -1560,6 +1580,9 @@
   }
 
   function switchTab(tabId, swipeDir) {
+    if (tabId !== 'tabAssistant') {
+      state.prevTab = tabId;
+    }
     state.activeTab = tabId;
     document.querySelectorAll('.tab-panel').forEach((p) => {
       p.classList.remove('swipe-in-left', 'swipe-in-right');
@@ -1571,37 +1594,20 @@
     });
     document.querySelectorAll('#sidebarNav .nav-item').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabId));
     document.querySelectorAll('#bottomTabBar .btab-item').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabId));
+    $('btnTopbarAssistant')?.classList.toggle('active', tabId === 'tabAssistant');
     const activeBtn = document.querySelector(`#sidebarNav .nav-item[data-tab="${tabId}"] span`);
-    if (activeBtn) $('topbarTitle').textContent = activeBtn.textContent;
+    if (activeBtn && $('topbarTitle')) $('topbarTitle').textContent = activeBtn.textContent;
     closeMobileSidebar();
   }
 
-  async function sendQuickAssistantMessage(msgText) {
-    const msg = String(msgText || '').trim();
-    if (!msg) return;
-    const replyEl = $('homeAssistReply');
-    try {
-      const res = await apiCall('/api/webapp/assistant', { message: msg, language: state.lang });
-      if (res.state) state.data = res.state;
-      renderAll();
-      const replyText = res.reply || (state.data?.assistant_history?.slice(-1)[0]?.text) || tr('savedToast');
-      if (replyEl) {
-        replyEl.textContent = replyText;
-        replyEl.classList.remove('hidden');
-      }
-    } catch (err) {
-      showToast(err.message, true);
-    }
-  }
-
   function openMobileSidebar() {
-    $('portalSidebar').classList.add('open');
-    $('sidebarBackdrop').classList.remove('hidden');
+    $('portalSidebar')?.classList.add('open');
+    $('sidebarBackdrop')?.classList.remove('hidden');
   }
 
   function closeMobileSidebar() {
-    $('portalSidebar').classList.remove('open');
-    $('sidebarBackdrop').classList.add('hidden');
+    $('portalSidebar')?.classList.remove('open');
+    $('sidebarBackdrop')?.classList.add('hidden');
   }
 
   function openModal(id) { $(id)?.classList.remove('hidden'); }
@@ -1634,11 +1640,56 @@
     } catch (err) { showToast(err.message, true); }
   }
 
+  // ---- Date & Time Helpers for Quick Presets & Duration Pills ----
+  function addDaysIso(baseIso, deltaDays) {
+    const dt = new Date(`${baseIso}T12:00:00`);
+    dt.setDate(dt.getDate() + deltaDays);
+    return dt.toISOString().slice(0, 10);
+  }
+
+  function formatDurationDiff(hmFrom, hmTo) {
+    if (!hmFrom || !hmTo || !hmFrom.includes(':') || !hmTo.includes(':')) return '—';
+    const [h1, m1] = hmFrom.split(':').map(Number);
+    const [h2, m2] = hmTo.split(':').map(Number);
+    const diff = (h2 * 60 + m2) - (h1 * 60 + m1);
+    if (diff <= 0) return '—';
+    const h = Math.floor(diff / 60);
+    const m = diff % 60;
+    if (h > 0 && m > 0) return `${h} ${tr('unitH')} ${m} ${tr('unitMin')}`;
+    if (h > 0) return `${h} ${tr('unitH')}`;
+    return `${m} ${tr('unitMin')}`;
+  }
+
+  function addMinutesHm(hm, addMins) {
+    const [h, m] = (hm || '14:00').split(':').map(Number);
+    const total = Math.min(23 * 60 + 55, h * 60 + m + addMins);
+    return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+  }
+
+  function updateAllTimeCalcs() {
+    if ($('leaveTimeCalc')) $('leaveTimeCalc').textContent = formatDurationDiff($('leaveStartTime')?.value, $('leaveEndTime')?.value);
+    if ($('exitTimeCalc')) $('exitTimeCalc').textContent = formatDurationDiff($('exitStartHm')?.value, $('exitEndHm')?.value);
+    if ($('extraRangeCalc')) $('extraRangeCalc').textContent = formatDurationDiff($('extraStartTime')?.value, $('extraEndTime')?.value);
+  }
+
   // ---- Event Wiring ----
   function bindEvents() {
-    $('btnOpenSidebar').addEventListener('click', openMobileSidebar);
-    $('btnCloseSidebar').addEventListener('click', closeMobileSidebar);
-    $('sidebarBackdrop').addEventListener('click', closeMobileSidebar);
+    $('btnOpenSidebar')?.addEventListener('click', openMobileSidebar);
+    $('btnCloseSidebar')?.addEventListener('click', closeMobileSidebar);
+    $('sidebarBackdrop')?.addEventListener('click', closeMobileSidebar);
+
+    // Topbar Assistant button toggles chat smoothly
+    $('btnTopbarAssistant')?.addEventListener('click', () => {
+      if (state.activeTab === 'tabAssistant') {
+        switchTab(state.prevTab || 'tabHome');
+      } else {
+        switchTab('tabAssistant');
+        $('assistantInput')?.focus();
+      }
+    });
+    $('btnBackFromAssistant')?.addEventListener('click', () => {
+      switchTab(state.prevTab || 'tabHome');
+    });
 
     document.querySelectorAll('#sidebarNav .nav-item').forEach((btn) => {
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
@@ -1680,16 +1731,63 @@
       }, { passive: true });
     }
 
-    // Home Quick Text Assistant
-    $('homeAssistantForm')?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const inp = $('homeAssistantInput');
-      const msg = inp.value.trim();
-      if (!msg) return;
-      inp.value = '';
-      await sendQuickAssistantMessage(msg);
+    // Date & Time quick presets in Modals
+    document.querySelectorAll('#leaveDatePresets .dt-preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const base = todayIso();
+        const p = btn.dataset.dpreset;
+        let s = base;
+        let e = base;
+        if (p === 'tomorrow') { s = addDaysIso(base, 1); e = s; }
+        else if (p === '3days') { s = base; e = addDaysIso(base, 2); }
+        else if (p === 'week') { s = base; e = addDaysIso(base, 4); }
+        $('leaveStartDate').value = s;
+        $('leaveEndDate').value = e;
+        document.querySelectorAll('#leaveDatePresets .dt-preset-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      });
     });
-    $('btnHomeOpenAssistant')?.addEventListener('click', () => switchTab('tabAssistant'));
+    document.querySelectorAll('#leaveTimePresets .dt-preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        $('leaveStartTime').value = btn.dataset.tfrom;
+        $('leaveEndTime').value = btn.dataset.tto;
+        document.querySelectorAll('#leaveTimePresets .dt-preset-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        updateAllTimeCalcs();
+      });
+    });
+    document.querySelectorAll('#exitTimePresets .dt-preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mins = Number(btn.dataset.emins || 60);
+        const start = $('exitStartHm').value || '14:00';
+        $('exitEndHm').value = addMinutesHm(start, mins);
+        document.querySelectorAll('#exitTimePresets .dt-preset-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        updateAllTimeCalcs();
+      });
+    });
+    document.querySelectorAll('#extraDatePresets .dt-preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const base = todayIso();
+        $('extraDate').value = btn.dataset.edpreset === 'yesterday' ? addDaysIso(base, -1) : base;
+        document.querySelectorAll('#extraDatePresets .dt-preset-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      });
+    });
+    document.querySelectorAll('#extraHoursPresets .dt-preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        $('extraHoursInput').value = btn.dataset.ehours;
+        document.querySelectorAll('#extraHoursPresets .dt-preset-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      });
+    });
+    document.querySelectorAll('#extraRangePresets .dt-preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        $('extraStartTime').value = btn.dataset.rfrom;
+        $('extraEndTime').value = btn.dataset.rto;
+        document.querySelectorAll('#extraRangePresets .dt-preset-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        updateAllTimeCalcs();
+      });
+    });
+    ['leaveStartTime', 'leaveEndTime', 'exitStartHm', 'exitEndHm', 'extraStartTime', 'extraEndTime'].forEach((id) => {
+      $(id)?.addEventListener('input', updateAllTimeCalcs);
+      $(id)?.addEventListener('change', updateAllTimeCalcs);
+    });
 
     // Calendar Day Notes
     $('calNoteForm')?.addEventListener('submit', async (e) => {
@@ -1709,8 +1807,8 @@
       } catch (err) { showToast(err.message, true); }
     });
 
-    $('btnSidebarInfo').addEventListener('click', () => { closeMobileSidebar(); openModal('infoModal'); });
-    $('btnTopbarInfo').addEventListener('click', () => openModal('infoModal'));
+    $('btnSidebarInfo')?.addEventListener('click', () => { closeMobileSidebar(); openModal('infoModal'); });
+    $('btnTopbarInfo')?.addEventListener('click', () => openModal('infoModal'));
 
     document.querySelectorAll('[data-close-modal]').forEach((btn) => {
       btn.addEventListener('click', () => closeModal(btn.getAttribute('data-close-modal')));

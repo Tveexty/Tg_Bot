@@ -118,29 +118,31 @@
     <div class="portal-main">
       <header class="portal-topbar">
         <div class="topbar-left">
-          <button type="button" class="icon-btn mobile-menu-btn" id="btnOpenSidebar" aria-label="Menu">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-              <line x1="3" y1="6" x2="21" y2="6" />
-              <line x1="3" y1="12" x2="21" y2="12" />
-              <line x1="3" y1="18" x2="21" y2="18" />
+          <div class="topbar-clock-pill" aria-label="Current time">
+            <svg class="topbar-clock-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9.5" />
+              <polyline points="12 7 12 12 15.5 14" />
             </svg>
-          </button>
-          <div>
-            <h1 class="topbar-title" id="topbarTitle">Учёт рабочего времени</h1>
-            <p class="topbar-date" id="topbarDate">Загрузка...</p>
+            <span class="live-clock mono" id="liveClock">09:00</span>
+            <span class="topbar-clock-sep" aria-hidden="true">·</span>
+            <span class="topbar-date mono" id="topbarDate">18.12</span>
           </div>
         </div>
 
         <div class="topbar-right">
-          <span class="live-clock mono" id="liveClock">09:00</span>
+          <button type="button" class="topbar-icon-btn assistant-btn" id="btnTopbarAssistant" aria-label="Ассистент" title="Ассистент">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+              <path d="M8 10h8M8 13.5h5" />
+            </svg>
+          </button>
 
-          <button type="button" class="topbar-info-btn" id="btnTopbarInfo" aria-label="Инструкция">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <button type="button" class="topbar-icon-btn" id="btnTopbarInfo" aria-label="Инструкция" title="Инструкция">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="10" />
               <line x1="12" y1="16" x2="12" y2="12" />
               <line x1="12" y1="8" x2="12.01" y2="8" />
             </svg>
-            <span data-i18n="btnInfoShort">Инструкция</span>
           </button>
 
           <div class="lang-segmented" id="headerLangSwitch" role="group" aria-label="Language">
@@ -149,7 +151,7 @@
             <button type="button" class="lang-btn" data-lang="en">EN</button>
           </div>
 
-          <button type="button" class="icon-btn" id="btnToggleTheme" aria-label="Toggle theme" title="Theme">
+          <button type="button" class="topbar-icon-btn" id="btnToggleTheme" aria-label="Toggle theme" title="Theme">
             <svg id="iconMoon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
             </svg>
@@ -280,27 +282,6 @@
               </div>
             </article>
 
-            <!-- Quick Text Assistant directly on Home screen -->
-            <section class="card home-assistant-card" id="homeAssistantCard">
-              <div class="home-assist-head">
-                <div class="home-assist-title">
-                  <span class="assist-icon-badge" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-                    </svg>
-                  </span>
-                  <strong data-i18n="homeAssistTitle">Быстрый ассистент</strong>
-                </div>
-                <button type="button" class="link-btn" id="btnHomeOpenAssistant" data-i18n="openChatLink">Открыть чат →</button>
-              </div>
-              <form id="homeAssistantForm" class="home-assist-form">
-                <input type="text" id="homeAssistantInput" class="input input-sm" maxlength="300" placeholder="Напр.: завтра удалёнка или вышел на 1 час..." autocomplete="off" />
-                <button type="submit" class="btn btn-primary btn-sm" id="btnHomeSendAssist" data-i18n="sendBtn">Отправить</button>
-              </form>
-              <div class="home-assist-chips" id="homeAssistChips"></div>
-              <div id="homeAssistReply" class="home-assist-reply hidden"></div>
-            </section>
-
             <!-- 4 Core Categories: Vacation, Sick Leave, Remote, Extra Hours (Compact 2x2) -->
             <div class="category-grid compact-grid">
               <button type="button" class="category-tile" data-leave="concediu">
@@ -385,17 +366,30 @@
               <div class="cal-weekdays" id="calWeekdays"></div>
               <div class="cal-grid" id="calGrid"></div>
               <div class="cal-day-detail hidden" id="calDayDetail">
-                <div class="cal-detail-head">
-                  <strong class="mono" id="calDetailDate">—</strong>
-                  <span class="status-badge" id="calDetailStatus">—</span>
+                <div class="cal-detail-top">
+                  <div class="cal-detail-head">
+                    <strong class="cal-detail-date" id="calDetailDate">—</strong>
+                    <span class="status-badge" id="calDetailStatus">—</span>
+                  </div>
+                  <div class="cal-detail-meta mono" id="calDetailSummary">—</div>
                 </div>
-                <p class="cal-detail-meta mono" id="calDetailSummary">—</p>
                 <div class="cal-notes-section">
-                  <div class="cal-notes-title" data-i18n="calNotesTitle">Заметки на день</div>
+                  <div class="cal-notes-head">
+                    <div class="cal-notes-title-row">
+                      <span class="cal-notes-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                      </span>
+                      <span class="cal-notes-title" data-i18n="calNotesTitle">Заметки на день</span>
+                    </div>
+                    <span class="cal-notes-count mono" id="calNotesCount">0</span>
+                  </div>
                   <div id="calNotesList" class="cal-notes-list"></div>
                   <form id="calNoteForm" class="cal-note-form">
-                    <input type="text" id="calNoteInput" class="input input-sm" maxlength="300" placeholder="Добавить заметку на этот день..." autocomplete="off" />
-                    <button type="submit" class="btn btn-primary btn-sm" id="btnAddCalNote" data-i18n="addNoteBtn">Добавить</button>
+                    <input type="text" id="calNoteInput" class="cal-note-input" maxlength="300" placeholder="Добавить заметку на этот день..." autocomplete="off" />
+                    <button type="submit" class="cal-note-submit" id="btnAddCalNote" aria-label="Добавить заметку">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                      <span data-i18n="addNoteBtn">Добавить</span>
+                    </button>
                   </form>
                 </div>
               </div>
@@ -422,13 +416,16 @@
             </div>
           </section>
 
-          <!-- TAB 4: TEXT ASSISTANT (no voice input) -->
+          <!-- TAB 4: TEXT ASSISTANT (Opened from Topbar Assistant button, no voice input) -->
           <section id="tabAssistant" class="tab-panel">
             <div class="card assistant-card">
-              <div class="card-head-row">
-                <div>
-                  <h3 class="section-heading" data-i18n="assistantTitle">Текстовый ассистент</h3>
-                  <p class="muted-text" data-i18n="assistantSub">Напишите свободным текстом на RU / RO / EN: например «завтра удалёнка» или «вышел на 1 час по личным».</p>
+              <div class="card-head-row assistant-head-bar">
+                <div class="assistant-head-left">
+                  <button type="button" class="btn btn-outline btn-sm" id="btnBackFromAssistant" data-i18n="backBtn">← Назад</button>
+                  <div>
+                    <h3 class="section-heading" data-i18n="assistantTitle">Текстовый ассистент</h3>
+                    <p class="muted-text" data-i18n="assistantSub">Напишите свободным текстом на RU / RO / EN: например «завтра удалёнка» или «вышел на 1 час по личным».</p>
+                  </div>
                 </div>
                 <button type="button" class="btn btn-outline btn-sm" id="btnClearAssistant" data-i18n="clearChat">Очистить</button>
               </div>
@@ -473,10 +470,6 @@
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
           <span data-i18n="navHistoryShort">Заявки</span>
         </button>
-        <button type="button" class="btab-item" data-tab="tabAssistant">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-          <span data-i18n="navAssistant">Ассистент</span>
-        </button>
         <button type="button" class="btab-item hidden" data-tab="tabOffice" id="btabItemOffice">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
           <span data-i18n="navOfficeShort">Офис</span>
@@ -504,25 +497,55 @@
           </div>
         </div>
 
-        <div class="form-row-2">
-          <div class="form-group">
-            <label for="leaveStartDate" class="form-label" data-i18n="dateFrom">Дата с</label>
-            <input type="date" id="leaveStartDate" class="input" required />
+        <div class="dt-block">
+          <div class="dt-presets" id="leaveDatePresets">
+            <button type="button" class="dt-preset-btn" data-dpreset="today" data-i18n="presetToday">Сегодня</button>
+            <button type="button" class="dt-preset-btn" data-dpreset="tomorrow" data-i18n="presetTomorrow">Завтра</button>
+            <button type="button" class="dt-preset-btn" data-dpreset="3days" data-i18n="preset3Days">3 дня</button>
+            <button type="button" class="dt-preset-btn" data-dpreset="week" data-i18n="presetWeek">Неделя</button>
           </div>
-          <div class="form-group" id="leaveEndDateWrap">
-            <label for="leaveEndDate" class="form-label" data-i18n="dateTo">Дата по</label>
-            <input type="date" id="leaveEndDate" class="input" required />
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="leaveStartDate" class="form-label" data-i18n="dateFrom">Дата с</label>
+              <div class="dt-input-wrap">
+                <svg class="dt-input-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                <input type="date" id="leaveStartDate" class="input dt-input mono" required />
+              </div>
+            </div>
+            <div class="form-group" id="leaveEndDateWrap">
+              <label for="leaveEndDate" class="form-label" data-i18n="dateTo">Дата по</label>
+              <div class="dt-input-wrap">
+                <svg class="dt-input-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                <input type="date" id="leaveEndDate" class="input dt-input mono" required />
+              </div>
+            </div>
           </div>
         </div>
 
-        <div id="leavePartialTimeWrap" class="form-row-2 hidden">
-          <div class="form-group">
-            <label for="leaveStartTime" class="form-label" data-i18n="timeFrom">Время с</label>
-            <input type="time" id="leaveStartTime" class="input mono" value="14:00" />
+        <div id="leavePartialTimeWrap" class="dt-block hidden">
+          <div class="dt-presets-row">
+            <div class="dt-presets" id="leaveTimePresets">
+              <button type="button" class="dt-preset-btn" data-tfrom="09:00" data-tto="13:00">09:00–13:00</button>
+              <button type="button" class="dt-preset-btn" data-tfrom="14:00" data-tto="18:00">14:00–18:00</button>
+              <button type="button" class="dt-preset-btn" data-tfrom="13:00" data-tto="18:00">13:00–18:00</button>
+            </div>
+            <span class="dt-duration-pill mono" id="leaveTimeCalc">4 ч</span>
           </div>
-          <div class="form-group">
-            <label for="leaveEndTime" class="form-label" data-i18n="timeTo">Время до</label>
-            <input type="time" id="leaveEndTime" class="input mono" value="18:00" />
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="leaveStartTime" class="form-label" data-i18n="timeFrom">Время с</label>
+              <div class="dt-input-wrap">
+                <svg class="dt-input-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><polyline points="12 7 12 12 15.5 14"/></svg>
+                <input type="time" id="leaveStartTime" class="input dt-input mono" value="14:00" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="leaveEndTime" class="form-label" data-i18n="timeTo">Время до</label>
+              <div class="dt-input-wrap">
+                <svg class="dt-input-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><polyline points="12 7 12 12 15.5 14"/></svg>
+                <input type="time" id="leaveEndTime" class="input dt-input mono" value="18:00" />
+              </div>
+            </div>
           </div>
         </div>
 
@@ -585,14 +608,31 @@
               <button type="button" class="seg-btn active" data-pmode="now" data-i18n="exitModeNow">Выхожу сейчас</button>
               <button type="button" class="seg-btn" data-pmode="hours" data-i18n="exitModeHours">Указать время</button>
             </div>
-            <div id="exitDurationRow" class="form-row-2 hidden" style="margin-top:10px">
-              <div class="form-group">
-                <label for="exitStartHm" class="form-label" data-i18n="timeFrom">С</label>
-                <input type="time" id="exitStartHm" class="input mono" value="14:00" />
+            <div id="exitDurationRow" class="dt-block hidden" style="margin-top:10px">
+              <div class="dt-presets-row">
+                <div class="dt-presets" id="exitTimePresets">
+                  <button type="button" class="dt-preset-btn" data-emins="30">30 мин</button>
+                  <button type="button" class="dt-preset-btn" data-emins="60">1 ч</button>
+                  <button type="button" class="dt-preset-btn" data-emins="90">1.5 ч</button>
+                  <button type="button" class="dt-preset-btn" data-emins="120">2 ч</button>
+                </div>
+                <span class="dt-duration-pill mono" id="exitTimeCalc">1 ч</span>
               </div>
-              <div class="form-group">
-                <label for="exitEndHm" class="form-label" data-i18n="timeTo">До</label>
-                <input type="time" id="exitEndHm" class="input mono" value="15:00" />
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="exitStartHm" class="form-label" data-i18n="timeFrom">С</label>
+                  <div class="dt-input-wrap">
+                    <svg class="dt-input-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><polyline points="12 7 12 12 15.5 14"/></svg>
+                    <input type="time" id="exitStartHm" class="input dt-input mono" value="14:00" />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="exitEndHm" class="form-label" data-i18n="timeTo">До</label>
+                  <div class="dt-input-wrap">
+                    <svg class="dt-input-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><polyline points="12 7 12 12 15.5 14"/></svg>
+                    <input type="time" id="exitEndHm" class="input dt-input mono" value="15:00" />
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -642,9 +682,18 @@
         <button type="button" class="icon-btn" data-close-modal="extraModal" aria-label="Close">✕</button>
       </div>
       <form id="extraForm" class="modal-body">
-        <div class="form-group">
-          <label for="extraDate" class="form-label" data-i18n="extraDateLabel">Дата переработки</label>
-          <input type="date" id="extraDate" class="input" required />
+        <div class="dt-block">
+          <div class="dt-presets" id="extraDatePresets">
+            <button type="button" class="dt-preset-btn" data-edpreset="today" data-i18n="presetToday">Сегодня</button>
+            <button type="button" class="dt-preset-btn" data-edpreset="yesterday" data-i18n="presetYesterday">Вчера</button>
+          </div>
+          <div class="form-group">
+            <label for="extraDate" class="form-label" data-i18n="extraDateLabel">Дата переработки</label>
+            <div class="dt-input-wrap">
+              <svg class="dt-input-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              <input type="date" id="extraDate" class="input dt-input mono" required />
+            </div>
+          </div>
         </div>
 
         <div class="form-group">
@@ -655,19 +704,47 @@
           </div>
         </div>
 
-        <div id="extraHoursWrap" class="form-group">
-          <label for="extraHoursInput" class="form-label" data-i18n="extraHoursLabel">Часы (например, 2 или 1.5)</label>
-          <input type="number" id="extraHoursInput" class="input mono" step="0.25" min="0.25" max="16" value="2" />
-        </div>
-
-        <div id="extraRangeWrap" class="form-row-2 hidden">
-          <div class="form-group">
-            <label for="extraStartTime" class="form-label" data-i18n="timeFrom">С</label>
-            <input type="time" id="extraStartTime" class="input mono" value="18:00" />
+        <div id="extraHoursWrap" class="dt-block">
+          <div class="dt-presets" id="extraHoursPresets">
+            <button type="button" class="dt-preset-btn" data-ehours="1">1 ч</button>
+            <button type="button" class="dt-preset-btn" data-ehours="1.5">1.5 ч</button>
+            <button type="button" class="dt-preset-btn active" data-ehours="2">2 ч</button>
+            <button type="button" class="dt-preset-btn" data-ehours="3">3 ч</button>
+            <button type="button" class="dt-preset-btn" data-ehours="4">4 ч</button>
           </div>
           <div class="form-group">
-            <label for="extraEndTime" class="form-label" data-i18n="timeTo">До</label>
-            <input type="time" id="extraEndTime" class="input mono" value="20:00" />
+            <label for="extraHoursInput" class="form-label" data-i18n="extraHoursLabel">Часы (например, 2 или 1.5)</label>
+            <div class="dt-input-wrap">
+              <svg class="dt-input-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              <input type="number" id="extraHoursInput" class="input dt-input mono" step="0.25" min="0.25" max="16" value="2" />
+            </div>
+          </div>
+        </div>
+
+        <div id="extraRangeWrap" class="dt-block hidden">
+          <div class="dt-presets-row">
+            <div class="dt-presets" id="extraRangePresets">
+              <button type="button" class="dt-preset-btn" data-rfrom="18:00" data-rto="20:00">18:00–20:00</button>
+              <button type="button" class="dt-preset-btn" data-rfrom="18:00" data-rto="21:00">18:00–21:00</button>
+              <button type="button" class="dt-preset-btn" data-rfrom="10:00" data-rto="14:00">10:00–14:00</button>
+            </div>
+            <span class="dt-duration-pill mono" id="extraRangeCalc">2 ч</span>
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="extraStartTime" class="form-label" data-i18n="timeFrom">С</label>
+              <div class="dt-input-wrap">
+                <svg class="dt-input-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><polyline points="12 7 12 12 15.5 14"/></svg>
+                <input type="time" id="extraStartTime" class="input dt-input mono" value="18:00" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="extraEndTime" class="form-label" data-i18n="timeTo">До</label>
+              <div class="dt-input-wrap">
+                <svg class="dt-input-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><polyline points="12 7 12 12 15.5 14"/></svg>
+                <input type="time" id="extraEndTime" class="input dt-input mono" value="20:00" />
+              </div>
+            </div>
           </div>
         </div>
 

@@ -50,10 +50,20 @@
       repBriefDesc: 'Компактная таблица Excel: сотрудники, отделы, статусы по дням и итоговые дни — ничего лишнего.',
       repDetailedTitle: 'Полный отчёт по часам и Extra',
       repDetailedDesc: 'Детальный расчёт для бухгалтерии: отработанные часы, вычеты, часть дня, удалёнка и переработки Extra.',
-      repHtmlTitle: 'Отчёт для печати / PDF',
-      repHtmlDesc: 'Открывается прямо в браузере без Excel — удобно быстро просмотреть или сохранить в PDF (Ctrl+P).',
+      repHtmlTitle: 'Готовый PDF и прямая печать',
+      repHtmlDesc: 'Мгновенно скачайте фирменный A4 PDF-файл с подписями или отправьте табель сразу на принтер в один клик.',
       btnDownloadExcel: 'Скачать Excel',
+      btnDownloadPdf: 'Скачать PDF',
+      btnPdfShort: 'PDF',
+      btnPrintNow: 'Печать',
+      btnPrintImmediate: 'Распечатать сразу',
       btnOpenPrint: 'Открыть для печати',
+      pdfDownloadedToast: 'PDF-отчёт сформирован и скачан',
+      printReadyToast: 'Документ отправлен на печать',
+      settingsExportedToast: 'Настройки экспортированы в JSON',
+      settingsImportedToast: 'Настройки импортированы и применены',
+      btnExportJson: 'Экспорт JSON',
+      btnImportJson: 'Импорт JSON',
       orgCardsTitle: 'Управление отделами и должностями',
       orgCardsSub: 'Добавляйте новые должности прямо в карточке отдела — все названия автоматически переводятся при смене языка',
       addPosPlaceholderRu: 'Новая должность (RU)',
@@ -63,23 +73,70 @@
       searchPlaceholder: 'Поиск по ФИО...',
       addDeptModalTitle: 'Добавить новый департамент',
       positionsListLbl: 'Должности в отделе',
-      settingsTitle: 'Кастомизация админ-панели и график',
-      settingsSub: 'Настройте оформление в стиле Crowe Portal, отображение колонок и рабочий график компании',
-      custLookTitle: 'Внешний вид и таблица',
+      settingsTitle: 'Центр настроек HR-портала',
+      settingsSub: 'Гибкая настройка внешнего вида, колонок таблицы, рабочего графика, правил учёта, напоминаний и PDF-отчётов',
+      custLookTitle: '1. Брендинг и оформление портала',
       custCompanyLabel: 'Название компании / портала',
+      custSubLabel: 'Подзаголовок в шапке',
       custSidebarColorLabel: 'Синяя левая панель (Crowe Portal)',
+      custBrandAccentLabel: 'Акцентный цвет значка и полосы',
+      custDefaultThemeLbl: 'Тема по умолчанию',
+      themeLight: 'Светлая',
+      themeDark: 'Тёмная',
+      custDefaultLangLbl: 'Язык по умолчанию',
+      custTableTitle: '2. Таблица табеля и интерфейс',
       custDensityLabel: 'Плотность строк таблицы',
       densityComf: 'Комфортная',
       densityCompact: 'Компактная',
-      custColsLabel: 'Видимые колонки табеля',
-      custShowExtraLbl: 'Показывать колонку «Extra-часы»',
-      custShowPartialLbl: 'Показывать колонку «Часть дня»',
-      custScheduleTitle: 'Рабочий график и авто-сброс',
+      densitySpacious: 'Просторная',
+      custSortLabel: 'Сортировка сотрудников по умолчанию',
+      sortByName: 'По ФИО (А → Я)',
+      sortByDept: 'По департаменту',
+      sortByStatus: 'По статусу присутствия',
+      sortByHours: 'По часам (убывание)',
+      custColsLabel: 'Видимые элементы и колонки табеля',
+      custShowKpiLbl: 'Верхние KPI-карточки',
+      custShowAvatarsLbl: 'Аватары инициалов',
+      custShowDeptLbl: 'Отдел под именем',
+      custShowExitsLbl: 'Колонка «Выходы»',
+      custShowPartialLbl: 'Колонка «Часть дня»',
+      custShowExtraLbl: 'Колонка «Extra-часы»',
+      custHighlightLateLbl: 'Подсвечивать опоздания',
+      custScheduleTitle: '3. Рабочий график и правила учёта',
       custWorkStartLbl: 'Начало смены',
       custWorkEndLbl: 'Конец смены',
-      custNormLbl: 'Дневная норма часов',
-      custAutoClearLbl: 'Включить ежедневный авто-сброс присутствия',
+      custNormLbl: 'Норма (ч)',
+      custLunchLbl: 'Обед (мин)',
+      custGraceLbl: 'Допуск опозд. (мин)',
+      custRoundingLbl: 'Округление часов',
+      roundExact: 'Точно (мин)',
+      round15: 'До 15 мин',
+      round30: 'До 30 мин',
+      custWorkDaysLbl: 'Рабочие дни компании',
+      custAutoClearLbl: 'Ежедневный авто-сброс присутствия',
       custAutoClearTimeLbl: 'Время авто-сброса',
+      custPolicyTitle: '4. Политика заявок и напоминания',
+      custAllowPartialLbl: 'Разрешить оформление части дня (по часам)',
+      custAllowRemoteRestLbl: 'Разрешить «Остаток дня удалённо» при выходе',
+      custAllowExtraLbl: 'Разрешить сотрудникам добавлять Extra-часы',
+      custReqCommentLbl: 'Обязательный комментарий при личном выходе',
+      custEnableNotesLbl: 'Включить заметки в календаре сотрудников',
+      custMorningRemLbl: 'Утреннее напоминание о приходе',
+      custEveningRemLbl: 'Вечернее напоминание закрыть день',
+      custReportsTitle: '5. Настройки отчётов, PDF и печати',
+      custRepFormatLbl: 'Формат отчёта по умолчанию',
+      repDetailedOpt: 'Полный отчёт (часы + Extra)',
+      repBriefOpt: 'Простой табель для подписи',
+      custRepLangLbl: 'Язык PDF и печати',
+      repLangAuto: 'Как в интерфейсе',
+      custPdfOrientLbl: 'Ориентация листа PDF / печати',
+      orientLandscape: 'Альбомная (A4 Landscape)',
+      orientPortrait: 'Книжная (A4 Portrait)',
+      custSignerHrLbl: 'Подписант 1 (HR / ответственный)',
+      custSignerDirLbl: 'Подписант 2 (руководитель)',
+      custRepExtraLbl: 'Включать Extra-часы в PDF и печать',
+      custRepSigsLbl: 'Добавлять блок подписей внизу документа',
+      weekdaysShort: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'],
       saveSettingsBtn: 'Сохранить настройки',
       kpiPresent: 'Присутствуют',
       kpiRemote: 'Удалённо',
@@ -183,10 +240,20 @@
       repBriefDesc: 'Fișier Excel compact: angajați, departamente, prezența pe zile și totalul zilelor.',
       repDetailedTitle: 'Raport complet ore și Extra',
       repDetailedDesc: 'Calcul detaliat pentru contabilitate: ore lucrate, rețineri, parte din zi, distanță și ore Extra.',
-      repHtmlTitle: 'Raport pentru tipărire / PDF',
-      repHtmlDesc: 'Se deschide direct în browser fără Excel — comod pentru verificare rapidă sau salvare PDF (Ctrl+P).',
+      repHtmlTitle: 'PDF gata și tipărire directă',
+      repHtmlDesc: 'Descărcați instant fișierul PDF A4 cu semnături sau trimiteți tabelul direct la imprimantă dintr-un clic.',
       btnDownloadExcel: 'Descarcă Excel',
+      btnDownloadPdf: 'Descarcă PDF',
+      btnPdfShort: 'PDF',
+      btnPrintNow: 'Tipărește',
+      btnPrintImmediate: 'Tipărește imediat',
       btnOpenPrint: 'Deschide pentru tipărire',
+      pdfDownloadedToast: 'Raportul PDF a fost generat și descărcat',
+      printReadyToast: 'Documentul a fost trimis la imprimantă',
+      settingsExportedToast: 'Setările au fost exportate în JSON',
+      settingsImportedToast: 'Setările au fost importate și aplicate',
+      btnExportJson: 'Export JSON',
+      btnImportJson: 'Import JSON',
       orgCardsTitle: 'Administrare departamente și funcții',
       orgCardsSub: 'Adăugați funcții noi direct în cardul departamentului — denumirile se traduc automat la schimbarea limbii',
       addPosPlaceholderRu: 'Funcție (RU)',
@@ -196,23 +263,70 @@
       searchPlaceholder: 'Caută după nume...',
       addDeptModalTitle: 'Adaugă departament nou',
       positionsListLbl: 'Funcții în departament',
-      settingsTitle: 'Personalizare panou HR și program',
-      settingsSub: 'Configurați stilul Crowe Portal, coloanele vizibile și programul de lucru al companiei',
-      custLookTitle: 'Aspect și tabel',
+      settingsTitle: 'Centrul de configurare HR Portal',
+      settingsSub: 'Personalizare completă pentru aspect, coloane, program de lucru, reguli, notificări și rapoarte PDF',
+      custLookTitle: '1. Branding și aspect portal',
       custCompanyLabel: 'Denumire companie / portal',
+      custSubLabel: 'Subtitlu în antet',
       custSidebarColorLabel: 'Bară laterală albastră (Crowe Portal)',
+      custBrandAccentLabel: 'Culoare accent siglă și bandă',
+      custDefaultThemeLbl: 'Temă implicită',
+      themeLight: 'Luminoasă',
+      themeDark: 'Întunecată',
+      custDefaultLangLbl: 'Limbă implicită',
+      custTableTitle: '2. Tabel pontaj și interfață',
       custDensityLabel: 'Densitatea rândurilor',
       densityComf: 'Confortabilă',
       densityCompact: 'Compactă',
-      custColsLabel: 'Coloane vizibile în pontaj',
-      custShowExtraLbl: 'Afișează coloana «Ore Extra»',
-      custShowPartialLbl: 'Afișează coloana «Parte din zi»',
-      custScheduleTitle: 'Program de lucru și auto-reset',
+      densitySpacious: 'Aerisită',
+      custSortLabel: 'Sortare implicită angajați',
+      sortByName: 'După nume (A → Z)',
+      sortByDept: 'După departament',
+      sortByStatus: 'După statut prezență',
+      sortByHours: 'După ore (descrescător)',
+      custColsLabel: 'Elemente și coloane vizibile',
+      custShowKpiLbl: 'Carduri KPI de sus',
+      custShowAvatarsLbl: 'Avatare inițiale',
+      custShowDeptLbl: 'Departament sub nume',
+      custShowExitsLbl: 'Coloana «Ieșiri»',
+      custShowPartialLbl: 'Coloana «Parte din zi»',
+      custShowExtraLbl: 'Coloana «Ore Extra»',
+      custHighlightLateLbl: 'Evidențiază întârzierile',
+      custScheduleTitle: '3. Program de lucru și reguli',
       custWorkStartLbl: 'Început program',
       custWorkEndLbl: 'Sfârșit program',
-      custNormLbl: 'Normă zilnică (ore)',
-      custAutoClearLbl: 'Activează auto-resetarea zilnică a prezenței',
+      custNormLbl: 'Normă (h)',
+      custLunchLbl: 'Prânz (min)',
+      custGraceLbl: 'Toleranță (min)',
+      custRoundingLbl: 'Rotunjire ore',
+      roundExact: 'Exact (min)',
+      round15: 'La 15 min',
+      round30: 'La 30 min',
+      custWorkDaysLbl: 'Zile lucrătoare companie',
+      custAutoClearLbl: 'Auto-resetare zilnică a prezenței',
       custAutoClearTimeLbl: 'Ora de auto-reset',
+      custPolicyTitle: '4. Politici cereri și notificări',
+      custAllowPartialLbl: 'Permite înregistrare parte din zi (pe ore)',
+      custAllowRemoteRestLbl: 'Permite «Restul zilei la distanță» la ieșire',
+      custAllowExtraLbl: 'Permite angajaților să adauge ore Extra',
+      custReqCommentLbl: 'Comentariu obligatoriu la ieșire personală',
+      custEnableNotesLbl: 'Activează notițele în calendarul angajaților',
+      custMorningRemLbl: 'Reminder dimineață pentru prezență',
+      custEveningRemLbl: 'Reminder seară pentru închidere zi',
+      custReportsTitle: '5. Setări rapoarte, PDF și tipărire',
+      custRepFormatLbl: 'Format implicit raport',
+      repDetailedOpt: 'Raport complet (ore + Extra)',
+      repBriefOpt: 'Tabel simplu pentru semnătură',
+      custRepLangLbl: 'Limbă PDF și tipărire',
+      repLangAuto: 'Ca în interfață',
+      custPdfOrientLbl: 'Orientare pagină PDF / tipărire',
+      orientLandscape: 'Peisaj (A4 Landscape)',
+      orientPortrait: 'Portret (A4 Portrait)',
+      custSignerHrLbl: 'Semnatar 1 (HR / responsabil)',
+      custSignerDirLbl: 'Semnatar 2 (conducător)',
+      custRepExtraLbl: 'Include ore Extra în PDF și tipărire',
+      custRepSigsLbl: 'Adaugă bloc de semnături jos',
+      weekdaysShort: ['Lu', 'Ma', 'Mi', 'Jo', 'Vi', 'Sâ', 'Du'],
       saveSettingsBtn: 'Salvează setările',
       kpiPresent: 'Prezenți',
       kpiRemote: 'La distanță',
@@ -316,10 +430,20 @@
       repBriefDesc: 'Compact Excel table: employees, departments, daily statuses and total days — clean and ready to sign.',
       repDetailedTitle: 'Full Hours & Extra Report',
       repDetailedDesc: 'Detailed payroll breakdown: worked hours, deductions, partial days, remote and Extra overtime.',
-      repHtmlTitle: 'Print / PDF Report',
-      repHtmlDesc: 'Opens directly in browser without Excel — easy to review or save as PDF (Ctrl+P).',
+      repHtmlTitle: 'Instant PDF & Direct Print',
+      repHtmlDesc: 'Download a ready-to-sign A4 PDF file or send the timesheet straight to your printer in one click.',
       btnDownloadExcel: 'Download Excel',
+      btnDownloadPdf: 'Download PDF',
+      btnPdfShort: 'PDF',
+      btnPrintNow: 'Print',
+      btnPrintImmediate: 'Print Immediately',
       btnOpenPrint: 'Open for Print',
+      pdfDownloadedToast: 'PDF report generated and downloaded',
+      printReadyToast: 'Sent document to printer',
+      settingsExportedToast: 'Settings exported to JSON',
+      settingsImportedToast: 'Settings imported and applied',
+      btnExportJson: 'Export JSON',
+      btnImportJson: 'Import JSON',
       orgCardsTitle: 'Manage Departments & Positions',
       orgCardsSub: 'Add new positions directly on any department card — all names translate automatically by language',
       addPosPlaceholderRu: 'Position name (RU)',
@@ -329,23 +453,70 @@
       searchPlaceholder: 'Search by name...',
       addDeptModalTitle: 'Add New Department',
       positionsListLbl: 'Positions in department',
-      settingsTitle: 'Admin Panel Customization & Schedule',
-      settingsSub: 'Customize Crowe Portal styling, visible table columns, and company shift hours',
-      custLookTitle: 'Appearance & Table',
+      settingsTitle: 'HR Portal Control Center',
+      settingsSub: 'Customize portal branding, table layout, work schedule, attendance policies, reminders, and PDF defaults',
+      custLookTitle: '1. Branding & Portal Look',
       custCompanyLabel: 'Company / Portal Name',
+      custSubLabel: 'Header Subtitle',
       custSidebarColorLabel: 'Blue Left Sidebar (Crowe Portal)',
+      custBrandAccentLabel: 'Brand Mark & Accent Stripe',
+      custDefaultThemeLbl: 'Default Theme',
+      themeLight: 'Light',
+      themeDark: 'Dark',
+      custDefaultLangLbl: 'Default Language',
+      custTableTitle: '2. Timesheet Table & UI',
       custDensityLabel: 'Table Row Density',
       densityComf: 'Comfortable',
       densityCompact: 'Compact',
-      custColsLabel: 'Visible Attendance Columns',
-      custShowExtraLbl: 'Show "Extra Hours" column',
-      custShowPartialLbl: 'Show "Partial Day" column',
-      custScheduleTitle: 'Work Schedule & Auto-Clear',
+      densitySpacious: 'Spacious',
+      custSortLabel: 'Default Employee Sort',
+      sortByName: 'By Name (A → Z)',
+      sortByDept: 'By Department',
+      sortByStatus: 'By Attendance Status',
+      sortByHours: 'By Hours (High → Low)',
+      custColsLabel: 'Visible UI Elements & Columns',
+      custShowKpiLbl: 'Top KPI Summary Strip',
+      custShowAvatarsLbl: 'Initials Avatars',
+      custShowDeptLbl: 'Department Under Name',
+      custShowExitsLbl: '"Exits" Column',
+      custShowPartialLbl: '"Partial Day" Column',
+      custShowExtraLbl: '"Extra Hours" Column',
+      custHighlightLateLbl: 'Highlight Late Arrivals',
+      custScheduleTitle: '3. Work Schedule & Hours Rules',
       custWorkStartLbl: 'Shift Start',
       custWorkEndLbl: 'Shift End',
-      custNormLbl: 'Daily Norm (hours)',
+      custNormLbl: 'Norm (h)',
+      custLunchLbl: 'Lunch (min)',
+      custGraceLbl: 'Late Grace (min)',
+      custRoundingLbl: 'Hours Rounding',
+      roundExact: 'Exact (min)',
+      round15: 'Nearest 15m',
+      round30: 'Nearest 30m',
+      custWorkDaysLbl: 'Company Workdays',
       custAutoClearLbl: 'Enable daily presence auto-clear',
       custAutoClearTimeLbl: 'Auto-clear time',
+      custPolicyTitle: '4. Policies & Bot Reminders',
+      custAllowPartialLbl: 'Allow partial-day leave / remote',
+      custAllowRemoteRestLbl: 'Allow "Remote rest of day" on office exit',
+      custAllowExtraLbl: 'Allow employees to log Extra hours',
+      custReqCommentLbl: 'Require comment on personal office exits',
+      custEnableNotesLbl: 'Enable calendar notes for employees',
+      custMorningRemLbl: 'Morning arrival reminder',
+      custEveningRemLbl: 'Evening shift-close reminder',
+      custReportsTitle: '5. Reports, PDF & Print Defaults',
+      custRepFormatLbl: 'Default Report Format',
+      repDetailedOpt: 'Full Report (Hours + Extra)',
+      repBriefOpt: 'Simple Sign-off Timesheet',
+      custRepLangLbl: 'PDF & Print Language',
+      repLangAuto: 'Match UI Language',
+      custPdfOrientLbl: 'PDF / Print Page Orientation',
+      orientLandscape: 'Landscape (A4 Landscape)',
+      orientPortrait: 'Portrait (A4 Portrait)',
+      custSignerHrLbl: 'Signer 1 (HR / Prepared by)',
+      custSignerDirLbl: 'Signer 2 (Approving Manager)',
+      custRepExtraLbl: 'Include Extra hours in PDF & Print',
+      custRepSigsLbl: 'Include signature block at bottom',
+      weekdaysShort: ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'],
       saveSettingsBtn: 'Save Settings',
       kpiPresent: 'Present',
       kpiRemote: 'Remote',
@@ -485,13 +656,43 @@
 
   const DEFAULT_CUSTOMIZATION = {
     company_name: 'Crowe Portal',
+    portal_subtitle: 'HR · Учёт рабочего времени',
     sidebar_accent: 'navy',
+    brand_accent: 'gold',
+    default_theme: 'light',
+    default_lang: 'ru',
     table_density: 'comfortable',
-    show_extra_column: true,
-    show_partial_column: true,
+    default_sort: 'name',
+    show_kpi_strip: true,
+    show_avatars: true,
+    show_dept_col: true,
+    show_exits_col: true,
+    show_partial_col: true,
+    show_extra_col: true,
+    highlight_late: true,
     work_start: '09:00',
     work_end: '18:00',
-    standard_work_hours: 8,
+    work_hours: 8,
+    lunch_free_minutes: 30,
+    late_grace_minutes: 10,
+    work_days: [1, 2, 3, 4, 5],
+    hours_rounding: 'exact',
+    allow_partial_day: true,
+    allow_remote_rest: true,
+    allow_extra_hours: true,
+    require_exit_comment: false,
+    enable_calendar_notes: true,
+    morning_reminder_enabled: true,
+    morning_reminder_time: '09:15',
+    evening_reminder_enabled: false,
+    evening_reminder_time: '18:10',
+    report_default_format: 'detailed',
+    report_lang: 'auto',
+    pdf_orientation: 'landscape',
+    report_include_extra: true,
+    report_include_signatures: true,
+    report_signer_hr: 'HR Manager',
+    report_signer_director: 'Managing Partner',
   };
 
   function loadLocalCustomization() {
@@ -580,29 +781,86 @@
     return pos ? labelFromObj(pos) : posKey;
   }
 
+  function normalizeCust(cfg) {
+    const raw = { ...(cfg || {}) };
+    if (raw.show_extra_column !== undefined && raw.show_extra_col === undefined) raw.show_extra_col = raw.show_extra_column;
+    if (raw.show_partial_column !== undefined && raw.show_partial_col === undefined) raw.show_partial_col = raw.show_partial_column;
+    if (raw.standard_work_hours !== undefined && raw.work_hours === undefined) raw.work_hours = raw.standard_work_hours;
+    return { ...DEFAULT_CUSTOMIZATION, ...raw };
+  }
+
   function applyCustomization(cfg) {
-    const merged = { ...DEFAULT_CUSTOMIZATION, ...(cfg || {}) };
-    state.customization = merged;
-    const compName = merged.company_name || 'Crowe Portal';
+    const m = normalizeCust(cfg);
+    state.customization = m;
+    const compName = m.company_name || 'Crowe Portal';
     if ($('adminBrandName')) $('adminBrandName').textContent = compName;
     if ($('adminBrandMark')) $('adminBrandMark').textContent = compName.trim().charAt(0).toUpperCase() || 'C';
-    document.documentElement.setAttribute('data-sidebar-accent', merged.sidebar_accent || 'navy');
-    document.body.setAttribute('data-density', merged.table_density === 'compact' ? 'compact' : 'comfortable');
-    document.body.classList.toggle('hide-extra-col', merged.show_extra_column === false);
-    document.body.classList.toggle('hide-partial-col', merged.show_partial_column === false);
+    const subEl = document.querySelector('.brand-sub');
+    if (subEl && m.portal_subtitle) subEl.textContent = m.portal_subtitle;
+
+    document.documentElement.setAttribute('data-sidebar-accent', m.sidebar_accent || 'navy');
+    document.documentElement.setAttribute('data-brand-accent', m.brand_accent || 'gold');
+    document.body.setAttribute('data-density', m.table_density || 'comfortable');
+    document.body.classList.toggle('hide-kpi-strip', m.show_kpi_strip === false);
+    document.body.classList.toggle('hide-avatars', m.show_avatars === false);
+    document.body.classList.toggle('hide-dept-sub', m.show_dept_col === false);
+    document.body.classList.toggle('hide-exits-col', m.show_exits_col === false);
+    document.body.classList.toggle('hide-partial-col', m.show_partial_col === false);
+    document.body.classList.toggle('hide-extra-col', m.show_extra_col === false);
+    document.body.classList.toggle('no-late-highlight', m.highlight_late === false);
 
     // Sync settings form controls
     if ($('custCompanyName')) $('custCompanyName').value = compName;
-    if ($('custShowExtra')) $('custShowExtra').checked = merged.show_extra_column !== false;
-    if ($('custShowPartial')) $('custShowPartial').checked = merged.show_partial_column !== false;
-    if ($('custWorkStart')) $('custWorkStart').value = merged.work_start || '09:00';
-    if ($('custWorkEnd')) $('custWorkEnd').value = merged.work_end || '18:00';
-    if ($('custNormHours')) $('custNormHours').value = String(merged.standard_work_hours || 8);
+    if ($('custPortalSub')) $('custPortalSub').value = m.portal_subtitle || 'HR · Учёт рабочего времени';
+    if ($('custDefaultTheme')) $('custDefaultTheme').value = m.default_theme || 'light';
+    if ($('custDefaultLang')) $('custDefaultLang').value = m.default_lang || 'ru';
+    if ($('custDefaultSort')) $('custDefaultSort').value = m.default_sort || 'name';
+    if ($('custShowKpi')) $('custShowKpi').checked = m.show_kpi_strip !== false;
+    if ($('custShowAvatars')) $('custShowAvatars').checked = m.show_avatars !== false;
+    if ($('custShowDept')) $('custShowDept').checked = m.show_dept_col !== false;
+    if ($('custShowExits')) $('custShowExits').checked = m.show_exits_col !== false;
+    if ($('custShowPartial')) $('custShowPartial').checked = m.show_partial_col !== false;
+    if ($('custShowExtra')) $('custShowExtra').checked = m.show_extra_col !== false;
+    if ($('custHighlightLate')) $('custHighlightLate').checked = m.highlight_late !== false;
+
+    if ($('custWorkStart')) $('custWorkStart').value = m.work_start || '09:00';
+    if ($('custWorkEnd')) $('custWorkEnd').value = m.work_end || '18:00';
+    if ($('custNormHours')) $('custNormHours').value = String(m.work_hours || 8);
+    if ($('custLunchMin')) $('custLunchMin').value = String(m.lunch_free_minutes ?? 30);
+    if ($('custLateGrace')) $('custLateGrace').value = String(m.late_grace_minutes ?? 10);
+    if ($('custRounding')) $('custRounding').value = m.hours_rounding || 'exact';
+
+    const wdays = Array.isArray(m.work_days) ? m.work_days : [1, 2, 3, 4, 5];
+    document.querySelectorAll('#custWorkDays .wd-chip').forEach((b) => {
+      b.classList.toggle('active', wdays.includes(Number(b.dataset.wd)));
+    });
+
+    if ($('custAllowPartial')) $('custAllowPartial').checked = m.allow_partial_day !== false;
+    if ($('custAllowRemoteRest')) $('custAllowRemoteRest').checked = m.allow_remote_rest !== false;
+    if ($('custAllowExtra')) $('custAllowExtra').checked = m.allow_extra_hours !== false;
+    if ($('custRequireExitComment')) $('custRequireExitComment').checked = !!m.require_exit_comment;
+    if ($('custEnableNotes')) $('custEnableNotes').checked = m.enable_calendar_notes !== false;
+    if ($('custMorningRemEnabled')) $('custMorningRemEnabled').checked = m.morning_reminder_enabled !== false;
+    if ($('custMorningRemTime')) $('custMorningRemTime').value = m.morning_reminder_time || '09:15';
+    if ($('custEveningRemEnabled')) $('custEveningRemEnabled').checked = !!m.evening_reminder_enabled;
+    if ($('custEveningRemTime')) $('custEveningRemTime').value = m.evening_reminder_time || '18:10';
+
+    if ($('custRepFormat')) $('custRepFormat').value = m.report_default_format || 'detailed';
+    if ($('custRepLang')) $('custRepLang').value = m.report_lang || 'auto';
+    if ($('custPdfOrientation')) $('custPdfOrientation').value = m.pdf_orientation || 'landscape';
+    if ($('custSignerHr')) $('custSignerHr').value = m.report_signer_hr || 'HR Manager';
+    if ($('custSignerDir')) $('custSignerDir').value = m.report_signer_director || 'Managing Partner';
+    if ($('custRepIncludeExtra')) $('custRepIncludeExtra').checked = m.report_include_extra !== false;
+    if ($('custRepIncludeSigs')) $('custRepIncludeSigs').checked = m.report_include_signatures !== false;
+
     document.querySelectorAll('#sidebarAccentSwatches .swatch-btn').forEach((b) => {
-      b.classList.toggle('active', b.dataset.accent === (merged.sidebar_accent || 'navy'));
+      b.classList.toggle('active', b.dataset.accent === (m.sidebar_accent || 'navy'));
+    });
+    document.querySelectorAll('#brandAccentSwatches .swatch-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.baccent === (m.brand_accent || 'gold'));
     });
     document.querySelectorAll('#custDensitySwitch .seg-btn').forEach((b) => {
-      b.classList.toggle('active', b.dataset.density === (merged.table_density || 'comfortable'));
+      b.classList.toggle('active', b.dataset.density === (m.table_density || 'comfortable'));
     });
     if (state.data && state.data.auto_clear) {
       if ($('custAutoClearEnabled')) $('custAutoClearEnabled').checked = !!state.data.auto_clear.enabled;
@@ -633,6 +891,13 @@
     document.querySelectorAll('#adminLangSwitch .lang-btn').forEach((b) => {
       b.classList.toggle('active', b.dataset.lang === state.lang);
     });
+    const wds = tr('weekdaysShort');
+    if (Array.isArray(wds)) {
+      document.querySelectorAll('#custWorkDays .wd-chip').forEach((btn) => {
+        const idx = Number(btn.dataset.wd) - 1;
+        if (wds[idx]) btn.textContent = wds[idx];
+      });
+    }
     if (state.data) renderAll();
   }
 
@@ -815,18 +1080,34 @@
     }
   }
 
-  // ---- Filtering & Computed Metrics ----
-  function getFilteredRows() {
+  // ---- Filtering & Sorting ----
+  function getFilteredRows(overrideDept) {
     const rows = (state.data && state.data.rows) || [];
     const q = state.searchQuery.trim().toLowerCase();
-    return rows.filter((r) => {
+    const dept = overrideDept !== undefined ? overrideDept : state.deptFilter;
+    const filtered = rows.filter((r) => {
       const dk = r.user.department_key || '';
-      if (state.deptFilter !== 'all') {
-        if (state.deptFilter === '_unassigned' && dk) return false;
-        if (state.deptFilter !== '_unassigned' && dk !== state.deptFilter) return false;
+      if (dept && dept !== 'all') {
+        if (dept === '_unassigned' && dk) return false;
+        if (dept !== '_unassigned' && dk !== dept) return false;
       }
-      if (q && !r.user.full_name.toLowerCase().includes(q)) return false;
+      if (overrideDept === undefined && q && !r.user.full_name.toLowerCase().includes(q)) return false;
       return true;
+    });
+    const sortMode = (state.customization && state.customization.default_sort) || 'name';
+    return filtered.slice().sort((a, b) => {
+      if (sortMode === 'dept') {
+        const dCmp = deptLabel(a.user.department_key).localeCompare(deptLabel(b.user.department_key));
+        return dCmp !== 0 ? dCmp : a.user.full_name.localeCompare(b.user.full_name);
+      }
+      if (sortMode === 'status') {
+        const sCmp = String(a.user.today_status || '').localeCompare(String(b.user.today_status || ''));
+        return sCmp !== 0 ? sCmp : a.user.full_name.localeCompare(b.user.full_name);
+      }
+      if (sortMode === 'hours') {
+        return (b.total_worked_hours || 0) - (a.total_worked_hours || 0);
+      }
+      return a.user.full_name.localeCompare(b.user.full_name);
     });
   }
 
@@ -957,14 +1238,22 @@
 
       const tdArr = document.createElement('td');
       tdArr.className = 'mono';
-      tdArr.textContent = c.arrival_time || '—';
+      const arrHm = c.arrival_time || '';
+      if (arrHm && isLateArrival(arrHm)) {
+        const sp = document.createElement('span');
+        sp.className = 'late-time-flag';
+        sp.textContent = arrHm;
+        tdArr.appendChild(sp);
+      } else {
+        tdArr.textContent = arrHm || '—';
+      }
 
       const tdDep = document.createElement('td');
       tdDep.className = 'mono';
       tdDep.textContent = c.departure_time || '—';
 
       const tdExits = document.createElement('td');
-      tdExits.className = 'mono';
+      tdExits.className = 'mono col-exits';
       tdExits.textContent = c.exits && c.exits.length ? String(c.exits.length) : '—';
 
       const tdPartial = document.createElement('td');
@@ -1457,15 +1746,448 @@
     $('addExtraModal').classList.remove('hidden');
   }
 
-  function exportReport(format, fileType, customStart, customEnd) {
-    let start = customStart;
-    let end = customEnd;
-    if (!start || !end) {
-      const [yr, mo] = state.activeMonth.split('-').map(Number);
-      const lastDay = new Date(yr, mo, 0).getDate();
-      start = `${yr}-${String(mo).padStart(2, '0')}-01`;
-      end = `${yr}-${String(mo).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+  function hmToMins(hm) {
+    if (!hm || !String(hm).includes(':')) return -1;
+    const [h, m] = String(hm).split(':').map(Number);
+    return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : -1;
+  }
+
+  function isLateArrival(arrHm) {
+    const startMins = hmToMins((state.customization && state.customization.work_start) || '09:00');
+    const grace = Number((state.customization && state.customization.late_grace_minutes) ?? 10);
+    const arrMins = hmToMins(arrHm);
+    return startMins >= 0 && arrMins > startMins + grace;
+  }
+
+  function resolveReportRange(customStart, customEnd) {
+    if (customStart && customEnd) return { start: customStart, end: customEnd };
+    const [yr, mo] = state.activeMonth.split('-').map(Number);
+    const lastDay = new Date(yr, mo, 0).getDate();
+    return {
+      start: `${yr}-${String(mo).padStart(2, '0')}-01`,
+      end: `${yr}-${String(mo).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`,
+    };
+  }
+
+  function escapeHtml(s) {
+    return String(s ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function buildReportSnapshot(format, customStart, customEnd, deptKey) {
+    const { start, end } = resolveReportRange(customStart, customEnd);
+    const cust = state.customization || DEFAULT_CUSTOMIZATION;
+    const rows = getFilteredRows(deptKey || 'all');
+    const dayKey = state.activeDay;
+    const includeExtra = cust.report_include_extra !== false && format !== 'brief';
+    const repLang = cust.report_lang && cust.report_lang !== 'auto' ? cust.report_lang : state.lang;
+    const dict = I18N[repLang] || I18N.ru;
+    const title = format === 'brief'
+      ? (repLang === 'ro' ? 'Tabel de pontaj (pentru semnătură)' : (repLang === 'en' ? 'Attendance Sign-Off Timesheet' : 'Табель учёта рабочего времени (для подписи)'))
+      : (repLang === 'ro' ? 'Raport detaliat evidența timpului și ore Extra' : (repLang === 'en' ? 'Detailed Hours & Extra Report' : 'Полный отчёт по рабочим часам и Extra'));
+
+    const mapped = rows.map((r, idx) => {
+      const c = (r.cells && r.cells[dayKey]) || {};
+      const stKey = c.status || r.user.today_status || 'no_data';
+      const stLbl = (dict.statuses && dict.statuses[stKey]) || stKey;
+      return {
+        num: idx + 1,
+        name: r.user.full_name,
+        dept: deptLabel(r.user.department_key),
+        pos: posLabel(r.user.department_key, r.user.position_key),
+        status: stLbl,
+        arrival: c.arrival_time || '—',
+        partial: c.partial_leave_display || (c.remote_rest_from ? `RM ${c.remote_rest_from}` : '—'),
+        worked: Number(r.total_worked_hours ?? c.worked_hours ?? 0),
+        extra: Number(r.total_extra_hours ?? c.extra_hours ?? 0),
+        deducted: Number(r.total_deducted_hours ?? 0),
+      };
+    });
+
+    const totalWorked = Math.round(mapped.reduce((a, b) => a + b.worked, 0) * 10) / 10;
+    const totalExtra = Math.round(mapped.reduce((a, b) => a + b.extra, 0) * 10) / 10;
+    const presentCount = rows.filter((r) => {
+      const st = (r.cells && r.cells[dayKey] && r.cells[dayKey].status) || r.user.today_status;
+      return st === 'present' || st === 'remote';
+    }).length;
+
+    return {
+      company: cust.company_name || 'Crowe Portal',
+      subtitle: cust.portal_subtitle || 'HR · Учёт рабочего времени',
+      title,
+      start,
+      end,
+      deptText: deptKey && deptKey !== 'all' ? deptLabel(deptKey) : (dict.deptAll || 'Все'),
+      orientation: cust.pdf_orientation === 'portrait' ? 'portrait' : 'landscape',
+      includeExtra,
+      includeSignatures: cust.report_include_signatures !== false,
+      signerHr: cust.report_signer_hr || 'HR Manager',
+      signerDir: cust.report_signer_director || 'Managing Partner',
+      unitH: dict.unitH || 'ч',
+      dict,
+      rows: mapped,
+      totals: { count: mapped.length, present: presentCount, worked: totalWorked, extra: totalExtra },
+      generatedAt: new Date().toLocaleString(),
+    };
+  }
+
+  // Zero-dependency standards-compliant multi-page PDF 1.4 builder from JPEG canvas pages
+  function buildPdfBlobFromJpegs(pages) {
+    const encoder = new TextEncoder();
+    const chunks = [];
+    let offset = 0;
+    const offsets = [0];
+
+    const pushStr = (s) => {
+      const b = encoder.encode(s);
+      chunks.push(b);
+      offset += b.length;
+    };
+    const pushBytes = (u8) => {
+      chunks.push(u8);
+      offset += u8.length;
+    };
+
+    pushStr('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+
+    const pageCount = pages.length;
+    // Object layout:
+    // 1: Catalog, 2: Pages
+    // For page i (0..N-1):
+    //   imgObj = 3 + i*3
+    //   contentObj = 4 + i*3
+    //   pageObj = 5 + i*3
+    const pageObjIds = [];
+    for (let i = 0; i < pageCount; i++) pageObjIds.push(5 + i * 3);
+
+    const startObj = (id) => {
+      offsets[id] = offset;
+      pushStr(`${id} 0 obj\n`);
+    };
+
+    startObj(1);
+    pushStr('<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+
+    startObj(2);
+    pushStr(`<< /Type /Pages /Kids [${pageObjIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pageCount} >>\nendobj\n`);
+
+    pages.forEach((pg, i) => {
+      const imgId = 3 + i * 3;
+      const contentId = 4 + i * 3;
+      const pageId = 5 + i * 3;
+
+      startObj(imgId);
+      pushStr(
+        `<< /Type /XObject /Subtype /Image /Width ${pg.pxW} /Height ${pg.pxH} ` +
+        `/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${pg.bytes.length} >>\nstream\n`
+      );
+      pushBytes(pg.bytes);
+      pushStr('\nendstream\nendobj\n');
+
+      const streamCmd = `q\n${pg.ptW} 0 0 ${pg.ptH} 0 0 cm\n/Im${i} Do\nQ\n`;
+      startObj(contentId);
+      pushStr(`<< /Length ${streamCmd.length} >>\nstream\n${streamCmd}endstream\nendobj\n`);
+
+      startObj(pageId);
+      pushStr(
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pg.ptW} ${pg.ptH}] ` +
+        `/Resources << /XObject << /Im${i} ${imgId} 0 R >> >> /Contents ${contentId} 0 R >>\nendobj\n`
+      );
+    });
+
+    const totalObjs = 2 + pageCount * 3;
+    const xrefOffset = offset;
+    pushStr(`xref\n0 ${totalObjs + 1}\n`);
+    pushStr('0000000000 65535 f \n');
+    for (let id = 1; id <= totalObjs; id++) {
+      pushStr(`${String(offsets[id]).padStart(10, '0')} 00000 n \n`);
     }
+    pushStr(`trailer\n<< /Size ${totalObjs + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`);
+    return new Blob(chunks, { type: 'application/pdf' });
+  }
+
+  function dataUrlToBytes(dataUrl) {
+    const b64 = dataUrl.split(',')[1] || '';
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  function downloadTimesheetPdf(format, customStart, customEnd, deptKey) {
+    const snap = buildReportSnapshot(format, customStart, customEnd, deptKey);
+    const isLandscape = snap.orientation === 'landscape';
+    const pxW = isLandscape ? 1684 : 1190;
+    const pxH = isLandscape ? 1190 : 1684;
+    const ptW = isLandscape ? 842 : 595;
+    const ptH = isLandscape ? 595 : 842;
+    const pad = 56;
+    const rowH = 44;
+    const firstPageCap = Math.floor((pxH - 360) / rowH);
+    const nextPageCap = Math.floor((pxH - 220) / rowH);
+
+    const chunks = [];
+    let cursor = 0;
+    while (cursor < snap.rows.length || chunks.length === 0) {
+      const cap = chunks.length === 0 ? firstPageCap : nextPageCap;
+      chunks.push(snap.rows.slice(cursor, cursor + cap));
+      cursor += cap;
+    }
+
+    const pdfPages = chunks.map((pageRows, pageIdx) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = pxW;
+      canvas.height = pxH;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, pxW, pxH);
+
+      // Crowe Navy top header band
+      const headerH = pageIdx === 0 ? 116 : 74;
+      ctx.fillStyle = '#1B3258';
+      ctx.fillRect(0, 0, pxW, headerH);
+      ctx.fillStyle = '#F59E0B';
+      ctx.fillRect(0, headerH - 5, pxW, 5);
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 28px "Plus Jakarta Sans", -apple-system, sans-serif';
+      ctx.fillText(snap.company, pad, 46);
+      ctx.font = '600 18px "Plus Jakarta Sans", -apple-system, sans-serif';
+      ctx.fillStyle = '#CBD5E1';
+      ctx.fillText(snap.title, pad, pageIdx === 0 ? 78 : 48);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#F8FAFC';
+      ctx.font = '600 16px "IBM Plex Mono", monospace';
+      ctx.fillText(`${snap.start} — ${snap.end}`, pxW - pad, 44);
+      ctx.fillStyle = '#94A3B8';
+      ctx.font = '500 14px "Plus Jakarta Sans", -apple-system, sans-serif';
+      ctx.fillText(`${snap.deptText} · ${pageIdx + 1}/${chunks.length}`, pxW - pad, 74);
+      ctx.textAlign = 'left';
+
+      let y = headerH + 28;
+
+      if (pageIdx === 0) {
+        // 4 KPI summary cards
+        const kpis = [
+          { lbl: snap.dict.thEmpCount || 'Сотрудников', val: String(snap.totals.count) },
+          { lbl: snap.dict.kpiPresent || 'Присутствуют', val: `${snap.totals.present} / ${snap.totals.count}` },
+          { lbl: snap.dict.thWorkedPeriod || 'Часы (период)', val: `${snap.totals.worked} ${snap.unitH}` },
+          { lbl: snap.dict.kpiExtra || 'Extra', val: `+${snap.totals.extra} ${snap.unitH}` },
+        ];
+        const gap = 16;
+        const boxW = (pxW - pad * 2 - gap * 3) / 4;
+        kpis.forEach((k, i) => {
+          const bx = pad + i * (boxW + gap);
+          ctx.fillStyle = '#F8FAFC';
+          ctx.strokeStyle = '#E2E8F0';
+          ctx.lineWidth = 1.5;
+          ctx.fillRect(bx, y, boxW, 68);
+          ctx.strokeRect(bx, y, boxW, 68);
+          ctx.fillStyle = '#64748B';
+          ctx.font = '600 13px "Plus Jakarta Sans", sans-serif';
+          ctx.fillText(k.lbl, bx + 16, y + 24);
+          ctx.fillStyle = '#0F172A';
+          ctx.font = 'bold 24px "IBM Plex Mono", monospace';
+          ctx.fillText(k.val, bx + 16, y + 54);
+        });
+        y += 92;
+      }
+
+      // Table Columns
+      const usableW = pxW - pad * 2;
+      const cols = format === 'brief'
+        ? [
+            { label: '№', w: 0.05, key: 'num', mono: true },
+            { label: snap.dict.thEmployee || 'Сотрудник', w: 0.30, key: 'name' },
+            { label: snap.dict.thDepartment || 'Департамент', w: 0.25, key: 'dept' },
+            { label: snap.dict.thStatus || 'Статус', w: 0.20, key: 'status' },
+            { label: snap.dict.thHours || 'Часы', w: 0.20, key: 'workedFmt', mono: true },
+          ]
+        : [
+            { label: '№', w: 0.04, key: 'num', mono: true },
+            { label: snap.dict.thEmployee || 'Сотрудник', w: 0.22, key: 'name' },
+            { label: snap.dict.thDepartment || 'Департамент', w: 0.19, key: 'dept' },
+            { label: snap.dict.thStatus || 'Статус', w: 0.13, key: 'status' },
+            { label: snap.dict.thArrival || 'Приход', w: 0.09, key: 'arrival', mono: true },
+            { label: snap.dict.thPartial || 'Часть дня', w: 0.14, key: 'partial', mono: true },
+            { label: snap.dict.thHours || 'Часы', w: 0.10, key: 'workedFmt', mono: true },
+            ...(snap.includeExtra ? [{ label: 'Extra', w: 0.09, key: 'extraFmt', mono: true }] : []),
+          ];
+
+      // Table Header
+      ctx.fillStyle = '#1B3258';
+      ctx.fillRect(pad, y, usableW, 40);
+      let cx = pad;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 14px "Plus Jakarta Sans", sans-serif';
+      cols.forEach((col) => {
+        ctx.fillText(col.label, cx + 10, y + 25);
+        cx += usableW * col.w;
+      });
+      y += 40;
+
+      // Table Rows
+      pageRows.forEach((r, idx) => {
+        if (idx % 2 === 1) {
+          ctx.fillStyle = '#F8FAFC';
+          ctx.fillRect(pad, y, usableW, rowH);
+        }
+        ctx.strokeStyle = '#E2E8F0';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(pad, y + rowH);
+        ctx.lineTo(pad + usableW, y + rowH);
+        ctx.stroke();
+
+        const rowView = {
+          ...r,
+          workedFmt: `${r.worked} ${snap.unitH}`,
+          extraFmt: r.extra > 0 ? `+${r.extra} ${snap.unitH}` : '—',
+        };
+        let rx = pad;
+        cols.forEach((col) => {
+          const maxW = usableW * col.w - 16;
+          ctx.fillStyle = col.key === 'extraFmt' && r.extra > 0 ? '#6D28D9' : '#0F172A';
+          ctx.font = col.mono
+            ? '600 13.5px "IBM Plex Mono", monospace'
+            : (col.key === 'name' ? '600 14px "Plus Jakarta Sans", sans-serif' : '500 13.5px "Plus Jakarta Sans", sans-serif');
+          let txt = String(rowView[col.key] ?? '—');
+          while (txt.length > 3 && ctx.measureText(txt).width > maxW) {
+            txt = `${txt.slice(0, -2)}…`;
+          }
+          ctx.fillText(txt, rx + 10, y + 27);
+          rx += usableW * col.w;
+        });
+        y += rowH;
+      });
+
+      // Signatures on last page
+      if (pageIdx === chunks.length - 1 && snap.includeSignatures) {
+        const sigY = Math.max(y + 42, pxH - 110);
+        ctx.fillStyle = '#475569';
+        ctx.font = '600 14px "Plus Jakarta Sans", sans-serif';
+        ctx.fillText(`${snap.signerHr}: ___________________________`, pad, sigY);
+        ctx.fillText(`${snap.signerDir}: ___________________________`, pxW / 2 + 20, sigY);
+      }
+
+      // Footer
+      ctx.fillStyle = '#94A3B8';
+      ctx.font = '500 12px "IBM Plex Mono", monospace';
+      ctx.fillText(`${snap.company} · ${snap.generatedAt}`, pad, pxH - 28);
+
+      const jpgDataUrl = canvas.toDataURL('image/jpeg', 0.94);
+      return { pxW, pxH, ptW, ptH, bytes: dataUrlToBytes(jpgDataUrl) };
+    });
+
+    const blob = buildPdfBlobFromJpegs(pdfPages);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Crowe_${format}_${snap.start}_${snap.end}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    showToast(tr('pdfDownloadedToast'));
+  }
+
+  function printTimesheetNow(format, customStart, customEnd, deptKey) {
+    const snap = buildReportSnapshot(format, customStart, customEnd, deptKey);
+    const rowsHtml = snap.rows.map((r) => `
+      <tr>
+        <td class="mono">${r.num}</td>
+        <td><strong>${escapeHtml(r.name)}</strong><div class="sub">${escapeHtml(r.pos)}</div></td>
+        <td>${escapeHtml(r.dept)}</td>
+        <td>${escapeHtml(r.status)}</td>
+        ${format === 'brief' ? '' : `<td class="mono">${escapeHtml(r.arrival)}</td><td class="mono">${escapeHtml(r.partial)}</td>`}
+        <td class="mono">${r.worked} ${escapeHtml(snap.unitH)}</td>
+        ${snap.includeExtra ? `<td class="mono">${r.extra > 0 ? `+${r.extra} ${escapeHtml(snap.unitH)}` : '—'}</td>` : ''}
+      </tr>`).join('');
+
+    const html = `<!doctype html>
+<html lang="${escapeHtml(state.lang)}"><head><meta charset="utf-8" />
+<title>${escapeHtml(snap.company)} — ${escapeHtml(snap.title)}</title>
+<style>
+  @page { size: A4 ${snap.orientation}; margin: 12mm; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #0F172A; margin: 0; font-size: 12px; }
+  .head { background: #1B3258; color: #FFF; padding: 14px 18px; border-bottom: 4px solid #F59E0B; display: flex; justify-content: space-between; align-items: center; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .head h1 { margin: 0 0 3px; font-size: 18px; }
+  .head p { margin: 0; font-size: 12px; opacity: 0.85; }
+  .meta { text-align: right; font-family: monospace; font-size: 12px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 14px 0; }
+  .kpi { border: 1px solid #CBD5E1; border-radius: 6px; padding: 8px 10px; background: #F8FAFC; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .kpi span { display: block; font-size: 10px; color: #64748B; text-transform: uppercase; }
+  .kpi strong { font-size: 16px; font-family: monospace; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  th { background: #1B3258; color: #FFF; text-align: left; padding: 7px 8px; font-size: 11px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  td { border-bottom: 1px solid #E2E8F0; padding: 6px 8px; vertical-align: middle; }
+  tr:nth-child(even) td { background: #F8FAFC; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .sub { font-size: 10px; color: #64748B; }
+  .mono { font-family: monospace; }
+  .sigs { display: flex; justify-content: space-between; margin-top: 28px; padding-top: 10px; font-size: 12px; }
+</style></head><body>
+  <div class="head">
+    <div><h1>${escapeHtml(snap.company)}</h1><p>${escapeHtml(snap.title)}</p></div>
+    <div class="meta"><div>${escapeHtml(snap.start)} — ${escapeHtml(snap.end)}</div><div>${escapeHtml(snap.deptText)}</div></div>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><span>${escapeHtml(snap.dict.thEmpCount || 'Сотрудников')}</span><strong>${snap.totals.count}</strong></div>
+    <div class="kpi"><span>${escapeHtml(snap.dict.kpiPresent || 'Присутствуют')}</span><strong>${snap.totals.present} / ${snap.totals.count}</strong></div>
+    <div class="kpi"><span>${escapeHtml(snap.dict.thWorkedPeriod || 'Часы')}</span><strong>${snap.totals.worked} ${escapeHtml(snap.unitH)}</strong></div>
+    <div class="kpi"><span>Extra</span><strong>+${snap.totals.extra} ${escapeHtml(snap.unitH)}</strong></div>
+  </div>
+  <table>
+    <thead><tr>
+      <th>№</th>
+      <th>${escapeHtml(snap.dict.thEmployee || 'Сотрудник')}</th>
+      <th>${escapeHtml(snap.dict.thDepartment || 'Департамент')}</th>
+      <th>${escapeHtml(snap.dict.thStatus || 'Статус')}</th>
+      ${format === 'brief' ? '' : `<th>${escapeHtml(snap.dict.thArrival || 'Приход')}</th><th>${escapeHtml(snap.dict.thPartial || 'Часть дня')}</th>`}
+      <th>${escapeHtml(snap.dict.thHours || 'Часы')}</th>
+      ${snap.includeExtra ? '<th>Extra</th>' : ''}
+    </tr></thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+  ${snap.includeSignatures ? `<div class="sigs"><div>${escapeHtml(snap.signerHr)}: _________________________</div><div>${escapeHtml(snap.signerDir)}: _________________________</div></div>` : ''}
+</body></html>`;
+
+    let iframe = document.getElementById('crowePrintFrame');
+    if (!iframe) {
+      iframe = document.createElement('iframe');
+      iframe.id = 'crowePrintFrame';
+      iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
+      document.body.appendChild(iframe);
+    }
+    const doc = iframe.contentWindow.document;
+    doc.open();
+    doc.write(html);
+    doc.close();
+    setTimeout(() => {
+      try {
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+        showToast(tr('printReadyToast'));
+      } catch (err) {
+        showToast(String(err.message || err), true);
+      }
+    }, 180);
+  }
+
+  function exportReport(format, fileType, customStart, customEnd, deptKey) {
+    if (fileType === 'pdf') {
+      downloadTimesheetPdf(format, customStart, customEnd, deptKey);
+      return;
+    }
+    if (fileType === 'print') {
+      printTimesheetNow(format, customStart, customEnd, deptKey);
+      return;
+    }
+    const { start, end } = resolveReportRange(customStart, customEnd);
     if (DEMO_MODE) {
       showToast(`Demo export: ${format}.${fileType} (${start} — ${end})`);
       return;
@@ -1592,20 +2314,77 @@
     $('inpSearch').addEventListener('input', (e) => { state.searchQuery = e.target.value; renderAll(); });
 
     $('btnExportDetailed')?.addEventListener('click', () => exportReport('detailed', 'xlsx'));
+    $('btnQuickPdf')?.addEventListener('click', () => exportReport(state.customization.report_default_format || 'detailed', 'pdf', null, null, state.deptFilter));
+    $('btnQuickPrint')?.addEventListener('click', () => exportReport(state.customization.report_default_format || 'detailed', 'print', null, null, state.deptFilter));
     $('btnGoReports')?.addEventListener('click', () => switchSection('secReports'));
 
-    // Reports Hub presets & download buttons
+    // Reports Hub presets & Excel / PDF / Direct Print buttons
     document.querySelectorAll('#reportPresetGroup .preset-btn').forEach((btn) => {
       btn.addEventListener('click', () => applyReportPreset(btn.dataset.preset));
     });
-    $('btnRepDownloadBrief')?.addEventListener('click', () => exportReport('brief', 'xlsx', $('repStart')?.value, $('repEnd')?.value));
-    $('btnRepDownloadDetailed')?.addEventListener('click', () => exportReport('detailed', 'xlsx', $('repStart')?.value, $('repEnd')?.value));
-    $('btnRepDownloadHtml')?.addEventListener('click', () => exportReport('detailed', 'html', $('repStart')?.value, $('repEnd')?.value));
+    const repArgs = () => [$('repStart')?.value, $('repEnd')?.value, $('repDept')?.value || 'all'];
+    $('btnRepDownloadBrief')?.addEventListener('click', () => exportReport('brief', 'xlsx', ...repArgs()));
+    $('btnRepPdfBrief')?.addEventListener('click', () => exportReport('brief', 'pdf', ...repArgs()));
+    $('btnRepPrintBrief')?.addEventListener('click', () => exportReport('brief', 'print', ...repArgs()));
+    $('btnRepDownloadDetailed')?.addEventListener('click', () => exportReport('detailed', 'xlsx', ...repArgs()));
+    $('btnRepPdfDetailed')?.addEventListener('click', () => exportReport('detailed', 'pdf', ...repArgs()));
+    $('btnRepPrintDetailed')?.addEventListener('click', () => exportReport('detailed', 'print', ...repArgs()));
+    $('btnRepDownloadPdfMain')?.addEventListener('click', () => exportReport(state.customization.report_default_format || 'detailed', 'pdf', ...repArgs()));
+    $('btnRepPrintDirect')?.addEventListener('click', () => exportReport(state.customization.report_default_format || 'detailed', 'print', ...repArgs()));
 
-    // Customization & Settings panel
+    // Comprehensive HR Customization Center live controls
+    const collectCustPayload = () => {
+      const workDays = Array.from(document.querySelectorAll('#custWorkDays .wd-chip.active')).map((b) => Number(b.dataset.wd));
+      return {
+        company_name: ($('custCompanyName')?.value || 'Crowe Portal').trim(),
+        portal_subtitle: ($('custPortalSub')?.value || 'HR · Учёт рабочего времени').trim(),
+        sidebar_accent: state.customization.sidebar_accent || 'navy',
+        brand_accent: state.customization.brand_accent || 'gold',
+        default_theme: $('custDefaultTheme')?.value || 'light',
+        default_lang: $('custDefaultLang')?.value || 'ru',
+        table_density: state.customization.table_density || 'comfortable',
+        default_sort: $('custDefaultSort')?.value || 'name',
+        show_kpi_strip: $('custShowKpi')?.checked !== false,
+        show_avatars: $('custShowAvatars')?.checked !== false,
+        show_dept_col: $('custShowDept')?.checked !== false,
+        show_exits_col: $('custShowExits')?.checked !== false,
+        show_partial_col: $('custShowPartial')?.checked !== false,
+        show_extra_col: $('custShowExtra')?.checked !== false,
+        highlight_late: $('custHighlightLate')?.checked !== false,
+        work_start: $('custWorkStart')?.value || '09:00',
+        work_end: $('custWorkEnd')?.value || '18:00',
+        work_hours: Number($('custNormHours')?.value || 8),
+        lunch_free_minutes: Number($('custLunchMin')?.value ?? 30),
+        late_grace_minutes: Number($('custLateGrace')?.value ?? 10),
+        work_days: workDays.length ? workDays : [1, 2, 3, 4, 5],
+        hours_rounding: $('custRounding')?.value || 'exact',
+        allow_partial_day: $('custAllowPartial')?.checked !== false,
+        allow_remote_rest: $('custAllowRemoteRest')?.checked !== false,
+        allow_extra_hours: $('custAllowExtra')?.checked !== false,
+        require_exit_comment: !!$('custRequireExitComment')?.checked,
+        enable_calendar_notes: $('custEnableNotes')?.checked !== false,
+        morning_reminder_enabled: $('custMorningRemEnabled')?.checked !== false,
+        morning_reminder_time: $('custMorningRemTime')?.value || '09:15',
+        evening_reminder_enabled: !!$('custEveningRemEnabled')?.checked,
+        evening_reminder_time: $('custEveningRemTime')?.value || '18:10',
+        report_default_format: $('custRepFormat')?.value || 'detailed',
+        report_lang: $('custRepLang')?.value || 'auto',
+        pdf_orientation: $('custPdfOrientation')?.value || 'landscape',
+        report_include_extra: $('custRepIncludeExtra')?.checked !== false,
+        report_include_signatures: $('custRepIncludeSigs')?.checked !== false,
+        report_signer_hr: ($('custSignerHr')?.value || 'HR Manager').trim(),
+        report_signer_director: ($('custSignerDir')?.value || 'Managing Partner').trim(),
+      };
+    };
+
     document.querySelectorAll('#sidebarAccentSwatches .swatch-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         applyCustomization({ ...state.customization, sidebar_accent: btn.dataset.accent });
+      });
+    });
+    document.querySelectorAll('#brandAccentSwatches .swatch-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        applyCustomization({ ...state.customization, brand_accent: btn.dataset.baccent });
       });
     });
     document.querySelectorAll('#custDensitySwitch .seg-btn').forEach((btn) => {
@@ -1613,29 +2392,75 @@
         applyCustomization({ ...state.customization, table_density: btn.dataset.density });
       });
     });
-    $('custShowExtra')?.addEventListener('change', (e) => {
-      applyCustomization({ ...state.customization, show_extra_column: e.target.checked });
+    document.querySelectorAll('#custWorkDays .wd-chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        btn.classList.toggle('active');
+        if (!document.querySelectorAll('#custWorkDays .wd-chip.active').length) {
+          btn.classList.add('active');
+        }
+        const selectedDays = Array.from(document.querySelectorAll('#custWorkDays .wd-chip.active'))
+          .map((b) => Number(b.dataset.wd))
+          .filter((n) => n >= 1 && n <= 7);
+        state.customization = { ...state.customization, work_days: selectedDays };
+      });
     });
-    $('custShowPartial')?.addEventListener('change', (e) => {
-      applyCustomization({ ...state.customization, show_partial_column: e.target.checked });
+    [
+      ['custShowKpi', 'show_kpi_strip'],
+      ['custShowAvatars', 'show_avatars'],
+      ['custShowDept', 'show_dept_col'],
+      ['custShowExits', 'show_exits_col'],
+      ['custShowPartial', 'show_partial_col'],
+      ['custShowExtra', 'show_extra_col'],
+      ['custHighlightLate', 'highlight_late'],
+    ].forEach(([id, key]) => {
+      $(id)?.addEventListener('change', (e) => {
+        applyCustomization({ ...state.customization, [key]: e.target.checked });
+      });
+    });
+    $('custDefaultSort')?.addEventListener('change', (e) => {
+      applyCustomization({ ...state.customization, default_sort: e.target.value });
+      if (state.data) renderDailyTable();
+    });
+    $('custDefaultTheme')?.addEventListener('change', (e) => {
+      applyTheme(e.target.value);
+    });
+    $('btnExportSettingsJson')?.addEventListener('click', () => {
+      const payload = collectCustPayload();
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'crowe_hr_settings.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 3000);
+      showToast(tr('settingsExportedToast'));
+    });
+    $('inpImportSettingsJson')?.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        applyCustomization(parsed);
+        localStorage.setItem('crowe_adm_cust', JSON.stringify(state.customization));
+        if (state.data) renderAll();
+        showToast(tr('settingsImportedToast'));
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        e.target.value = '';
+      }
     });
     $('btnResetCust')?.addEventListener('click', () => {
       localStorage.removeItem('crowe_adm_cust');
       applyCustomization(DEFAULT_CUSTOMIZATION);
+      if (state.data) renderAll();
       showToast(tr('savedToast'));
     });
     $('customizationForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const payload = {
-        company_name: ($('custCompanyName')?.value || 'Crowe Portal').trim(),
-        sidebar_accent: state.customization.sidebar_accent || 'navy',
-        table_density: state.customization.table_density || 'comfortable',
-        show_extra_column: $('custShowExtra')?.checked !== false,
-        show_partial_column: $('custShowPartial')?.checked !== false,
-        work_start: $('custWorkStart')?.value || '09:00',
-        work_end: $('custWorkEnd')?.value || '18:00',
-        standard_work_hours: Number($('custNormHours')?.value || 8),
-      };
+      const payload = collectCustPayload();
       const acEnabled = $('custAutoClearEnabled')?.checked !== false;
       const acTime = $('custAutoClearTime')?.value || '22:00';
       applyCustomization(payload);
@@ -1644,6 +2469,7 @@
         if (state.data) {
           state.data.customization = payload;
           state.data.auto_clear = { enabled: acEnabled, time: acTime };
+          renderAll();
         }
         showToast(tr('savedToast'));
         return;
