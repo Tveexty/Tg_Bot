@@ -18,9 +18,9 @@
     <!-- Left-column Crowe Portal Navigation Sidebar -->
     <aside id="adminSidebar" class="portal-sidebar" aria-label="HR Navigation">
       <div class="sidebar-brand">
-        <div class="brand-mark">C</div>
+        <div class="brand-mark" id="adminBrandMark">C</div>
         <div class="brand-meta">
-          <strong class="brand-name">Crowe Portal</strong>
+          <strong class="brand-name" id="adminBrandName">Crowe Portal</strong>
           <span class="brand-sub" data-i18n="brandSub">HR · Учёт времени</span>
         </div>
         <button type="button" class="icon-btn mobile-only" id="btnCloseAdminSidebar" aria-label="Close">✕</button>
@@ -33,6 +33,15 @@
             <polyline points="12 7 12 12 15.5 14" />
           </svg>
           <span data-i18n="navAttendance">Учёт времени</span>
+        </button>
+
+        <button type="button" class="nav-item" data-section="secReports">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          <span data-i18n="navReports">Отчёты</span>
         </button>
 
         <button type="button" class="nav-item" data-section="secEmployees">
@@ -65,6 +74,14 @@
           <span data-i18n="navOrg">Отделы и HR</span>
         </button>
 
+        <button type="button" class="nav-item" data-section="secSettings">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+          <span data-i18n="navSettings">Настройки</span>
+        </button>
+
         <button type="button" class="nav-item" data-section="secInvite">
           <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect x="3" y="3" width="7" height="7" />
@@ -77,7 +94,7 @@
       </nav>
 
       <div class="sidebar-footer">
-        <a href="/invite" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm btn-full" id="sidebarInviteLink" data-i18n="openInvitePage">Открыть страницу QR</a>
+        <a href="/invite" target="_blank" rel="noopener noreferrer" class="btn sidebar-footer-btn btn-sm btn-full" id="sidebarInviteLink" data-i18n="openInvitePage">Открыть страницу QR</a>
       </div>
     </aside>
 
@@ -156,13 +173,12 @@
                   <button type="button" class="btn btn-outline btn-sm" id="btnRefreshPeriod" data-i18n="btnRefresh">Обновить</button>
                 </div>
 
-                <input type="search" id="inpSearch" class="input input-search" placeholder="Поиск по ФИО..." />
+                <input type="search" id="inpSearch" class="input input-search" placeholder="Поиск по ФИО..." data-i18n-placeholder="searchPlaceholder" />
               </div>
 
               <div class="controls-right">
-                <button type="button" class="btn btn-outline btn-sm" id="btnExportBrief" data-i18n="btnExportBrief">Табель Excel</button>
-                <button type="button" class="btn btn-primary btn-sm" id="btnExportDetailed" data-i18n="btnExportDetailed">Экспорт Excel (Часы)</button>
-                <button type="button" class="btn btn-outline btn-sm" id="btnExportHtml" data-i18n="btnExportHtml">HTML (RO)</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnExportDetailed" data-i18n="btnExportQuick">Скачать Excel</button>
+                <button type="button" class="btn btn-outline btn-sm" id="btnGoReports" data-i18n="btnAllReports">Все отчёты →</button>
               </div>
             </div>
 
@@ -210,9 +226,9 @@
                       <th data-i18n="thArrival">Приход</th>
                       <th data-i18n="thDeparture">Уход</th>
                       <th data-i18n="thExits">Выходы</th>
-                      <th data-i18n="thPartial">Часть дня</th>
+                      <th class="col-partial" data-i18n="thPartial">Часть дня</th>
                       <th data-i18n="thHours">Часы</th>
-                      <th data-i18n="thExtra">Extra</th>
+                      <th class="col-extra" data-i18n="thExtra">Extra</th>
                       <th data-i18n="thEdit">Действие</th>
                     </tr>
                   </thead>
@@ -233,6 +249,62 @@
                   <tbody id="matrixBody"></tbody>
                 </table>
               </div>
+            </div>
+          </section>
+
+          <!-- SECTION 1B: SIMPLIFIED REPORTS HUB -->
+          <section id="secReports" class="admin-section">
+            <div class="section-toolbar">
+              <div>
+                <h2 class="section-title" data-i18n="reportsTitle">Отчёты и выгрузка табеля</h2>
+                <p class="section-sub" data-i18n="reportsSub">Выберите период в один клик и скачайте готовый файл для бухгалтерии или печати</p>
+              </div>
+            </div>
+
+            <div class="card report-filter-card">
+              <div class="report-presets" id="reportPresetGroup">
+                <button type="button" class="preset-btn" data-preset="today" data-i18n="presetToday">Сегодня</button>
+                <button type="button" class="preset-btn" data-preset="week" data-i18n="presetWeek">Эта неделя</button>
+                <button type="button" class="preset-btn active" data-preset="month" data-i18n="presetMonth">Текущий месяц</button>
+                <button type="button" class="preset-btn" data-preset="prev_month" data-i18n="presetPrevMonth">Прошлый месяц</button>
+              </div>
+              <div class="report-range-row">
+                <div class="form-group">
+                  <label for="repStart" class="form-label" data-i18n="repDateFrom">Дата с</label>
+                  <input type="date" id="repStart" class="input mono" />
+                </div>
+                <div class="form-group">
+                  <label for="repEnd" class="form-label" data-i18n="repDateTo">Дата по</label>
+                  <input type="date" id="repEnd" class="input mono" />
+                </div>
+                <div class="form-group">
+                  <label for="repDept" class="form-label" data-i18n="thDepartment">Департамент</label>
+                  <select id="repDept" class="input"></select>
+                </div>
+              </div>
+            </div>
+
+            <div class="reports-cards-grid">
+              <article class="card report-card">
+                <div class="report-card-icon green">XLS</div>
+                <h3 data-i18n="repBriefTitle">Простой табель для подписи</h3>
+                <p data-i18n="repBriefDesc">Компактная таблица Excel: сотрудники, отделы, статусы по дням и итоговые дни — ничего лишнего.</p>
+                <button type="button" class="btn btn-primary btn-full" id="btnRepDownloadBrief" data-i18n="btnDownloadExcel">Скачать Excel</button>
+              </article>
+
+              <article class="card report-card">
+                <div class="report-card-icon navy">HR+</div>
+                <h3 data-i18n="repDetailedTitle">Полный отчёт по часам и Extra</h3>
+                <p data-i18n="repDetailedDesc">Детальный расчёт для бухгалтерии: отработанные часы, вычеты, часть дня, удалёнка и переработки Extra.</p>
+                <button type="button" class="btn btn-primary btn-full" id="btnRepDownloadDetailed" data-i18n="btnDownloadExcel">Скачать Excel</button>
+              </article>
+
+              <article class="card report-card">
+                <div class="report-card-icon gold">PDF</div>
+                <h3 data-i18n="repHtmlTitle">Отчёт для печати / PDF</h3>
+                <p data-i18n="repHtmlDesc">Открывается прямо в браузере без Excel — удобно быстро просмотреть или сохранить в PDF (Ctrl+P).</p>
+                <button type="button" class="btn btn-outline btn-full" id="btnRepDownloadHtml" data-i18n="btnOpenPrint">Открыть для печати</button>
+              </article>
             </div>
           </section>
 
@@ -358,7 +430,7 @@
               </div>
             </div>
 
-            <div class="card table-shell">
+            <div class="card table-shell" style="margin-bottom:18px">
               <div class="table-scroll">
                 <table class="portal-table">
                   <thead>
@@ -375,6 +447,114 @@
                 </table>
               </div>
             </div>
+
+            <div class="section-toolbar" style="margin-top:6px">
+              <div>
+                <h3 class="section-title" data-i18n="orgCardsTitle">Управление отделами и должностями</h3>
+                <p class="section-sub" data-i18n="orgCardsSub">Добавляйте новые должности прямо в карточке отдела — все названия автоматически переводятся при смене языка</p>
+              </div>
+            </div>
+            <div id="orgDeptCards" class="org-cards-grid"></div>
+          </section>
+
+          <!-- SECTION 4B: CUSTOMIZATION & SETTINGS -->
+          <section id="secSettings" class="admin-section">
+            <div class="section-toolbar">
+              <div>
+                <h2 class="section-title" data-i18n="settingsTitle">Кастомизация админ-панели и график</h2>
+                <p class="section-sub" data-i18n="settingsSub">Настройте оформление в стиле Crowe Portal, отображение колонок и рабочий график компании</p>
+              </div>
+            </div>
+
+            <form id="customizationForm" class="settings-grid">
+              <div class="card">
+                <h3 class="settings-card-title" data-i18n="custLookTitle">Внешний вид и таблица</h3>
+
+                <div class="form-group">
+                  <label for="custCompanyName" class="form-label" data-i18n="custCompanyLabel">Название компании / портала</label>
+                  <input type="text" id="custCompanyName" class="input" maxlength="60" value="Crowe Portal" />
+                </div>
+
+                <div class="form-group">
+                  <span class="form-label" data-i18n="custSidebarColorLabel">Синяя левая панель (Crowe Portal)</span>
+                  <div class="swatch-row" id="sidebarAccentSwatches">
+                    <button type="button" class="swatch-btn active" data-accent="navy">
+                      <span class="swatch-dot" style="background:#1B3258"></span>
+                      <span>Crowe Navy</span>
+                    </button>
+                    <button type="button" class="swatch-btn" data-accent="royal">
+                      <span class="swatch-dot" style="background:#1E3A8A"></span>
+                      <span>Royal Blue</span>
+                    </button>
+                    <button type="button" class="swatch-btn" data-accent="slate">
+                      <span class="swatch-dot" style="background:#0F172A"></span>
+                      <span>Deep Slate</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <span class="form-label" data-i18n="custDensityLabel">Плотность строк таблицы</span>
+                  <div class="segmented-switch" id="custDensitySwitch">
+                    <button type="button" class="seg-btn active" data-density="comfortable" data-i18n="densityComf">Комфортная</button>
+                    <button type="button" class="seg-btn" data-density="compact" data-i18n="densityCompact">Компактная</button>
+                  </div>
+                </div>
+
+                <div class="form-group" style="margin-bottom:0">
+                  <span class="form-label" data-i18n="custColsLabel">Видимые колонки табеля</span>
+                  <div class="checkbox-stack">
+                    <label class="checkbox-row">
+                      <input type="checkbox" id="custShowExtra" checked />
+                      <span data-i18n="custShowExtraLbl">Показывать колонку «Extra-часы»</span>
+                    </label>
+                    <label class="checkbox-row">
+                      <input type="checkbox" id="custShowPartial" checked />
+                      <span data-i18n="custShowPartialLbl">Показывать колонку «Часть дня»</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <h3 class="settings-card-title" data-i18n="custScheduleTitle">Рабочий график и авто-сброс</h3>
+
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="custWorkStart" class="form-label" data-i18n="custWorkStartLbl">Начало смены</label>
+                    <input type="time" id="custWorkStart" class="input mono" value="09:00" />
+                  </div>
+                  <div class="form-group">
+                    <label for="custWorkEnd" class="form-label" data-i18n="custWorkEndLbl">Конец смены</label>
+                    <input type="time" id="custWorkEnd" class="input mono" value="18:00" />
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label for="custNormHours" class="form-label" data-i18n="custNormLbl">Дневная норма часов</label>
+                  <input type="number" id="custNormHours" class="input mono" min="4" max="12" step="0.5" value="8" />
+                </div>
+
+                <div class="settings-divider"></div>
+
+                <div class="form-group">
+                  <label class="checkbox-row">
+                    <input type="checkbox" id="custAutoClearEnabled" checked />
+                    <span data-i18n="custAutoClearLbl">Включить ежедневный авто-сброс присутствия</span>
+                  </label>
+                </div>
+
+                <div class="form-group">
+                  <label for="custAutoClearTime" class="form-label" data-i18n="custAutoClearTimeLbl">Время авто-сброса</label>
+                  <input type="time" id="custAutoClearTime" class="input mono" value="22:00" />
+                </div>
+
+                <div class="btn-row" style="margin-top:16px">
+                  <button type="submit" class="btn btn-primary" data-i18n="saveSettingsBtn">Сохранить настройки</button>
+                  <button type="button" class="btn btn-outline" id="btnResetCust" data-i18n="resetBtn">Сбросить</button>
+                </div>
+              </div>
+            </form>
           </section>
 
           <!-- SECTION 5: QR INVITE & CROWE PORTAL API -->
@@ -494,33 +674,34 @@
     </div>
   </div>
 
-  <!-- MODAL: Add Custom Department / Position (e.g., Stagiari) -->
+  <!-- MODAL: Add Custom Department / Positions (Multi-row Builder) -->
   <div id="addDeptModal" class="modal-backdrop hidden">
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="addDeptTitle">
       <div class="modal-head">
-        <h3 id="addDeptTitle">Добавить новый департамент</h3>
+        <h3 id="addDeptTitle" data-i18n="addDeptModalTitle">Добавить новый департамент</h3>
         <button type="button" class="icon-btn" data-close-modal="addDeptModal">✕</button>
       </div>
       <form id="addDeptForm" class="modal-body">
         <div class="form-row-2">
           <div class="form-group">
-            <label for="newDeptRu" class="form-label">Название (RU)</label>
+            <label for="newDeptRu" class="form-label">Название (RU) *</label>
             <input type="text" id="newDeptRu" class="input" placeholder="Стажёры" required />
           </div>
           <div class="form-group">
             <label for="newDeptRo" class="form-label">Denumire (RO)</label>
-            <input type="text" id="newDeptRo" class="input" placeholder="Stagiari" required />
+            <input type="text" id="newDeptRo" class="input" placeholder="Stagiari (опц.)" />
           </div>
         </div>
-        <div class="form-row-2">
-          <div class="form-group">
-            <label for="newPosRu" class="form-label">Должность по умолчанию (RU)</label>
-            <input type="text" id="newPosRu" class="input" placeholder="Стажёр" required />
+        <div class="form-group">
+          <label for="newDeptEn" class="form-label">Name (EN)</label>
+          <input type="text" id="newDeptEn" class="input" placeholder="Interns (опц.)" />
+        </div>
+        <div class="form-group">
+          <div class="pos-builder-head">
+            <span class="form-label" style="margin:0" data-i18n="positionsListLbl">Должности в отделе</span>
+            <button type="button" class="link-action" id="btnAddPosRow">+ Ещё должность</button>
           </div>
-          <div class="form-group">
-            <label for="newPosRo" class="form-label">Funcție implicită (RO)</label>
-            <input type="text" id="newPosRo" class="input" placeholder="Stagiar" required />
-          </div>
+          <div id="newDeptPosList" class="pos-builder-list"></div>
         </div>
         <div class="modal-foot">
           <button type="button" class="btn btn-outline" data-close-modal="addDeptModal" data-i18n="cancelBtn">Отмена</button>

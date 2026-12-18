@@ -31,7 +31,7 @@ DEFAULT_ORG_DEPARTMENTS: tuple[dict[str, Any], ...] = (
             {
                 "key": "managing_partner",
                 "names": {
-                    "ru": "Managing Partner",
+                    "ru": "Управляющий партнёр",
                     "ro": "Managing Partner",
                     "en": "Managing Partner",
                 },
@@ -39,16 +39,16 @@ DEFAULT_ORG_DEPARTMENTS: tuple[dict[str, Any], ...] = (
             {
                 "key": "personal_assistant",
                 "names": {
-                    "ru": "Personal Assistant",
-                    "ro": "Personal Assistant",
+                    "ru": "Персональный ассистент",
+                    "ro": "Asistent personal",
                     "en": "Personal Assistant",
                 },
             },
             {
                 "key": "lawyer_assistant",
                 "names": {
-                    "ru": "Lawyer Assistant",
-                    "ro": "Lawyer Assistant",
+                    "ru": "Помощник юриста",
+                    "ro": "Asistent juridic",
                     "en": "Lawyer Assistant",
                 },
             },
@@ -57,37 +57,37 @@ DEFAULT_ORG_DEPARTMENTS: tuple[dict[str, Any], ...] = (
     {
         "key": "legal",
         "names": {
-            "ru": "Юридический департамент",
+            "ru": "Юридический отдел",
             "ro": "Departamentul Juridic",
             "en": "Legal Department",
         },
         "short_names": {
             "ru": "Юристы",
-            "ro": "Juridic",
+            "ro": "Juriști",
             "en": "Legal",
         },
         "positions": (
             {
                 "key": "head_legal_senior_lawyer",
                 "names": {
-                    "ru": "Head of the Legal Section, PhD, Senior Lawyer",
-                    "ro": "Head of the Legal Section, PhD, Senior Lawyer",
-                    "en": "Head of the Legal Section, PhD, Senior Lawyer",
+                    "ru": "Руководитель юротдела, старший юрист",
+                    "ro": "Șef secție juridică, Jurist senior",
+                    "en": "Head of Legal Section, Senior Lawyer",
                 },
             },
             {
                 "key": "junior_lawyer",
                 "names": {
-                    "ru": "Junior Lawyer",
-                    "ro": "Junior Lawyer",
+                    "ru": "Младший юрист",
+                    "ro": "Jurist junior",
                     "en": "Junior Lawyer",
                 },
             },
             {
                 "key": "lawyer_assistant",
                 "names": {
-                    "ru": "Lawyer Assistant",
-                    "ro": "Lawyer Assistant",
+                    "ru": "Помощник юриста",
+                    "ro": "Asistent juridic",
                     "en": "Lawyer Assistant",
                 },
             },
@@ -96,9 +96,9 @@ DEFAULT_ORG_DEPARTMENTS: tuple[dict[str, Any], ...] = (
     {
         "key": "accounting",
         "names": {
-            "ru": "Департамент бухгалтерии и финансов",
-            "ro": "Departamentul Contabil",
-            "en": "Accounting & Finance Department",
+            "ru": "Бухгалтерия и финансы",
+            "ro": "Contabilitate și Finanțe",
+            "en": "Accounting & Finance",
         },
         "short_names": {
             "ru": "Бухгалтерия",
@@ -109,16 +109,16 @@ DEFAULT_ORG_DEPARTMENTS: tuple[dict[str, Any], ...] = (
             {
                 "key": "accountant",
                 "names": {
-                    "ru": "Accountant",
-                    "ro": "Accountant",
+                    "ru": "Бухгалтер",
+                    "ro": "Contabil",
                     "en": "Accountant",
                 },
             },
             {
                 "key": "accountant_assistant",
                 "names": {
-                    "ru": "Accountant Assistant",
-                    "ro": "Accountant Assistant",
+                    "ru": "Помощник бухгалтера",
+                    "ro": "Asistent contabil",
                     "en": "Accountant Assistant",
                 },
             },
@@ -127,9 +127,9 @@ DEFAULT_ORG_DEPARTMENTS: tuple[dict[str, Any], ...] = (
     {
         "key": "sales_marketing",
         "names": {
-            "ru": "Департамент продаж и маркетинга",
-            "ro": "Departamentul Vânzări și Marketing",
-            "en": "Sales & Marketing Department",
+            "ru": "Продажи и маркетинг",
+            "ro": "Vânzări și Marketing",
+            "en": "Sales & Marketing",
         },
         "short_names": {
             "ru": "Продажи",
@@ -140,16 +140,16 @@ DEFAULT_ORG_DEPARTMENTS: tuple[dict[str, Any], ...] = (
             {
                 "key": "key_account_director",
                 "names": {
-                    "ru": "Key Account Director",
-                    "ro": "Key Account Director",
+                    "ru": "Директор по работе с клиентами",
+                    "ro": "Director clienți cheie",
                     "en": "Key Account Director",
                 },
             },
             {
                 "key": "project_manager",
                 "names": {
-                    "ru": "Project Manager",
-                    "ro": "Project Manager",
+                    "ru": "Менеджер проектов",
+                    "ro": "Manager de proiect",
                     "en": "Project Manager",
                 },
             },
@@ -158,9 +158,9 @@ DEFAULT_ORG_DEPARTMENTS: tuple[dict[str, Any], ...] = (
     {
         "key": "administrative",
         "names": {
-            "ru": "Административный департамент",
-            "ro": "Departamentul Administrativ",
-            "en": "Administrative Department",
+            "ru": "Администрация и HR",
+            "ro": "Administrație și HR",
+            "en": "Administration & HR",
         },
         "short_names": {
             "ru": "Администрация",
@@ -171,15 +171,15 @@ DEFAULT_ORG_DEPARTMENTS: tuple[dict[str, Any], ...] = (
             {
                 "key": "chief_admin_officer_advocate",
                 "names": {
-                    "ru": "Chief Administrative Officer, Advocate",
-                    "ro": "Chief Administrative Officer, Advocate",
+                    "ru": "Административный директор, адвокат",
+                    "ro": "Director administrativ, Avocat",
                     "en": "Chief Administrative Officer, Advocate",
                 },
             },
             {
                 "key": "office_manager",
                 "names": {
-                    "ru": "Office Manager",
+                    "ru": "Офис-менеджер",
                     "ro": "Office Manager",
                     "en": "Office Manager",
                 },
@@ -187,17 +187,17 @@ DEFAULT_ORG_DEPARTMENTS: tuple[dict[str, Any], ...] = (
             {
                 "key": "hr_manager",
                 "names": {
-                    "ru": "HR Manager",
-                    "ro": "HR Manager",
+                    "ru": "HR-менеджер",
+                    "ro": "Manager Resurse Umane",
                     "en": "HR Manager",
                 },
             },
             {
                 "key": "financial_investment_consultant",
                 "names": {
-                    "ru": "Financial and Investment Consultant",
-                    "ro": "Financial and Investment Consultant",
-                    "en": "Financial and Investment Consultant",
+                    "ru": "Финансовый и инвестиционный консультант",
+                    "ro": "Consultant financiar și investiții",
+                    "en": "Financial & Investment Consultant",
                 },
             },
         ),
@@ -218,16 +218,16 @@ DEFAULT_ORG_DEPARTMENTS: tuple[dict[str, Any], ...] = (
             {
                 "key": "it_project_manager",
                 "names": {
-                    "ru": "IT Project Manager",
-                    "ro": "IT Project Manager",
+                    "ru": "IT-менеджер проектов",
+                    "ro": "Manager proiecte IT",
                     "en": "IT Project Manager",
                 },
             },
             {
                 "key": "it_specialist",
                 "names": {
-                    "ru": "IT Specialist",
-                    "ro": "IT Specialist",
+                    "ru": "IT-специалист",
+                    "ro": "Specialist IT",
                     "en": "IT Specialist",
                 },
             },
@@ -405,6 +405,8 @@ def serialize_org_catalog(
                 or dept["names"].get(lc)
                 or dept["key"],
                 "names": dict(dept["names"]),
+                "short_names": dict(dept["short_names"]),
+                "is_custom": dept["key"] not in {d["key"] for d in DEFAULT_ORG_DEPARTMENTS},
                 "positions": [
                     {
                         "key": pos["key"],

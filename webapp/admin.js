@@ -20,9 +20,11 @@
       headerTitle: 'HR · Учёт рабочего времени',
       headerSub: 'Присутствие, выходы, частичные дни, Extra-часы и ежемесячный табель',
       navAttendance: 'Учёт времени',
+      navReports: 'Отчёты',
       navEmployees: 'Сотрудники',
       navLogs: 'Журнал и Extra',
       navOrg: 'Отделы и HR',
+      navSettings: 'Настройки',
       navInvite: 'QR и Портал API',
       openInvitePage: 'Открыть страницу QR',
       allDepts: 'Все',
@@ -31,9 +33,54 @@
       modeMonthly: 'Помесячно',
       btnToday: 'Сегодня',
       btnRefresh: 'Обновить',
+      btnExportQuick: 'Скачать Excel',
+      btnAllReports: 'Все отчёты →',
       btnExportBrief: 'Табель Excel',
       btnExportDetailed: 'Экспорт Excel (Часы)',
       btnExportHtml: 'HTML (RO)',
+      reportsTitle: 'Отчёты и выгрузка табеля',
+      reportsSub: 'Выберите период в один клик и скачайте готовый файл для бухгалтерии или печати',
+      presetToday: 'Сегодня',
+      presetWeek: 'Эта неделя',
+      presetMonth: 'Текущий месяц',
+      presetPrevMonth: 'Прошлый месяц',
+      repDateFrom: 'Дата с',
+      repDateTo: 'Дата по',
+      repBriefTitle: 'Простой табель для подписи',
+      repBriefDesc: 'Компактная таблица Excel: сотрудники, отделы, статусы по дням и итоговые дни — ничего лишнего.',
+      repDetailedTitle: 'Полный отчёт по часам и Extra',
+      repDetailedDesc: 'Детальный расчёт для бухгалтерии: отработанные часы, вычеты, часть дня, удалёнка и переработки Extra.',
+      repHtmlTitle: 'Отчёт для печати / PDF',
+      repHtmlDesc: 'Открывается прямо в браузере без Excel — удобно быстро просмотреть или сохранить в PDF (Ctrl+P).',
+      btnDownloadExcel: 'Скачать Excel',
+      btnOpenPrint: 'Открыть для печати',
+      orgCardsTitle: 'Управление отделами и должностями',
+      orgCardsSub: 'Добавляйте новые должности прямо в карточке отдела — все названия автоматически переводятся при смене языка',
+      addPosPlaceholderRu: 'Новая должность (RU)',
+      addPosPlaceholderRo: 'Funcție (RO, опц.)',
+      addPosBtn: '+ Должность',
+      positionsCountLbl: 'должн.',
+      searchPlaceholder: 'Поиск по ФИО...',
+      addDeptModalTitle: 'Добавить новый департамент',
+      positionsListLbl: 'Должности в отделе',
+      settingsTitle: 'Кастомизация админ-панели и график',
+      settingsSub: 'Настройте оформление в стиле Crowe Portal, отображение колонок и рабочий график компании',
+      custLookTitle: 'Внешний вид и таблица',
+      custCompanyLabel: 'Название компании / портала',
+      custSidebarColorLabel: 'Синяя левая панель (Crowe Portal)',
+      custDensityLabel: 'Плотность строк таблицы',
+      densityComf: 'Комфортная',
+      densityCompact: 'Компактная',
+      custColsLabel: 'Видимые колонки табеля',
+      custShowExtraLbl: 'Показывать колонку «Extra-часы»',
+      custShowPartialLbl: 'Показывать колонку «Часть дня»',
+      custScheduleTitle: 'Рабочий график и авто-сброс',
+      custWorkStartLbl: 'Начало смены',
+      custWorkEndLbl: 'Конец смены',
+      custNormLbl: 'Дневная норма часов',
+      custAutoClearLbl: 'Включить ежедневный авто-сброс присутствия',
+      custAutoClearTimeLbl: 'Время авто-сброса',
+      saveSettingsBtn: 'Сохранить настройки',
       kpiPresent: 'Присутствуют',
       kpiRemote: 'Удалённо',
       kpiConcediu: 'В отпуске',
@@ -106,9 +153,11 @@
       headerTitle: 'Resurse umane · Evidența timpului',
       headerSub: 'Prezența, ieșirile, părți de zi, ore Extra și pontajul lunar al angajaților',
       navAttendance: 'Evidența timpului',
+      navReports: 'Rapoarte',
       navEmployees: 'Angajați',
       navLogs: 'Jurnal & Extra',
       navOrg: 'Departamente HR',
+      navSettings: 'Setări',
       navInvite: 'QR & Portal API',
       openInvitePage: 'Deschide pagina QR',
       allDepts: 'Toate',
@@ -117,9 +166,54 @@
       modeMonthly: 'Lunar',
       btnToday: 'Azi',
       btnRefresh: 'Actualizează',
+      btnExportQuick: 'Descarcă Excel',
+      btnAllReports: 'Toate rapoartele →',
       btnExportBrief: 'Tabel Excel',
       btnExportDetailed: 'Exportă Excel',
       btnExportHtml: 'HTML (RO)',
+      reportsTitle: 'Rapoarte și export pontaj',
+      reportsSub: 'Alegeți perioada dintr-un clic și descărcați fișierul pregătit pentru contabilitate sau tipărire',
+      presetToday: 'Azi',
+      presetWeek: 'Săptămâna aceasta',
+      presetMonth: 'Luna curentă',
+      presetPrevMonth: 'Luna trecută',
+      repDateFrom: 'De la data',
+      repDateTo: 'Până la data',
+      repBriefTitle: 'Tabel simplu pentru semnătură',
+      repBriefDesc: 'Fișier Excel compact: angajați, departamente, prezența pe zile și totalul zilelor.',
+      repDetailedTitle: 'Raport complet ore și Extra',
+      repDetailedDesc: 'Calcul detaliat pentru contabilitate: ore lucrate, rețineri, parte din zi, distanță și ore Extra.',
+      repHtmlTitle: 'Raport pentru tipărire / PDF',
+      repHtmlDesc: 'Se deschide direct în browser fără Excel — comod pentru verificare rapidă sau salvare PDF (Ctrl+P).',
+      btnDownloadExcel: 'Descarcă Excel',
+      btnOpenPrint: 'Deschide pentru tipărire',
+      orgCardsTitle: 'Administrare departamente și funcții',
+      orgCardsSub: 'Adăugați funcții noi direct în cardul departamentului — denumirile se traduc automat la schimbarea limbii',
+      addPosPlaceholderRu: 'Funcție (RU)',
+      addPosPlaceholderRo: 'Funcție (RO, opț.)',
+      addPosBtn: '+ Funcție',
+      positionsCountLbl: 'funcții',
+      searchPlaceholder: 'Caută după nume...',
+      addDeptModalTitle: 'Adaugă departament nou',
+      positionsListLbl: 'Funcții în departament',
+      settingsTitle: 'Personalizare panou HR și program',
+      settingsSub: 'Configurați stilul Crowe Portal, coloanele vizibile și programul de lucru al companiei',
+      custLookTitle: 'Aspect și tabel',
+      custCompanyLabel: 'Denumire companie / portal',
+      custSidebarColorLabel: 'Bară laterală albastră (Crowe Portal)',
+      custDensityLabel: 'Densitatea rândurilor',
+      densityComf: 'Confortabilă',
+      densityCompact: 'Compactă',
+      custColsLabel: 'Coloane vizibile în pontaj',
+      custShowExtraLbl: 'Afișează coloana «Ore Extra»',
+      custShowPartialLbl: 'Afișează coloana «Parte din zi»',
+      custScheduleTitle: 'Program de lucru și auto-reset',
+      custWorkStartLbl: 'Început program',
+      custWorkEndLbl: 'Sfârșit program',
+      custNormLbl: 'Normă zilnică (ore)',
+      custAutoClearLbl: 'Activează auto-resetarea zilnică a prezenței',
+      custAutoClearTimeLbl: 'Ora de auto-reset',
+      saveSettingsBtn: 'Salvează setările',
       kpiPresent: 'Prezenți',
       kpiRemote: 'La distanță',
       kpiConcediu: 'În concediu',
@@ -192,9 +286,11 @@
       headerTitle: 'HR · Time & Attendance',
       headerSub: 'Presence, exits, partial days, Extra hours, and monthly timesheet',
       navAttendance: 'Attendance',
+      navReports: 'Reports',
       navEmployees: 'Employees',
       navLogs: 'Logs & Extra',
       navOrg: 'Departments & HR',
+      navSettings: 'Settings',
       navInvite: 'QR & Portal API',
       openInvitePage: 'Open QR Page',
       allDepts: 'All',
@@ -203,9 +299,54 @@
       modeMonthly: 'Monthly',
       btnToday: 'Today',
       btnRefresh: 'Refresh',
+      btnExportQuick: 'Download Excel',
+      btnAllReports: 'All reports →',
       btnExportBrief: 'Brief Excel',
       btnExportDetailed: 'Export Excel',
       btnExportHtml: 'HTML (RO)',
+      reportsTitle: 'Reports & Timesheet Export',
+      reportsSub: 'Pick a period in one click and download a clean file for payroll or printing',
+      presetToday: 'Today',
+      presetWeek: 'This Week',
+      presetMonth: 'Current Month',
+      presetPrevMonth: 'Last Month',
+      repDateFrom: 'From Date',
+      repDateTo: 'To Date',
+      repBriefTitle: 'Simple Sign-off Timesheet',
+      repBriefDesc: 'Compact Excel table: employees, departments, daily statuses and total days — clean and ready to sign.',
+      repDetailedTitle: 'Full Hours & Extra Report',
+      repDetailedDesc: 'Detailed payroll breakdown: worked hours, deductions, partial days, remote and Extra overtime.',
+      repHtmlTitle: 'Print / PDF Report',
+      repHtmlDesc: 'Opens directly in browser without Excel — easy to review or save as PDF (Ctrl+P).',
+      btnDownloadExcel: 'Download Excel',
+      btnOpenPrint: 'Open for Print',
+      orgCardsTitle: 'Manage Departments & Positions',
+      orgCardsSub: 'Add new positions directly on any department card — all names translate automatically by language',
+      addPosPlaceholderRu: 'Position name (RU)',
+      addPosPlaceholderRo: 'Position (RO, opt.)',
+      addPosBtn: '+ Position',
+      positionsCountLbl: 'roles',
+      searchPlaceholder: 'Search by name...',
+      addDeptModalTitle: 'Add New Department',
+      positionsListLbl: 'Positions in department',
+      settingsTitle: 'Admin Panel Customization & Schedule',
+      settingsSub: 'Customize Crowe Portal styling, visible table columns, and company shift hours',
+      custLookTitle: 'Appearance & Table',
+      custCompanyLabel: 'Company / Portal Name',
+      custSidebarColorLabel: 'Blue Left Sidebar (Crowe Portal)',
+      custDensityLabel: 'Table Row Density',
+      densityComf: 'Comfortable',
+      densityCompact: 'Compact',
+      custColsLabel: 'Visible Attendance Columns',
+      custShowExtraLbl: 'Show "Extra Hours" column',
+      custShowPartialLbl: 'Show "Partial Day" column',
+      custScheduleTitle: 'Work Schedule & Auto-Clear',
+      custWorkStartLbl: 'Shift Start',
+      custWorkEndLbl: 'Shift End',
+      custNormLbl: 'Daily Norm (hours)',
+      custAutoClearLbl: 'Enable daily presence auto-clear',
+      custAutoClearTimeLbl: 'Auto-clear time',
+      saveSettingsBtn: 'Save Settings',
       kpiPresent: 'Present',
       kpiRemote: 'Remote',
       kpiConcediu: 'On Vacation',
@@ -276,31 +417,90 @@
   };
 
   const DEFAULT_ORG = [
-    { key: 'administration', labels: { ru: 'Администрация', ro: 'Administrație', en: 'Administration' }, positions: [
-      { key: 'office_manager', labels: { ru: 'Офис-менеджер', ro: 'Office Manager', en: 'Office Manager' } },
-      { key: 'administrator', labels: { ru: 'Администратор', ro: 'Administrator', en: 'Administrator' } }
-    ]},
-    { key: 'accounting', labels: { ru: 'Бухгалтерия', ro: 'Contabilitate', en: 'Accounting' }, positions: [
-      { key: 'chief_accountant', labels: { ru: 'Главный бухгалтер', ro: 'Contabil șef', en: 'Chief Accountant' } },
-      { key: 'accountant', labels: { ru: 'Бухгалтер', ro: 'Contabil', en: 'Accountant' } },
-      { key: 'accounting_intern', labels: { ru: 'Стажёр', ro: 'Stagiar', en: 'Intern' } }
-    ]},
-    { key: 'it', labels: { ru: 'IT', ro: 'IT', en: 'IT' }, positions: [
-      { key: 'developer', labels: { ru: 'Программист', ro: 'Programator', en: 'Developer' } },
-      { key: 'sysadmin', labels: { ru: 'Системный администратор', ro: 'Sysadmin', en: 'Sysadmin' } }
-    ]},
-    { key: 'legal', labels: { ru: 'Юристы', ro: 'Juriști', en: 'Legal' }, positions: [
-      { key: 'head_of_legal', labels: { ru: 'Шеф юристов', ro: 'Șef juriști', en: 'Head of Legal' } },
-      { key: 'lawyer', labels: { ru: 'Юрист', ro: 'Jurist', en: 'Lawyer' } }
-    ]},
-    { key: 'hr', labels: { ru: 'HR (Кадры)', ro: 'Resurse umane', en: 'HR' }, positions: [
-      { key: 'hr_manager', labels: { ru: 'HR-менеджер', ro: 'HR manager', en: 'HR Manager' } }
-    ]},
-    { key: 'sales_marketing', labels: { ru: 'Продажи', ro: 'Vânzări', en: 'Sales' }, positions: [
-      { key: 'sales_agent', labels: { ru: 'Агент продаж', ro: 'Agent vânzări', en: 'Sales Agent' } },
-      { key: 'project_manager', labels: { ru: 'Проект-менеджер', ro: 'Project manager', en: 'Project Manager' } }
-    ]}
+    {
+      key: 'managing_partner',
+      names: { ru: 'Кабинет Управляющего партнёра', ro: 'Cabinetul Managing Partner', en: 'Managing Partner Office' },
+      short_names: { ru: 'Упр. партнёр', ro: 'Managing Partner', en: 'Managing Partner' },
+      is_custom: false,
+      positions: [
+        { key: 'managing_partner', names: { ru: 'Управляющий партнёр', ro: 'Managing Partner', en: 'Managing Partner' } },
+        { key: 'personal_assistant', names: { ru: 'Персональный ассистент', ro: 'Asistent personal', en: 'Personal Assistant' } },
+        { key: 'lawyer_assistant', names: { ru: 'Помощник юриста', ro: 'Asistent juridic', en: 'Lawyer Assistant' } }
+      ]
+    },
+    {
+      key: 'legal',
+      names: { ru: 'Юридический отдел', ro: 'Departamentul Juridic', en: 'Legal Department' },
+      short_names: { ru: 'Юристы', ro: 'Juriști', en: 'Legal' },
+      is_custom: false,
+      positions: [
+        { key: 'head_legal_senior_lawyer', names: { ru: 'Руководитель юротдела, старший юрист', ro: 'Șef secție juridică, Jurist senior', en: 'Head of Legal Section, Senior Lawyer' } },
+        { key: 'junior_lawyer', names: { ru: 'Младший юрист', ro: 'Jurist junior', en: 'Junior Lawyer' } },
+        { key: 'lawyer_assistant', names: { ru: 'Помощник юриста', ro: 'Asistent juridic', en: 'Lawyer Assistant' } }
+      ]
+    },
+    {
+      key: 'accounting',
+      names: { ru: 'Бухгалтерия и финансы', ro: 'Contabilitate și Finanțe', en: 'Accounting & Finance' },
+      short_names: { ru: 'Бухгалтерия', ro: 'Contabilitate', en: 'Accounting' },
+      is_custom: false,
+      positions: [
+        { key: 'accountant', names: { ru: 'Бухгалтер', ro: 'Contabil', en: 'Accountant' } },
+        { key: 'accountant_assistant', names: { ru: 'Помощник бухгалтера', ro: 'Asistent contabil', en: 'Accountant Assistant' } }
+      ]
+    },
+    {
+      key: 'sales_marketing',
+      names: { ru: 'Продажи и маркетинг', ro: 'Vânzări și Marketing', en: 'Sales & Marketing' },
+      short_names: { ru: 'Продажи', ro: 'Vânzări', en: 'Sales' },
+      is_custom: false,
+      positions: [
+        { key: 'key_account_director', names: { ru: 'Директор по работе с клиентами', ro: 'Director clienți cheie', en: 'Key Account Director' } },
+        { key: 'project_manager', names: { ru: 'Менеджер проектов', ro: 'Manager de proiect', en: 'Project Manager' } }
+      ]
+    },
+    {
+      key: 'administrative',
+      names: { ru: 'Администрация и HR', ro: 'Administrație și HR', en: 'Administration & HR' },
+      short_names: { ru: 'Администрация', ro: 'Administrație', en: 'Administration' },
+      is_custom: false,
+      positions: [
+        { key: 'chief_admin_officer_advocate', names: { ru: 'Административный директор, адвокат', ro: 'Director administrativ, Avocat', en: 'Chief Administrative Officer, Advocate' } },
+        { key: 'office_manager', names: { ru: 'Офис-менеджер', ro: 'Office Manager', en: 'Office Manager' } },
+        { key: 'hr_manager', names: { ru: 'HR-менеджер', ro: 'Manager Resurse Umane', en: 'HR Manager' } },
+        { key: 'financial_investment_consultant', names: { ru: 'Финансовый и инвестиционный консультант', ro: 'Consultant financiar și investiții', en: 'Financial & Investment Consultant' } }
+      ]
+    },
+    {
+      key: 'it',
+      names: { ru: 'IT-департамент', ro: 'Departamentul IT', en: 'IT Department' },
+      short_names: { ru: 'IT', ro: 'IT', en: 'IT' },
+      is_custom: false,
+      positions: [
+        { key: 'it_project_manager', names: { ru: 'IT-менеджер проектов', ro: 'Manager proiecte IT', en: 'IT Project Manager' } },
+        { key: 'it_specialist', names: { ru: 'IT-специалист', ro: 'Specialist IT', en: 'IT Specialist' } }
+      ]
+    }
   ];
+
+  const DEFAULT_CUSTOMIZATION = {
+    company_name: 'Crowe Portal',
+    sidebar_accent: 'navy',
+    table_density: 'comfortable',
+    show_extra_column: true,
+    show_partial_column: true,
+    work_start: '09:00',
+    work_end: '18:00',
+    standard_work_hours: 8,
+  };
+
+  function loadLocalCustomization() {
+    try {
+      const raw = localStorage.getItem('crowe_adm_cust');
+      if (raw) return { ...DEFAULT_CUSTOMIZATION, ...JSON.parse(raw) };
+    } catch (_) {}
+    return { ...DEFAULT_CUSTOMIZATION };
+  }
 
   const state = {
     lang: localStorage.getItem('crowe_adm_lang') || 'ru',
@@ -314,6 +514,8 @@
     searchQuery: '',
     activeDay: new Date().toISOString().slice(0, 10),
     activeMonth: new Date().toISOString().slice(0, 7),
+    reportPreset: 'month',
+    customization: loadLocalCustomization(),
     data: null,
     toastTimer: null,
   };
@@ -350,23 +552,62 @@
       : DEFAULT_ORG;
   }
 
-  function labelFromObj(obj) {
+  function labelFromObj(obj, useShort) {
     if (!obj) return '';
-    const labels = obj.labels || {};
-    return labels[state.lang] || labels.ru || labels.ro || obj.label || obj.key || '';
+    const dict = (useShort && obj.short_names) ? obj.short_names : (obj.names || obj.labels);
+    if (dict && typeof dict === 'object') {
+      return dict[state.lang] || dict.ru || dict.ro || dict.en || obj.label || obj.key || '';
+    }
+    return obj.label || obj.key || '';
   }
 
-  function deptLabel(deptKey) {
+  function deptLabel(deptKey, useShort) {
     if (!deptKey) return '—';
     const found = getCatalog().find((d) => d.key === deptKey);
-    return found ? labelFromObj(found) : deptKey;
+    return found ? labelFromObj(found, useShort) : deptKey;
   }
 
   function posLabel(deptKey, posKey) {
     if (!posKey) return '—';
     const dept = getCatalog().find((d) => d.key === deptKey);
-    const pos = dept ? (dept.positions || []).find((p) => p.key === posKey) : null;
+    let pos = dept ? (dept.positions || []).find((p) => p.key === posKey) : null;
+    if (!pos) {
+      for (const d of getCatalog()) {
+        pos = (d.positions || []).find((p) => p.key === posKey);
+        if (pos) break;
+      }
+    }
     return pos ? labelFromObj(pos) : posKey;
+  }
+
+  function applyCustomization(cfg) {
+    const merged = { ...DEFAULT_CUSTOMIZATION, ...(cfg || {}) };
+    state.customization = merged;
+    const compName = merged.company_name || 'Crowe Portal';
+    if ($('adminBrandName')) $('adminBrandName').textContent = compName;
+    if ($('adminBrandMark')) $('adminBrandMark').textContent = compName.trim().charAt(0).toUpperCase() || 'C';
+    document.documentElement.setAttribute('data-sidebar-accent', merged.sidebar_accent || 'navy');
+    document.body.setAttribute('data-density', merged.table_density === 'compact' ? 'compact' : 'comfortable');
+    document.body.classList.toggle('hide-extra-col', merged.show_extra_column === false);
+    document.body.classList.toggle('hide-partial-col', merged.show_partial_column === false);
+
+    // Sync settings form controls
+    if ($('custCompanyName')) $('custCompanyName').value = compName;
+    if ($('custShowExtra')) $('custShowExtra').checked = merged.show_extra_column !== false;
+    if ($('custShowPartial')) $('custShowPartial').checked = merged.show_partial_column !== false;
+    if ($('custWorkStart')) $('custWorkStart').value = merged.work_start || '09:00';
+    if ($('custWorkEnd')) $('custWorkEnd').value = merged.work_end || '18:00';
+    if ($('custNormHours')) $('custNormHours').value = String(merged.standard_work_hours || 8);
+    document.querySelectorAll('#sidebarAccentSwatches .swatch-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.accent === (merged.sidebar_accent || 'navy'));
+    });
+    document.querySelectorAll('#custDensitySwitch .seg-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.density === (merged.table_density || 'comfortable'));
+    });
+    if (state.data && state.data.auto_clear) {
+      if ($('custAutoClearEnabled')) $('custAutoClearEnabled').checked = !!state.data.auto_clear.enabled;
+      if ($('custAutoClearTime')) $('custAutoClearTime').value = state.data.auto_clear.time || '22:00';
+    }
   }
 
   function applyTheme(theme) {
@@ -384,6 +625,10 @@
     document.querySelectorAll('[data-i18n]').forEach((el) => {
       const k = el.getAttribute('data-i18n');
       if (k && typeof tr(k) === 'string') el.textContent = tr(k);
+    });
+    document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+      const k = el.getAttribute('data-i18n-placeholder');
+      if (k && typeof tr(k) === 'string') el.setAttribute('placeholder', tr(k));
     });
     document.querySelectorAll('#adminLangSwitch .lang-btn').forEach((b) => {
       b.classList.toggle('active', b.dataset.lang === state.lang);
@@ -405,16 +650,16 @@
     }
 
     const roster = [
-      { id: 1, full_name: 'Alina Degteva', department_key: 'legal', position_key: 'lawyer', is_linked: true, registered_date: '2025-02-01', today_status: 'present', arr: '08:58', dep: null, partial: '', extra: 2.0 },
-      { id: 2, full_name: 'Ana-Maria Revenco', department_key: 'legal', position_key: 'lawyer', is_linked: true, registered_date: '2025-03-10', today_status: 'present', arr: '09:04', dep: null, partial: '14:00–18:00 (Remote)', extra: 0 },
-      { id: 3, full_name: 'Dumitru Cazac', department_key: 'legal', position_key: 'head_of_legal', is_linked: true, registered_date: '2024-09-01', today_status: 'present', arr: '08:50', dep: null, partial: '', extra: 1.5 },
-      { id: 4, full_name: 'Denis Fullstack', department_key: 'it', position_key: 'developer', is_linked: true, registered_date: '2025-01-15', today_status: 'remote', arr: '09:00', dep: null, partial: '', extra: 3.0 },
-      { id: 5, full_name: 'Dina Statnii', department_key: 'accounting', position_key: 'chief_accountant', is_linked: true, registered_date: '2024-05-01', today_status: 'present', arr: '08:45', dep: null, partial: '', extra: 0 },
-      { id: 6, full_name: 'Irina Goncearuc', department_key: 'accounting', position_key: 'accounting_intern', is_linked: true, registered_date: '2026-01-10', today_status: 'concediu', arr: null, dep: null, partial: '', extra: 0 },
-      { id: 7, full_name: 'Gabriela HR', department_key: 'hr', position_key: 'hr_manager', is_linked: true, registered_date: '2024-06-01', today_status: 'present', arr: '09:00', dep: null, partial: '', extra: 0 },
-      { id: 8, full_name: 'Anna Devciolu', department_key: 'sales_marketing', position_key: 'sales_agent', is_linked: true, registered_date: '2025-06-01', today_status: 'medical', arr: null, dep: null, partial: '', extra: 0 },
-      { id: 9, full_name: 'Andreea Popa', department_key: 'administration', position_key: 'office_manager', is_linked: true, registered_date: '2024-11-01', today_status: 'present', arr: '08:55', dep: null, partial: '', extra: 0 },
-      { id: 10, full_name: 'Catalina Gametchi', department_key: 'legal', position_key: 'lawyer', is_linked: false, registered_date: '2025-09-01', today_status: 'present', arr: '09:05', dep: null, partial: '', extra: 0 }
+      { id: 1, full_name: 'Alina Degteva', department_key: 'legal', position_key: 'junior_lawyer', is_linked: true, registered_date: '2025-02-01', today_status: 'present', arr: '08:58', dep: null, partial: '', extra: 2.0 },
+      { id: 2, full_name: 'Ana-Maria Revenco', department_key: 'legal', position_key: 'lawyer_assistant', is_linked: true, registered_date: '2025-03-10', today_status: 'present', arr: '09:04', dep: null, partial: '14:00–18:00 (Remote)', extra: 0 },
+      { id: 3, full_name: 'Dumitru Cazac', department_key: 'legal', position_key: 'head_legal_senior_lawyer', is_linked: true, registered_date: '2024-09-01', today_status: 'present', arr: '08:50', dep: null, partial: '', extra: 1.5 },
+      { id: 4, full_name: 'Denis Fullstack', department_key: 'it', position_key: 'it_specialist', is_linked: true, registered_date: '2025-01-15', today_status: 'remote', arr: '09:00', dep: null, partial: '', extra: 3.0 },
+      { id: 5, full_name: 'Dina Statnii', department_key: 'accounting', position_key: 'accountant', is_linked: true, registered_date: '2024-05-01', today_status: 'present', arr: '08:45', dep: null, partial: '', extra: 0 },
+      { id: 6, full_name: 'Irina Goncearuc', department_key: 'accounting', position_key: 'accountant_assistant', is_linked: true, registered_date: '2026-01-10', today_status: 'concediu', arr: null, dep: null, partial: '', extra: 0 },
+      { id: 7, full_name: 'Gabriela HR', department_key: 'administrative', position_key: 'hr_manager', is_linked: true, registered_date: '2024-06-01', today_status: 'present', arr: '09:00', dep: null, partial: '', extra: 0 },
+      { id: 8, full_name: 'Anna Devciolu', department_key: 'sales_marketing', position_key: 'key_account_director', is_linked: true, registered_date: '2025-06-01', today_status: 'medical', arr: null, dep: null, partial: '', extra: 0 },
+      { id: 9, full_name: 'Andreea Popa', department_key: 'administrative', position_key: 'office_manager', is_linked: true, registered_date: '2024-11-01', today_status: 'present', arr: '08:55', dep: null, partial: '', extra: 0 },
+      { id: 10, full_name: 'Catalina Gametchi', department_key: 'managing_partner', position_key: 'personal_assistant', is_linked: false, registered_date: '2025-09-01', today_status: 'present', arr: '09:05', dep: null, partial: '', extra: 0 }
     ];
 
     const rows = roster.map((emp) => {
@@ -587,15 +832,22 @@
 
   function renderAll() {
     if (!state.data) return;
+    if (state.data.customization) {
+      applyCustomization(state.data.customization);
+    } else {
+      applyCustomization(state.customization);
+    }
     $('inpActiveDay').value = state.activeDay;
     $('inpActiveMonth').value = state.activeMonth;
     renderDeptChips();
     renderKpis();
     renderDailyTable();
     renderMonthlyMatrix();
+    renderReportsSection();
     renderEmployeesDirectory();
     renderLogs();
     renderDeptSummary();
+    renderOrgDeptCards();
     renderQrSection();
   }
 
@@ -630,7 +882,7 @@
 
     addChip('all', tr('allDepts'), rows.length);
     getCatalog().forEach((dept) => {
-      addChip(dept.key, labelFromObj(dept), counts[dept.key] || 0);
+      addChip(dept.key, labelFromObj(dept, true), counts[dept.key] || 0);
     });
     if (unassigned > 0) addChip('_unassigned', tr('unassignedDept'), unassigned);
   }
@@ -716,7 +968,7 @@
       tdExits.textContent = c.exits && c.exits.length ? String(c.exits.length) : '—';
 
       const tdPartial = document.createElement('td');
-      tdPartial.className = 'mono';
+      tdPartial.className = 'mono col-partial';
       tdPartial.textContent = c.partial_leave_display || (c.remote_rest_from ? `RM ${c.remote_rest_from}` : '—');
 
       const tdHours = document.createElement('td');
@@ -724,6 +976,7 @@
       tdHours.textContent = `${c.worked_hours || 0} ${tr('unitH')}`;
 
       const tdExtra = document.createElement('td');
+      tdExtra.className = 'col-extra';
       if ((c.extra_hours || 0) > 0) {
         const eb = document.createElement('span');
         eb.className = 'badge extra mono';
@@ -975,6 +1228,159 @@
     });
   }
 
+  function applyReportPreset(preset) {
+    state.reportPreset = preset;
+    const now = new Date();
+    const toIso = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    let startIso = toIso(now);
+    let endIso = toIso(now);
+    if (preset === 'week') {
+      const wd = (now.getDay() + 6) % 7;
+      const mon = new Date(now);
+      mon.setDate(now.getDate() - wd);
+      const sun = new Date(mon);
+      sun.setDate(mon.getDate() + 6);
+      startIso = toIso(mon);
+      endIso = toIso(sun);
+    } else if (preset === 'month') {
+      const first = new Date(now.getFullYear(), now.getMonth(), 1);
+      const last = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+      startIso = toIso(first);
+      endIso = toIso(last);
+    } else if (preset === 'prev_month') {
+      const first = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const last = new Date(now.getFullYear(), now.getMonth(), 0);
+      startIso = toIso(first);
+      endIso = toIso(last);
+    }
+    if ($('repStart')) $('repStart').value = startIso;
+    if ($('repEnd')) $('repEnd').value = endIso;
+    document.querySelectorAll('#reportPresetGroup .preset-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.preset === preset);
+    });
+  }
+
+  function renderReportsSection() {
+    const sel = $('repDept');
+    if (sel) {
+      const prev = sel.value || 'all';
+      sel.textContent = '';
+      const optAll = document.createElement('option');
+      optAll.value = 'all';
+      optAll.textContent = tr('allDepts');
+      sel.appendChild(optAll);
+      getCatalog().forEach((d) => {
+        const opt = document.createElement('option');
+        opt.value = d.key;
+        opt.textContent = labelFromObj(d);
+        sel.appendChild(opt);
+      });
+      sel.value = prev;
+    }
+    if ($('repStart') && !$('repStart').value) {
+      applyReportPreset(state.reportPreset || 'month');
+    }
+  }
+
+  function renderOrgDeptCards() {
+    const mount = $('orgDeptCards');
+    if (!mount) return;
+    mount.textContent = '';
+    const rows = (state.data && state.data.rows) || [];
+
+    getCatalog().forEach((dept) => {
+      const card = document.createElement('article');
+      card.className = 'card org-dept-card';
+
+      const head = document.createElement('div');
+      head.className = 'org-dept-head';
+      const titleBox = document.createElement('div');
+      const h4 = document.createElement('h4');
+      h4.textContent = labelFromObj(dept);
+      const empCount = rows.filter((r) => r.user.department_key === dept.key).length;
+      const sub = document.createElement('div');
+      sub.className = 'org-dept-sub mono';
+      sub.textContent = `${empCount} ${tr('thEmpCount').toLowerCase()} · ${(dept.positions || []).length} ${tr('positionsCountLbl')}`;
+      titleBox.append(h4, sub);
+      head.appendChild(titleBox);
+
+      if (dept.is_custom) {
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'link-action danger';
+        delBtn.textContent = tr('deleteBtn');
+        delBtn.addEventListener('click', async () => {
+          if (DEMO_MODE) {
+            state.data.org_catalog = state.data.org_catalog.filter((x) => x.key !== dept.key);
+            renderAll();
+            showToast(tr('savedToast'));
+            return;
+          }
+          try {
+            await apiPost('/api/admin/org/department/delete', { department_key: dept.key });
+            await loadDashboard();
+            showToast(tr('savedToast'));
+          } catch (err) { showToast(err.message, true); }
+        });
+        head.appendChild(delBtn);
+      }
+
+      const chips = document.createElement('div');
+      chips.className = 'org-pos-chips';
+      (dept.positions || []).forEach((pos) => {
+        const chip = document.createElement('span');
+        chip.className = 'org-pos-chip';
+        chip.textContent = labelFromObj(pos);
+        chips.appendChild(chip);
+      });
+
+      const quickForm = document.createElement('form');
+      quickForm.className = 'org-quick-add';
+      const inpRu = document.createElement('input');
+      inpRu.type = 'text';
+      inpRu.className = 'input';
+      inpRu.placeholder = tr('addPosPlaceholderRu');
+      inpRu.required = true;
+      const inpRo = document.createElement('input');
+      inpRo.type = 'text';
+      inpRo.className = 'input';
+      inpRo.placeholder = tr('addPosPlaceholderRo');
+      const addBtn = document.createElement('button');
+      addBtn.type = 'submit';
+      addBtn.className = 'btn btn-outline btn-sm';
+      addBtn.textContent = tr('addPosBtn');
+      quickForm.append(inpRu, inpRo, addBtn);
+
+      quickForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const ruVal = inpRu.value.trim();
+        const roVal = inpRo.value.trim() || ruVal;
+        if (!ruVal) return;
+        const pKey = roVal.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || `pos_${Date.now()}`;
+        if (DEMO_MODE) {
+          dept.positions = dept.positions || [];
+          dept.positions.push({ key: pKey, names: { ru: ruVal, ro: roVal, en: roVal } });
+          renderAll();
+          showToast(tr('savedToast'));
+          return;
+        }
+        try {
+          await apiPost('/api/admin/org/position', {
+            department_key: dept.key,
+            name_ru: ruVal,
+            name_ro: roVal,
+            name_en: roVal,
+          });
+          await loadDashboard();
+          showToast(tr('savedToast'));
+        } catch (err) { showToast(err.message, true); }
+      });
+
+      card.append(head, chips, quickForm);
+      mount.appendChild(card);
+    });
+  }
+
   function renderQrSection() {
     const link = (state.data && state.data.bot_register_link) || 'https://t.me/CroweTime_bot?start=register';
     const inviteHref = (state.data && state.data.invite_url) || '/invite';
@@ -1051,18 +1457,55 @@
     $('addExtraModal').classList.remove('hidden');
   }
 
-  function exportReport(format, fileType) {
+  function exportReport(format, fileType, customStart, customEnd) {
+    let start = customStart;
+    let end = customEnd;
+    if (!start || !end) {
+      const [yr, mo] = state.activeMonth.split('-').map(Number);
+      const lastDay = new Date(yr, mo, 0).getDate();
+      start = `${yr}-${String(mo).padStart(2, '0')}-01`;
+      end = `${yr}-${String(mo).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+    }
     if (DEMO_MODE) {
-      showToast(`Demo export: ${format}.${fileType} (RO)`);
+      showToast(`Demo export: ${format}.${fileType} (${start} — ${end})`);
       return;
     }
-    const [yr, mo] = state.activeMonth.split('-').map(Number);
-    const lastDay = new Date(yr, mo, 0).getDate();
-    const start = `${yr}-${String(mo).padStart(2, '0')}-01`;
-    const end = `${yr}-${String(mo).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
-    const qs = new URLSearchParams({ format, file_type: fileType, start, end });
+    const qs = new URLSearchParams({ format, file_type: fileType, start, end, lang: state.lang });
     if (state.token) qs.set('token', state.token);
     window.location.href = `/api/admin/export?${qs.toString()}`;
+  }
+
+  function switchSection(sectionId) {
+    state.activeSection = sectionId;
+    document.querySelectorAll('.admin-section').forEach((s) => s.classList.toggle('active', s.id === sectionId));
+    document.querySelectorAll('#adminSidebarNav .nav-item').forEach((b) => b.classList.toggle('active', b.dataset.section === sectionId));
+  }
+
+  function addPositionBuilderRow(ruDef, roDef) {
+    const mount = $('newDeptPosList');
+    if (!mount) return;
+    const row = document.createElement('div');
+    row.className = 'pos-builder-row';
+    const inpRu = document.createElement('input');
+    inpRu.type = 'text';
+    inpRu.className = 'input pos-ru';
+    inpRu.placeholder = 'Должность (RU)';
+    inpRu.value = ruDef || '';
+    inpRu.required = true;
+    const inpRo = document.createElement('input');
+    inpRo.type = 'text';
+    inpRo.className = 'input pos-ro';
+    inpRo.placeholder = 'Funcție (RO, опц.)';
+    inpRo.value = roDef || '';
+    const rmBtn = document.createElement('button');
+    rmBtn.type = 'button';
+    rmBtn.className = 'icon-btn';
+    rmBtn.textContent = '✕';
+    rmBtn.addEventListener('click', () => {
+      if (mount.children.length > 1) row.remove();
+    });
+    row.append(inpRu, inpRo, rmBtn);
+    mount.appendChild(row);
   }
 
   // ---- Event Wiring ----
@@ -1080,9 +1523,7 @@
 
     document.querySelectorAll('#adminSidebarNav .nav-item').forEach((btn) => {
       btn.addEventListener('click', () => {
-        state.activeSection = btn.dataset.section;
-        document.querySelectorAll('.admin-section').forEach((s) => s.classList.toggle('active', s.id === state.activeSection));
-        document.querySelectorAll('#adminSidebarNav .nav-item').forEach((b) => b.classList.toggle('active', b === btn));
+        switchSection(btn.dataset.section);
         closeDrawer();
       });
     });
@@ -1150,9 +1591,70 @@
     $('btnRefreshPeriod').addEventListener('click', loadDashboard);
     $('inpSearch').addEventListener('input', (e) => { state.searchQuery = e.target.value; renderAll(); });
 
-    $('btnExportBrief').addEventListener('click', () => exportReport('brief', 'xlsx'));
-    $('btnExportDetailed').addEventListener('click', () => exportReport('detailed', 'xlsx'));
-    $('btnExportHtml').addEventListener('click', () => exportReport('detailed', 'html'));
+    $('btnExportDetailed')?.addEventListener('click', () => exportReport('detailed', 'xlsx'));
+    $('btnGoReports')?.addEventListener('click', () => switchSection('secReports'));
+
+    // Reports Hub presets & download buttons
+    document.querySelectorAll('#reportPresetGroup .preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => applyReportPreset(btn.dataset.preset));
+    });
+    $('btnRepDownloadBrief')?.addEventListener('click', () => exportReport('brief', 'xlsx', $('repStart')?.value, $('repEnd')?.value));
+    $('btnRepDownloadDetailed')?.addEventListener('click', () => exportReport('detailed', 'xlsx', $('repStart')?.value, $('repEnd')?.value));
+    $('btnRepDownloadHtml')?.addEventListener('click', () => exportReport('detailed', 'html', $('repStart')?.value, $('repEnd')?.value));
+
+    // Customization & Settings panel
+    document.querySelectorAll('#sidebarAccentSwatches .swatch-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        applyCustomization({ ...state.customization, sidebar_accent: btn.dataset.accent });
+      });
+    });
+    document.querySelectorAll('#custDensitySwitch .seg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        applyCustomization({ ...state.customization, table_density: btn.dataset.density });
+      });
+    });
+    $('custShowExtra')?.addEventListener('change', (e) => {
+      applyCustomization({ ...state.customization, show_extra_column: e.target.checked });
+    });
+    $('custShowPartial')?.addEventListener('change', (e) => {
+      applyCustomization({ ...state.customization, show_partial_column: e.target.checked });
+    });
+    $('btnResetCust')?.addEventListener('click', () => {
+      localStorage.removeItem('crowe_adm_cust');
+      applyCustomization(DEFAULT_CUSTOMIZATION);
+      showToast(tr('savedToast'));
+    });
+    $('customizationForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        company_name: ($('custCompanyName')?.value || 'Crowe Portal').trim(),
+        sidebar_accent: state.customization.sidebar_accent || 'navy',
+        table_density: state.customization.table_density || 'comfortable',
+        show_extra_column: $('custShowExtra')?.checked !== false,
+        show_partial_column: $('custShowPartial')?.checked !== false,
+        work_start: $('custWorkStart')?.value || '09:00',
+        work_end: $('custWorkEnd')?.value || '18:00',
+        standard_work_hours: Number($('custNormHours')?.value || 8),
+      };
+      const acEnabled = $('custAutoClearEnabled')?.checked !== false;
+      const acTime = $('custAutoClearTime')?.value || '22:00';
+      applyCustomization(payload);
+      localStorage.setItem('crowe_adm_cust', JSON.stringify(payload));
+      if (DEMO_MODE) {
+        if (state.data) {
+          state.data.customization = payload;
+          state.data.auto_clear = { enabled: acEnabled, time: acTime };
+        }
+        showToast(tr('savedToast'));
+        return;
+      }
+      try {
+        await apiPost('/api/admin/customization', payload);
+        await apiPost('/api/admin/auto-clear', { enabled: acEnabled, time: acTime });
+        await loadDashboard();
+        showToast(tr('savedToast'));
+      } catch (err) { showToast(err.message, true); }
+    });
 
     document.querySelectorAll('[data-close-modal]').forEach((btn) => {
       btn.addEventListener('click', () => $(btn.getAttribute('data-close-modal'))?.classList.add('hidden'));
@@ -1233,25 +1735,50 @@
       } catch (err) { showToast(err.message, true); }
     });
 
-    // Add Custom Department (e.g., Stagiari)
+    // Add Custom Department (Multi-row Positions Builder)
     $('btnOpenAddDept').addEventListener('click', () => {
-      $('newDeptRu').value = ''; $('newDeptRo').value = '';
-      $('newPosRu').value = ''; $('newPosRo').value = '';
+      $('newDeptRu').value = '';
+      $('newDeptRo').value = '';
+      if ($('newDeptEn')) $('newDeptEn').value = '';
+      const list = $('newDeptPosList');
+      if (list) {
+        list.textContent = '';
+        addPositionBuilderRow('', '');
+      }
       $('addDeptModal').classList.remove('hidden');
     });
+
+    $('btnAddPosRow')?.addEventListener('click', () => addPositionBuilderRow('', ''));
 
     $('addDeptForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const ru = $('newDeptRu').value.trim();
-      const ro = $('newDeptRo').value.trim();
-      const posRu = $('newPosRu').value.trim();
-      const posRo = $('newPosRo').value.trim();
+      const ro = ($('newDeptRo').value.trim()) || ru;
+      const en = ($('newDeptEn')?.value.trim()) || ro;
+      if (!ru) return;
+      const posRows = Array.from(document.querySelectorAll('#newDeptPosList .pos-builder-row'));
+      const positions = posRows
+        .map((r) => {
+          const pRu = r.querySelector('.pos-ru')?.value.trim() || '';
+          const pRo = r.querySelector('.pos-ro')?.value.trim() || pRu;
+          if (!pRu) return null;
+          return { ru: pRu, ro: pRo, en: pRo };
+        })
+        .filter(Boolean);
+      if (!positions.length) {
+        positions.push({ ru: 'Специалист', ro: 'Specialist', en: 'Specialist' });
+      }
       const key = (ro || ru).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || `dept_${Date.now()}`;
       if (DEMO_MODE) {
         state.data.org_catalog.push({
           key,
-          labels: { ru, ro, en: ro || ru },
-          positions: [{ key: `${key}_member`, labels: { ru: posRu, ro: posRo, en: posRo || posRu } }]
+          is_custom: true,
+          names: { ru, ro, en },
+          short_names: { ru, ro, en },
+          positions: positions.map((p, idx) => ({
+            key: `${key}_pos_${idx + 1}`,
+            names: { ru: p.ru, ro: p.ro, en: p.en },
+          })),
         });
         $('addDeptModal').classList.add('hidden');
         renderAll();
@@ -1260,8 +1787,8 @@
       }
       try {
         await apiPost('/api/admin/org/department', {
-          label_ru: ru, label_ro: ro, label_en: ro || ru,
-          positions: [{ ru: posRu, ro: posRo, en: posRo || posRu }]
+          label_ru: ru, label_ro: ro, label_en: en,
+          positions,
         });
         $('addDeptModal').classList.add('hidden');
         await loadDashboard();
@@ -1366,6 +1893,7 @@
 
   function init() {
     applyTheme(state.theme);
+    applyCustomization(state.customization);
     bindEvents();
     applyLanguage();
     loadDashboard();

@@ -280,6 +280,15 @@ class ExtraHourEntry:
 
 
 @dataclass(frozen=True, slots=True)
+class CalendarNote:
+    id: int
+    user_id: int
+    note_date: str
+    text: str
+    created_at: str
+
+
+@dataclass(frozen=True, slots=True)
 class OverdueOfficeExit:
     exit_event: OfficeExit
     telegram_id: int
@@ -480,6 +489,16 @@ class Database:
                     created_by_telegram_id INTEGER,
                     created_at TEXT NOT NULL
                 );
+
+                CREATE TABLE IF NOT EXISTS calendar_notes (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    note_date TEXT NOT NULL,
+                    text TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_calendar_notes_user_date
+                    ON calendar_notes(user_id, note_date);
 
                 CREATE TABLE IF NOT EXISTS app_settings (
                     key TEXT PRIMARY KEY,
@@ -1134,6 +1153,137 @@ class Database:
             )
         await self.set_app_setting("custom_org_catalog", json.dumps(existing, ensure_ascii=False))
         return await self.get_org_catalog()
+
+    async def add_position_to_org_department(
+        self,
+        *,
+        department_key: str,
+        name_ru: str,
+        name_ro: str = "",
+        name_en: str = "",
+    ) -> list[dict[str, Any]]:
+        """Быстро добавляет должность в любой существующий отдел (базовый или пользовательский)."""
+        from org_structure import parse_extra_departments_json, slugify_org_key
+
+        d_key = str(department_key or "").strip().lower()
+        clean_ru = " ".join(str(name_ru or "").split())[:120]
+        clean_ro = " ".join(str(name_ro or clean_ru).split())[:120]
+        clean_en = " ".join(str(name_en or clean_ro or clean_ru).split())[:120]
+        if not d_key or (not clean_ru and not clean_ro):
+            raise ValueError("Department key and position name are required")
+        if not clean_ru:
+            clean_ru = clean_ro
+
+        catalog = await self.get_org_catalog()
+        target_dept = next((d for d in catalog if d["key"] == d_key), None)
+        if target_dept is None:
+            raise ValueError("Department not found")
+
+        pos_entry = {
+            "key": slugify_org_key(clean_en or clean_ro or clean_ru, fallback="role"),
+            "names": {"ru": clean_ru, "ro": clean_ro, "en": clean_en},
+        }
+
+        raw_existing = await self.get_app_setting("custom_org_catalog")
+        existing = parse_extra_departments_json(raw_existing)
+        found = False
+        for item in existing:
+            if item["key"] == d_key:
+                if not any(p["key"] == pos_entry["key"] for p in item["positions"]):
+                    item["positions"].append(pos_entry)
+                found = True
+                break
+        if not found:
+            existing.append(
+                {
+                    "key": d_key,
+                    "names": dict(target_dept["names"]),
+                    "short_names": dict(target_dept["short_names"]),
+                    "positions": [pos_entry],
+                }
+            )
+        await self.set_app_setting("custom_org_catalog", json.dumps(existing, ensure_ascii=False))
+        return await self.get_org_catalog()
+
+    async def delete_custom_org_department(self, department_key: str) -> list[dict[str, Any]]:
+        """Удаляет пользовательский отдел из custom_org_catalog (базовые отделы остаются нетронутыми)."""
+        from org_structure import DEFAULT_ORG_DEPARTMENTS, parse_extra_departments_json
+
+        d_key = str(department_key or "").strip().lower()
+        default_keys = {d["key"] for d in DEFAULT_ORG_DEPARTMENTS}
+        if not d_key or d_key in default_keys:
+            raise ValueError("Cannot delete default department")
+
+        raw_existing = await self.get_app_setting("custom_org_catalog")
+        existing = parse_extra_departments_json(raw_existing)
+        filtered = [item for item in existing if item["key"] != d_key]
+        await self.set_app_setting("custom_org_catalog", json.dumps(filtered, ensure_ascii=False))
+        return await self.get_org_catalog()
+
+    async def get_portal_customization(self) -> dict[str, Any]:
+        """Возвращает пользовательские настройки админ-панели и компании."""
+        defaults: dict[str, Any] = {
+            "company_name": getattr(self.settings, "company_name", "Crowe") or "Crowe",
+            "sidebar_accent": "navy",  # navy | royal | slate
+            "table_density": "comfortable",  # comfortable | compact
+            "show_extra_col": True,
+            "show_partial_col": True,
+            "work_start": self.settings.work_start_str,
+            "work_end": self.settings.work_end_str,
+            "work_hours": float(self.settings.standard_work_hours),
+        }
+        raw = await self.get_app_setting("portal_customization")
+        if raw:
+            try:
+                parsed = json.loads(raw)
+                if isinstance(parsed, dict):
+                    if isinstance(parsed.get("company_name"), str) and parsed["company_name"].strip():
+                        defaults["company_name"] = " ".join(parsed["company_name"].split())[:60]
+                    if parsed.get("sidebar_accent") in ("navy", "royal", "slate"):
+                        defaults["sidebar_accent"] = parsed["sidebar_accent"]
+                    if parsed.get("table_density") in ("comfortable", "compact"):
+                        defaults["table_density"] = parsed["table_density"]
+                    if isinstance(parsed.get("show_extra_col"), bool):
+                        defaults["show_extra_col"] = parsed["show_extra_col"]
+                    if isinstance(parsed.get("show_partial_col"), bool):
+                        defaults["show_partial_col"] = parsed["show_partial_col"]
+                    if isinstance(parsed.get("work_start"), str) and len(parsed["work_start"]) == 5:
+                        defaults["work_start"] = parsed["work_start"]
+                    if isinstance(parsed.get("work_end"), str) and len(parsed["work_end"]) == 5:
+                        defaults["work_end"] = parsed["work_end"]
+                    if isinstance(parsed.get("work_hours"), (int, float)) and 1 <= float(parsed["work_hours"]) <= 16:
+                        defaults["work_hours"] = round(float(parsed["work_hours"]), 2)
+            except Exception:
+                pass
+        return defaults
+
+    async def save_portal_customization(self, updates: dict[str, Any]) -> dict[str, Any]:
+        """Сохраняет валидированные настройки кастомизации портала в app_settings."""
+        current = await self.get_portal_customization()
+        if isinstance(updates.get("company_name"), str):
+            cleaned_name = " ".join(updates["company_name"].split())[:60]
+            if cleaned_name:
+                current["company_name"] = cleaned_name
+        if updates.get("sidebar_accent") in ("navy", "royal", "slate"):
+            current["sidebar_accent"] = updates["sidebar_accent"]
+        if updates.get("table_density") in ("comfortable", "compact"):
+            current["table_density"] = updates["table_density"]
+        if isinstance(updates.get("show_extra_col"), bool):
+            current["show_extra_col"] = updates["show_extra_col"]
+        if isinstance(updates.get("show_partial_col"), bool):
+            current["show_partial_col"] = updates["show_partial_col"]
+        for tk in ("work_start", "work_end"):
+            if isinstance(updates.get(tk), str) and len(updates[tk].strip()) == 5 and ":" in updates[tk]:
+                current[tk] = updates[tk].strip()
+        if updates.get("work_hours") is not None:
+            try:
+                wh = float(updates["work_hours"])
+                if 1 <= wh <= 16:
+                    current["work_hours"] = round(wh, 2)
+            except (TypeError, ValueError):
+                pass
+        await self.set_app_setting("portal_customization", json.dumps(current, ensure_ascii=False))
+        return current
 
     async def delete_user(self, user_id: int) -> bool:
         async with self._lock:
@@ -4736,6 +4886,86 @@ class Database:
             await self.conn.execute("DELETE FROM extra_hours WHERE id = ?", (entry_id,))
             await self.conn.commit()
             return entry
+
+    # ------------------------------------------------------------------
+    # Заметки в календаре сотрудника (Calendar Notes)
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _row_to_calendar_note(row: aiosqlite.Row) -> CalendarNote:
+        return CalendarNote(
+            id=int(row["id"]),
+            user_id=int(row["user_id"]),
+            note_date=str(row["note_date"]),
+            text=str(row["text"] or ""),
+            created_at=str(row["created_at"] or ""),
+        )
+
+    async def add_calendar_note(
+        self,
+        user_id: int,
+        note_date: str,
+        text: str,
+        *,
+        now: datetime | None = None,
+    ) -> CalendarNote:
+        date.fromisoformat(note_date)
+        cleaned = " ".join(str(text or "").split())[:300]
+        if not cleaned:
+            raise ValueError("Note text is required")
+        now_dt = now or self.settings.now()
+        now_iso = now_dt.isoformat()
+        async with self._lock:
+            cur = await self.conn.execute(
+                """
+                INSERT INTO calendar_notes (user_id, note_date, text, created_at)
+                VALUES (?, ?, ?, ?)
+                """,
+                (user_id, note_date, cleaned, now_iso),
+            )
+            note_id = int(cur.lastrowid)
+            await self.conn.commit()
+            row = await (
+                await self.conn.execute("SELECT * FROM calendar_notes WHERE id = ?", (note_id,))
+            ).fetchone()
+            assert row is not None
+            return self._row_to_calendar_note(row)
+
+    async def get_calendar_notes_range(
+        self,
+        user_id: int,
+        start_date: str,
+        end_date: str,
+    ) -> list[CalendarNote]:
+        rows = await self._fetchall(
+            """
+            SELECT * FROM calendar_notes
+            WHERE user_id = ? AND note_date BETWEEN ? AND ?
+            ORDER BY note_date ASC, id ASC
+            """,
+            (user_id, start_date, end_date),
+        )
+        return [self._row_to_calendar_note(r) for r in rows]
+
+    async def delete_calendar_note(
+        self,
+        note_id: int,
+        *,
+        user_id: int,
+    ) -> CalendarNote | None:
+        async with self._lock:
+            row = await (
+                await self.conn.execute("SELECT * FROM calendar_notes WHERE id = ?", (note_id,))
+            ).fetchone()
+            if row is None:
+                return None
+            note = self._row_to_calendar_note(row)
+            if note.user_id != user_id:
+                return None
+            await self.conn.execute("DELETE FROM calendar_notes WHERE id = ?", (note_id,))
+            await self.conn.commit()
+            return note
+
 
 
 

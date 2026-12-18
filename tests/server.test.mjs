@@ -84,6 +84,9 @@ test('preview server responds to /, /admin, /invite, /invite/qr.js, /health, and
     assert.match(html, /btnOpenExtraModal/);
     assert.match(html, /btnSidebarInfo/);
     assert.match(html, /btnToggleTheme/);
+    assert.match(html, /bottomTabBar/);
+    assert.match(html, /homeAssistantCard/);
+    assert.match(html, /calNoteForm/);
     // Ensure voice input remains completely removed
     assert.doesNotMatch(html, /btnAssistantVoice/);
     assert.doesNotMatch(html, /assistantVoiceStatus/);
@@ -119,6 +122,9 @@ test('preview server responds to /, /admin, /invite, /invite/qr.js, /health, and
     const adminHtml = await adminHtmlRes.text();
     assert.match(adminHtml, /\/admin\/app\.js\?v=\d{9,}/);
     assert.match(adminHtml, /\/admin\/qr\.js\?v=\d{9,}/);
+    assert.match(adminHtml, /secReports/);
+    assert.match(adminHtml, /secSettings/);
+    assert.match(adminHtml, /orgDeptCards/);
 
     const apiAdminRes = await fetch(`${base}/api/admin/timesheet`);
     assert.equal(apiAdminRes.status, 401);

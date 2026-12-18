@@ -86,10 +86,13 @@ class HrUpgradeTests(unittest.IsolatedAsyncioTestCase):
         ok_missing, _, _ = validate_dept_position(catalog, "unknown_dept", "junior_lawyer")
         self.assertFalse(ok_missing)
 
-        # Bilingual labels RU / RO
+        # Trilingual labels RU / RO / EN
         self.assertEqual(get_department_label(catalog, "legal", "ro"), "Departamentul Juridic")
-        self.assertEqual(get_department_label(catalog, "legal", "ru"), "Юридический департамент")
-        self.assertEqual(get_position_label(catalog, "legal", "junior_lawyer", "ro"), "Junior Lawyer")
+        self.assertEqual(get_department_label(catalog, "legal", "ru"), "Юридический отдел")
+        self.assertEqual(get_department_label(catalog, "legal", "en"), "Legal Department")
+        self.assertEqual(get_position_label(catalog, "legal", "junior_lawyer", "ro"), "Jurist junior")
+        self.assertEqual(get_position_label(catalog, "legal", "junior_lawyer", "ru"), "Младший юрист")
+        self.assertEqual(get_position_label(catalog, "legal", "junior_lawyer", "en"), "Junior Lawyer")
 
         # Dynamically add Stagiari / Стажёры department via HR method
         updated = await self.db.add_custom_org_department(
@@ -312,6 +315,78 @@ class HrUpgradeTests(unittest.IsolatedAsyncioTestCase):
         merged = build_org_catalog(env_extra_json=extra)
         ok, _, _ = validate_dept_position(merged, "audit", "auditor")
         self.assertTrue(ok)
+
+    async def test_calendar_notes_crud(self) -> None:
+        u = await self.db.register_user(
+            20010,
+            "Elena Note",
+            language="ru",
+            department_key="legal",
+            position_key="junior_lawyer",
+        )
+        n1 = await self.db.add_calendar_note(u.id, "2026-12-18", "Подготовить договор к 15:00")
+        n2 = await self.db.add_calendar_note(u.id, "2026-12-18", "Созвон с клиентом")
+        notes = await self.db.get_calendar_notes_range(u.id, "2026-12-01", "2026-12-31")
+        self.assertEqual([n.id for n in notes], [n1.id, n2.id])
+        self.assertEqual(notes[0].text, "Подготовить договор к 15:00")
+
+        deleted = await self.db.delete_calendar_note(n1.id, user_id=u.id)
+        self.assertIsNotNone(deleted)
+        after = await self.db.get_calendar_notes_range(u.id, "2026-12-01", "2026-12-31")
+        self.assertEqual([n.id for n in after], [n2.id])
+
+    async def test_org_add_position_and_delete_custom_department(self) -> None:
+        # Add a position directly to a base department
+        updated = await self.db.add_position_to_org_department(
+            department_key="legal",
+            name_ru="Корпоративный юрист",
+            name_ro="Jurist corporativ",
+            name_en="Corporate Counsel",
+        )
+        legal_dept = next(d for d in updated if d["key"] == "legal")
+        added_pos = next(p for p in legal_dept["positions"] if p["names"]["ru"] == "Корпоративный юрист")
+        self.assertEqual(added_pos["names"]["ro"], "Jurist corporativ")
+
+        # Add and then delete a custom department
+        await self.db.add_custom_org_department(
+            key="tax_advisory",
+            name_ru="Налоговый консалтинг",
+            name_ro="Consultanță fiscală",
+            name_en="Tax Advisory",
+            positions=[{"key": "tax_consultant", "name_ru": "Налоговый консультант", "name_ro": "Consultant fiscal", "name_en": "Tax Consultant"}],
+        )
+        with_tax = await self.db.get_org_catalog()
+        self.assertIn("tax_advisory", {d["key"] for d in with_tax})
+
+        after_delete = await self.db.delete_custom_org_department("tax_advisory")
+        self.assertNotIn("tax_advisory", {d["key"] for d in after_delete})
+
+        # Base departments cannot be deleted
+        with self.assertRaises(ValueError):
+            await self.db.delete_custom_org_department("legal")
+
+    async def test_portal_customization_persistence(self) -> None:
+        defaults = await self.db.get_portal_customization()
+        self.assertEqual(defaults["sidebar_accent"], "navy")
+        self.assertEqual(defaults["table_density"], "comfortable")
+
+        saved = await self.db.save_portal_customization({
+            "company_name": "Crowe Moldova",
+            "sidebar_accent": "royal",
+            "table_density": "compact",
+            "show_extra_col": False,
+            "show_partial_col": True,
+        })
+        self.assertEqual(saved["company_name"], "Crowe Moldova")
+        self.assertEqual(saved["sidebar_accent"], "royal")
+        self.assertEqual(saved["table_density"], "compact")
+        self.assertFalse(saved["show_extra_col"])
+
+        reloaded = await self.db.get_portal_customization()
+        self.assertEqual(reloaded["company_name"], "Crowe Moldova")
+        self.assertEqual(reloaded["sidebar_accent"], "royal")
+        self.assertEqual(reloaded["table_density"], "compact")
+        self.assertFalse(reloaded["show_extra_col"])
 
 
 if __name__ == "__main__":

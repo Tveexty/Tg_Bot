@@ -442,6 +442,7 @@ async def _build_state_payload(
             "profile_stats": None,
             "leaves": [],
             "extra_hours": [],
+            "calendar_notes": [],
             "admin_link": None,
         }
 
@@ -469,6 +470,7 @@ async def _build_state_payload(
     open_exit = await db.get_open_office_exit(user.id)
     leaves = await db.list_user_leave_events(user.id, limit=25)
     extra_entries = await db.list_user_extra_hours(user.id, limit=30)
+    calendar_notes = await db.get_calendar_notes_range(user.id, month_start, month_end)
 
     month_days = []
     tot_worked_min = 0
@@ -741,15 +743,24 @@ async def _build_state_payload(
                 "id": eh.id,
                 "work_date": eh.work_date,
                 "work_dmy": format_date_dmy(eh.work_date),
-                "duration_minutes": eh.duration_minutes,
-                "hours": round(eh.duration_minutes / 60.0, 2),
-                "hours_str": format_hours_str(eh.duration_minutes),
+                "duration_minutes": eh.minutes,
+                "hours": round(eh.minutes / 60.0, 2),
+                "hours_str": format_hours_str(eh.minutes),
                 "start_time": eh.start_time,
                 "end_time": eh.end_time,
                 "comment": eh.comment,
                 "created_at": eh.created_at,
             }
             for eh in extra_entries
+        ],
+        "calendar_notes": [
+            {
+                "id": cn.id,
+                "note_date": cn.note_date,
+                "text": cn.text,
+                "created_at": cn.created_at,
+            }
+            for cn in calendar_notes
         ],
         "admin_link": admin_link,
         "office_roster": office_roster,
@@ -1273,11 +1284,10 @@ def register_webapp_routes(
             await db.add_extra_hours(
                 user.id,
                 work_date=work_date,
-                duration_minutes=duration_minutes,
+                minutes=duration_minutes,
                 start_time=start_time,
                 end_time=end_time,
                 comment=comment,
-                created_by="self",
                 actor_telegram_id=user.telegram_id,
             )
         except ValueError as exc:
@@ -1300,6 +1310,37 @@ def register_webapp_routes(
         if deleted is None:
             return web.json_response({"ok": False, "error": "Not found"}, status=404)
         state = await _build_state_payload(parsed, db, settings, report_service)
+        return web.json_response(state, headers=_no_cache_headers())
+
+    async def api_note_add(request: web.Request) -> web.Response:
+        parsed, body = await _get_authenticated_context(request, settings)
+        user = await _require_registered(parsed)
+        note_date = str(body.get("note_date") or body.get("date") or settings.today_str()).strip()
+        text = str(body.get("text") or "").strip()
+        try:
+            await db.add_calendar_note(user.id, note_date, text)
+        except ValueError as exc:
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
+        month_param = str(body.get("month") or note_date[:7]).strip()
+        state = await _build_state_payload(
+            parsed, db, settings, report_service, month_param=month_param
+        )
+        return web.json_response(state, headers=_no_cache_headers())
+
+    async def api_note_delete(request: web.Request) -> web.Response:
+        parsed, body = await _get_authenticated_context(request, settings)
+        user = await _require_registered(parsed)
+        try:
+            note_id = int(body.get("note_id") or 0)
+        except (TypeError, ValueError):
+            return web.json_response({"ok": False, "error": "Invalid note_id"}, status=400)
+        deleted = await db.delete_calendar_note(note_id, user_id=user.id)
+        if deleted is None:
+            return web.json_response({"ok": False, "error": "Not found"}, status=404)
+        month_param = str(body.get("month") or deleted.note_date[:7]).strip()
+        state = await _build_state_payload(
+            parsed, db, settings, report_service, month_param=month_param
+        )
         return web.json_response(state, headers=_no_cache_headers())
 
     async def api_exit_return(request: web.Request) -> web.Response:
@@ -1822,23 +1863,26 @@ def register_webapp_routes(
                 "full_name": users_by_id[eh.user_id].full_name if eh.user_id in users_by_id else "—",
                 "work_date": eh.work_date,
                 "work_dmy": format_date_dmy(eh.work_date),
-                "duration_minutes": eh.duration_minutes,
-                "hours": round(eh.duration_minutes / 60.0, 2),
-                "hours_str": format_hours_str(eh.duration_minutes),
+                "duration_minutes": eh.minutes,
+                "hours": round(eh.minutes / 60.0, 2),
+                "hours_str": format_hours_str(eh.minutes),
                 "start_time": eh.start_time,
                 "end_time": eh.end_time,
                 "comment": eh.comment,
-                "created_by": eh.created_by,
+                "created_by": eh.created_by_telegram_id,
                 "created_at": eh.created_at,
             }
             for eh in extra_entries_period
         ]
 
+        customization = await db.get_portal_customization()
+
         return web.json_response(
             {
                 "ok": True,
                 "language": admin_lang,
-                "company_name": settings.company_name,
+                "company_name": customization.get("company_name") or settings.company_name,
+                "customization": customization,
                 "bot_username": settings.bot_username,
                 "bot_register_link": settings.bot_register_link,
                 "invite_url": settings.invite_page_url or "/invite",
@@ -2101,29 +2145,31 @@ def register_webapp_routes(
     async def api_admin_add_org_department(request: web.Request) -> web.Response:
         body = await _read_json_body(request)
         _, auth_lang = await _authenticate_admin(request, db, settings, body)
-        label_ru = str(body.get("label_ru") or "").strip()
-        label_ro = str(body.get("label_ro") or "").strip()
-        label_en = str(body.get("label_en") or "").strip()
-        dept_key = str(body.get("key") or "").strip() or None
+        label_ru = str(body.get("label_ru") or body.get("name_ru") or "").strip()
+        label_ro = str(body.get("label_ro") or body.get("name_ro") or "").strip()
+        label_en = str(body.get("label_en") or body.get("name_en") or "").strip()
+        dept_key = str(body.get("key") or "").strip()
         raw_positions = body.get("positions")
         positions: list[dict[str, str]] = []
         if isinstance(raw_positions, list):
             for p in raw_positions:
-                if isinstance(p, dict):
+                if isinstance(p, str) and p.strip():
+                    positions.append({"name_ru": p.strip(), "name_ro": p.strip(), "name_en": p.strip()})
+                elif isinstance(p, dict):
                     positions.append(
                         {
                             "key": str(p.get("key") or "").strip(),
-                            "ru": str(p.get("ru") or p.get("label_ru") or "").strip(),
-                            "ro": str(p.get("ro") or p.get("label_ro") or "").strip(),
-                            "en": str(p.get("en") or p.get("label_en") or "").strip(),
+                            "name_ru": str(p.get("name_ru") or p.get("ru") or p.get("label_ru") or "").strip(),
+                            "name_ro": str(p.get("name_ro") or p.get("ro") or p.get("label_ro") or "").strip(),
+                            "name_en": str(p.get("name_en") or p.get("en") or p.get("label_en") or "").strip(),
                         }
                     )
         try:
             updated_catalog = await db.add_custom_org_department(
-                label_ru=label_ru,
-                label_ro=label_ro,
-                label_en=label_en,
-                dept_key=dept_key,
+                key=dept_key,
+                name_ru=label_ru,
+                name_ro=label_ro,
+                name_en=label_en,
                 positions=positions,
             )
         except ValueError as exc:
@@ -2135,6 +2181,56 @@ def register_webapp_routes(
             },
             headers=_no_cache_headers(),
         )
+
+    async def api_admin_add_org_position(request: web.Request) -> web.Response:
+        body = await _read_json_body(request)
+        _, auth_lang = await _authenticate_admin(request, db, settings, body)
+        dept_key = str(body.get("department_key") or "").strip().lower()
+        name_ru = str(body.get("name_ru") or body.get("label_ru") or body.get("name") or "").strip()
+        name_ro = str(body.get("name_ro") or body.get("label_ro") or "").strip()
+        name_en = str(body.get("name_en") or body.get("label_en") or "").strip()
+        try:
+            updated_catalog = await db.add_position_to_org_department(
+                department_key=dept_key,
+                name_ru=name_ru,
+                name_ro=name_ro,
+                name_en=name_en,
+            )
+        except ValueError as exc:
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
+        return web.json_response(
+            {
+                "ok": True,
+                "org_catalog": serialize_org_catalog(updated_catalog, auth_lang),
+            },
+            headers=_no_cache_headers(),
+        )
+
+    async def api_admin_delete_org_department(request: web.Request) -> web.Response:
+        body = await _read_json_body(request)
+        _, auth_lang = await _authenticate_admin(request, db, settings, body)
+        dept_key = str(body.get("department_key") or body.get("key") or "").strip().lower()
+        try:
+            updated_catalog = await db.delete_custom_org_department(dept_key)
+        except ValueError as exc:
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
+        return web.json_response(
+            {
+                "ok": True,
+                "org_catalog": serialize_org_catalog(updated_catalog, auth_lang),
+            },
+            headers=_no_cache_headers(),
+        )
+
+    async def api_admin_customization(request: web.Request) -> web.Response:
+        if request.method == "GET":
+            await _authenticate_admin(request, db, settings)
+            cfg = await db.get_portal_customization()
+            return web.json_response({"ok": True, "customization": cfg}, headers=_no_cache_headers())
+        body = await _read_json_body(request)
+        await _authenticate_admin(request, db, settings, body)
+        cfg = await db.save_portal_customization(body)
+        return web.json_response({"ok": True, "customization": cfg}, headers=_no_cache_headers())
 
     async def api_admin_extra_add(request: web.Request) -> web.Response:
         body = await _read_json_body(request)
@@ -2162,17 +2258,16 @@ def register_webapp_routes(
             eh = await db.add_extra_hours(
                 user_id,
                 work_date=work_date,
-                duration_minutes=duration_minutes,
+                minutes=duration_minutes,
                 start_time=start_time,
                 end_time=end_time,
                 comment=comment,
-                created_by="admin",
                 actor_telegram_id=admin_tg_id,
             )
         except ValueError as exc:
             return web.json_response({"ok": False, "error": str(exc)}, status=400)
         return web.json_response(
-            {"ok": True, "id": eh.id, "duration_minutes": eh.duration_minutes},
+            {"ok": True, "id": eh.id, "duration_minutes": eh.minutes},
             headers=_no_cache_headers(),
         )
 
@@ -2555,6 +2650,8 @@ def register_webapp_routes(
     app.router.add_post("/api/webapp/exit/delete", api_exit_delete)
     app.router.add_post("/api/webapp/extra", api_extra_add)
     app.router.add_post("/api/webapp/extra/delete", api_extra_delete)
+    app.router.add_post("/api/webapp/note", api_note_add)
+    app.router.add_post("/api/webapp/note/delete", api_note_delete)
     app.router.add_post("/api/webapp/assistant", api_assistant)
     app.router.add_post("/api/webapp/assistant/clear", api_assistant_clear)
     app.router.add_post("/api/webapp/admin/roster", api_admin_roster)
@@ -2572,6 +2669,10 @@ def register_webapp_routes(
     app.router.add_post("/api/admin/user/create", api_admin_create_user)
     app.router.add_post("/api/admin/user/org", api_admin_update_user_org)
     app.router.add_post("/api/admin/org/department", api_admin_add_org_department)
+    app.router.add_post("/api/admin/org/position", api_admin_add_org_position)
+    app.router.add_post("/api/admin/org/department/delete", api_admin_delete_org_department)
+    app.router.add_get("/api/admin/customization", api_admin_customization)
+    app.router.add_post("/api/admin/customization", api_admin_customization)
     app.router.add_post("/api/admin/extra", api_admin_extra_add)
     app.router.add_post("/api/admin/extra/delete", api_admin_extra_delete)
     app.router.add_post("/api/admin/user/start-date", api_admin_update_start_date)

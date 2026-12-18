@@ -909,7 +909,7 @@ html, body {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  z-index: 60;
+  z-index: 100;
 }
 
 .modal-card {
@@ -1018,7 +1018,7 @@ html, body {
   font-size: 13px;
   font-weight: 600;
   box-shadow: var(--shadow-md);
-  z-index: 80;
+  z-index: 120;
   max-width: 340px;
 }
 
@@ -1055,9 +1055,10 @@ html, body {
   }
   .portal-sidebar.open { transform: translateX(0); }
   .icon-btn.mobile-menu-btn, .icon-btn.sidebar-close-btn { display: grid; }
-  .portal-topbar { padding: 0 12px; gap: 8px; }
-  .topbar-right { flex-shrink: 0; gap: 6px; }
+  .portal-topbar { padding: 0 10px; gap: 6px; }
+  .topbar-right { flex-shrink: 0; gap: 5px; }
   .topbar-title { font-size: 14.5px; }
+  .topbar-date { font-size: 11px; }
   .portal-content { padding: 14px 12px 28px; }
   .topbar-info-btn span { display: none; }
   .live-clock { display: none; }
@@ -1065,4 +1066,361 @@ html, body {
   .onb-steps-bar { grid-template-columns: 1fr; }
   .form-row-2 { grid-template-columns: 1fr; }
   .cal-cell { min-height: 52px; padding: 6px 4px; }
+  .portal-content { padding-bottom: 84px; }
+  .bottom-tab-bar { display: flex; }
+}
+
+/* ============================================================
+   Compact Home Hero, Home Quick Assistant, Calendar Notes,
+   Icon Guide Items & Sticky Bottom Navigation Bar
+   ============================================================ */
+.compact-hero { padding: 14px 16px; margin-bottom: 12px; }
+.compact-hero .status-card-top { gap: 10px; padding-bottom: 10px; }
+.compact-hero .status-meta-strip { padding: 8px 0; font-size: 12px; }
+.compact-hero .presence-actions { padding-top: 8px; gap: 8px; }
+.compact-hero .presence-actions .btn { flex: 1 1 140px; padding: 9px 12px; font-size: 13px; }
+.compact-hero .hours-big { font-size: 22px; }
+.status-id-text { min-width: 0; }
+
+/* Home Quick Assistant card */
+.home-assistant-card {
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-color: var(--border-strong);
+}
+.home-assist-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.home-assist-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--text);
+}
+.assist-icon-badge {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: var(--navy);
+  color: #FFFFFF;
+  display: grid;
+  place-items: center;
+  flex: 0 0 26px;
+}
+.link-btn {
+  border: none;
+  background: transparent;
+  color: var(--navy);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+[data-theme="dark"] .link-btn { color: #93C5FD; }
+.home-assist-form {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.input-sm {
+  padding: 8px 10px;
+  font-size: 13px;
+}
+.home-assist-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.assist-chip {
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s, border-color 0.14s, color 0.14s;
+}
+.assist-chip:hover {
+  border-color: var(--navy);
+  color: var(--navy);
+}
+[data-theme="dark"] .assist-chip:hover {
+  border-color: #93C5FD;
+  color: #93C5FD;
+}
+.home-assist-reply {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  color: var(--text);
+  line-height: 1.45;
+}
+
+/* Compact 2x2 Category Tiles */
+.category-grid.compact-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+@media (min-width: 760px) {
+  .category-grid.compact-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.compact-grid .category-tile {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  min-height: 0;
+}
+.compact-grid .cat-badge {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 0;
+}
+.cat-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  text-align: left;
+}
+.cat-text strong {
+  font-size: 13.5px;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cat-text .cat-sub {
+  font-size: 11px;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Compact 4-column KPI strip */
+.kpi-strip.compact-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.compact-kpis .kpi-card {
+  padding: 10px 10px;
+  gap: 2px;
+}
+.compact-kpis .kpi-label { font-size: 11px; margin-bottom: 2px; }
+.compact-kpis .kpi-val { font-size: 15px; }
+@media (max-width: 440px) {
+  .kpi-strip.compact-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Calendar Note Indicator & Day Detail Panel */
+.cal-cell { position: relative; }
+.cal-cell.selected {
+  border-color: var(--navy);
+  box-shadow: 0 0 0 2px rgba(27, 50, 88, 0.16);
+}
+.cal-note-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--gold);
+}
+.cal-day-detail {
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cal-detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cal-detail-meta {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+.cal-notes-section {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cal-notes-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+.cal-notes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cal-note-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 13px;
+}
+.cal-note-text {
+  flex: 1;
+  min-width: 0;
+  word-break: break-word;
+  color: var(--text);
+}
+.cal-note-form {
+  display: flex;
+  gap: 8px;
+}
+.cal-note-form .input { flex: 1; }
+
+/* Enhanced Employee Guide Modal Items with Icons */
+.guide-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+}
+.guide-icon {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+}
+.guide-icon.navy { background: rgba(27, 50, 88, 0.12); color: var(--navy); }
+.guide-icon.gold { background: rgba(245, 158, 11, 0.18); color: #B45309; }
+.guide-icon.green { background: rgba(22, 163, 74, 0.14); color: #15803D; }
+.guide-icon.rose { background: rgba(225, 29, 72, 0.12); color: #BE123C; }
+.guide-icon.blue { background: rgba(37, 99, 235, 0.14); color: #1D4ED8; }
+.guide-icon.violet { background: rgba(124, 58, 237, 0.14); color: #6D28D9; }
+[data-theme="dark"] .guide-icon.navy { background: rgba(147, 197, 253, 0.16); color: #93C5FD; }
+.guide-content { flex: 1; min-width: 0; }
+.guide-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.guide-head-row h4 { margin: 0; font-size: 14px; font-weight: 700; color: var(--text); }
+.guide-impact {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+.guide-content p { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--text-secondary); }
+
+/* Horizontal Swipe Transition */
+.tab-panel.swipe-in-left { animation: swipeInLeft 0.18s ease-out; }
+.tab-panel.swipe-in-right { animation: swipeInRight 0.18s ease-out; }
+@keyframes swipeInLeft {
+  from { opacity: 0.45; transform: translateX(18px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes swipeInRight {
+  from { opacity: 0.45; transform: translateX(-18px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+/* Sticky Bottom Tab Bar (Horizontal Navigation) */
+.bottom-tab-bar {
+  display: none;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 45;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+  justify-content: space-around;
+  align-items: center;
+  gap: 4px;
+  box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06);
+}
+.btab-item {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 4px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s, color 0.14s;
+}
+.btab-item.active {
+  background: var(--navy);
+  color: #FFFFFF;
+}
+.btab-item span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+@media (max-width: 1024px) {
+  .bottom-tab-bar:not(.hidden) { display: flex; }
+  .portal-content { padding-bottom: 84px; }
+  .toast {
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+    left: 12px;
+    right: 12px;
+    max-width: none;
+    text-align: center;
+  }
 }

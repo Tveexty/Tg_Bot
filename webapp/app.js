@@ -21,12 +21,24 @@
       navHome: 'Сегодня',
       navCalendar: 'Календарь',
       navHistory: 'Заявки и Extra',
+      navHistoryShort: 'Заявки',
       navAssistant: 'Ассистент',
       navOffice: 'В офисе (HR)',
+      navOfficeShort: 'Офис',
       navInfo: 'Инструкция',
       navInvite: 'QR-приглашение',
       navAdminPortal: 'HR Админ-панель',
       btnInfoShort: 'Инструкция',
+      homeAssistTitle: 'Быстрый ассистент',
+      openChatLink: 'Открыть чат →',
+      homeAssistPlaceholder: 'Напр.: завтра удалёнка или вышел на 1 час...',
+      homeAssistChips: ['Завтра удалёнка', 'Вышел по работе', 'Отпуск на 1 день'],
+      calNotesTitle: 'Заметки на день',
+      calNotePlaceholder: 'Добавить заметку на этот день...',
+      addNoteBtn: 'Добавить',
+      noNotes: 'Заметок на этот день нет.',
+      noteAddedToast: 'Заметка сохранена',
+      noteDeletedToast: 'Заметка удалена',
       stepName: 'ФИО',
       stepDept: 'Департамент',
       stepPos: 'Должность',
@@ -48,17 +60,17 @@
       categoriesHeading: 'Отклонения, удалёнка и Extra-часы',
       categoriesHint: 'Весь день, часть дня или доп. часы',
       catVacation: 'Отпуск',
-      catVacationSub: 'Весь день, период или часть дня',
+      catVacationSub: 'День / часть дня',
       catMedical: 'Больничный',
-      catMedicalSub: '1+ день или часть дня',
+      catMedicalSub: '1+ день / часть дня',
       catRemote: 'Удалёнка',
-      catRemoteSub: 'Весь день или остаток дня',
-      catExtra: 'Extra (Доп. часы)',
-      catExtraSub: 'Сверхурочно / выходной',
-      kpiWorked: 'Часы за месяц',
-      kpiDays: 'Офис / Удалёнка',
-      kpiDeducted: 'Вычеты (ч)',
-      kpiExtra: 'Extra-часы',
+      catRemoteSub: 'День / остаток дня',
+      catExtra: 'Extra часы',
+      catExtraSub: 'Сверхурочно / вых.',
+      kpiWorked: 'Часы',
+      kpiDays: 'Офис / Уд.',
+      kpiDeducted: 'Вычеты',
+      kpiExtra: 'Extra',
       todayExitsHeading: 'Выходы за сегодня',
       leavesHistoryTitle: 'Мои заявки (отпуск, удалёнка, больничный)',
       extraHistoryTitle: 'Мои Extra-часы (переработки)',
@@ -70,11 +82,11 @@
       refreshBtn: 'Обновить',
       openAdminBtn: 'HR Портал',
       checkInBtn: 'Присутствую на работе',
-      checkOutBtn: 'Я ушёл (завершить день)',
+      checkOutBtn: 'Я ушёл',
       undoCheckOutBtn: 'Я ещё на работе',
       exitBtn: 'Выход из офиса',
       returnBtn: 'Я вернулся на работу',
-      hoursToday: 'Отработано сегодня',
+      hoursToday: 'Сегодня',
       normSub: 'Норма {h} ч · {start}–{end}',
       arrivalLbl: 'Приход',
       departureLbl: 'Уход',
@@ -134,11 +146,13 @@
       statusLabels: { present: 'Присутствует', remote: 'Удалённо', concediu: 'Отпуск', medical: 'Больничный', absent: 'Отсутствует', weekend: 'Выходной', no_data: 'Нет данных' },
       leaveTitles: { concediu: 'Отпуск', medical: 'Больничный', remote: 'Удалёнка', absent: 'Отсутствие' },
       guide: [
-        { title: '1. Выход по рабочим делам', text: 'Используйте при выезде к клиентам, в банк, налоговую или на деловую встречу. Рабочие часы не вычитаются. После возвращения нажмите «Я вернулся на работу».' },
-        { title: '2. Выход по личным делам и вопрос «Вернёшься ли сегодня?»', text: 'При нажатии «Выход из офиса» выберите: если вернётесь — фиксируется временный выход и по возвращении нажмите «Я вернулся на работу». Если не вернётесь — выберите «Остаток дня работаю удалённо» (часы сохраняются) или «Отсутствую до конца дня» (вычитается остаток дня).' },
-        { title: '3. Больничный (1 день и более)', text: 'Отмечается через плитку «Больничный» на 1 день, диапазон дат или часть дня (при визите к врачу). При оформлении более чем на 1 день укажите даты «с — по».' },
-        { title: '4. Отпуск, удалёнка и часть дня', text: 'Для отпуска и удалёнки можно выбрать «Весь день» (или период дат), «Часть дня» с точным интервалом «с — до» либо «Остаток дня удалённо». Все часы пересчитываются автоматически.' },
-        { title: '5. Extra — дополнительные часы (переработки)', text: 'Если вы работали сверхурочно после окончания смены или в выходной день, зафиксируйте часы в разделе «Extra (Доп. часы)» с датой и комментарием. Они отображаются отдельно в личной статистике и отчётах HR.' }
+        { icon: 'clock', tone: 'green', title: 'Приход и уход', impact: 'Норма 8 ч', text: 'Нажмите «Присутствую на работе» в начале смены и «Я ушёл» в конце. Если нажали уход случайно — верните статус кнопкой «Я ещё на работе».' },
+        { icon: 'briefcase', tone: 'navy', title: 'Выход по рабочим делам', impact: 'Без вычета', text: 'Встречи с клиентами, банк, налоговая или госорганы. Выберите «Да, вернусь → По рабочим делам», а по возвращении нажмите «Я вернулся на работу».' },
+        { icon: 'exit', tone: 'gold', title: 'Личный выход и «Вернёшься сегодня?»', impact: 'Вычет / Удалёнка', text: 'Если вернётесь — личные часы вычитаются по таймеру или интервалу. Если не вернётесь — выберите «Остаток дня удалённо» (часы сохраняются) или «Отсутствую».' },
+        { icon: 'sun', tone: 'blue', title: 'Отпуск, удалёнка и часть дня', impact: 'День / Часы', text: 'Для отпуска, удалёнки или больничного выберите «Весь день», «Часть дня» (точное время с — до) или «Остаток дня». Часы пересчитываются автоматически.' },
+        { icon: 'medical', tone: 'rose', title: 'Больничный (1+ день)', impact: 'Табель HR', text: 'Оформляется через «Больничный» на 1 день, диапазон дат «с — по» или часть дня при визите к врачу.' },
+        { icon: 'zap', tone: 'violet', title: 'Extra — дополнительные часы', impact: '+ к учёту', text: 'Сверхурочную работу после смены или в выходной фиксируйте в «Extra (Доп. часы)» с датой, длительностью и кратким описанием задачи.' },
+        { icon: 'note', tone: 'navy', title: 'Календарь, заметки и свайпы', impact: 'Удобство', text: 'Свайпайте влево/вправо или используйте нижнее меню для переключения вкладок. В «Календаре» нажмите на любой день, чтобы добавить личную заметку.' }
       ]
     },
     ro: {
@@ -146,12 +160,24 @@
       navHome: 'Astăzi',
       navCalendar: 'Calendar',
       navHistory: 'Cereri & Extra',
+      navHistoryShort: 'Cereri',
       navAssistant: 'Asistent',
       navOffice: 'La birou (HR)',
+      navOfficeShort: 'Birou',
       navInfo: 'Instrucțiune',
       navInvite: 'Invitație QR',
       navAdminPortal: 'Panou HR Admin',
       btnInfoShort: 'Instrucțiune',
+      homeAssistTitle: 'Asistent rapid',
+      openChatLink: 'Deschide chat →',
+      homeAssistPlaceholder: 'Ex.: mâine la distanță sau ies 1 oră...',
+      homeAssistChips: ['Mâine la distanță', 'Ies în serviciu', 'Concediu 1 zi'],
+      calNotesTitle: 'Notițe pentru zi',
+      calNotePlaceholder: 'Adaugă o notiță pentru această zi...',
+      addNoteBtn: 'Adaugă',
+      noNotes: 'Nu sunt notițe pentru această zi.',
+      noteAddedToast: 'Notița a fost salvată',
+      noteDeletedToast: 'Notița a fost ștearsă',
       stepName: 'Nume',
       stepDept: 'Departament',
       stepPos: 'Funcție',
@@ -173,17 +199,17 @@
       categoriesHeading: 'Concedii, distanță și ore Extra',
       categoriesHint: 'Toată ziua, o parte din zi sau ore suplimentare',
       catVacation: 'Concediu',
-      catVacationSub: 'Toată ziua, perioadă sau parte din zi',
+      catVacationSub: 'Zi / parte din zi',
       catMedical: 'Medical',
-      catMedicalSub: '1+ zile sau parte din zi',
+      catMedicalSub: '1+ zile / parte',
       catRemote: 'La distanță',
-      catRemoteSub: 'Toată ziua sau restul zilei',
-      catExtra: 'Extra (Ore supl.)',
-      catExtraSub: 'Peste program / weekend',
-      kpiWorked: 'Ore luna curentă',
-      kpiDays: 'Birou / Distanță',
-      kpiDeducted: 'Rețineri (h)',
-      kpiExtra: 'Ore Extra',
+      catRemoteSub: 'Zi / restul zilei',
+      catExtra: 'Ore Extra',
+      catExtraSub: 'Suplimentar / week.',
+      kpiWorked: 'Ore',
+      kpiDays: 'Birou / Dist.',
+      kpiDeducted: 'Rețineri',
+      kpiExtra: 'Extra',
       todayExitsHeading: 'Ieșiri astăzi',
       leavesHistoryTitle: 'Cererile mele (concediu, distanță, medical)',
       extraHistoryTitle: 'Orele mele Extra',
@@ -195,11 +221,11 @@
       refreshBtn: 'Actualizează',
       openAdminBtn: 'Portal HR',
       checkInBtn: 'Sunt la lucru',
-      checkOutBtn: 'Am plecat (încheie ziua)',
+      checkOutBtn: 'Am plecat',
       undoCheckOutBtn: 'Încă sunt la lucru',
       exitBtn: 'Ieșire din oficiu',
       returnBtn: 'M-am întors la lucru',
-      hoursToday: 'Ore lucrate astăzi',
+      hoursToday: 'Astăzi',
       normSub: 'Normă {h} h · {start}–{end}',
       arrivalLbl: 'Sosire',
       departureLbl: 'Plecare',
@@ -259,11 +285,13 @@
       statusLabels: { present: 'Prezent', remote: 'La distanță', concediu: 'Concediu', medical: 'Medical', absent: 'Absent', weekend: 'Weekend', no_data: 'Fără date' },
       leaveTitles: { concediu: 'Concediu', medical: 'Medical', remote: 'La distanță', absent: 'Absență' },
       guide: [
-        { title: '1. Ieșire în interes de serviciu', text: 'Selectați pentru întâlniri cu clienții, bancă sau instituții. Orele nu se rețin. La întoarcere apăsați «M-am întors la lucru».' },
-        { title: '2. Ieșire personală și întrebarea «Te întorci astăzi?»', text: 'Dacă reveniți la birou, se pornește ieșirea temporară și la întoarcere apăsați «M-am întors la lucru». Dacă nu reveniți, alegeți «Restul zilei la distanță» (ore păstrate) sau «Absent până la finalul zilei» (reținere ore).' },
-        { title: '3. Concediu medical (1+ zile)', text: 'Se marchează din «Medical» pentru 1 zi, un interval de date sau o parte din zi (vizită medicală).' },
-        { title: '4. Concediu, lucru la distanță și o parte din zi', text: 'Puteți alege «Toată ziua», «O parte din zi» cu interval exact sau «Restul zilei la distanță». Orele se recalculează automat.' },
-        { title: '5. Extra — ore suplimentare', text: 'Munca peste program sau în weekend se înregistrează la «Extra (Ore supl.)» cu data, orele și un comentariu scurt.' }
+        { icon: 'clock', tone: 'green', title: 'Sosire și plecare', impact: 'Normă 8 h', text: 'Apăsați «Sunt la lucru» la începutul programului și «Am plecat» la final. Puteți reveni oricând cu «Încă sunt la lucru».' },
+        { icon: 'briefcase', tone: 'navy', title: 'Ieșire în interes de serviciu', impact: 'Fără rețineri', text: 'Pentru întâlniri cu clienții, bancă sau instituții. Orele nu se rețin; la întoarcere apăsați «M-am întors la lucru».' },
+        { icon: 'exit', tone: 'gold', title: 'Ieșire personală și «Te întorci?»', impact: 'Reținere / Dist.', text: 'Dacă reveniți — cronometru sau interval. Dacă nu reveniți — alegeți «Restul zilei la distanță» (ore păstrate) sau «Absent».' },
+        { icon: 'sun', tone: 'blue', title: 'Concediu, distanță și parte din zi', impact: 'Zi / Ore', text: 'Selectați «Toată ziua», «O parte din zi» (de la — până la) sau «Restul zilei». Orele se recalculează automat.' },
+        { icon: 'medical', tone: 'rose', title: 'Concediu medical (1+ zile)', impact: 'Pontaj HR', text: 'Se marchează din «Medical» pentru 1 zi, interval de date sau parte din zi pentru vizită medicală.' },
+        { icon: 'zap', tone: 'violet', title: 'Extra — ore suplimentare', impact: '+ la pontaj', text: 'Munca peste program sau în weekend se înregistrează în «Extra» cu data, orele și un comentariu scurt.' },
+        { icon: 'note', tone: 'navy', title: 'Calendar, notițe și glisare', impact: 'Navigare', text: 'Glisați stânga/dreapta sau folosiți bara de jos. În Calendar, apăsați pe o zi pentru a salva notițe.' }
       ]
     },
     en: {
@@ -271,12 +299,24 @@
       navHome: 'Today',
       navCalendar: 'Calendar',
       navHistory: 'Requests & Extra',
+      navHistoryShort: 'Requests',
       navAssistant: 'Assistant',
       navOffice: 'In Office (HR)',
+      navOfficeShort: 'Office',
       navInfo: 'Guide',
       navInvite: 'QR Invite',
       navAdminPortal: 'HR Admin Panel',
       btnInfoShort: 'Guide',
+      homeAssistTitle: 'Quick Assistant',
+      openChatLink: 'Open chat →',
+      homeAssistPlaceholder: 'E.g., remote tomorrow or stepped out 1h...',
+      homeAssistChips: ['Remote tomorrow', 'Work exit now', '1 day vacation'],
+      calNotesTitle: 'Day Notes',
+      calNotePlaceholder: 'Add a note for this day...',
+      addNoteBtn: 'Add',
+      noNotes: 'No notes for this day yet.',
+      noteAddedToast: 'Note saved',
+      noteDeletedToast: 'Note deleted',
       stepName: 'Full Name',
       stepDept: 'Department',
       stepPos: 'Position',
@@ -298,17 +338,17 @@
       categoriesHeading: 'Leaves, Remote & Extra Hours',
       categoriesHint: 'Full day, partial day, or overtime',
       catVacation: 'Vacation',
-      catVacationSub: 'Full day, range, or partial day',
+      catVacationSub: 'Full / partial day',
       catMedical: 'Sick Leave',
-      catMedicalSub: '1+ days or partial day',
+      catMedicalSub: '1+ days / partial',
       catRemote: 'Remote',
-      catRemoteSub: 'Full day or rest of the day',
+      catRemoteSub: 'Full / rest of day',
       catExtra: 'Extra Hours',
-      catExtraSub: 'Overtime / weekend work',
-      kpiWorked: 'Month Hours',
-      kpiDays: 'Office / Remote',
-      kpiDeducted: 'Deducted (h)',
-      kpiExtra: 'Extra Hours',
+      catExtraSub: 'Overtime / weekend',
+      kpiWorked: 'Hours',
+      kpiDays: 'Office / Rem.',
+      kpiDeducted: 'Deducted',
+      kpiExtra: 'Extra',
       todayExitsHeading: 'Exits Today',
       leavesHistoryTitle: 'My Requests (Vacation, Remote, Sick)',
       extraHistoryTitle: 'My Extra Hours (Overtime)',
@@ -320,11 +360,11 @@
       refreshBtn: 'Refresh',
       openAdminBtn: 'HR Portal',
       checkInBtn: 'Check In (At Work)',
-      checkOutBtn: 'Leave (Finish Day)',
+      checkOutBtn: 'Leave',
       undoCheckOutBtn: 'Still at Work',
       exitBtn: 'Step Out of Office',
       returnBtn: 'I Returned to Work',
-      hoursToday: 'Worked Today',
+      hoursToday: 'Today',
       normSub: 'Norm {h} h · {start}–{end}',
       arrivalLbl: 'Arrival',
       departureLbl: 'Departure',
@@ -384,46 +424,76 @@
       statusLabels: { present: 'Present', remote: 'Remote', concediu: 'Vacation', medical: 'Sick Leave', absent: 'Absent', weekend: 'Weekend', no_data: 'No Data' },
       leaveTitles: { concediu: 'Vacation', medical: 'Sick Leave', remote: 'Remote', absent: 'Absence' },
       guide: [
-        { title: '1. Work Business Exit', text: 'Use for client meetings, bank visits, or official errands. Hours are not deducted. Tap "I Returned to Work" when back.' },
-        { title: '2. Personal Exit & "Will you return today?"', text: 'If returning today, a temporary exit starts until you tap "I Returned to Work". If not returning, pick "Rest of the day remote" (full hours kept) or "Absent for the rest of the day" (remaining hours deducted).' },
-        { title: '3. Sick Leave (1+ days)', text: 'Log via "Sick Leave" for a single day, multi-day range, or partial day (medical appointment).' },
-        { title: '4. Vacation, Remote & Partial Day', text: 'Choose Full Day, Partial Day (exact from–to hours), or Rest of Day Remote. Working hours update automatically.' },
-        { title: '5. Extra Hours (Overtime)', text: 'Log overtime or weekend work under "Extra Hours" with date, hours, and comment for HR payroll.' }
+        { icon: 'clock', tone: 'green', title: 'Check-In & Check-Out', impact: '8h Norm', text: 'Tap "Check In" at shift start and "Leave" when finishing. You can revert with "Still at Work" anytime.' },
+        { icon: 'briefcase', tone: 'navy', title: 'Work Business Exit', impact: 'No deduction', text: 'Client meetings, bank visits, or official errands. Tap "I Returned to Work" when back in the office.' },
+        { icon: 'exit', tone: 'gold', title: 'Personal Exit & "Returning today?"', impact: 'Deduct / Remote', text: 'If returning, track by live timer or interval. If not returning, choose "Rest of day remote" (hours kept) or "Absent".' },
+        { icon: 'sun', tone: 'blue', title: 'Vacation, Remote & Partial Day', impact: 'Day / Hours', text: 'Select Full Day, Partial Day (exact hours), or Rest of Day Remote. Worked hours update automatically.' },
+        { icon: 'medical', tone: 'rose', title: 'Sick Leave (1+ days)', impact: 'HR Timesheet', text: 'Log via "Sick Leave" for 1 day, a date range, or a partial day medical appointment.' },
+        { icon: 'zap', tone: 'violet', title: 'Extra Hours (Overtime)', impact: '+ Overtime', text: 'Record after-hours or weekend overtime with date, duration, and brief project description.' },
+        { icon: 'note', tone: 'navy', title: 'Calendar, Notes & Swipes', impact: 'Navigation', text: 'Swipe left/right or tap bottom tabs to switch screens. Tap any calendar day to add personal notes.' }
       ]
     }
   };
 
   const DEFAULT_ORG_CATALOG = [
-    { key: 'administration', labels: { ru: 'Администрация / Office Manager', ro: 'Administrație', en: 'Administration / Office Manager' }, positions: [
-      { key: 'office_manager', labels: { ru: 'Офис-менеджер', ro: 'Office Manager', en: 'Office Manager' } },
-      { key: 'executive_assistant', labels: { ru: 'Ассистент руководителя', ro: 'Asistent director', en: 'Executive Assistant' } },
-      { key: 'administrator', labels: { ru: 'Администратор', ro: 'Administrator', en: 'Administrator' } }
-    ]},
-    { key: 'accounting', labels: { ru: 'Бухгалтерия', ro: 'Contabilitate', en: 'Accounting' }, positions: [
-      { key: 'chief_accountant', labels: { ru: 'Главный бухгалтер', ro: 'Contabil șef', en: 'Chief Accountant' } },
-      { key: 'accountant', labels: { ru: 'Бухгалтер', ro: 'Contabil', en: 'Accountant' } },
-      { key: 'auditor', labels: { ru: 'Аудитор / Консультант', ro: 'Auditor / Consultant', en: 'Auditor / Consultant' } },
-      { key: 'accounting_intern', labels: { ru: 'Стажёр бухгалтерии', ro: 'Stagiar', en: 'Accounting Intern' } }
-    ]},
-    { key: 'it', labels: { ru: 'IT', ro: 'IT', en: 'IT' }, positions: [
-      { key: 'developer', labels: { ru: 'Программист / Fullstack', ro: 'Programator', en: 'Software Developer' } },
-      { key: 'sysadmin', labels: { ru: 'Системный администратор', ro: 'Administrator de sistem', en: 'System Administrator' } },
-      { key: 'it_support', labels: { ru: 'IT-поддержка', ro: 'Suport IT', en: 'IT Support' } }
-    ]},
-    { key: 'legal', labels: { ru: 'Юридический отдел', ro: 'Juriști', en: 'Legal' }, positions: [
-      { key: 'head_of_legal', labels: { ru: 'Руководитель юридического отдела', ro: 'Șef juriști', en: 'Head of Legal' } },
-      { key: 'lawyer', labels: { ru: 'Юрист', ro: 'Jurist', en: 'Lawyer' } },
-      { key: 'junior_lawyer', labels: { ru: 'Младший юрист', ro: 'Jurist junior', en: 'Junior Lawyer' } }
-    ]},
-    { key: 'hr', labels: { ru: 'HR (Кадры)', ro: 'Resurse umane', en: 'Human Resources' }, positions: [
-      { key: 'hr_manager', labels: { ru: 'HR-менеджер', ro: 'HR manager', en: 'HR Manager' } },
-      { key: 'recruiter', labels: { ru: 'Рекрутер', ro: 'Recrutor', en: 'Recruiter' } }
-    ]},
-    { key: 'sales_marketing', labels: { ru: 'Продажи / Маркетинг', ro: 'Vânzări / Marketing', en: 'Sales & Marketing' }, positions: [
-      { key: 'sales_agent', labels: { ru: 'Менеджер по продажам', ro: 'Agent vânzări', en: 'Sales Specialist' } },
-      { key: 'marketing_specialist', labels: { ru: 'Маркетолог', ro: 'Specialist marketing', en: 'Marketing Specialist' } },
-      { key: 'project_manager', labels: { ru: 'Проект-менеджер', ro: 'Project manager', en: 'Project Manager' } }
-    ]}
+    {
+      key: 'managing_partner',
+      names: { ru: 'Кабинет Управляющего партнёра', ro: 'Cabinetul Managing Partner', en: 'Managing Partner Office' },
+      short_names: { ru: 'Упр. партнёр', ro: 'Managing Partner', en: 'Managing Partner' },
+      positions: [
+        { key: 'managing_partner', names: { ru: 'Управляющий партнёр', ro: 'Managing Partner', en: 'Managing Partner' } },
+        { key: 'personal_assistant', names: { ru: 'Персональный ассистент', ro: 'Asistent personal', en: 'Personal Assistant' } },
+        { key: 'lawyer_assistant', names: { ru: 'Помощник юриста', ro: 'Asistent juridic', en: 'Lawyer Assistant' } }
+      ]
+    },
+    {
+      key: 'legal',
+      names: { ru: 'Юридический отдел', ro: 'Departamentul Juridic', en: 'Legal Department' },
+      short_names: { ru: 'Юристы', ro: 'Juriști', en: 'Legal' },
+      positions: [
+        { key: 'head_legal_senior_lawyer', names: { ru: 'Руководитель юротдела, старший юрист', ro: 'Șef secție juridică, Jurist senior', en: 'Head of Legal Section, Senior Lawyer' } },
+        { key: 'junior_lawyer', names: { ru: 'Младший юрист', ro: 'Jurist junior', en: 'Junior Lawyer' } },
+        { key: 'lawyer_assistant', names: { ru: 'Помощник юриста', ro: 'Asistent juridic', en: 'Lawyer Assistant' } }
+      ]
+    },
+    {
+      key: 'accounting',
+      names: { ru: 'Бухгалтерия и финансы', ro: 'Contabilitate și Finanțe', en: 'Accounting & Finance' },
+      short_names: { ru: 'Бухгалтерия', ro: 'Contabilitate', en: 'Accounting' },
+      positions: [
+        { key: 'accountant', names: { ru: 'Бухгалтер', ro: 'Contabil', en: 'Accountant' } },
+        { key: 'accountant_assistant', names: { ru: 'Помощник бухгалтера', ro: 'Asistent contabil', en: 'Accountant Assistant' } }
+      ]
+    },
+    {
+      key: 'sales_marketing',
+      names: { ru: 'Продажи и маркетинг', ro: 'Vânzări și Marketing', en: 'Sales & Marketing' },
+      short_names: { ru: 'Продажи', ro: 'Vânzări', en: 'Sales' },
+      positions: [
+        { key: 'key_account_director', names: { ru: 'Директор по работе с клиентами', ro: 'Director clienți cheie', en: 'Key Account Director' } },
+        { key: 'project_manager', names: { ru: 'Менеджер проектов', ro: 'Manager de proiect', en: 'Project Manager' } }
+      ]
+    },
+    {
+      key: 'administrative',
+      names: { ru: 'Администрация и HR', ro: 'Administrație și HR', en: 'Administration & HR' },
+      short_names: { ru: 'Администрация', ro: 'Administrație', en: 'Administration' },
+      positions: [
+        { key: 'chief_admin_officer_advocate', names: { ru: 'Административный директор, адвокат', ro: 'Director administrativ, Avocat', en: 'Chief Administrative Officer, Advocate' } },
+        { key: 'office_manager', names: { ru: 'Офис-менеджер', ro: 'Office Manager', en: 'Office Manager' } },
+        { key: 'hr_manager', names: { ru: 'HR-менеджер', ro: 'Manager Resurse Umane', en: 'HR Manager' } },
+        { key: 'financial_investment_consultant', names: { ru: 'Финансовый и инвестиционный консультант', ro: 'Consultant financiar și investiții', en: 'Financial & Investment Consultant' } }
+      ]
+    },
+    {
+      key: 'it',
+      names: { ru: 'IT-департамент', ro: 'Departamentul IT', en: 'IT Department' },
+      short_names: { ru: 'IT', ro: 'IT', en: 'IT' },
+      positions: [
+        { key: 'it_project_manager', names: { ru: 'IT-менеджер проектов', ro: 'Manager proiecte IT', en: 'IT Project Manager' } },
+        { key: 'it_specialist', names: { ru: 'IT-специалист', ro: 'Specialist IT', en: 'IT Specialist' } }
+      ]
+    }
   ];
 
   const state = {
@@ -433,6 +503,7 @@
     data: null,
     calYear: new Date().getFullYear(),
     calMonth: new Date().getMonth() + 1,
+    selectedCalDate: null,
     leaveScope: 'full',
     exitWillReturn: true,
     exitPmode: 'now',
@@ -464,11 +535,13 @@
     return (parts[0] || 'CR').slice(0, 2).toUpperCase();
   }
 
-  function labelFromObj(obj) {
+  function labelFromObj(obj, useShort) {
     if (!obj) return '';
-    if (obj.label && !obj.labels) return obj.label;
-    const labels = obj.labels || {};
-    return labels[state.lang] || labels.ru || labels.ro || obj.label || obj.key || '';
+    const dict = (useShort && obj.short_names) ? obj.short_names : (obj.names || obj.labels);
+    if (dict && typeof dict === 'object') {
+      return dict[state.lang] || dict.ru || dict.ro || dict.en || obj.label || obj.key || '';
+    }
+    return obj.label || obj.key || '';
   }
 
   function todayIso() {
@@ -485,6 +558,63 @@
     localStorage.setItem('crowe_app_theme', state.theme);
     $('iconMoon')?.classList.toggle('hidden', state.theme === 'dark');
     $('iconSun')?.classList.toggle('hidden', state.theme !== 'dark');
+  }
+
+  function createGuideIconSvg(iconName) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('width', '18');
+    svg.setAttribute('height', '18');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2.1');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    const add = (tag, attrs) => {
+      const el = document.createElementNS(ns, tag);
+      Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, String(v)));
+      svg.appendChild(el);
+    };
+    if (iconName === 'clock') {
+      add('circle', { cx: 12, cy: 12, r: 9 });
+      add('polyline', { points: '12 7 12 12 15.5 14' });
+    } else if (iconName === 'briefcase') {
+      add('rect', { x: 2, y: 7, width: 20, height: 14, rx: 2 });
+      add('path', { d: 'M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2' });
+    } else if (iconName === 'exit') {
+      add('path', { d: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4' });
+      add('polyline', { points: '16 17 21 12 16 7' });
+      add('line', { x1: 21, y1: 12, x2: 9, y2: 12 });
+    } else if (iconName === 'sun') {
+      add('circle', { cx: 12, cy: 12, r: 4 });
+      add('path', { d: 'M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41' });
+    } else if (iconName === 'medical') {
+      add('rect', { x: 3, y: 3, width: 18, height: 18, rx: 4 });
+      add('path', { d: 'M12 7v10M7 12h10' });
+    } else if (iconName === 'zap') {
+      add('polygon', { points: '13 2 3 14 12 14 11 22 21 10 12 10 13 2' });
+    } else {
+      add('rect', { x: 3, y: 4, width: 18, height: 18, rx: 3 });
+      add('line', { x1: 8, y1: 2, x2: 8, y2: 6 });
+      add('line', { x1: 16, y1: 2, x2: 16, y2: 6 });
+      add('line', { x1: 3, y1: 10, x2: 21, y2: 10 });
+    }
+    return svg;
+  }
+
+  function renderHomeAssistChips() {
+    const mount = $('homeAssistChips');
+    if (!mount) return;
+    mount.textContent = '';
+    (tr('homeAssistChips') || []).forEach((label) => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'assist-chip';
+      chip.textContent = label;
+      chip.addEventListener('click', () => sendQuickAssistantMessage(label));
+      mount.appendChild(chip);
+    });
   }
 
   function applyLanguageTexts() {
@@ -514,21 +644,49 @@
     $('extraModalTitle').textContent = tr('extraModalTitle');
     $('infoModalTitle').textContent = tr('infoModalTitle');
 
-    // Guide modal body (safe DOM)
+    const homeInp = $('homeAssistantInput');
+    if (homeInp) homeInp.placeholder = tr('homeAssistPlaceholder');
+    const noteInp = $('calNoteInput');
+    if (noteInp) noteInp.placeholder = tr('calNotePlaceholder');
+    renderHomeAssistChips();
+
+    // Guide modal body with crisp SVG icon badges (safe DOM)
     const guideMount = $('infoGuideBody');
     if (guideMount) {
       guideMount.textContent = '';
       (tr('guide') || []).forEach((item) => {
         const box = document.createElement('div');
         box.className = 'guide-item';
+
+        const iconWrap = document.createElement('div');
+        iconWrap.className = `guide-icon ${item.tone || 'navy'}`;
+        iconWrap.appendChild(createGuideIconSvg(item.icon || 'clock'));
+
+        const content = document.createElement('div');
+        content.className = 'guide-content';
+
+        const headRow = document.createElement('div');
+        headRow.className = 'guide-head-row';
         const h4 = document.createElement('h4');
         h4.textContent = item.title;
+        headRow.appendChild(h4);
+        if (item.impact) {
+          const imp = document.createElement('span');
+          imp.className = 'guide-impact';
+          imp.textContent = item.impact;
+          headRow.appendChild(imp);
+        }
+
         const p = document.createElement('p');
         p.textContent = item.text;
-        box.append(h4, p);
+        content.append(headRow, p);
+        box.append(iconWrap, content);
         guideMount.appendChild(box);
       });
     }
+
+    const activeBtn = document.querySelector(`#sidebarNav .nav-item[data-tab="${state.activeTab}"] span`);
+    if (activeBtn) $('topbarTitle').textContent = activeBtn.textContent;
 
     if (state.data) {
       populateOnboardingCatalog();
@@ -699,9 +857,9 @@
         id: 101,
         full_name: 'Alina Degteva',
         department_key: 'legal',
-        position_key: 'lawyer',
+        position_key: 'junior_lawyer',
         department_label: findDeptLabel('legal'),
-        position_label: findPosLabel('legal', 'lawyer'),
+        position_label: findPosLabel('legal', 'junior_lawyer'),
         is_admin: true,
         language: state.lang,
       } : null,
@@ -739,6 +897,10 @@
           medical_days: 0,
         },
       } : null,
+      calendar_notes: registered ? [
+        { id: 1, note_date: dStr, text: 'Созвон с клиентом по договору в 15:00' },
+        { id: 2, note_date: `${y}-${String(m).padStart(2, '0')}-04`, text: 'Подготовить документы для аудита' }
+      ] : [],
       leaves: registered ? [
         { id: 1, event_type: 'remote', start_date: `${y}-${String(m).padStart(2, '0')}-04`, end_date: `${y}-${String(m).padStart(2, '0')}-04`, day_scope: 'full', comment: 'Работа над договорами' },
         { id: 2, event_type: 'concediu', start_date: `${y}-${String(m).padStart(2, '0')}-09`, end_date: `${y}-${String(m).padStart(2, '0')}-09`, day_scope: 'partial', start_time: '14:00', end_time: '18:00', duration_minutes: 240, comment: 'Половина дня' }
@@ -750,10 +912,10 @@
       office_roster: registered ? {
         counts: { in_office: 11, remote: 3, out_now: 1, departed: 0, away: 2, active_total: 15, total: 17 },
         employees: [
-          { id: 101, full_name: 'Alina Degteva', department_key: 'legal', position_key: 'lawyer', status: 'present', arrival_time: '09:02', worked_hours: 8 },
-          { id: 102, full_name: 'Denis Fullstack', department_key: 'it', position_key: 'developer', status: 'remote', arrival_time: '09:00', worked_hours: 8 },
-          { id: 103, full_name: 'Dina Statnii', department_key: 'accounting', position_key: 'chief_accountant', status: 'present', arrival_time: '08:55', worked_hours: 8 },
-          { id: 104, full_name: 'Gabriela HR', department_key: 'hr', position_key: 'hr_manager', status: 'present', arrival_time: '09:00', worked_hours: 8 }
+          { id: 101, full_name: 'Alina Degteva', department_key: 'legal', position_key: 'junior_lawyer', status: 'present', arrival_time: '09:02', worked_hours: 8 },
+          { id: 102, full_name: 'Denis Fullstack', department_key: 'it', position_key: 'it_specialist', status: 'remote', arrival_time: '09:00', worked_hours: 8 },
+          { id: 103, full_name: 'Dina Statnii', department_key: 'accounting', position_key: 'accountant', status: 'present', arrival_time: '08:55', worked_hours: 8 },
+          { id: 104, full_name: 'Gabriela HR', department_key: 'administrative', position_key: 'hr_manager', status: 'present', arrival_time: '09:00', worked_hours: 8 }
         ]
       } : null,
       assistant_history: [
@@ -926,10 +1088,28 @@
       }
       return d;
     }
+    if (endpoint === '/api/webapp/note') {
+      d.calendar_notes = d.calendar_notes || [];
+      d.calendar_notes.push({
+        id: Date.now(),
+        note_date: body.note_date || d.today.date,
+        text: String(body.text || '').trim(),
+      });
+      return d;
+    }
+    if (endpoint === '/api/webapp/note/delete') {
+      d.calendar_notes = (d.calendar_notes || []).filter((n) => n.id !== body.note_id);
+      return d;
+    }
     if (endpoint === '/api/webapp/assistant') {
       d.assistant_history.push({ role: 'user', text: body.message });
-      d.assistant_history.push({ role: 'bot', text: `Принято (демо): «${body.message}». Используйте кнопки на главном экране или напишите детали.` });
-      return { ok: true, reply: d.assistant_history[d.assistant_history.length - 1].text, state: d };
+      const reply = state.lang === 'ro'
+        ? `Primit (demo): «${body.message}». Cererea a fost înregistrată în asistent.`
+        : state.lang === 'en'
+          ? `Received (demo): "${body.message}". Processed by text assistant.`
+          : `Принято (демо): «${body.message}». Запрос обработан текстовым ассистентом.`;
+      d.assistant_history.push({ role: 'bot', text: reply });
+      return { ok: true, reply, state: d };
     }
     if (endpoint === '/api/webapp/assistant/clear') {
       d.assistant_history = [];
@@ -946,7 +1126,10 @@
     $('telegramOnlyView').classList.add('hidden');
 
     if (d.schedule) {
-      $('topbarDate').textContent = `${d.schedule.today_dmy} · ${d.schedule.work_start}–${d.schedule.work_end}`;
+      const shortDate = window.innerWidth <= 420 && d.schedule.today_dmy
+        ? d.schedule.today_dmy.slice(0, 5)
+        : d.schedule.today_dmy;
+      $('topbarDate').textContent = `${shortDate} · ${d.schedule.work_start}–${d.schedule.work_end}`;
       const inviteHref = d.schedule.invite_url || '/invite';
       $('linkSidebarInvite').href = inviteHref;
     }
@@ -955,6 +1138,7 @@
       $('onboardingView').classList.remove('hidden');
       $('mainView').classList.add('hidden');
       $('sidebarUserCard').classList.add('hidden');
+      $('bottomTabBar')?.classList.add('hidden');
       populateOnboardingCatalog();
       return;
     }
@@ -962,6 +1146,7 @@
     $('onboardingView').classList.add('hidden');
     $('mainView').classList.remove('hidden');
     $('sidebarUserCard').classList.remove('hidden');
+    $('bottomTabBar')?.classList.remove('hidden');
 
     const u = d.user;
     const deptLbl = u.department_key ? (findDeptLabel(u.department_key) || u.department_label || '') : (u.department_label || '');
@@ -978,6 +1163,7 @@
 
     const isAdmin = !!u.is_admin;
     $('navItemOffice').classList.toggle('hidden', !isAdmin);
+    $('btabItemOffice')?.classList.toggle('hidden', !isAdmin);
     $('linkSidebarAdmin').classList.toggle('hidden', !isAdmin);
     if (d.admin_link) {
       $('linkSidebarAdmin').href = d.admin_link;
@@ -1095,6 +1281,60 @@
     }
   }
 
+  function getNotesForDate(isoDate) {
+    const notes = (state.data && Array.isArray(state.data.calendar_notes)) ? state.data.calendar_notes : [];
+    return notes.filter((n) => n.note_date === isoDate);
+  }
+
+  function renderCalendarDayDetail(day) {
+    const det = $('calDayDetail');
+    if (!det || !day) return;
+    state.selectedCalDate = day.date;
+    det.classList.remove('hidden');
+
+    $('calDetailDate').textContent = day.date;
+    const badge = $('calDetailStatus');
+    badge.setAttribute('data-status', day.status || 'no_data');
+    badge.textContent = (tr('statusLabels') || {})[day.status] || day.status || '—';
+
+    const parts = [`${day.worked_hours || 0} ${tr('unitH')}`];
+    if (day.arrival_time) parts.push(`${tr('arrivalLbl')}: ${day.arrival_time}`);
+    if (day.partial_leave_display) parts.push(`${tr('partialLbl')}: ${day.partial_leave_display}`);
+    if (day.extra_hours > 0) parts.push(`Extra: +${day.extra_hours} ${tr('unitH')}`);
+    $('calDetailSummary').textContent = parts.join(' · ');
+
+    const list = $('calNotesList');
+    list.textContent = '';
+    const dayNotes = getNotesForDate(day.date);
+    if (!dayNotes.length) {
+      const empty = document.createElement('p');
+      empty.className = 'muted-text';
+      empty.textContent = tr('noNotes');
+      list.appendChild(empty);
+    } else {
+      dayNotes.forEach((n) => {
+        const item = document.createElement('div');
+        item.className = 'cal-note-item';
+        const txt = document.createElement('span');
+        txt.className = 'cal-note-text';
+        txt.textContent = n.text;
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'btn btn-danger-text btn-sm';
+        del.textContent = tr('deleteBtn');
+        del.addEventListener('click', async () => {
+          try {
+            state.data = await apiCall('/api/webapp/note/delete', { note_id: n.id, month: state.data?.month?.ym });
+            renderCalendar();
+            showToast(tr('noteDeletedToast'));
+          } catch (err) { showToast(err.message, true); }
+        });
+        item.append(txt, del);
+        list.appendChild(item);
+      });
+    }
+  }
+
   function renderCalendar() {
     const mData = state.data && state.data.month;
     if (!mData) return;
@@ -1121,17 +1361,29 @@
     }
 
     const today = todayIso();
+    let selectedDayObj = null;
     (mData.days || []).forEach((day) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'cal-cell';
       if (day.is_weekend) btn.classList.add('weekend');
       if (day.date === today) btn.classList.add('today');
+      if (state.selectedCalDate === day.date) {
+        btn.classList.add('selected');
+        selectedDayObj = day;
+      }
 
       const num = document.createElement('span');
       num.className = 'cal-day-num';
       num.textContent = String(Number(day.date.slice(8, 10)));
       btn.appendChild(num);
+
+      if (getNotesForDate(day.date).length > 0) {
+        const dot = document.createElement('span');
+        dot.className = 'cal-note-dot';
+        dot.setAttribute('aria-label', 'Note');
+        btn.appendChild(dot);
+      }
 
       if (!day.is_weekend && day.status && day.status !== 'no_data') {
         const tag = document.createElement('span');
@@ -1147,16 +1399,24 @@
       }
 
       btn.addEventListener('click', () => {
-        const det = $('calDayDetail');
-        det.classList.remove('hidden');
-        const stLbl = (tr('statusLabels') || {})[day.status] || day.status;
-        const parts = [`${day.date} · ${stLbl} · ${day.worked_hours} ${tr('unitH')}`];
-        if (day.partial_leave_display) parts.push(`${tr('partialLbl')}: ${day.partial_leave_display}`);
-        if (day.extra_hours > 0) parts.push(`Extra: +${day.extra_hours} ${tr('unitH')}`);
-        det.textContent = parts.join(' | ');
+        state.selectedCalDate = day.date;
+        grid.querySelectorAll('.cal-cell.selected').forEach((c) => c.classList.remove('selected'));
+        btn.classList.add('selected');
+        renderCalendarDayDetail(day);
       });
       grid.appendChild(btn);
     });
+
+    if (!selectedDayObj && mData.days && mData.days.length) {
+      selectedDayObj = mData.days.find((d) => d.date === today) || mData.days[0];
+    }
+    if (selectedDayObj) {
+      state.selectedCalDate = selectedDayObj.date;
+      const idx = mData.days.indexOf(selectedDayObj);
+      const cellNodes = grid.querySelectorAll('.cal-cell:not(.empty)');
+      if (cellNodes[idx]) cellNodes[idx].classList.add('selected');
+      renderCalendarDayDetail(selectedDayObj);
+    }
   }
 
   function renderHistory() {
@@ -1290,14 +1550,48 @@
     });
   }
 
-  // ---- Navigation & Modals ----
-  function switchTab(tabId) {
+  // ---- Navigation & Modals (Swipe + Bottom Bar + Desktop Sidebar) ----
+  function getVisibleTabs() {
+    const tabs = ['tabHome', 'tabCalendar', 'tabHistory', 'tabAssistant'];
+    if (state.data && state.data.user && state.data.user.is_admin) {
+      tabs.push('tabOffice');
+    }
+    return tabs;
+  }
+
+  function switchTab(tabId, swipeDir) {
     state.activeTab = tabId;
-    document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === tabId));
+    document.querySelectorAll('.tab-panel').forEach((p) => {
+      p.classList.remove('swipe-in-left', 'swipe-in-right');
+      const active = p.id === tabId;
+      p.classList.toggle('active', active);
+      if (active && swipeDir) {
+        p.classList.add(swipeDir === 'left' ? 'swipe-in-left' : 'swipe-in-right');
+      }
+    });
     document.querySelectorAll('#sidebarNav .nav-item').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabId));
+    document.querySelectorAll('#bottomTabBar .btab-item').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabId));
     const activeBtn = document.querySelector(`#sidebarNav .nav-item[data-tab="${tabId}"] span`);
     if (activeBtn) $('topbarTitle').textContent = activeBtn.textContent;
     closeMobileSidebar();
+  }
+
+  async function sendQuickAssistantMessage(msgText) {
+    const msg = String(msgText || '').trim();
+    if (!msg) return;
+    const replyEl = $('homeAssistReply');
+    try {
+      const res = await apiCall('/api/webapp/assistant', { message: msg, language: state.lang });
+      if (res.state) state.data = res.state;
+      renderAll();
+      const replyText = res.reply || (state.data?.assistant_history?.slice(-1)[0]?.text) || tr('savedToast');
+      if (replyEl) {
+        replyEl.textContent = replyText;
+        replyEl.classList.remove('hidden');
+      }
+    } catch (err) {
+      showToast(err.message, true);
+    }
   }
 
   function openMobileSidebar() {
@@ -1348,6 +1642,71 @@
 
     document.querySelectorAll('#sidebarNav .nav-item').forEach((btn) => {
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+    document.querySelectorAll('#bottomTabBar .btab-item').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    // Horizontal touch swipe left/right between tabs
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let touchTracking = false;
+    const mainEl = $('mainView');
+    if (mainEl) {
+      mainEl.addEventListener('touchstart', (e) => {
+        if (!e.touches || e.touches.length !== 1) return;
+        const tag = (e.target && e.target.tagName) || '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+        touchTracking = true;
+      }, { passive: true });
+      mainEl.addEventListener('touchend', (e) => {
+        if (!touchTracking || !e.changedTouches || !e.changedTouches.length) return;
+        touchTracking = false;
+        const hasOpenModal = Array.from(document.querySelectorAll('.modal-backdrop')).some((m) => !m.classList.contains('hidden'));
+        if (hasOpenModal) return;
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        const dy = e.changedTouches[0].clientY - touchStartY;
+        if (Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+        const tabs = getVisibleTabs();
+        const curIdx = tabs.indexOf(state.activeTab);
+        if (curIdx === -1) return;
+        if (dx < 0 && curIdx < tabs.length - 1) {
+          switchTab(tabs[curIdx + 1], 'left');
+        } else if (dx > 0 && curIdx > 0) {
+          switchTab(tabs[curIdx - 1], 'right');
+        }
+      }, { passive: true });
+    }
+
+    // Home Quick Text Assistant
+    $('homeAssistantForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const inp = $('homeAssistantInput');
+      const msg = inp.value.trim();
+      if (!msg) return;
+      inp.value = '';
+      await sendQuickAssistantMessage(msg);
+    });
+    $('btnHomeOpenAssistant')?.addEventListener('click', () => switchTab('tabAssistant'));
+
+    // Calendar Day Notes
+    $('calNoteForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const inp = $('calNoteInput');
+      const text = inp.value.trim();
+      if (!text || !state.selectedCalDate) return;
+      inp.value = '';
+      try {
+        state.data = await apiCall('/api/webapp/note', {
+          note_date: state.selectedCalDate,
+          text,
+          month: state.data?.month?.ym,
+        });
+        renderCalendar();
+        showToast(tr('noteAddedToast'));
+      } catch (err) { showToast(err.message, true); }
     });
 
     $('btnSidebarInfo').addEventListener('click', () => { closeMobileSidebar(); openModal('infoModal'); });

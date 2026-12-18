@@ -134,7 +134,7 @@
         <div class="topbar-right">
           <span class="live-clock mono" id="liveClock">09:00</span>
 
-          <button type="button" class="topbar-info-btn" id="btnTopbarInfo">
+          <button type="button" class="topbar-info-btn" id="btnTopbarInfo" aria-label="Инструкция">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="10" />
               <line x1="12" y1="16" x2="12" y2="12" />
@@ -250,12 +250,12 @@
               <button type="button" class="btn btn-primary" id="btnReturnToWork">Я вернулся на работу</button>
             </div>
 
-            <!-- Hero Status + Quick Presence Actions -->
-            <article class="card status-card">
+            <!-- Hero Status + Quick Presence Actions (Compact) -->
+            <article class="card status-card compact-hero">
               <div class="status-card-top">
                 <div class="status-identity">
-                  <div class="navy-avatar lg" id="heroAvatar">CR</div>
-                  <div>
+                  <div class="navy-avatar" id="heroAvatar">CR</div>
+                  <div class="status-id-text">
                     <div class="status-user-row">
                       <h2 class="status-user-name" id="heroUserName">—</h2>
                       <span class="status-badge" id="heroStatusBadge" data-status="present">Присутствует</span>
@@ -264,9 +264,9 @@
                   </div>
                 </div>
                 <div class="status-hours-box">
-                  <span class="hours-kicker" id="heroHoursLabel">Отработано сегодня</span>
-                  <strong class="hours-big mono" id="heroHoursVal">0.0 ч</strong>
-                  <span class="hours-sub mono" id="heroHoursSub">Норма 8 ч · 09:00–18:00</span>
+                  <span class="hours-kicker" id="heroHoursLabel">Сегодня</span>
+                  <strong class="hours-big mono" id="heroHoursVal">0 ч</strong>
+                  <span class="hours-sub mono" id="heroHoursSub">8 ч · 09:00–18:00</span>
                 </div>
               </div>
 
@@ -274,60 +274,92 @@
 
               <div class="presence-actions">
                 <button type="button" class="btn btn-primary" id="btnCheckIn">Присутствую на работе</button>
-                <button type="button" class="btn btn-outline hidden" id="btnCheckOut">Я ушёл (завершить день)</button>
+                <button type="button" class="btn btn-outline hidden" id="btnCheckOut">Я ушёл</button>
                 <button type="button" class="btn btn-outline hidden" id="btnUndoCheckOut">Я ещё на работе</button>
                 <button type="button" class="btn btn-gold-outline" id="btnOpenExitModal">Выход из офиса</button>
               </div>
             </article>
 
-            <!-- 4 Core Categories: Vacation, Sick Leave, Remote, Extra Hours -->
-            <div class="section-label-row">
-              <h3 class="section-heading" data-i18n="categoriesHeading">Отклонения, удалёнка и Extra-часы</h3>
-              <span class="section-hint" data-i18n="categoriesHint">Весь день, часть дня или доп. часы</span>
-            </div>
+            <!-- Quick Text Assistant directly on Home screen -->
+            <section class="card home-assistant-card" id="homeAssistantCard">
+              <div class="home-assist-head">
+                <div class="home-assist-title">
+                  <span class="assist-icon-badge" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                    </svg>
+                  </span>
+                  <strong data-i18n="homeAssistTitle">Быстрый ассистент</strong>
+                </div>
+                <button type="button" class="link-btn" id="btnHomeOpenAssistant" data-i18n="openChatLink">Открыть чат →</button>
+              </div>
+              <form id="homeAssistantForm" class="home-assist-form">
+                <input type="text" id="homeAssistantInput" class="input input-sm" maxlength="300" placeholder="Напр.: завтра удалёнка или вышел на 1 час..." autocomplete="off" />
+                <button type="submit" class="btn btn-primary btn-sm" id="btnHomeSendAssist" data-i18n="sendBtn">Отправить</button>
+              </form>
+              <div class="home-assist-chips" id="homeAssistChips"></div>
+              <div id="homeAssistReply" class="home-assist-reply hidden"></div>
+            </section>
 
-            <div class="category-grid">
+            <!-- 4 Core Categories: Vacation, Sick Leave, Remote, Extra Hours (Compact 2x2) -->
+            <div class="category-grid compact-grid">
               <button type="button" class="category-tile" data-leave="concediu">
-                <span class="cat-badge concediu">CO</span>
-                <strong data-i18n="catVacation">Отпуск</strong>
-                <span class="cat-sub" data-i18n="catVacationSub">Весь день, период или часть дня</span>
+                <span class="cat-badge concediu">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+                </span>
+                <div class="cat-text">
+                  <strong data-i18n="catVacation">Отпуск</strong>
+                  <span class="cat-sub" data-i18n="catVacationSub">Весь день / часть дня</span>
+                </div>
               </button>
 
               <button type="button" class="category-tile" data-leave="medical">
-                <span class="cat-badge medical">CM</span>
-                <strong data-i18n="catMedical">Больничный</strong>
-                <span class="cat-sub" data-i18n="catMedicalSub">1+ день или часть дня</span>
+                <span class="cat-badge medical">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6v12M6 12h12"/><rect x="3" y="3" width="18" height="18" rx="4"/></svg>
+                </span>
+                <div class="cat-text">
+                  <strong data-i18n="catMedical">Больничный</strong>
+                  <span class="cat-sub" data-i18n="catMedicalSub">1+ день / часть дня</span>
+                </div>
               </button>
 
               <button type="button" class="category-tile" data-leave="remote">
-                <span class="cat-badge remote">RM</span>
-                <strong data-i18n="catRemote">Удалёнка</strong>
-                <span class="cat-sub" data-i18n="catRemoteSub">Весь день или остаток дня</span>
+                <span class="cat-badge remote">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg>
+                </span>
+                <div class="cat-text">
+                  <strong data-i18n="catRemote">Удалёнка</strong>
+                  <span class="cat-sub" data-i18n="catRemoteSub">День / остаток дня</span>
+                </div>
               </button>
 
               <button type="button" class="category-tile" id="btnOpenExtraModal">
-                <span class="cat-badge extra">EX</span>
-                <strong data-i18n="catExtra">Extra (Доп. часы)</strong>
-                <span class="cat-sub" data-i18n="catExtraSub">Сверхурочно / выходной</span>
+                <span class="cat-badge extra">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                </span>
+                <div class="cat-text">
+                  <strong data-i18n="catExtra">Extra (Доп. часы)</strong>
+                  <span class="cat-sub" data-i18n="catExtraSub">Сверхурочно / выходной</span>
+                </div>
               </button>
             </div>
 
-            <!-- Month Summary KPI Strip -->
-            <div class="kpi-strip">
+            <!-- Month Summary KPI Strip (Compact 4-up) -->
+            <div class="kpi-strip compact-kpis">
               <div class="card kpi-card">
-                <span class="kpi-label" data-i18n="kpiWorked">Часы за месяц</span>
+                <span class="kpi-label" data-i18n="kpiWorked">Часы</span>
                 <strong class="kpi-val mono" id="kpiMonthHours">0 ч</strong>
               </div>
               <div class="card kpi-card">
-                <span class="kpi-label" data-i18n="kpiDays">Офис / Удалёнка</span>
+                <span class="kpi-label" data-i18n="kpiDays">Офис / Уд.</span>
                 <strong class="kpi-val mono" id="kpiMonthDays">0 / 0</strong>
               </div>
               <div class="card kpi-card">
-                <span class="kpi-label" data-i18n="kpiDeducted">Вычеты (ч)</span>
+                <span class="kpi-label" data-i18n="kpiDeducted">Вычеты</span>
                 <strong class="kpi-val mono rose" id="kpiMonthDed">0 ч</strong>
               </div>
               <div class="card kpi-card">
-                <span class="kpi-label" data-i18n="kpiExtra">Extra-часы</span>
+                <span class="kpi-label" data-i18n="kpiExtra">Extra</span>
                 <strong class="kpi-val mono violet" id="kpiMonthExtra">0 ч</strong>
               </div>
             </div>
@@ -342,7 +374,7 @@
             </section>
           </section>
 
-          <!-- TAB 2: CALENDAR -->
+          <!-- TAB 2: CALENDAR + NOTES -->
           <section id="tabCalendar" class="tab-panel">
             <div class="card">
               <div class="cal-toolbar">
@@ -352,7 +384,21 @@
               </div>
               <div class="cal-weekdays" id="calWeekdays"></div>
               <div class="cal-grid" id="calGrid"></div>
-              <div class="cal-day-detail hidden" id="calDayDetail"></div>
+              <div class="cal-day-detail hidden" id="calDayDetail">
+                <div class="cal-detail-head">
+                  <strong class="mono" id="calDetailDate">—</strong>
+                  <span class="status-badge" id="calDetailStatus">—</span>
+                </div>
+                <p class="cal-detail-meta mono" id="calDetailSummary">—</p>
+                <div class="cal-notes-section">
+                  <div class="cal-notes-title" data-i18n="calNotesTitle">Заметки на день</div>
+                  <div id="calNotesList" class="cal-notes-list"></div>
+                  <form id="calNoteForm" class="cal-note-form">
+                    <input type="text" id="calNoteInput" class="input input-sm" maxlength="300" placeholder="Добавить заметку на этот день..." autocomplete="off" />
+                    <button type="submit" class="btn btn-primary btn-sm" id="btnAddCalNote" data-i18n="addNoteBtn">Добавить</button>
+                  </form>
+                </div>
+              </div>
             </div>
           </section>
 
@@ -412,6 +458,30 @@
           </section>
         </main>
       </div>
+
+      <!-- Sticky Bottom Navigation Bar (Swipe-friendly horizontal tab switching) -->
+      <nav id="bottomTabBar" class="bottom-tab-bar hidden" aria-label="Bottom navigation">
+        <button type="button" class="btab-item active" data-tab="tabHome">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><polyline points="12 7 12 12 15.5 14"/></svg>
+          <span data-i18n="navHome">Сегодня</span>
+        </button>
+        <button type="button" class="btab-item" data-tab="tabCalendar">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <span data-i18n="navCalendar">Календарь</span>
+        </button>
+        <button type="button" class="btab-item" data-tab="tabHistory">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          <span data-i18n="navHistoryShort">Заявки</span>
+        </button>
+        <button type="button" class="btab-item" data-tab="tabAssistant">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span data-i18n="navAssistant">Ассистент</span>
+        </button>
+        <button type="button" class="btab-item hidden" data-tab="tabOffice" id="btabItemOffice">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+          <span data-i18n="navOfficeShort">Офис</span>
+        </button>
+      </nav>
     </div>
   </div>
 
