@@ -27,6 +27,8 @@ from org_structure import (
     get_position_label,
     validate_dept_position,
 )
+from services.activity_log import is_valid_fio, validate_and_normalize_fio
+from services.auto_clear_service import run_auto_clear_presence_if_due
 from services.timesheet_service import TimesheetService, compute_department_breakdown
 from services.webapp_api import _authenticate_portal
 
@@ -419,6 +421,150 @@ class HrUpgradeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(reloaded["pdf_orientation"], "portrait")
         self.assertEqual(reloaded["report_signer_director"], "Ion Director")
         self.assertFalse(reloaded["show_extra_col"])
+
+    def test_strict_fio_validation(self) -> None:
+        # Valid RU / RO / EN / hyphenated / 3-part FIOs
+        ok1, norm1 = validate_and_normalize_fio("  иван   петров  ")
+        self.assertTrue(ok1)
+        self.assertEqual(norm1, "Иван Петров")
+
+        ok2, norm2 = validate_and_normalize_fio("ana-maria popescu")
+        self.assertTrue(ok2)
+        self.assertEqual(norm2, "Ana-Maria Popescu")
+
+        ok3, norm3 = validate_and_normalize_fio("Иванов Иван Иванович")
+        self.assertTrue(ok3)
+        self.assertEqual(norm3, "Иванов Иван Иванович")
+
+        ok4, norm4 = validate_and_normalize_fio("Ștefan Țurcanu")
+        self.assertTrue(ok4)
+        self.assertEqual(norm4, "Ștefan Țurcanu")
+
+        # Invalid nicknames, digits, single words, handles, repeated chars, placeholders
+        bad_inputs = [
+            "vasya",
+            "Alina",
+            "pro100_dev",
+            "@alina_crowe",
+            "Иван 123",
+            "test user",
+            "admin bot",
+            "аааа бббб",
+            "Иван Иван",
+            "user_name",
+            "https://t.me/test",
+            "😀 Иван Петров",
+            "A B",
+        ]
+        for bad in bad_inputs:
+            self.assertFalse(is_valid_fio(bad), f"Expected FIO validator to reject: {bad!r}")
+
+    async def test_per_user_custom_auto_clear_earlier_and_later(self) -> None:
+        tz = self.settings.tz
+        work_date = "2026-12-18"
+
+        u_early = await self.db.register_user(
+            30001, "Иван Ранний", language="ru", department_key="legal", position_key="junior_lawyer"
+        )
+        u_default = await self.db.register_user(
+            30002, "Мария Обычная", language="ru", department_key="accounting", position_key="accountant"
+        )
+        u_late = await self.db.register_user(
+            30003, "Денис Поздний", language="ru", department_key="it", position_key="it_specialist"
+        )
+
+        # Configure global auto-clear 22:00, custom earlier 19:00 and later 23:00
+        await self.db.set_auto_clear_settings(enabled=True, time_hhmm="22:00")
+        await self.db.set_user_auto_clear_time(u_early.id, "19:00")
+        await self.db.set_user_auto_clear_time(u_late.id, "23:00")
+
+        # Verify persisted on user records
+        u_early_ref = await self.db.get_user_by_id(u_early.id)
+        u_default_ref = await self.db.get_user_by_id(u_default.id)
+        u_late_ref = await self.db.get_user_by_id(u_late.id)
+        assert u_early_ref and u_default_ref and u_late_ref
+        self.assertEqual(u_early_ref.auto_clear_time, "19:00")
+        self.assertIsNone(u_default_ref.auto_clear_time)
+        self.assertEqual(u_late_ref.auto_clear_time, "23:00")
+
+        # All 3 check in at 09:00
+        t_arr = datetime(2026, 12, 18, 9, 0, tzinfo=tz)
+        for u in (u_early, u_default, u_late):
+            await self.db.record_arrival(u.id, work_date, arrival_mode="exact", arrival_time="09:00", now=t_arr)
+
+        # 1) At 19:05 -> ONLY u_early is cleared
+        cleared_19 = await run_auto_clear_presence_if_due(
+            self.db, self.settings, now=datetime(2026, 12, 18, 19, 5, tzinfo=tz)
+        )
+        self.assertEqual([u.id for u in cleared_19], [u_early.id])
+        s_early = await self.db.get_presence_sessions(u_early.id, work_date)
+        s_default = await self.db.get_presence_sessions(u_default.id, work_date)
+        s_late = await self.db.get_presence_sessions(u_late.id, work_date)
+        self.assertEqual(s_early[-1].end_time, "19:00")
+        self.assertEqual(s_early[-1].end_marked_by, "auto")
+        self.assertIsNone(s_default[-1].end_time)
+        self.assertIsNone(s_late[-1].end_time)
+
+        # 2) At 22:05 -> ONLY u_default is cleared (u_late is NOT prematurely cleared!)
+        cleared_22 = await run_auto_clear_presence_if_due(
+            self.db, self.settings, now=datetime(2026, 12, 18, 22, 5, tzinfo=tz)
+        )
+        self.assertEqual([u.id for u in cleared_22], [u_default.id])
+        s_default = await self.db.get_presence_sessions(u_default.id, work_date)
+        s_late = await self.db.get_presence_sessions(u_late.id, work_date)
+        self.assertEqual(s_default[-1].end_time, "22:00")
+        self.assertEqual(s_default[-1].end_marked_by, "auto")
+        self.assertIsNone(s_late[-1].end_time)
+
+        # 3) At 23:05 -> u_late is cleared
+        cleared_23 = await run_auto_clear_presence_if_due(
+            self.db, self.settings, now=datetime(2026, 12, 18, 23, 5, tzinfo=tz)
+        )
+        self.assertEqual([u.id for u in cleared_23], [u_late.id])
+        s_late = await self.db.get_presence_sessions(u_late.id, work_date)
+        self.assertEqual(s_late[-1].end_time, "23:00")
+        self.assertEqual(s_late[-1].end_marked_by, "auto")
+
+        # 4) Calling again at 23:10 does not double-clear anyone
+        cleared_again = await run_auto_clear_presence_if_due(
+            self.db, self.settings, now=datetime(2026, 12, 18, 23, 10, tzinfo=tz)
+        )
+        self.assertEqual(cleared_again, [])
+
+    async def test_delete_user_wipes_account_and_fsm_for_reregistration(self) -> None:
+        tg_id = 30099
+        u = await self.db.register_user(
+            tg_id,
+            "Алексей Возвратный",
+            language="ru",
+            department_key="it",
+            position_key="it_specialist",
+        )
+        # Seed a Telegram FSM state for this user
+        await self.db.conn.execute(
+            "INSERT INTO fsm_states (key, state, data) VALUES (?, ?, ?)",
+            (f"12345:{tg_id}:{tg_id}", "SomeState:active", "{}"),
+        )
+        await self.db.conn.commit()
+
+        deleted = await self.db.delete_user(u.id)
+        self.assertTrue(deleted)
+
+        # User and FSM state are completely gone
+        self.assertIsNone(await self.db.get_user_by_telegram_id(tg_id))
+        cur = await self.db.conn.execute("SELECT key FROM fsm_states WHERE key LIKE ?", (f"%:{tg_id}:%",))
+        self.assertIsNone(await cur.fetchone())
+
+        # Returning employee can cleanly register again from scratch
+        u_new = await self.db.register_user(
+            tg_id,
+            "Алексей Возвратный",
+            language="ru",
+            department_key="legal",
+            position_key="junior_lawyer",
+        )
+        self.assertEqual(u_new.telegram_id, tg_id)
+        self.assertEqual(u_new.department_key, "legal")
 
 
 if __name__ == "__main__":

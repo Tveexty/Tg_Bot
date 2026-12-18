@@ -87,6 +87,11 @@ test('preview server responds to /, /admin, /invite, /invite/qr.js, /health, and
     assert.match(html, /bottomTabBar/);
     assert.match(html, /btnTopbarAssistant/);
     assert.match(html, /topbar-clock-pill/);
+    assert.match(html, /btnLangTrigger/);
+    assert.match(html, /langPopoverMenu/);
+    assert.match(html, /assistantQuickGrid/);
+    assert.match(html, /action-rich-btn/);
+    assert.match(html, /onbNameHint/);
     assert.match(html, /leaveDatePresets/);
     assert.match(html, /calNoteForm/);
     assert.doesNotMatch(html, /homeAssistantCard/);
@@ -132,6 +137,9 @@ test('preview server responds to /, /admin, /invite, /invite/qr.js, /health, and
     assert.match(adminHtml, /btnRepPrintDirect/);
     assert.match(adminHtml, /btnExportSettingsJson/);
     assert.match(adminHtml, /custWorkDays/);
+    assert.match(adminHtml, /thAutoClear/);
+    assert.match(adminHtml, /userAutoClearModal/);
+    assert.match(adminHtml, /deleteUserModal/);
 
     const apiAdminRes = await fetch(`${base}/api/admin/timesheet`);
     assert.equal(apiAdminRes.status, 401);

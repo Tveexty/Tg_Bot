@@ -85,6 +85,7 @@ class User:
     registered_date: str | None = None
     department_key: str = ""
     position_key: str = ""
+    auto_clear_time: str | None = None
 
     @property
     def is_admin(self) -> bool:
@@ -592,6 +593,10 @@ class Database:
                 await self.conn.execute(
                     "ALTER TABLE users ADD COLUMN position_key TEXT NOT NULL DEFAULT '';"
                 )
+            if "auto_clear_time" not in user_cols:
+                await self.conn.execute(
+                    "ALTER TABLE users ADD COLUMN auto_clear_time TEXT;"
+                )
 
             # Миграция старых БД: снимаем NOT NULL с users.telegram_id для профилей, добавленных админом
             tg_col = user_cols.get("telegram_id")
@@ -709,6 +714,8 @@ class Database:
         raw_reg = row["registered_date"] if "registered_date" in keys else None
         dept_key = str(row["department_key"] or "") if "department_key" in keys else ""
         pos_key = str(row["position_key"] or "") if "position_key" in keys else ""
+        raw_ac = row["auto_clear_time"] if "auto_clear_time" in keys else None
+        ac_time = str(raw_ac).strip() if raw_ac and str(raw_ac).strip() else None
         return User(
             id=int(row["id"]),
             telegram_id=int(raw_tg) if raw_tg is not None else None,
@@ -719,6 +726,7 @@ class Database:
             registered_date=str(raw_reg)[:10] if raw_reg else None,
             department_key=dept_key,
             position_key=pos_key,
+            auto_clear_time=ac_time,
         )
 
     @staticmethod
@@ -1390,14 +1398,68 @@ class Database:
         await self.set_app_setting("portal_customization", json.dumps(merged, ensure_ascii=False))
         return merged
 
+    async def set_user_auto_clear_time(
+        self,
+        user_id: int,
+        auto_clear_time: str | None,
+    ) -> User | None:
+        """Устанавливает индивидуальное время авто-сброса (раньше/позже общего) или сбрасывает на общее (None)."""
+        cleaned = str(auto_clear_time or "").strip()
+        norm_val: str | None = None
+        if cleaned:
+            norm_val = normalize_arrival_hhmm(cleaned)
+        async with self._lock:
+            cursor = await self.conn.execute(
+                "UPDATE users SET auto_clear_time = ? WHERE id = ?",
+                (norm_val, user_id),
+            )
+            await self.conn.commit()
+            if cursor.rowcount <= 0:
+                return None
+        return await self.get_user_by_id(user_id)
+
     async def delete_user(self, user_id: int) -> bool:
+        """
+        Полностью удаляет учётную запись сотрудника и сбрасывает его FSM-состояние в Telegram,
+        чтобы при повторном входе он обязан был пройти регистрацию заново.
+        """
+        target = await self.get_user_by_id(user_id)
+        if target is None:
+            return False
         async with self._lock:
             cursor = await self.conn.execute(
                 "DELETE FROM users WHERE id = ?",
                 (user_id,),
             )
+            if target.telegram_id is not None:
+                tg_str = str(target.telegram_id)
+                await self.conn.execute(
+                    "DELETE FROM fsm_states WHERE key LIKE ? OR key LIKE ?",
+                    (f"%:{tg_str}:%", f"%:{tg_str}"),
+                )
             await self.conn.commit()
             return cursor.rowcount > 0
+
+    async def get_custom_auto_clear_ran_ids(self, work_date: str) -> set[int]:
+        raw = await self.get_app_setting("auto_clear_custom_runs")
+        if not raw:
+            return set()
+        try:
+            data = json.loads(raw)
+        except Exception:
+            return set()
+        if not isinstance(data, dict) or data.get("date") != work_date:
+            return set()
+        ids = data.get("user_ids") or []
+        return {int(x) for x in ids if isinstance(x, (int, str)) and str(x).isdigit()}
+
+    async def mark_custom_auto_clear_ran(self, work_date: str, user_ids: list[int] | set[int]) -> None:
+        existing = await self.get_custom_auto_clear_ran_ids(work_date)
+        merged = sorted(existing | {int(uid) for uid in user_ids if int(uid) > 0})
+        await self.set_app_setting(
+            "auto_clear_custom_runs",
+            json.dumps({"date": work_date, "user_ids": merged}),
+        )
 
     # ------------------------------------------------------------------
     # Queries for work days, segments, absences

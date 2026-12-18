@@ -52,6 +52,7 @@ from org_structure import (
     get_position_label,
     validate_dept_position,
 )
+from services.activity_log import is_valid_fio, log_activity, validate_and_normalize_fio
 from services.chat_cleaner import (
     clear_reply_keyboard_quietly,
     replace_ui_message,
@@ -87,16 +88,7 @@ class UserStates(StatesGroup):
 
 
 def _is_valid_full_name(text: str) -> bool:
-    cleaned = " ".join(text.split())
-    if len(cleaned) < 3 or len(cleaned) > 100:
-        return False
-    if cleaned.startswith("/"):
-        return False
-    parts = cleaned.split(" ")
-    if len(parts) < 2:
-        return False
-    alpha_parts = sum(1 for part in parts if any(ch.isalpha() for ch in part))
-    return alpha_parts >= 2
+    return is_valid_fio(text)
 
 
 def _err_text(exc: ValueError, lang: str) -> str:
@@ -455,8 +447,8 @@ async def process_registration_name(
         return
     data = await state.get_data()
     lang = normalize_lang(str(data.get("language") or detect_lang(message.from_user.language_code)))
-    full_name = " ".join(message.text.split())
-    if not _is_valid_full_name(full_name):
+    ok_fio, full_name = validate_and_normalize_fio(message.text)
+    if not ok_fio:
         await _reply_clean(
             message,
             db,
@@ -662,6 +654,12 @@ async def _finish_registration(
             await sync_chat_menu_button_for_user(
                 callback.bot, settings, user.telegram_id, user.language
             )
+    log_activity(
+        "BOT",
+        "РЕГИСТРАЦИЯ (привязка профиля)" if claimed else "РЕГИСТРАЦИЯ",
+        user=user,
+        details=f"отдел={user.department_key or '—'}, должность={user.position_key or '—'}",
+    )
 
 
 @router.callback_query(F.data == "reg:confirm")
@@ -1907,6 +1905,7 @@ async def handle_return_to_office(
         kb = await _build_user_menu(user, db)
         await _reply_clean(message, db, f"ℹ️ {_err_text(exc, user.language)}", reply_markup=kb)
         return
+    log_activity("BOT", "ВЕРНУЛСЯ В ОФИС", user=user, details=f"дата={ex.work_date}, {ex.duration_minutes or 0} мин")
 
     resolved = await report_service.timesheet.resolve_user_day(user.id, ex.work_date)
     dur_str = format_duration_loc(ex.duration_minutes or 0, user.language)
@@ -2080,6 +2079,12 @@ async def _run_chat_assistant_command(
             summary=result.get("summary", ""),
             action_taken=result.get("action_taken", ""),
         )
+    log_activity(
+        "BOT",
+        f"АССИСТЕНТ ({result.get('action_taken') or 'reply'})",
+        user=user,
+        details=f"запрос: «{cleaned[:80]}»",
+    )
     return result
 
 

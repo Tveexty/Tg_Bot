@@ -42,6 +42,7 @@ from org_structure import (
     serialize_org_catalog,
     validate_dept_position,
 )
+from services.activity_log import is_valid_fio, log_activity, validate_and_normalize_fio
 from services.chat_cleaner import replace_ui_message, sync_chat_menu_button_for_user
 from services.reports import ReportService
 from services.timesheet_service import (
@@ -57,16 +58,7 @@ _MAX_INIT_DATA_AGE_SECONDS = 86400  # 24 часа
 
 
 def _is_valid_full_name(text: str) -> bool:
-    cleaned = " ".join(text.split())
-    if len(cleaned) < 3 or len(cleaned) > 100:
-        return False
-    if cleaned.startswith("/"):
-        return False
-    parts = cleaned.split(" ")
-    if len(parts) < 2:
-        return False
-    alpha_parts = sum(1 for part in parts if any(ch.isalpha() for ch in part))
-    return alpha_parts >= 2
+    return is_valid_fio(text)
 
 
 def _err_text(exc: ValueError, lang: str) -> str:
@@ -1010,11 +1002,13 @@ def register_webapp_routes(
                 )
             claimed = True
         else:
-            if not _is_valid_full_name(full_name):
+            ok_fio, norm_fio = validate_and_normalize_fio(full_name)
+            if not ok_fio:
                 return web.json_response(
                     {"ok": False, "error": t("reg_invalid_name", lang)},
                     status=400,
                 )
+            full_name = norm_fio
             if not validate_dept_position(org_catalog_raw, department_key, position_key):
                 return web.json_response(
                     {"ok": False, "error": t("err_invalid_dept_pos", lang)},
@@ -1081,6 +1075,12 @@ def register_webapp_routes(
                 work_start=settings.work_start_str,
                 work_end=settings.work_end_str,
             )
+        log_activity(
+            "MINI APP",
+            "РЕГИСТРАЦИЯ (привязка профиля)" if claimed else "РЕГИСТРАЦИЯ",
+            user=user,
+            details=f"отдел={user.department_key or '—'}, должность={user.position_key or '—'}",
+        )
         _schedule_chat_sync(bot, db, settings, user, chat_text)
         state = await _build_state_payload(parsed, db, settings, report_service)
         state["claimed_profile"] = claimed
@@ -1141,6 +1141,14 @@ def register_webapp_routes(
         except ValueError as exc:
             return web.json_response({"ok": False, "error": _err_text(exc, lang)}, status=400)
 
+        log_activity(
+            "MINI APP",
+            f"ЗАЯВКА ({event_type})",
+            user=user,
+            details=f"{start_date}..{end_date}, режим={day_scope}"
+            + (f" {start_time}-{end_time}" if start_time and end_time else "")
+            + (f", комм.: «{comment}»" if comment else ""),
+        )
         month_param = start_date[:7] if len(start_date) >= 7 else None
         state = await _build_state_payload(
             parsed, db, settings, report_service, month_param=month_param
@@ -1157,6 +1165,7 @@ def register_webapp_routes(
         deleted = await db.cancel_leave_event(event_id, user_id=user.id)
         if deleted is None:
             return web.json_response({"ok": False, "error": "Not found"}, status=404)
+        log_activity("MINI APP", "ОТМЕНА ЗАЯВКИ", user=user, details=f"id={event_id}")
         state = await _build_state_payload(parsed, db, settings, report_service)
         return web.json_response(state, headers=_no_cache_headers())
 
@@ -1190,6 +1199,12 @@ def register_webapp_routes(
                 )
             except ValueError as exc:
                 return web.json_response({"ok": False, "error": _err_text(exc, lang)}, status=400)
+            log_activity(
+                "MINI APP",
+                "ВЫХОД ИЗ ОФИСА (не вернётся)",
+                user=user,
+                details=f"режим={after_exit_mode}, дата={work_date}" + (f", комм.: «{comment}»" if comment else ""),
+            )
             state = await _build_state_payload(parsed, db, settings, report_service)
             return web.json_response(state, headers=_no_cache_headers())
 
@@ -1258,6 +1273,14 @@ def register_webapp_routes(
         except ValueError as exc:
             return web.json_response({"ok": False, "error": _err_text(exc, lang)}, status=400)
 
+        log_activity(
+            "MINI APP",
+            f"ВЫХОД ИЗ ОФИСА ({reason_type})",
+            user=user,
+            details=f"дата={work_date}, вернётся=да"
+            + (f", {duration_minutes} мин" if duration_minutes else "")
+            + (f", комм.: «{comment}»" if comment else ""),
+        )
         state = await _build_state_payload(parsed, db, settings, report_service)
         return web.json_response(state, headers=_no_cache_headers())
 
@@ -1293,6 +1316,7 @@ def register_webapp_routes(
         except ValueError as exc:
             return web.json_response({"ok": False, "error": _err_text(exc, lang)}, status=400)
 
+        log_activity("MINI APP", "ДОБАВИЛ EXTRA-ЧАСЫ", user=user, details=f"дата={work_date}, мин={duration_minutes or 0}")
         month_param = work_date[:7] if len(work_date) >= 7 else None
         state = await _build_state_payload(
             parsed, db, settings, report_service, month_param=month_param
@@ -1309,6 +1333,7 @@ def register_webapp_routes(
         deleted = await db.delete_extra_hours(extra_id, user_id=user.id)
         if deleted is None:
             return web.json_response({"ok": False, "error": "Not found"}, status=404)
+        log_activity("MINI APP", "УДАЛИЛ EXTRA-ЧАСЫ", user=user, details=f"id={extra_id}")
         state = await _build_state_payload(parsed, db, settings, report_service)
         return web.json_response(state, headers=_no_cache_headers())
 
@@ -1321,6 +1346,7 @@ def register_webapp_routes(
             await db.add_calendar_note(user.id, note_date, text)
         except ValueError as exc:
             return web.json_response({"ok": False, "error": str(exc)}, status=400)
+        log_activity("MINI APP", "ЗАМЕТКА В КАЛЕНДАРЕ", user=user, details=f"дата={note_date}")
         month_param = str(body.get("month") or note_date[:7]).strip()
         state = await _build_state_payload(
             parsed, db, settings, report_service, month_param=month_param
@@ -1361,6 +1387,7 @@ def register_webapp_routes(
         except ValueError as exc:
             return web.json_response({"ok": False, "error": _err_text(exc, lang)}, status=400)
 
+        log_activity("MINI APP", "ВЕРНУЛСЯ В ОФИС", user=user, details=f"время={now.strftime('%H:%M')}")
         state = await _build_state_payload(parsed, db, settings, report_service)
         return web.json_response(state, headers=_no_cache_headers())
 
@@ -1490,6 +1517,7 @@ def register_webapp_routes(
             force_present=True,
             now=now,
         )
+        log_activity("MINI APP", "ПРИХОД НА РАБОТУ", user=user, details=f"время={hm}")
         state = await _build_state_payload(parsed, db, settings, report_service)
         return web.json_response(state, headers=_no_cache_headers())
 
@@ -1508,6 +1536,7 @@ def register_webapp_routes(
             actor_telegram_id=user.telegram_id,
             now=now,
         )
+        log_activity("MINI APP", "УШЁЛ С РАБОТЫ", user=user, details=f"время={hm}")
         state = await _build_state_payload(parsed, db, settings, report_service)
         return web.json_response(state, headers=_no_cache_headers())
 
@@ -1516,6 +1545,7 @@ def register_webapp_routes(
         user = await _require_registered(parsed)
         now = settings.now()
         await db.clear_departure(user.id, now.date().isoformat(), now=now)
+        log_activity("MINI APP", "ОТМЕНА УХОДА (ещё на работе)", user=user)
         state = await _build_state_payload(parsed, db, settings, report_service)
         return web.json_response(state, headers=_no_cache_headers())
 
@@ -1817,6 +1847,7 @@ def register_webapp_routes(
                         "today_status": trd.status if trd else "no_data",
                         "today_departure": today_dep,
                         "today_departure_by": today_dep_by,
+                        "auto_clear_time": u.auto_clear_time,
                     },
                     "total_worked_hours": round(sum_worked_min / 60.0, 2),
                     "total_deducted_hours": round(sum_deduct_min / 60.0, 2),
@@ -2311,12 +2342,41 @@ def register_webapp_routes(
         except (TypeError, ValueError):
             return web.json_response({"ok": False, "error": "Invalid user_id"}, status=400)
         full_name = " ".join(str(body.get("full_name") or "").split())
-        if not _is_valid_full_name(full_name):
-            return web.json_response({"ok": False, "error": "Invalid full name"}, status=400)
-        updated = await db.update_user_full_name(user_id, full_name)
+        ok_fio, norm_fio = validate_and_normalize_fio(full_name)
+        if not ok_fio:
+            return web.json_response({"ok": False, "error": "Invalid full name (FIO only)"}, status=400)
+        updated = await db.update_user_full_name(user_id, norm_fio)
         if updated is None:
             return web.json_response({"ok": False, "error": "Not found"}, status=404)
+        log_activity("HR ADMIN", "ПЕРЕИМЕНОВАЛ СОТРУДНИКА", actor="HR", details=f"id={user_id} → {updated.full_name}")
         return web.json_response({"ok": True, "full_name": updated.full_name})
+
+    async def api_admin_user_auto_clear(request: web.Request) -> web.Response:
+        body = await _read_json_body(request)
+        admin_tg_id, _ = await _authenticate_admin(request, db, settings, body)
+        try:
+            user_id = int(body.get("user_id") or 0)
+        except (TypeError, ValueError):
+            return web.json_response({"ok": False, "error": "Invalid user_id"}, status=400)
+        raw_time = body.get("auto_clear_time")
+        clean_time = str(raw_time or "").strip() or None
+        try:
+            updated = await db.set_user_auto_clear_time(user_id, clean_time)
+        except ValueError as exc:
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
+        if updated is None:
+            return web.json_response({"ok": False, "error": "Not found"}, status=404)
+        actor_lbl = f"HR (tg:{admin_tg_id})" if admin_tg_id else "HR (web)"
+        log_activity(
+            "HR ADMIN",
+            "ИЗМЕНИЛ АВТО-СБРОС СОТРУДНИКА",
+            actor=actor_lbl,
+            details=f"{updated.full_name} → {updated.auto_clear_time or 'по умолчанию (общий)'}",
+        )
+        return web.json_response(
+            {"ok": True, "user_id": updated.id, "auto_clear_time": updated.auto_clear_time},
+            headers=_no_cache_headers(),
+        )
 
     async def api_admin_delete_user(request: web.Request) -> web.Response:
         body = await _read_json_body(request)
@@ -2335,6 +2395,13 @@ def register_webapp_routes(
         ok = await db.delete_user(user_id)
         if not ok:
             return web.json_response({"ok": False, "error": "Not found"}, status=404)
+        actor_lbl = f"HR (tg:{admin_tg_id})" if admin_tg_id else "HR (web)"
+        log_activity(
+            "HR ADMIN",
+            "УДАЛИЛ УЧЁТНУЮ ЗАПИСЬ (нужна повторная регистрация)",
+            actor=actor_lbl,
+            details=f"{target.full_name} (id={target.id}, tg={target.telegram_id or 'не привязан'})",
+        )
         return web.json_response({"ok": True})
 
     async def api_admin_export(request: web.Request) -> web.Response:
@@ -2677,6 +2744,7 @@ def register_webapp_routes(
     app.router.add_post("/api/admin/extra/delete", api_admin_extra_delete)
     app.router.add_post("/api/admin/user/start-date", api_admin_update_start_date)
     app.router.add_post("/api/admin/user/rename", api_admin_rename_user)
+    app.router.add_post("/api/admin/user/auto-clear", api_admin_user_auto_clear)
     app.router.add_post("/api/admin/user/delete", api_admin_delete_user)
     app.router.add_post("/api/admin/presence/clear-one", api_admin_clear_one_presence)
     app.router.add_post("/api/admin/presence/clear-all", api_admin_clear_all_presence)

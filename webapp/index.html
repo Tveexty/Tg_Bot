@@ -118,8 +118,8 @@
     <div class="portal-main">
       <header class="portal-topbar">
         <div class="topbar-left">
-          <div class="topbar-clock-pill" aria-label="Current time">
-            <svg class="topbar-clock-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <div class="topbar-clock-pill topbar-clock-lg" aria-label="Current time">
+            <svg class="topbar-clock-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="9.5" />
               <polyline points="12 7 12 12 15.5 14" />
             </svg>
@@ -130,13 +130,6 @@
         </div>
 
         <div class="topbar-right">
-          <button type="button" class="topbar-icon-btn assistant-btn" id="btnTopbarAssistant" aria-label="Ассистент" title="Ассистент">
-            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-              <path d="M8 10h8M8 13.5h5" />
-            </svg>
-          </button>
-
           <button type="button" class="topbar-icon-btn" id="btnTopbarInfo" aria-label="Инструкция" title="Инструкция">
             <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="10" />
@@ -145,11 +138,43 @@
             </svg>
           </button>
 
-          <div class="lang-segmented" id="headerLangSwitch" role="group" aria-label="Language">
-            <button type="button" class="lang-btn" data-lang="ru">RU</button>
-            <button type="button" class="lang-btn" data-lang="ro">RO</button>
-            <button type="button" class="lang-btn" data-lang="en">EN</button>
+          <div class="lang-popover-wrap" id="headerLangSwitch">
+            <button type="button" class="lang-capsule-btn" id="btnLangTrigger" aria-haspopup="listbox" aria-expanded="false" aria-label="Language">
+              <svg class="lang-globe-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9.5" />
+                <line x1="2.5" y1="12" x2="21.5" y2="12" />
+                <path d="M12 2.5a14.5 14.5 0 0 1 0 19 14.5 14.5 0 0 1 0-19z" />
+              </svg>
+              <span class="lang-capsule-code" id="langActiveCode">RU</span>
+              <svg class="lang-chevron-icon" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </button>
+            <div class="lang-popover-menu hidden" id="langPopoverMenu" role="listbox" aria-label="Select language">
+              <button type="button" class="lang-opt-btn active" data-lang="ru" role="option">
+                <span class="lang-opt-badge">RU</span>
+                <span class="lang-opt-label">Русский</span>
+                <span class="lang-opt-check" aria-hidden="true">✓</span>
+              </button>
+              <button type="button" class="lang-opt-btn" data-lang="ro" role="option">
+                <span class="lang-opt-badge">RO</span>
+                <span class="lang-opt-label">Română</span>
+                <span class="lang-opt-check" aria-hidden="true">✓</span>
+              </button>
+              <button type="button" class="lang-opt-btn" data-lang="en" role="option">
+                <span class="lang-opt-badge">EN</span>
+                <span class="lang-opt-label">English</span>
+                <span class="lang-opt-check" aria-hidden="true">✓</span>
+              </button>
+            </div>
           </div>
+
+          <button type="button" class="topbar-icon-btn assistant-btn" id="btnTopbarAssistant" aria-label="Ассистент" title="Ассистент">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+              <path d="M8 10h8M8 13.5h5" />
+            </svg>
+          </button>
 
           <button type="button" class="topbar-icon-btn" id="btnToggleTheme" aria-label="Toggle theme" title="Theme">
             <svg id="iconMoon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -202,8 +227,9 @@
 
           <form id="onboardingForm" class="onb-form" novalidate>
             <div class="form-group">
-              <label for="onbFullNameInput" class="form-label" id="onbNameLabel">1. Имя и Фамилия</label>
+              <label for="onbFullNameInput" class="form-label" id="onbNameLabel">1. Фамилия и Имя (только ФИО)</label>
               <input type="text" id="onbFullNameInput" class="input" maxlength="100" autocomplete="name" placeholder="Например: Alina Degteva" />
+              <span class="field-hint" id="onbNameHint" data-i18n="onbNameHint">Укажите только настоящие Фамилию и Имя — без никнеймов, цифр и @username.</span>
             </div>
 
             <div class="form-group">
@@ -275,10 +301,22 @@
               <div class="status-meta-strip" id="heroMetaStrip"></div>
 
               <div class="presence-actions">
-                <button type="button" class="btn btn-primary" id="btnCheckIn">Присутствую на работе</button>
-                <button type="button" class="btn btn-outline hidden" id="btnCheckOut">Я ушёл</button>
-                <button type="button" class="btn btn-outline hidden" id="btnUndoCheckOut">Я ещё на работе</button>
-                <button type="button" class="btn btn-gold-outline" id="btnOpenExitModal">Выход из офиса</button>
+                <button type="button" class="btn btn-primary action-rich-btn" id="btnCheckIn">
+                  <span class="action-btn-title" data-i18n="checkInBtn">Присутствую на работе</span>
+                  <span class="action-btn-sub" data-i18n="checkInBtnSub">Отметить приход в офис</span>
+                </button>
+                <button type="button" class="btn btn-outline action-rich-btn hidden" id="btnCheckOut">
+                  <span class="action-btn-title" data-i18n="checkOutBtn">Я ушёл</span>
+                  <span class="action-btn-sub" data-i18n="checkOutBtnSub">Завершить рабочий день</span>
+                </button>
+                <button type="button" class="btn btn-outline action-rich-btn hidden" id="btnUndoCheckOut">
+                  <span class="action-btn-title" data-i18n="undoCheckOutBtn">Я ещё на работе</span>
+                  <span class="action-btn-sub" data-i18n="undoCheckOutBtnSub">Отменить завершение дня</span>
+                </button>
+                <button type="button" class="btn btn-gold-outline action-rich-btn" id="btnOpenExitModal">
+                  <span class="action-btn-title" data-i18n="exitBtn">Выход из офиса</span>
+                  <span class="action-btn-sub" data-i18n="exitBtnSub">Отлучиться / остаток удалённо</span>
+                </button>
               </div>
             </article>
 
@@ -290,7 +328,7 @@
                 </span>
                 <div class="cat-text">
                   <strong data-i18n="catVacation">Отпуск</strong>
-                  <span class="cat-sub" data-i18n="catVacationSub">Весь день / часть дня</span>
+                  <span class="cat-sub" data-i18n="catVacationSub">Несколько дней / часть дня</span>
                 </div>
               </button>
 
@@ -300,7 +338,7 @@
                 </span>
                 <div class="cat-text">
                   <strong data-i18n="catMedical">Больничный</strong>
-                  <span class="cat-sub" data-i18n="catMedicalSub">1+ день / часть дня</span>
+                  <span class="cat-sub" data-i18n="catMedicalSub">Несколько дней / часть дня</span>
                 </div>
               </button>
 
@@ -310,7 +348,7 @@
                 </span>
                 <div class="cat-text">
                   <strong data-i18n="catRemote">Удалёнка</strong>
-                  <span class="cat-sub" data-i18n="catRemoteSub">День / остаток дня</span>
+                  <span class="cat-sub" data-i18n="catRemoteSub">Несколько дней / остаток дня</span>
                 </div>
               </button>
 
@@ -429,6 +467,10 @@
                 </div>
                 <button type="button" class="btn btn-outline btn-sm" id="btnClearAssistant" data-i18n="clearChat">Очистить</button>
               </div>
+              <div class="assistant-quick-box" id="assistantQuickBox">
+                <span class="assistant-quick-label" data-i18n="assistantQuickTitle">Быстрые команды (нажмите — отправится сразу)</span>
+                <div id="assistantQuickGrid" class="assistant-quick-grid"></div>
+              </div>
               <div id="assistantMessages" class="chat-feed"></div>
               <form id="assistantForm" class="chat-form">
                 <input type="text" id="assistantInput" class="input" maxlength="500" placeholder="Напишите сообщение..." autocomplete="off" />
@@ -491,7 +533,7 @@
         <div class="form-group">
           <span class="form-label" data-i18n="leaveScopeLabel">Формат дня</span>
           <div class="segmented-control" id="leaveScopeSwitch">
-            <button type="button" class="seg-btn active" data-scope="full" data-i18n="scopeFull">Весь день</button>
+            <button type="button" class="seg-btn active" data-scope="full" data-i18n="scopeFull">Несколько дней</button>
             <button type="button" class="seg-btn" data-scope="partial" data-i18n="scopePartial">Часть дня</button>
             <button type="button" class="seg-btn" data-scope="rest_of_day" data-i18n="scopeRest">Остаток дня</button>
           </div>

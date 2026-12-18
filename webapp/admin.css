@@ -999,3 +999,133 @@ body.no-late-highlight .late-time-flag {
   cursor: pointer;
 }
 
+/* ============================================================
+   Per-Employee Auto-Clear Badges & Account Deletion Modal
+   ============================================================ */
+.form-hint {
+  margin-top: 5px;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.emp-actions-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+.emp-actions-cell .btn {
+  white-space: nowrap;
+}
+
+.ac-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.14s, background 0.14s, color 0.14s;
+}
+.ac-badge:hover {
+  border-color: var(--navy);
+  color: var(--text);
+}
+.ac-badge.custom {
+  background: var(--navy-soft);
+  border-color: rgba(27, 50, 88, 0.35);
+  color: var(--navy);
+}
+[data-theme="dark"] .ac-badge.custom {
+  color: #93C5FD;
+  border-color: rgba(147, 197, 253, 0.35);
+}
+
+.uac-presets-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.uac-preset-btn {
+  padding: 7px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s, color 0.14s, border-color 0.14s;
+}
+.uac-preset-btn:hover {
+  border-color: var(--navy);
+  color: var(--text);
+}
+.uac-preset-btn.active {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: #FFFFFF;
+}
+
+.uac-time-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.uac-time-input-row .input {
+  flex: 1;
+}
+
+.btn-danger {
+  background: #DC2626;
+  border-color: #DC2626;
+  color: #FFFFFF;
+}
+.btn-danger:hover {
+  background: #B91C1C;
+  border-color: #B91C1C;
+}
+.btn-danger-outline {
+  background: transparent;
+  border: 1px solid rgba(220, 38, 38, 0.35);
+  color: #DC2626;
+}
+.btn-danger-outline:hover {
+  background: rgba(220, 38, 38, 0.08);
+  border-color: #DC2626;
+}
+[data-theme="dark"] .btn-danger-outline {
+  color: #FCA5A5;
+  border-color: rgba(252, 165, 165, 0.35);
+}
+
+.delete-warn-box {
+  background: rgba(220, 38, 38, 0.07);
+  border: 1px solid rgba(220, 38, 38, 0.25);
+  border-radius: 10px;
+  padding: 13px 14px;
+  margin-bottom: 16px;
+}
+.delete-warn-box strong {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 5px;
+}
+.delete-warn-box p {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+

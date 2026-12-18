@@ -134,14 +134,16 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "reg_enter_name": (
             "👋 Добро пожаловать в бот учёта рабочего времени!\n\n"
             "🕘 Стандартный график: <b>{work_start} – {work_end}</b> ({timezone}).\n\n"
-            "Введите ваши <b>Имя и Фамилию</b> (например: <i>Максим Кистол</i>):"
+            "Введите ваши <b>настоящие Фамилию и Имя (ФИО)</b> — только буквы, без никнеймов, цифр и @username "
+            "(например: <i>Максим Кистол</i>):"
         ),
         "reg_edit_name_prompt": (
-            "✏️ Введите исправленные <b>Имя и Фамилию</b> (например: <i>Максим Кистол</i>):"
+            "✏️ Введите исправленные <b>Фамилию и Имя (ФИО)</b> — только буквы, без никнеймов "
+            "(например: <i>Максим Кистол</i>):"
         ),
         "reg_invalid_name": (
-            "⚠️ Пожалуйста, введите корректные <b>Имя и Фамилию</b> через пробел "
-            "(например: <i>Максим Кистол</i>):"
+            "⚠️ Пожалуйста, укажите <b>только настоящие Фамилию и Имя (ФИО)</b> через пробел "
+            "— без никнеймов, цифр, символов и @username (например: <i>Максим Кистол</i>):"
         ),
         "reg_confirm_name": (
             "🔎 <b>Проверьте введённые данные:</b>\n\n"
@@ -180,7 +182,7 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
             "  🏠 <b>Не вернусь → Удалённо</b> — остаток дня из дома, часы сохраняются.\n"
             "  ⏱ <b>Не вернусь → Отсутствую</b> — вычитается остаток рабочего дня.\n\n"
             "🏖 <b>Отпуск</b> · 🏥 <b>Больничный</b> · 🏠 <b>Удалёнка</b>\n"
-            "• Выбирайте <b>Весь день</b>, <b>Период</b> или <b>Часть дня</b> (с — до).\n\n"
+            "• Выбирайте <b>Несколько дней</b>, <b>Период</b> или <b>Часть дня</b> (с — до).\n\n"
             "⚡ <b>Extra (Доп. часы)</b>\n"
             "• Фиксируйте переработки или выходной: дата, часы (или с — до) и задача.\n\n"
             "📅 <b>Календарь и 📝 Заметки</b>\n"
@@ -984,14 +986,16 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "reg_enter_name": (
             "👋 Welcome to the Attendance Tracking Bot!\n\n"
             "🕘 Standard schedule: <b>{work_start} – {work_end}</b> ({timezone}).\n\n"
-            "Please enter your <b>First and Last Name</b> (e.g.: <i>John Smith</i>):"
+            "Please enter your <b>real First and Last Name</b> only — letters only, no nicknames, digits, or @handles "
+            "(e.g.: <i>John Smith</i>):"
         ),
         "reg_edit_name_prompt": (
-            "✏️ Enter your corrected <b>First and Last Name</b> (e.g.: <i>John Smith</i>):"
+            "✏️ Enter your corrected <b>real First and Last Name</b> — letters only, no nicknames "
+            "(e.g.: <i>John Smith</i>):"
         ),
         "reg_invalid_name": (
-            "⚠️ Please enter a valid <b>First and Last Name</b> separated by a space "
-            "(e.g.: <i>John Smith</i>):"
+            "⚠️ Please enter your <b>real First and Last Name</b> separated by a space — "
+            "no nicknames, numbers, symbols, or @handles (e.g.: <i>John Smith</i>):"
         ),
         "reg_confirm_name": (
             "🔎 <b>Please check your details:</b>\n\n"
@@ -1030,7 +1034,7 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
             "  🏠 <b>Not returning → Remote</b> — rest of day from home, full hours kept.\n"
             "  ⏱ <b>Not returning → Absent</b> — remaining workday hours are deducted.\n\n"
             "🏖 <b>Vacation</b> · 🏥 <b>Sick Leave</b> · 🏠 <b>Remote</b>\n"
-            "• Choose <b>Full day</b>, <b>Date range</b>, or <b>Part of day</b> (from–to).\n\n"
+            "• Choose <b>Multiple days</b>, <b>Date range</b>, or <b>Part of day</b> (from–to).\n\n"
             "⚡ <b>Extra (Overtime)</b>\n"
             "• Log overtime or weekend work with date, hours (or from–to), and note.\n\n"
             "📅 <b>Calendar & 📝 Notes</b>\n"
@@ -1832,14 +1836,16 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "reg_enter_name": (
             "👋 Bine ați venit în botul de evidență a timpului de lucru!\n\n"
             "🕘 Program standard: <b>{work_start} – {work_end}</b> ({timezone}).\n\n"
-            "Introduceți <b>Prenumele și Numele</b> dvs. (de exemplu: <i>Ion Popescu</i>):"
+            "Introduceți <b>Numele și Prenumele real</b> — doar litere, fără porecle, cifre sau @username "
+            "(de exemplu: <i>Ion Popescu</i>):"
         ),
         "reg_edit_name_prompt": (
-            "✏️ Introduceți <b>Prenumele și Numele</b> corectate (de exemplu: <i>Ion Popescu</i>):"
+            "✏️ Introduceți <b>Numele și Prenumele real</b> corectat — doar litere, fără porecle "
+            "(de exemplu: <i>Ion Popescu</i>):"
         ),
         "reg_invalid_name": (
-            "⚠️ Vă rugăm să introduceți corect <b>Prenumele și Numele</b> separate prin spațiu "
-            "(de exemplu: <i>Ion Popescu</i>):"
+            "⚠️ Vă rugăm să introduceți <b>doar Numele și Prenumele real</b> separate prin spațiu — "
+            "fără porecle, cifre, simboluri sau @username (de exemplu: <i>Ion Popescu</i>):"
         ),
         "reg_confirm_name": (
             "🔎 <b>Verificați datele introduse:</b>\n\n"
@@ -1878,7 +1884,7 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
             "  🏠 <b>Nu revin → La distanță</b> — restul zilei de acasă, ore păstrate.\n"
             "  ⏱ <b>Nu revin → Absent</b> — se scad orele rămase din program.\n\n"
             "🏖 <b>Concediu</b> · 🏥 <b>Medical</b> · 🏠 <b>La distanță</b>\n"
-            "• Alegeți <b>Toată ziua</b>, <b>Perioadă</b> sau <b>Parte din zi</b> (de la — până la).\n\n"
+            "• Alegeți <b>Mai multe zile</b>, <b>Perioadă</b> sau <b>Parte din zi</b> (de la — până la).\n\n"
             "⚡ <b>Extra (Ore suplimentare)</b>\n"
             "• Adăugați ore suplimentare sau weekend cu dată, ore și comentariu.\n\n"
             "📅 <b>Calendar și 📝 Notițe</b>\n"

@@ -34,6 +34,7 @@ from database import Database, OverdueAbsence, User
 from handlers import admin_router, user_router
 from i18n import t
 from keyboards import set_default_webapp_url
+from services.activity_log import configure_console_logging, log_activity
 from services.reports import ReportService
 from services.webapp_api import register_webapp_routes
 
@@ -202,53 +203,7 @@ async def send_overdue_reminders_once(
     return sent_count
 
 
-async def run_auto_clear_presence_if_due(
-    db: Database,
-    settings: Settings,
-    *,
-    now: datetime | None = None,
-) -> list[User]:
-    """
-    Ежедневное автоматическое снятие присутствия в заданное время (по умолчанию 22:00).
-    Снимает присутствие только у тех, кто забыл отметить уход; те, кто работал после 18:00
-    и сам отметил уход (или был отмечен админом), сохраняют своё точное время ухода.
-    """
-    cfg = await db.get_auto_clear_settings()
-    if not cfg.get("enabled", True):
-        return []
-
-    now_dt = now or settings.now()
-    today_str = now_dt.date().isoformat()
-    now_hm = now_dt.strftime("%H:%M")
-    scheduled_hm = str(cfg.get("time") or "22:00")
-    last_run = cfg.get("last_run_date")
-
-    if last_run == today_str or now_hm < scheduled_hm:
-        return []
-
-    scope = str(cfg.get("scope") or "all").strip().lower()
-    raw_user_ids = cfg.get("user_ids") or []
-    target_user_ids: set[int] | None = None
-    if scope == "selected":
-        target_user_ids = {int(uid) for uid in raw_user_ids if int(uid) > 0}
-
-    cleared = await db.clear_all_active_presence(
-        work_date=today_str,
-        departure_time=scheduled_hm,
-        marked_by="auto",
-        actor_telegram_id=None,
-        target_user_ids=target_user_ids,
-        now=now_dt,
-    )
-    await db.set_app_setting("auto_clear_last_run_date", today_str)
-    logger.info(
-        "Авто-сброс присутствия выполнен за %s (%s, scope=%s): снято присутствие у %s сотр.",
-        today_str,
-        scheduled_hm,
-        scope,
-        len(cleared),
-    )
-    return cleared
+from services.auto_clear_service import run_auto_clear_presence_if_due
 
 
 async def reminder_loop(
@@ -694,11 +649,7 @@ async def main() -> None:
     with contextlib.suppress(Exception):
         sys.stderr.reconfigure(line_buffering=True)
 
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
-        stream=sys.stdout,
-    )
+    configure_console_logging()
 
     settings = load_settings(require_token=True)
     if not settings.admin_ids:

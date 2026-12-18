@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="/admin/style.css?v=12" />
+  <link rel="stylesheet" href="/admin/style.css?v=13" />
 </head>
 <body>
   <div class="admin-layout">
@@ -349,6 +349,7 @@
                       <th data-i18n="thDepartment">Департамент</th>
                       <th data-i18n="thRegDate">В учёте с</th>
                       <th data-i18n="thState">Статус</th>
+                      <th data-i18n="thAutoClear">Авто-сброс</th>
                       <th data-i18n="thActions">Действия</th>
                     </tr>
                   </thead>
@@ -968,6 +969,7 @@
         <div class="form-group">
           <label for="newEmpName" class="form-label" data-i18n="thFullName">Имя и фамилия</label>
           <input type="text" id="newEmpName" class="input" placeholder="Например: Maria Popescu" required />
+          <p class="form-hint" data-i18n="fioOnlyHint">Только настоящее ФИО (имя и фамилия), без никнеймов и цифр.</p>
         </div>
         <div class="form-group">
           <label for="newEmpDept" class="form-label" data-i18n="thDepartment">Департамент</label>
@@ -1049,9 +1051,77 @@
     </div>
   </div>
 
+  <!-- MODAL: Per-Employee Custom Auto-Clear Time -->
+  <div id="userAutoClearModal" class="modal-backdrop hidden">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="uacModalTitle">
+      <div class="modal-head">
+        <div>
+          <h3 id="uacModalTitle" data-i18n="uacModalTitle">Личное время авто-сброса</h3>
+          <p class="muted-meta" id="uacEmpName">—</p>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="userAutoClearModal">✕</button>
+      </div>
+      <form id="userAutoClearForm" class="modal-body">
+        <input type="hidden" id="uacUserId" />
+        <p class="muted-meta" id="uacModalDesc" data-i18n="uacModalDesc" style="margin-bottom:14px">
+          Установите более раннее или более позднее время авто-сброса присутствия для этого сотрудника либо верните общее время компании.
+        </p>
+        <div class="form-group">
+          <span class="form-label" data-i18n="uacPresetsLbl">Быстрый выбор</span>
+          <div class="uac-presets-row" id="uacPresetsRow">
+            <button type="button" class="uac-preset-btn" data-uac-time="" data-i18n="uacDefaultBtn">По умолчанию</button>
+            <button type="button" class="uac-preset-btn mono" data-uac-time="18:30">18:30</button>
+            <button type="button" class="uac-preset-btn mono" data-uac-time="19:00">19:00</button>
+            <button type="button" class="uac-preset-btn mono" data-uac-time="20:00">20:00</button>
+            <button type="button" class="uac-preset-btn mono" data-uac-time="21:00">21:00</button>
+            <button type="button" class="uac-preset-btn mono" data-uac-time="23:00">23:00</button>
+            <button type="button" class="uac-preset-btn mono" data-uac-time="23:30">23:30</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="uacTimeInput" class="form-label" data-i18n="uacCustomTimeLbl">Точное время (пусто = общее по компании)</label>
+          <div class="uac-time-input-row">
+            <input type="time" id="uacTimeInput" class="input mono" />
+            <button type="button" class="btn btn-outline btn-sm" id="btnUacResetDefault" data-i18n="uacDefaultBtn">По умолчанию</button>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-outline" data-close-modal="userAutoClearModal" data-i18n="cancelBtn">Отмена</button>
+          <button type="submit" class="btn btn-primary" data-i18n="saveBtn">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Delete Employee Account Confirmation -->
+  <div id="deleteUserModal" class="modal-backdrop hidden">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="delUserModalTitle">
+      <div class="modal-head">
+        <div>
+          <h3 id="delUserModalTitle" data-i18n="delUserModalTitle">Удалить учётную запись?</h3>
+          <p class="muted-meta" id="delUserEmpMeta">—</p>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="deleteUserModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="delUserId" />
+        <div class="delete-warn-box">
+          <strong id="delUserEmpName">—</strong>
+          <p id="delUserWarnText" data-i18n="delUserWarn">
+            Учётная запись и привязка Telegram будут удалены. Если сотрудник вернётся позже, ему нужно будет пройти регистрацию заново.
+          </p>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-outline" data-close-modal="deleteUserModal" data-i18n="cancelBtn">Отмена</button>
+          <button type="button" class="btn btn-danger" id="btnConfirmDeleteUser" data-i18n="delUserConfirmBtn">Удалить аккаунт</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="/admin/qr.js?v=12"></script>
-  <script src="/admin/app.js?v=12"></script>
+  <script src="/admin/qr.js?v=13"></script>
+  <script src="/admin/app.js?v=13"></script>
 </body>
 </html>

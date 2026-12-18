@@ -203,6 +203,21 @@
       resetBtn: 'Сбросить',
       deductedMinLbl: 'Вычет (мин)',
       overrideMinLbl: 'Ручные минуты (опц.)',
+      thAutoClear: 'Авто-сброс',
+      acDefaultShort: 'общ.',
+      btnAutoClearUser: 'Сброс',
+      uacModalTitle: 'Личное время авто-сброса',
+      uacModalDesc: 'Установите более раннее или более позднее время авто-сброса присутствия для этого сотрудника либо верните общее время компании.',
+      uacPresetsLbl: 'Быстрый выбор',
+      uacDefaultBtn: 'По умолчанию',
+      uacCustomTimeLbl: 'Точное время (пусто = общее по компании)',
+      delUserModalTitle: 'Удалить учётную запись?',
+      delUserWarn: 'Учётная запись и привязка Telegram будут удалены. Если сотрудник вернётся позже, ему нужно будет пройти регистрацию заново.',
+      delUserConfirmBtn: 'Удалить аккаунт',
+      userDeletedToast: 'Учётная запись сотрудника удалена',
+      userAutoClearSavedToast: 'Время авто-сброса обновлено',
+      fioOnlyHint: 'Только настоящее ФИО (имя и фамилия), без никнеймов и цифр.',
+      fioInvalidErr: 'Укажите настоящее ФИО (минимум имя и фамилия, только буквы без цифр и никнеймов).',
       statuses: { present: 'Присутствует', remote: 'Удалённо', concediu: 'Отпуск', medical: 'Больничный', absent: 'Отсутствует', weekend: 'Выходной', no_data: 'Нет данных' }
     },
     ro: {
@@ -393,6 +408,21 @@
       resetBtn: 'Resetează',
       deductedMinLbl: 'Reținut (min)',
       overrideMinLbl: 'Minute manuale (opț.)',
+      thAutoClear: 'Auto-reset',
+      acDefaultShort: 'implicit',
+      btnAutoClearUser: 'Auto-reset',
+      uacModalTitle: 'Ora personală de auto-reset',
+      uacModalDesc: 'Setați o oră mai devreme sau mai târziu pentru resetarea prezenței acestui angajat, sau reveniți la ora generală.',
+      uacPresetsLbl: 'Selecție rapidă',
+      uacDefaultBtn: 'Implicit',
+      uacCustomTimeLbl: 'Ora exactă (gol = ora generală)',
+      delUserModalTitle: 'Ștergeți contul angajatului?',
+      delUserWarn: 'Contul și conectarea Telegram vor fi șterse. Dacă angajatul revine ulterior, va trebui să se înregistreze din nou.',
+      delUserConfirmBtn: 'Șterge contul',
+      userDeletedToast: 'Contul angajatului a fost șters',
+      userAutoClearSavedToast: 'Ora de auto-reset a fost actualizată',
+      fioOnlyHint: 'Doar nume și prenume real, fără porecle sau cifre.',
+      fioInvalidErr: 'Introduceți numele și prenumele real (minim 2 cuvinte, doar litere).',
       statuses: { present: 'Prezent', remote: 'La distanță', concediu: 'Concediu', medical: 'Medical', absent: 'Absent', weekend: 'Weekend', no_data: 'Fără date' }
     },
     en: {
@@ -583,6 +613,21 @@
       resetBtn: 'Reset',
       deductedMinLbl: 'Deducted (min)',
       overrideMinLbl: 'Override mins (opt.)',
+      thAutoClear: 'Auto-Clear',
+      acDefaultShort: 'default',
+      btnAutoClearUser: 'Auto-clear',
+      uacModalTitle: 'Custom Auto-Clear Time',
+      uacModalDesc: 'Set an earlier or later presence auto-clear time for this employee, or revert to the company default.',
+      uacPresetsLbl: 'Quick Presets',
+      uacDefaultBtn: 'Company Default',
+      uacCustomTimeLbl: 'Exact time (empty = company default)',
+      delUserModalTitle: 'Delete employee account?',
+      delUserWarn: 'The account and Telegram link will be removed. If the employee returns later, they will need to register again from scratch.',
+      delUserConfirmBtn: 'Delete Account',
+      userDeletedToast: 'Employee account deleted',
+      userAutoClearSavedToast: 'Auto-clear time updated',
+      fioOnlyHint: 'Real full name only (first and last name), no nicknames or digits.',
+      fioInvalidErr: 'Enter a real full name (at least first and last name, letters only).',
       statuses: { present: 'Present', remote: 'Remote', concediu: 'Vacation', medical: 'Sick Leave', absent: 'Absent', weekend: 'Weekend', no_data: 'No data' }
     }
   };
@@ -915,16 +960,16 @@
     }
 
     const roster = [
-      { id: 1, full_name: 'Alina Degteva', department_key: 'legal', position_key: 'junior_lawyer', is_linked: true, registered_date: '2025-02-01', today_status: 'present', arr: '08:58', dep: null, partial: '', extra: 2.0 },
-      { id: 2, full_name: 'Ana-Maria Revenco', department_key: 'legal', position_key: 'lawyer_assistant', is_linked: true, registered_date: '2025-03-10', today_status: 'present', arr: '09:04', dep: null, partial: '14:00–18:00 (Remote)', extra: 0 },
-      { id: 3, full_name: 'Dumitru Cazac', department_key: 'legal', position_key: 'head_legal_senior_lawyer', is_linked: true, registered_date: '2024-09-01', today_status: 'present', arr: '08:50', dep: null, partial: '', extra: 1.5 },
-      { id: 4, full_name: 'Denis Fullstack', department_key: 'it', position_key: 'it_specialist', is_linked: true, registered_date: '2025-01-15', today_status: 'remote', arr: '09:00', dep: null, partial: '', extra: 3.0 },
-      { id: 5, full_name: 'Dina Statnii', department_key: 'accounting', position_key: 'accountant', is_linked: true, registered_date: '2024-05-01', today_status: 'present', arr: '08:45', dep: null, partial: '', extra: 0 },
-      { id: 6, full_name: 'Irina Goncearuc', department_key: 'accounting', position_key: 'accountant_assistant', is_linked: true, registered_date: '2026-01-10', today_status: 'concediu', arr: null, dep: null, partial: '', extra: 0 },
-      { id: 7, full_name: 'Gabriela HR', department_key: 'administrative', position_key: 'hr_manager', is_linked: true, registered_date: '2024-06-01', today_status: 'present', arr: '09:00', dep: null, partial: '', extra: 0 },
-      { id: 8, full_name: 'Anna Devciolu', department_key: 'sales_marketing', position_key: 'key_account_director', is_linked: true, registered_date: '2025-06-01', today_status: 'medical', arr: null, dep: null, partial: '', extra: 0 },
-      { id: 9, full_name: 'Andreea Popa', department_key: 'administrative', position_key: 'office_manager', is_linked: true, registered_date: '2024-11-01', today_status: 'present', arr: '08:55', dep: null, partial: '', extra: 0 },
-      { id: 10, full_name: 'Catalina Gametchi', department_key: 'managing_partner', position_key: 'personal_assistant', is_linked: false, registered_date: '2025-09-01', today_status: 'present', arr: '09:05', dep: null, partial: '', extra: 0 }
+      { id: 1, full_name: 'Alina Degteva', department_key: 'legal', position_key: 'junior_lawyer', is_linked: true, registered_date: '2025-02-01', today_status: 'present', arr: '08:58', dep: null, partial: '', extra: 2.0, auto_clear_time: '19:30' },
+      { id: 2, full_name: 'Ana-Maria Revenco', department_key: 'legal', position_key: 'lawyer_assistant', is_linked: true, registered_date: '2025-03-10', today_status: 'present', arr: '09:04', dep: null, partial: '14:00–18:00 (Remote)', extra: 0, auto_clear_time: null },
+      { id: 3, full_name: 'Dumitru Cazac', department_key: 'legal', position_key: 'head_legal_senior_lawyer', is_linked: true, registered_date: '2024-09-01', today_status: 'present', arr: '08:50', dep: null, partial: '', extra: 1.5, auto_clear_time: null },
+      { id: 4, full_name: 'Denis Fullstack', department_key: 'it', position_key: 'it_specialist', is_linked: true, registered_date: '2025-01-15', today_status: 'remote', arr: '09:00', dep: null, partial: '', extra: 3.0, auto_clear_time: '23:00' },
+      { id: 5, full_name: 'Dina Statnii', department_key: 'accounting', position_key: 'accountant', is_linked: true, registered_date: '2024-05-01', today_status: 'present', arr: '08:45', dep: null, partial: '', extra: 0, auto_clear_time: null },
+      { id: 6, full_name: 'Irina Goncearuc', department_key: 'accounting', position_key: 'accountant_assistant', is_linked: true, registered_date: '2026-01-10', today_status: 'concediu', arr: null, dep: null, partial: '', extra: 0, auto_clear_time: null },
+      { id: 7, full_name: 'Gabriela HR', department_key: 'administrative', position_key: 'hr_manager', is_linked: true, registered_date: '2024-06-01', today_status: 'present', arr: '09:00', dep: null, partial: '', extra: 0, auto_clear_time: null },
+      { id: 8, full_name: 'Anna Devciolu', department_key: 'sales_marketing', position_key: 'key_account_director', is_linked: true, registered_date: '2025-06-01', today_status: 'medical', arr: null, dep: null, partial: '', extra: 0, auto_clear_time: null },
+      { id: 9, full_name: 'Andreea Popa', department_key: 'administrative', position_key: 'office_manager', is_linked: true, registered_date: '2024-11-01', today_status: 'present', arr: '08:55', dep: null, partial: '', extra: 0, auto_clear_time: null },
+      { id: 10, full_name: 'Catalina Gametchi', department_key: 'managing_partner', position_key: 'personal_assistant', is_linked: false, registered_date: '2025-09-01', today_status: 'present', arr: '09:05', dep: null, partial: '', extra: 0, auto_clear_time: null }
     ];
 
     const rows = roster.map((emp) => {
@@ -971,6 +1016,7 @@
           registered_date: emp.registered_date,
           registered_dmy: emp.registered_date.split('-').reverse().join('.'),
           today_status: emp.today_status,
+          auto_clear_time: emp.auto_clear_time || null,
         },
         total_worked_hours: Math.round((totW / 60) * 100) / 100,
         total_deducted_hours: Math.round((totDed / 60) * 100) / 100,
@@ -1391,15 +1437,42 @@
       stBadge.textContent = u.is_linked ? tr('activeTag') : tr('unlinkedTag');
       tdState.appendChild(stBadge);
 
+      const globalAcTime = (state.data && state.data.auto_clear && state.data.auto_clear.time) || '22:00';
+      const tdAc = document.createElement('td');
+      const acBtn = document.createElement('button');
+      acBtn.type = 'button';
+      const isCustomAc = !!(u.auto_clear_time && String(u.auto_clear_time).trim());
+      acBtn.className = `ac-badge${isCustomAc ? ' custom' : ''}`;
+      acBtn.textContent = isCustomAc ? `${u.auto_clear_time}` : `${globalAcTime} (${tr('acDefaultShort')})`;
+      acBtn.addEventListener('click', () => openUserAutoClearModal(u));
+      tdAc.appendChild(acBtn);
+
       const tdAct = document.createElement('td');
+      const actWrap = document.createElement('div');
+      actWrap.className = 'emp-actions-cell';
+
       const btnOrg = document.createElement('button');
       btnOrg.type = 'button';
       btnOrg.className = 'btn btn-outline btn-sm';
       btnOrg.textContent = `${tr('transferBtn')} ›`;
       btnOrg.addEventListener('click', () => openOrgEditModal(u));
-      tdAct.appendChild(btnOrg);
 
-      trEl.append(tdIdx, tdName, tdPos, tdDept, tdReg, tdState, tdAct);
+      const btnAc = document.createElement('button');
+      btnAc.type = 'button';
+      btnAc.className = 'btn btn-outline btn-sm';
+      btnAc.textContent = tr('btnAutoClearUser');
+      btnAc.addEventListener('click', () => openUserAutoClearModal(u));
+
+      const btnDel = document.createElement('button');
+      btnDel.type = 'button';
+      btnDel.className = 'btn btn-danger-outline btn-sm';
+      btnDel.textContent = tr('deleteBtn');
+      btnDel.addEventListener('click', () => openDeleteUserModal(u));
+
+      actWrap.append(btnOrg, btnAc, btnDel);
+      tdAct.appendChild(actWrap);
+
+      trEl.append(tdIdx, tdName, tdPos, tdDept, tdReg, tdState, tdAc, tdAct);
       tbody.appendChild(trEl);
     });
   }
@@ -1729,6 +1802,50 @@
     $('orgEditEmpName').textContent = user.full_name;
     fillDeptPosSelects($('orgEditDept'), $('orgEditPos'), user.department_key, user.position_key);
     $('orgEditModal').classList.remove('hidden');
+  }
+
+  function syncUacPresetActive(val) {
+    const clean = String(val || '').trim();
+    document.querySelectorAll('#uacPresetsRow .uac-preset-btn').forEach((btn) => {
+      btn.classList.toggle('active', (btn.getAttribute('data-uac-time') || '') === clean);
+    });
+  }
+
+  function openUserAutoClearModal(user) {
+    $('uacUserId').value = String(user.id);
+    const globalAc = (state.data && state.data.auto_clear && state.data.auto_clear.time) || '22:00';
+    $('uacEmpName').textContent = `${user.full_name} · ${deptLabel(user.department_key)} (${tr('acDefaultShort')}: ${globalAc})`;
+    const val = user.auto_clear_time || '';
+    $('uacTimeInput').value = val;
+    syncUacPresetActive(val);
+    $('userAutoClearModal').classList.remove('hidden');
+  }
+
+  function openDeleteUserModal(user) {
+    $('delUserId').value = String(user.id);
+    $('delUserEmpName').textContent = user.full_name;
+    $('delUserEmpMeta').textContent = `${deptLabel(user.department_key)} · ${posLabel(user.department_key, user.position_key)}`;
+    $('deleteUserModal').classList.remove('hidden');
+  }
+
+  function isValidFioAdmin(raw) {
+    const cleaned = String(raw || '').trim().replace(/\s+/g, ' ');
+    if (cleaned.length < 5 || cleaned.length > 90) return false;
+    if (/[0-9@_/:\\#!?*+=~<>$%^&()\[\]{}|;]/.test(cleaned)) return false;
+    const parts = cleaned.split(' ');
+    if (parts.length < 2 || parts.length > 4) return false;
+    const forbidden = new Set(['test','tester','admin','user','bot','nick','nickname','guest','demo','anonymous','qwerty','asdf','noname','unknown','тест','тестер','админ','юзер','бот','ник','никнейм','гость','имя','фамилия','фио','пользователь']);
+    const wordRe = /^[\p{L}][\p{L}'’\-]*[\p{L}]$/u;
+    const lowered = [];
+    for (const p of parts) {
+      if (p.length < 2 || !wordRe.test(p)) return false;
+      if (/(.)\1\1/iu.test(p)) return false;
+      const lw = p.toLowerCase();
+      if (forbidden.has(lw)) return false;
+      lowered.push(lw);
+    }
+    if (new Set(lowered).size < 2) return false;
+    return true;
   }
 
   function openAddExtraModal() {
@@ -2632,13 +2749,18 @@
 
     $('addEmpForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const fullName = $('newEmpName').value.trim();
+      const fullName = $('newEmpName').value.trim().replace(/\s+/g, ' ');
+      if (!isValidFioAdmin(fullName)) {
+        showToast(tr('fioInvalidErr'), true);
+        $('newEmpName').focus();
+        return;
+      }
       const deptKey = $('newEmpDept').value;
       const posKey = $('newEmpPos').value;
       const regDate = $('newEmpRegDate').value || state.activeDay;
       if (DEMO_MODE) {
         state.data.rows.push({
-          user: { id: Date.now(), full_name: fullName, department_key: deptKey, position_key: posKey, is_linked: false, registered_date: regDate, registered_dmy: regDate.split('-').reverse().join('.'), today_status: 'present' },
+          user: { id: Date.now(), full_name: fullName, department_key: deptKey, position_key: posKey, is_linked: false, registered_date: regDate, registered_dmy: regDate.split('-').reverse().join('.'), today_status: 'present', auto_clear_time: null },
           total_worked_hours: 0, total_deducted_hours: 0, total_extra_hours: 0, cells: {}
         });
         $('addEmpModal').classList.add('hidden');
@@ -2653,6 +2775,63 @@
         $('addEmpModal').classList.add('hidden');
         await loadDashboard();
         showToast(tr('savedToast'));
+      } catch (err) { showToast(err.message, true); }
+    });
+
+    // Per-Employee Custom Auto-Clear Time Modal
+    document.querySelectorAll('#uacPresetsRow .uac-preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = btn.getAttribute('data-uac-time') || '';
+        $('uacTimeInput').value = val;
+        syncUacPresetActive(val);
+      });
+    });
+    $('uacTimeInput')?.addEventListener('input', (e) => {
+      syncUacPresetActive(e.target.value);
+    });
+    $('btnUacResetDefault')?.addEventListener('click', () => {
+      $('uacTimeInput').value = '';
+      syncUacPresetActive('');
+    });
+    $('userAutoClearForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const uid = Number($('uacUserId').value);
+      const customTime = ($('uacTimeInput').value || '').trim();
+      if (DEMO_MODE) {
+        const row = state.data.rows.find((r) => r.user.id === uid);
+        if (row) row.user.auto_clear_time = customTime || null;
+        $('userAutoClearModal').classList.add('hidden');
+        renderAll();
+        showToast(tr('userAutoClearSavedToast'));
+        return;
+      }
+      try {
+        await apiPost('/api/admin/user/auto-clear', { user_id: uid, auto_clear_time: customTime });
+        $('userAutoClearModal').classList.add('hidden');
+        await loadDashboard();
+        showToast(tr('userAutoClearSavedToast'));
+      } catch (err) { showToast(err.message, true); }
+    });
+
+    // Delete Employee Account Confirmation
+    $('btnConfirmDeleteUser')?.addEventListener('click', async () => {
+      const uid = Number($('delUserId').value);
+      if (!uid) return;
+      if (DEMO_MODE) {
+        state.data.rows = state.data.rows.filter((r) => r.user.id !== uid);
+        state.data.exits = (state.data.exits || []).filter((x) => x.user_id !== uid);
+        state.data.leaves = (state.data.leaves || []).filter((x) => x.user_id !== uid);
+        state.data.extra_entries = (state.data.extra_entries || []).filter((x) => x.user_id !== uid);
+        $('deleteUserModal').classList.add('hidden');
+        renderAll();
+        showToast(tr('userDeletedToast'));
+        return;
+      }
+      try {
+        await apiPost('/api/admin/user/delete', { user_id: uid });
+        $('deleteUserModal').classList.add('hidden');
+        await loadDashboard();
+        showToast(tr('userDeletedToast'));
       } catch (err) { showToast(err.message, true); }
     });
 

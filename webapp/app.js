@@ -63,11 +63,11 @@
       categoriesHeading: 'Отклонения, удалёнка и Extra-часы',
       categoriesHint: 'Весь день, часть дня или доп. часы',
       catVacation: 'Отпуск',
-      catVacationSub: 'День / часть дня',
+      catVacationSub: 'Несколько дней / часть дня',
       catMedical: 'Больничный',
-      catMedicalSub: '1+ день / часть дня',
+      catMedicalSub: 'Несколько дней / часть дня',
       catRemote: 'Удалёнка',
-      catRemoteSub: 'День / остаток дня',
+      catRemoteSub: 'Несколько дней / остаток дня',
       catExtra: 'Extra часы',
       catExtraSub: 'Сверхурочно / вых.',
       kpiWorked: 'Часы',
@@ -78,17 +78,36 @@
       leavesHistoryTitle: 'Мои заявки (отпуск, удалёнка, больничный)',
       extraHistoryTitle: 'Мои Extra-часы (переработки)',
       assistantTitle: 'Текстовый ассистент',
-      assistantSub: 'Напишите свободным текстом на RU / RO / EN: например «завтра удалёнка» или «вышел на 1 час по личным».',
+      assistantSub: 'Выберите быструю команду ниже или напишите свободным текстом на RU / RO / EN.',
+      assistantQuickTitle: 'Быстрые команды (нажмите — отправится сразу)',
+      assistantQuickItems: [
+        { label: 'Я на работе', prompt: 'Я пришёл на работу', tone: 'green' },
+        { label: 'Я ушёл с работы', prompt: 'Я ушёл с работы', tone: 'rose' },
+        { label: 'Вышел по работе (1 ч)', prompt: 'Вышел по работе на 1 час', tone: 'navy' },
+        { label: 'Личный выход (30 мин)', prompt: 'Вышел по личным делам на 30 минут', tone: 'gold' },
+        { label: 'Я вернулся в офис', prompt: 'Я вернулся на работу', tone: 'green' },
+        { label: 'Завтра удалёнка', prompt: 'Завтра работаю удалённо', tone: 'navy' },
+        { label: 'Остаток дня удалённо', prompt: 'Остаток дня работаю удалённо', tone: 'navy' },
+        { label: 'Сегодня больничный', prompt: 'Сегодня я на больничном', tone: 'rose' },
+        { label: 'Отпуск на 3 дня', prompt: 'Отпуск на 3 дня с завтрашнего дня', tone: 'gold' },
+        { label: '+2 ч Extra сегодня', prompt: 'Добавить 2 часа Extra сегодня', tone: 'violet' },
+      ],
       clearChat: 'Очистить',
       sendBtn: 'Отправить',
       officeRosterTitle: 'Кто сейчас в офисе',
       refreshBtn: 'Обновить',
       openAdminBtn: 'HR Портал',
       checkInBtn: 'Присутствую на работе',
+      checkInBtnSub: 'Отметить приход в офис',
       checkOutBtn: 'Я ушёл',
+      checkOutBtnSub: 'Завершить рабочий день',
       undoCheckOutBtn: 'Я ещё на работе',
+      undoCheckOutBtnSub: 'Отменить завершение дня',
       exitBtn: 'Выход из офиса',
+      exitBtnSub: 'Отлучиться / остаток удалённо',
       returnBtn: 'Я вернулся на работу',
+      onbNameHint: 'Укажите только настоящие Фамилию и Имя — без никнеймов, цифр и @username.',
+      errNameFio: 'Введите только настоящие Фамилию и Имя через пробел (только буквы, без никнеймов, цифр и @username).',
       hoursToday: 'Сегодня',
       normSub: 'Норма {h} ч · {start}–{end}',
       arrivalLbl: 'Приход',
@@ -100,7 +119,7 @@
       noLeaves: 'Заявок пока нет.',
       noExtra: 'Записей Extra-часов пока нет.',
       leaveScopeLabel: 'Формат дня',
-      scopeFull: 'Весь день',
+      scopeFull: 'Несколько дней',
       scopePartial: 'Часть дня',
       scopeRest: 'Остаток дня',
       dateFrom: 'Дата с',
@@ -149,11 +168,11 @@
       statusLabels: { present: 'Присутствует', remote: 'Удалённо', concediu: 'Отпуск', medical: 'Больничный', absent: 'Отсутствует', weekend: 'Выходной', no_data: 'Нет данных' },
       leaveTitles: { concediu: 'Отпуск', medical: 'Больничный', remote: 'Удалёнка', absent: 'Отсутствие' },
       guide: [
-        { icon: 'clock', tone: 'green', title: 'Приход и уход', impact: 'Норма 8 ч', text: 'Нажмите «Присутствую на работе» в начале смены и «Я ушёл» в конце. Если нажали уход случайно — верните статус кнопкой «Я ещё на работе».' },
+        { icon: 'clock', tone: 'green', title: 'Приход и уход', impact: 'Норма 8 ч', text: 'Нажмите «Присутствую на работе» в начале смены и «Я ушёл» (завершить рабочий день) в конце. Если нажали случайно — верните статус кнопкой «Я ещё на работе».' },
         { icon: 'briefcase', tone: 'navy', title: 'Выход по рабочим делам', impact: 'Без вычета', text: 'Встречи с клиентами, банк, налоговая или госорганы. Выберите «Да, вернусь → По рабочим делам», а по возвращении нажмите «Я вернулся на работу».' },
         { icon: 'exit', tone: 'gold', title: 'Личный выход и «Вернёшься сегодня?»', impact: 'Вычет / Удалёнка', text: 'Если вернётесь — личные часы вычитаются по таймеру или интервалу. Если не вернётесь — выберите «Остаток дня удалённо» (часы сохраняются) или «Отсутствую».' },
-        { icon: 'sun', tone: 'blue', title: 'Отпуск, удалёнка и часть дня', impact: 'День / Часы', text: 'Для отпуска, удалёнки или больничного выберите «Весь день», «Часть дня» (точное время с — до) или «Остаток дня». Часы пересчитываются автоматически.' },
-        { icon: 'medical', tone: 'rose', title: 'Больничный (1+ день)', impact: 'Табель HR', text: 'Оформляется через «Больничный» на 1 день, диапазон дат «с — по» или часть дня при визите к врачу.' },
+        { icon: 'sun', tone: 'blue', title: 'Отпуск, удалёнка и часть дня', impact: 'Дни / Часы', text: 'Для отпуска, удалёнки или больничного выберите «Несколько дней», «Часть дня» (точное время с — до) или «Остаток дня». Часы пересчитываются автоматически.' },
+        { icon: 'medical', tone: 'rose', title: 'Больничный (несколько дней / часть дня)', impact: 'Табель HR', text: 'Оформляется через «Больничный» на 1 или несколько дней (с — по) либо часть дня при визите к врачу.' },
         { icon: 'zap', tone: 'violet', title: 'Extra — дополнительные часы', impact: '+ к учёту', text: 'Сверхурочную работу после смены или в выходной фиксируйте в «Extra (Доп. часы)» с датой, длительностью и кратким описанием задачи.' },
         { icon: 'note', tone: 'navy', title: 'Календарь, заметки и свайпы', impact: 'Удобство', text: 'Свайпайте влево/вправо или используйте нижнее меню для переключения вкладок. В «Календаре» нажмите на любой день, чтобы добавить личную заметку.' }
       ]
@@ -220,17 +239,36 @@
       leavesHistoryTitle: 'Cererile mele (concediu, distanță, medical)',
       extraHistoryTitle: 'Orele mele Extra',
       assistantTitle: 'Asistent text',
-      assistantSub: 'Scrieți liber în RO / RU / EN: de ex. «mâine lucrez la distanță» sau «ies 1 oră personal».',
+      assistantSub: 'Alegeți o comandă rapidă mai jos sau scrieți liber în RO / RU / EN.',
+      assistantQuickTitle: 'Comenzi rapide (apăsați — se trimite imediat)',
+      assistantQuickItems: [
+        { label: 'Sunt la lucru', prompt: 'Am ajuns la lucru', tone: 'green' },
+        { label: 'Am plecat', prompt: 'Am plecat de la lucru', tone: 'rose' },
+        { label: 'Ieșire serviciu (1 h)', prompt: 'Ies în interes de serviciu 1 oră', tone: 'navy' },
+        { label: 'Ieșire personală (30 min)', prompt: 'Ies în interes personal 30 minute', tone: 'gold' },
+        { label: 'M-am întors', prompt: 'M-am întors la oficiu', tone: 'green' },
+        { label: 'Mâine la distanță', prompt: 'Mâine lucrez la distanță', tone: 'navy' },
+        { label: 'Restul zilei la distanță', prompt: 'Restul zilei lucrez la distanță', tone: 'navy' },
+        { label: 'Medical astăzi', prompt: 'Astăzi sunt în concediu medical', tone: 'rose' },
+        { label: 'Concediu 3 zile', prompt: 'Concediu 3 zile de mâine', tone: 'gold' },
+        { label: '+2 h Extra azi', prompt: 'Adaugă 2 ore Extra astăzi', tone: 'violet' },
+      ],
       clearChat: 'Curăță',
       sendBtn: 'Trimite',
       officeRosterTitle: 'Cine este la birou acum',
       refreshBtn: 'Actualizează',
       openAdminBtn: 'Portal HR',
       checkInBtn: 'Sunt la lucru',
+      checkInBtnSub: 'Marchează sosirea',
       checkOutBtn: 'Am plecat',
+      checkOutBtnSub: 'Încheie ziua de lucru',
       undoCheckOutBtn: 'Încă sunt la lucru',
+      undoCheckOutBtnSub: 'Anulează plecarea',
       exitBtn: 'Ieșire din oficiu',
+      exitBtnSub: 'Temporar / restul la distanță',
       returnBtn: 'M-am întors la lucru',
+      onbNameHint: 'Introduceți doar Numele și Prenumele real — fără porecle, cifre sau @username.',
+      errNameFio: 'Introduceți doar Numele și Prenumele real (doar litere, fără porecle, cifre sau @username).',
       hoursToday: 'Astăzi',
       normSub: 'Normă {h} h · {start}–{end}',
       arrivalLbl: 'Sosire',
@@ -242,7 +280,7 @@
       noLeaves: 'Nu aveți cereri salvate.',
       noExtra: 'Nu aveți ore Extra salvate.',
       leaveScopeLabel: 'Tipul zilei',
-      scopeFull: 'Toată ziua',
+      scopeFull: 'Mai multe zile',
       scopePartial: 'O parte din zi',
       scopeRest: 'Restul zilei',
       dateFrom: 'Data de la',
@@ -347,11 +385,11 @@
       categoriesHeading: 'Leaves, Remote & Extra Hours',
       categoriesHint: 'Full day, partial day, or overtime',
       catVacation: 'Vacation',
-      catVacationSub: 'Full / partial day',
+      catVacationSub: 'Multiple days / partial',
       catMedical: 'Sick Leave',
-      catMedicalSub: '1+ days / partial',
+      catMedicalSub: 'Multiple days / partial',
       catRemote: 'Remote',
-      catRemoteSub: 'Full / rest of day',
+      catRemoteSub: 'Multiple days / rest of day',
       catExtra: 'Extra Hours',
       catExtraSub: 'Overtime / weekend',
       kpiWorked: 'Hours',
@@ -362,17 +400,36 @@
       leavesHistoryTitle: 'My Requests (Vacation, Remote, Sick)',
       extraHistoryTitle: 'My Extra Hours (Overtime)',
       assistantTitle: 'Text Assistant',
-      assistantSub: 'Write naturally in EN / RO / RU, e.g. "remote tomorrow" or "personal exit 1h".',
+      assistantSub: 'Pick a quick command below or write naturally in EN / RO / RU.',
+      assistantQuickTitle: 'Quick commands (tap to send instantly)',
+      assistantQuickItems: [
+        { label: 'Check In', prompt: 'I arrived at work', tone: 'green' },
+        { label: 'Left Work', prompt: 'I left work for today', tone: 'rose' },
+        { label: 'Business Exit (1h)', prompt: 'Business exit for 1 hour', tone: 'navy' },
+        { label: 'Personal Exit (30m)', prompt: 'Personal exit for 30 minutes', tone: 'gold' },
+        { label: 'Back at Office', prompt: 'I returned to the office', tone: 'green' },
+        { label: 'Remote Tomorrow', prompt: 'Working remote tomorrow', tone: 'navy' },
+        { label: 'Remote Rest of Day', prompt: 'Working remote for the rest of the day', tone: 'navy' },
+        { label: 'Sick Leave Today', prompt: 'Sick leave today', tone: 'rose' },
+        { label: 'Vacation 3 Days', prompt: 'Vacation for 3 days starting tomorrow', tone: 'gold' },
+        { label: '+2h Extra Today', prompt: 'Add 2 Extra hours today', tone: 'violet' },
+      ],
       clearChat: 'Clear',
       sendBtn: 'Send',
       officeRosterTitle: 'Who is in the Office Now',
       refreshBtn: 'Refresh',
       openAdminBtn: 'HR Portal',
       checkInBtn: 'Check In (At Work)',
+      checkInBtnSub: 'Mark shift arrival',
       checkOutBtn: 'Leave',
+      checkOutBtnSub: 'End your workday',
       undoCheckOutBtn: 'Still at Work',
+      undoCheckOutBtnSub: 'Cancel departure',
       exitBtn: 'Step Out of Office',
+      exitBtnSub: 'Temporary / remote rest',
       returnBtn: 'I Returned to Work',
+      onbNameHint: 'Enter your real First and Last Name only — no nicknames, digits, or @handles.',
+      errNameFio: 'Please enter only your real First and Last Name (letters only, no nicknames, digits, or @handles).',
       hoursToday: 'Today',
       normSub: 'Norm {h} h · {start}–{end}',
       arrivalLbl: 'Arrival',
@@ -384,7 +441,7 @@
       noLeaves: 'No requests yet.',
       noExtra: 'No Extra hours logged yet.',
       leaveScopeLabel: 'Day Scope',
-      scopeFull: 'Full Day',
+      scopeFull: 'Multiple Days',
       scopePartial: 'Partial Day',
       scopeRest: 'Rest of Day',
       dateFrom: 'From date',
@@ -619,8 +676,12 @@
       const k = el.getAttribute('data-i18n');
       if (k && typeof tr(k) === 'string') el.textContent = tr(k);
     });
-    document.querySelectorAll('#headerLangSwitch .lang-btn').forEach((b) => {
-      b.classList.toggle('active', b.dataset.lang === state.lang);
+    const activeCode = $('langActiveCode');
+    if (activeCode) activeCode.textContent = state.lang.toUpperCase();
+    document.querySelectorAll('#langPopoverMenu .lang-opt-btn').forEach((b) => {
+      const isAct = b.dataset.lang === state.lang;
+      b.classList.toggle('active', isAct);
+      b.setAttribute('aria-selected', isAct ? 'true' : 'false');
     });
     $('onbKicker').textContent = tr('onbKicker');
     $('onbTitle').textContent = tr('onbTitle');
@@ -629,16 +690,13 @@
     $('onbDeptLabel').textContent = tr('onbDeptLabel');
     $('onbPosLabel').textContent = tr('onbPosLabel');
     $('onbSubmitBtn').textContent = tr('onbSubmit');
-    $('btnCheckIn').textContent = tr('checkInBtn');
-    $('btnCheckOut').textContent = tr('checkOutBtn');
-    $('btnUndoCheckOut').textContent = tr('undoCheckOutBtn');
-    $('btnOpenExitModal').textContent = tr('exitBtn');
     $('btnReturnToWork').textContent = tr('returnBtn');
     $('heroHoursLabel').textContent = tr('hoursToday');
     $('exitModalTitle').textContent = tr('exitModalTitle');
     $('extraModalTitle').textContent = tr('extraModalTitle');
     $('infoModalTitle').textContent = tr('infoModalTitle');
 
+    renderAssistantQuickActions();
     const noteInp = $('calNoteInput');
     if (noteInp) noteInp.placeholder = tr('calNotePlaceholder');
 
@@ -761,11 +819,49 @@
     updateOnboardingStepsUI();
   }
 
+  const FIO_WORD_RE = /^[A-Za-z\u00C0-\u024F\u0400-\u04FF]+(?:[-'’][A-Za-z\u00C0-\u024F\u0400-\u04FF]+)*$/;
+  const FIO_REPEAT_RE = /(.)\1{3,}/i;
+  const FIO_FORBIDDEN = new Set([
+    'test', 'testing', 'tester', 'user', 'admin', 'administrator', 'guest', 'bot',
+    'nick', 'nickname', 'qwerty', 'asdf', 'zxcv', 'anon', 'anonymous', 'unknown',
+    'none', 'null', 'name', 'surname', 'fio', 'demo',
+    'тест', 'тестер', 'юзер', 'админ', 'администратор', 'гость', 'бот', 'ник',
+    'никнейм', 'имя', 'фамилия', 'фио', 'йцукен', 'фыва', 'демо',
+    'utilizator', 'nume', 'prenume',
+  ]);
+
+  function titleWord(w) {
+    return w.split('-').map((p) => (p ? p[0].toUpperCase() + p.slice(1).toLowerCase() : '')).join('-');
+  }
+
+  function validateFioClient(raw) {
+    const cleaned = String(raw || '').trim().replace(/\s+/g, ' ');
+    if (cleaned.length < 5 || cleaned.length > 100) return { ok: false, value: '' };
+    const low = cleaned.toLowerCase();
+    if (
+      cleaned.startsWith('/') || cleaned.includes('@') || cleaned.includes('_') ||
+      low.includes('http') || low.includes('t.me') || /\d/.test(cleaned)
+    ) return { ok: false, value: '' };
+    const parts = cleaned.split(' ');
+    if (parts.length < 2 || parts.length > 4) return { ok: false, value: '' };
+    const norm = [];
+    for (const part of parts) {
+      const letters = part.replace(/[-'’]/g, '');
+      if (letters.length < 2 || letters.length > 36) return { ok: false, value: '' };
+      if (!FIO_WORD_RE.test(part) || FIO_REPEAT_RE.test(part)) return { ok: false, value: '' };
+      if (FIO_FORBIDDEN.has(part.toLowerCase())) return { ok: false, value: '' };
+      norm.push(titleWord(part));
+    }
+    if (new Set(norm.map((w) => w.toLowerCase())).size < 2) return { ok: false, value: '' };
+    return { ok: true, value: norm.join(' ') };
+  }
+
   function updateOnboardingStepsUI() {
     const nameVal = ($('onbFullNameInput')?.value || '').trim();
     const deptKey = $('onbDeptSelect')?.value || '';
     const posKey = $('onbPosSelect')?.value || '';
-    const nameOk = nameVal.split(/\s+/).filter(Boolean).length >= 2;
+    const fio = validateFioClient(nameVal);
+    const nameOk = fio.ok;
 
     const steps = document.querySelectorAll('.onb-steps-bar .step-item');
     steps.forEach((el) => {
@@ -778,7 +874,7 @@
 
     const summary = $('onbSummaryBox');
     if (nameOk && deptKey && posKey) {
-      $('sumNameVal').textContent = nameVal;
+      $('sumNameVal').textContent = fio.value;
       $('sumDeptVal').textContent = findDeptLabel(deptKey);
       $('sumPosVal').textContent = findPosLabel(deptKey, posKey);
       summary?.classList.remove('hidden');
@@ -1526,7 +1622,39 @@
     }
   }
 
+  async function sendAssistantMessage(rawText) {
+    const msg = String(rawText || '').trim();
+    if (!msg) return;
+    try {
+      const res = await apiCall('/api/webapp/assistant', { message: msg, language: state.lang });
+      if (res.state) state.data = res.state;
+      renderAll();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  function renderAssistantQuickActions() {
+    const grid = $('assistantQuickGrid');
+    if (!grid) return;
+    grid.textContent = '';
+    const items = tr('assistantQuickItems') || [];
+    items.forEach((item) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'aq-chip';
+      const dot = document.createElement('span');
+      dot.className = `aq-dot ${item.tone || 'navy'}`;
+      const lbl = document.createElement('span');
+      lbl.textContent = item.label;
+      btn.append(dot, lbl);
+      btn.addEventListener('click', () => sendAssistantMessage(item.prompt));
+      grid.appendChild(btn);
+    });
+  }
+
   function renderAssistant() {
+    renderAssistantQuickActions();
     const feed = $('assistantMessages');
     if (!feed) return;
     feed.textContent = '';
@@ -1820,10 +1948,31 @@
       });
     });
 
-    document.querySelectorAll('#headerLangSwitch .lang-btn').forEach((btn) => {
+    // Creative compact language capsule + popover
+    const langTrigger = $('btnLangTrigger');
+    const langMenu = $('langPopoverMenu');
+    const closeLangMenu = () => {
+      langMenu?.classList.add('hidden');
+      langTrigger?.setAttribute('aria-expanded', 'false');
+    };
+    langTrigger?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = langMenu?.classList.contains('hidden');
+      if (willOpen) {
+        langMenu?.classList.remove('hidden');
+        langTrigger.setAttribute('aria-expanded', 'true');
+      } else {
+        closeLangMenu();
+      }
+    });
+    document.addEventListener('click', (e) => {
+      if (!$('headerLangSwitch')?.contains(e.target)) closeLangMenu();
+    });
+    document.querySelectorAll('#langPopoverMenu .lang-opt-btn').forEach((btn) => {
       btn.addEventListener('click', async () => {
         state.lang = btn.dataset.lang;
         localStorage.setItem('crowe_app_lang', state.lang);
+        closeLangMenu();
         applyLanguageTexts();
         if (!DEMO_MODE && state.initData) {
           try {
@@ -1838,8 +1987,11 @@
       applyTheme(state.theme === 'dark' ? 'light' : 'dark');
     });
 
-    // Strict 3-step onboarding events
-    $('onbFullNameInput').addEventListener('input', updateOnboardingStepsUI);
+    // Strict 3-step onboarding events (FIO only)
+    $('onbFullNameInput').addEventListener('input', () => {
+      $('onbError')?.classList.add('hidden');
+      updateOnboardingStepsUI();
+    });
     $('onbDeptSelect').addEventListener('change', (e) => {
       populateOnboardingPositions(e.target.value, '');
     });
@@ -1849,15 +2001,19 @@
       e.preventDefault();
       const errEl = $('onbError');
       errEl.classList.add('hidden');
-      const fullName = $('onbFullNameInput').value.trim();
+      const rawName = $('onbFullNameInput').value.trim();
+      const fio = validateFioClient(rawName);
       const deptKey = $('onbDeptSelect').value;
       const posKey = $('onbPosSelect').value;
 
-      if (fullName.split(/\s+/).filter(Boolean).length < 2) {
-        errEl.textContent = tr('errName');
+      if (!fio.ok) {
+        errEl.textContent = tr('errNameFio');
         errEl.classList.remove('hidden');
+        $('onbFullNameInput')?.focus();
         return;
       }
+      const fullName = fio.value;
+      $('onbFullNameInput').value = fullName;
       if (!deptKey || !posKey) {
         errEl.textContent = tr('errDeptPos');
         errEl.classList.remove('hidden');
@@ -2111,11 +2267,7 @@
       const msg = inp.value.trim();
       if (!msg) return;
       inp.value = '';
-      try {
-        const res = await apiCall('/api/webapp/assistant', { message: msg, language: state.lang });
-        if (res.state) state.data = res.state;
-        renderAll();
-      } catch (err) { showToast(err.message, true); }
+      await sendAssistantMessage(msg);
     });
 
     $('btnClearAssistant').addEventListener('click', async () => {
