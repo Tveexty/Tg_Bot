@@ -2060,10 +2060,13 @@ html, body {
   margin-bottom: 12px;
 }
 .roster-controls .input,
-.roster-controls .select {
+.roster-controls .select-input {
   width: 100%;
   min-width: 0;
   height: 38px;
+}
+[data-theme="dark"] .roster-controls .select-input {
+  color-scheme: dark;
 }
 
 .roster-row {
