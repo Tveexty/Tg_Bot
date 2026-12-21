@@ -63,14 +63,14 @@
           <span data-i18n="navAssistant">Ассистент</span>
         </button>
 
-        <button type="button" class="nav-item hidden" data-tab="tabOffice" id="navItemOffice">
+        <button type="button" class="nav-item" data-tab="tabOffice" id="navItemOffice">
           <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
             <circle cx="9" cy="7" r="4" />
             <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
             <path d="M16 3.13a4 4 0 0 1 0 7.75" />
           </svg>
-          <span data-i18n="navOffice">В офисе (HR)</span>
+          <span data-i18n="navOffice">Команда / Офис</span>
         </button>
       </nav>
 
@@ -479,18 +479,48 @@
             </div>
           </section>
 
-          <!-- TAB 5: OFFICE ROSTER (Admins) -->
+          <!-- TAB 5: TEAM PRESENCE / OFFICE & REMOTE (All Employees) -->
           <section id="tabOffice" class="tab-panel">
             <div class="card">
               <div class="card-head-row">
                 <div>
-                  <h3 class="section-heading" data-i18n="officeRosterTitle">Кто сейчас в офисе</h3>
+                  <h3 class="section-heading" data-i18n="officeRosterTitle">Кто в офисе и на удалёнке</h3>
                   <p class="muted-text" id="officeRosterCounts">—</p>
                 </div>
                 <div class="btn-row">
                   <button type="button" class="btn btn-outline btn-sm" id="btnRefreshRoster" data-i18n="refreshBtn">Обновить</button>
-                  <a href="/admin" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" id="btnOpenFullAdmin" data-i18n="openAdminBtn">HR Портал</a>
+                  <a href="/admin" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm hidden" id="btnOpenFullAdmin" data-i18n="openAdminBtn">HR Портал</a>
                 </div>
+              </div>
+              <div id="rosterFilterBar" class="roster-filter-bar" role="tablist" aria-label="Presence filter">
+                <button type="button" class="roster-filter-pill active" data-rfilter="all" role="tab" aria-selected="true">
+                  <span data-i18n="rosterFilterAll">Все</span>
+                  <span class="rf-count" id="rfCountAll">0</span>
+                </button>
+                <button type="button" class="roster-filter-pill" data-rfilter="in_office" role="tab" aria-selected="false">
+                  <span class="rf-dot office" aria-hidden="true"></span>
+                  <span data-i18n="rosterFilterOffice">В офисе</span>
+                  <span class="rf-count" id="rfCountOffice">0</span>
+                </button>
+                <button type="button" class="roster-filter-pill" data-rfilter="remote" role="tab" aria-selected="false">
+                  <span class="rf-dot remote" aria-hidden="true"></span>
+                  <span data-i18n="rosterFilterRemote">Удалённо</span>
+                  <span class="rf-count" id="rfCountRemote">0</span>
+                </button>
+                <button type="button" class="roster-filter-pill" data-rfilter="out_now" role="tab" aria-selected="false">
+                  <span class="rf-dot out" aria-hidden="true"></span>
+                  <span data-i18n="rosterFilterOut">Вышли</span>
+                  <span class="rf-count" id="rfCountOut">0</span>
+                </button>
+                <button type="button" class="roster-filter-pill" data-rfilter="other" role="tab" aria-selected="false">
+                  <span class="rf-dot other" aria-hidden="true"></span>
+                  <span data-i18n="rosterFilterOther">Нет на месте</span>
+                  <span class="rf-count" id="rfCountOther">0</span>
+                </button>
+              </div>
+              <div class="roster-controls">
+                <input type="search" id="rosterSearchInput" class="input" placeholder="Поиск сотрудника..." autocomplete="off" />
+                <select id="rosterDeptFilter" class="select" aria-label="Department"></select>
               </div>
               <div id="officeRosterList" class="records-list"></div>
             </div>
@@ -512,9 +542,9 @@
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
           <span data-i18n="navHistoryShort">Заявки</span>
         </button>
-        <button type="button" class="btab-item hidden" data-tab="tabOffice" id="btabItemOffice">
+        <button type="button" class="btab-item" data-tab="tabOffice" id="btabItemOffice">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
-          <span data-i18n="navOfficeShort">Офис</span>
+          <span data-i18n="navOfficeShort">Команда</span>
         </button>
       </nav>
     </div>

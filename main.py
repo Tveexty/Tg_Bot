@@ -255,6 +255,7 @@ async def setup_bot_commands(bot: Bot) -> None:
             [
                 BotCommand(command="start", description="Открыть TimeTrack / Меню"),
                 BotCommand(command="app", description="Открыть приложение"),
+                BotCommand(command="team", description="Кто в офисе / Remote"),
                 BotCommand(command="admin", description="Админ-панель"),
                 BotCommand(command="language", description="Язык / Language / Limbă"),
             ],
@@ -264,6 +265,7 @@ async def setup_bot_commands(bot: Bot) -> None:
             [
                 BotCommand(command="start", description="Открыть TimeTrack / Меню"),
                 BotCommand(command="app", description="Открыть приложение"),
+                BotCommand(command="team", description="Кто в офисе / Remote"),
                 BotCommand(command="admin", description="Админ-панель"),
                 BotCommand(command="language", description="Сменить язык"),
             ],
@@ -273,6 +275,7 @@ async def setup_bot_commands(bot: Bot) -> None:
             [
                 BotCommand(command="start", description="Open TimeTrack / Menu"),
                 BotCommand(command="app", description="Open Mini App"),
+                BotCommand(command="team", description="Who is in office / Remote"),
                 BotCommand(command="admin", description="Admin panel"),
                 BotCommand(command="language", description="Change language"),
             ],
@@ -282,6 +285,7 @@ async def setup_bot_commands(bot: Bot) -> None:
             [
                 BotCommand(command="start", description="Deschide TimeTrack / Meniu"),
                 BotCommand(command="app", description="Deschide aplicația"),
+                BotCommand(command="team", description="Cine e la birou / Remote"),
                 BotCommand(command="admin", description="Panou admin"),
                 BotCommand(command="language", description="Schimbă limba"),
             ],

@@ -45,6 +45,7 @@ from keyboards import (
     registration_department_keyboard,
     registration_enter_name_keyboard,
     registration_position_keyboard,
+    team_presence_keyboard,
     user_status_actions_keyboard,
 )
 from org_structure import (
@@ -59,7 +60,7 @@ from services.chat_cleaner import (
     sync_chat_menu_button_for_user,
     track_ui_message,
 )
-from services.reports import ReportService
+from services.reports import ReportService, split_telegram_text
 from services.timesheet_service import format_date_dmy, format_hours_str
 
 router = Router(name="user")
@@ -2038,6 +2039,69 @@ async def cb_user_home(
     if callback.message is not None:
         await _safe_edit(callback.message, summary, reply_markup=kb)
     await callback.answer()
+
+
+@router.message(Command("team", "who", "office"))
+async def handle_team_presence(
+    message: Message,
+    state: FSMContext,
+    db: Database,
+    report_service: ReportService,
+) -> None:
+    await state.clear()
+    if message.from_user is None:
+        return
+    user = await _get_registered_user(message.from_user.id, db)
+    if user is None:
+        await _send_unregistered_prompt(message, state, db)
+        return
+    text, counts = await report_service.timesheet.build_team_presence_text(
+        lang=user.language,
+        filter_mode="all",
+    )
+    kb = team_presence_keyboard(counts, active_filter="all", lang=user.language)
+    chunks = split_telegram_text(text)
+    if len(chunks) == 1:
+        await _reply_clean(message, db, chunks[0], reply_markup=kb)
+    else:
+        await _reply_clean(message, db, chunks[0])
+        for idx, chunk in enumerate(chunks[1:], start=1):
+            await message.answer(chunk, reply_markup=kb if idx == len(chunks) - 1 else None)
+    log_activity("BOT", "КТО В ОФИСЕ / REMOTE", user=user, details="фильтр=all")
+
+
+@router.callback_query(F.data.startswith("usr:team:"))
+async def cb_user_team_presence(
+    callback: CallbackQuery,
+    db: Database,
+    report_service: ReportService,
+) -> None:
+    user = await _get_registered_user(callback.from_user.id, db)
+    if user is None:
+        lang = detect_lang(callback.from_user.language_code)
+        await callback.answer(t("register_first_alert", lang), show_alert=True)
+        return
+    parts = (callback.data or "usr:team:all").split(":", 2)
+    raw_mode = parts[2] if len(parts) > 2 else "all"
+    filter_mode = raw_mode if raw_mode in ("all", "office", "remote") else "all"
+    text, counts = await report_service.timesheet.build_team_presence_text(
+        lang=user.language,
+        filter_mode=filter_mode,
+    )
+    kb = team_presence_keyboard(counts, active_filter=filter_mode, lang=user.language)
+    chunks = split_telegram_text(text)
+    if callback.message is not None:
+        if len(chunks) == 1:
+            await _safe_edit(callback.message, chunks[0], reply_markup=kb)
+        else:
+            await _safe_edit(callback.message, chunks[0])
+            for idx, chunk in enumerate(chunks[1:], start=1):
+                await callback.message.answer(
+                    chunk,
+                    reply_markup=kb if idx == len(chunks) - 1 else None,
+                )
+    await callback.answer(t("team_updated_toast", user.language))
+    log_activity("BOT", "КТО В ОФИСЕ / REMOTE", user=user, details=f"фильтр={filter_mode}")
 
 
 async def _run_chat_assistant_command(

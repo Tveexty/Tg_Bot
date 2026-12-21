@@ -46,9 +46,11 @@ from services.activity_log import is_valid_fio, log_activity, validate_and_norma
 from services.chat_cleaner import replace_ui_message, sync_chat_menu_button_for_user
 from services.reports import ReportService
 from services.timesheet_service import (
+    classify_presence_bucket,
     compute_department_breakdown,
     format_date_dmy,
     format_hours_str,
+    get_active_remote_window,
 )
 
 logger = logging.getLogger(__name__)
@@ -612,10 +614,8 @@ async def _build_state_payload(
         if not admin_link:
             token = settings.make_admin_web_token(user.telegram_id)
             admin_link = f"/admin?token={token}"
-    office_roster = (
-        await _build_office_roster_payload(settings, report_service, lang)
-        if is_admin
-        else None
+    office_roster = await _build_office_roster_payload(
+        settings, report_service, lang, include_admin_details=is_admin
     )
 
     return {
@@ -764,12 +764,19 @@ async def _build_office_roster_payload(
     settings: Settings,
     report_service: ReportService,
     lang: str,
+    *,
+    include_admin_details: bool = True,
 ) -> dict[str, Any]:
-    """Срез на сегодня по всем сотрудникам для вкладки админа «В офисе»."""
+    """Срез на сегодня по всем сотрудникам (публичный или расширенный для HR/админа)."""
     now = settings.now()
     today_str = now.date().isoformat()
+    now_hm = now.strftime("%H:%M")
     users, _, matrix, _, _ = await report_service.timesheet.resolve_period(today_str, today_str)
-    auto_clear_cfg = await report_service.db.get_auto_clear_settings()
+    auto_clear_cfg = (
+        await report_service.db.get_auto_clear_settings()
+        if include_admin_details
+        else None
+    )
 
     employees: list[dict[str, Any]] = []
     counts = {
@@ -785,75 +792,80 @@ async def _build_office_roster_payload(
     org_catalog_raw = await report_service.db.get_org_catalog()
     for u in users:
         rd = matrix[u.id][today_str]
-        if rd.open_exit is not None:
-            bucket = "out_now"
-        elif rd.status in ("present", "remote") and rd.departure_time:
-            bucket = "departed"
-        elif rd.status == "present":
-            bucket = "in_office"
-        elif rd.status == "remote":
-            bucket = "remote"
-        else:
-            bucket = "away"
+        bucket = classify_presence_bucket(rd, now_hm)
+        active_remote_window = get_active_remote_window(rd, now_hm)
+        open_exit_since = (
+            format_hm(rd.open_exit.start_time, settings.tz)
+            if rd.open_exit is not None
+            else None
+        )
         counts[bucket] += 1
         if bucket in ("in_office", "remote", "out_now"):
             counts["active_total"] += 1
 
-        employees.append(
-            {
-                "id": u.id,
-                "telegram_id": u.telegram_id,
-                "is_linked": u.is_linked,
-                "registered_date": u.start_date,
-                "full_name": u.full_name,
-                "department_key": u.department_key,
-                "position_key": u.position_key,
-                "department_label": get_department_label(org_catalog_raw, u.department_key, lang),
-                "position_label": get_position_label(
-                    org_catalog_raw, u.department_key, u.position_key, lang
-                ),
-                "is_admin": u.is_admin,
-                "bucket": bucket,
-                "status": rd.status,
-                "status_label": ts_status_label(rd.status, lang),
-                "worked_minutes": rd.worked_minutes,
-                "worked_hours": rd.worked_hours,
-                "worked_hours_str": format_hours_str(rd.worked_minutes),
-                "deducted_minutes": rd.deducted_minutes,
-                "deducted_hours": rd.deducted_hours,
-                "extra_minutes": rd.extra_minutes,
-                "extra_hours": rd.extra_hours,
-                "partial_leave_display": rd.partial_leave_display,
-                "remote_rest_from": rd.remote_rest_from,
-                "note": rd.note,
-                "open_exit": _serialize_exit(rd.open_exit, settings, now) if rd.open_exit else None,
-                "exits_count": len(rd.exits),
-                "arrival_mode": rd.arrival_mode,
-                "arrival_time": rd.arrival_time,
-                "arrival_time_end": rd.arrival_time_end,
-                "arrival_display": rd.arrival_display,
-                "arrival_marked_by": rd.arrival_marked_by,
-                "departure_time": rd.departure_time,
-                "departure_marked_by": rd.departure_marked_by,
-                "sessions": _serialize_sessions(rd),
-                "sessions_display": rd.sessions_display,
-                "is_checked_in": rd.is_checked_in,
-                "is_departed": rd.is_departed,
-            }
-        )
+        entry: dict[str, Any] = {
+            "id": u.id,
+            "full_name": u.full_name,
+            "department_key": u.department_key,
+            "position_key": u.position_key,
+            "department_label": get_department_label(org_catalog_raw, u.department_key, lang),
+            "position_label": get_position_label(
+                org_catalog_raw, u.department_key, u.position_key, lang
+            ),
+            "bucket": bucket,
+            "status": rd.status,
+            "status_label": ts_status_label(rd.status, lang),
+            "arrival_time": rd.arrival_time,
+            "departure_time": rd.departure_time,
+            "remote_rest_from": rd.remote_rest_from,
+            "active_remote_window": active_remote_window,
+            "open_exit_since": open_exit_since,
+            "is_checked_in": rd.is_checked_in,
+            "is_departed": rd.is_departed,
+        }
+        if include_admin_details:
+            entry.update(
+                {
+                    "telegram_id": u.telegram_id,
+                    "is_linked": u.is_linked,
+                    "registered_date": u.start_date,
+                    "is_admin": u.is_admin,
+                    "worked_minutes": rd.worked_minutes,
+                    "worked_hours": rd.worked_hours,
+                    "worked_hours_str": format_hours_str(rd.worked_minutes),
+                    "deducted_minutes": rd.deducted_minutes,
+                    "deducted_hours": rd.deducted_hours,
+                    "extra_minutes": rd.extra_minutes,
+                    "extra_hours": rd.extra_hours,
+                    "partial_leave_display": rd.partial_leave_display,
+                    "note": rd.note,
+                    "open_exit": _serialize_exit(rd.open_exit, settings, now) if rd.open_exit else None,
+                    "exits_count": len(rd.exits),
+                    "arrival_mode": rd.arrival_mode,
+                    "arrival_time_end": rd.arrival_time_end,
+                    "arrival_display": rd.arrival_display,
+                    "arrival_marked_by": rd.arrival_marked_by,
+                    "departure_marked_by": rd.departure_marked_by,
+                    "sessions": _serialize_sessions(rd),
+                    "sessions_display": rd.sessions_display,
+                }
+            )
+        employees.append(entry)
 
-    order = {"in_office": 0, "out_now": 1, "remote": 2, "departed": 3, "away": 4}
+    order = {"in_office": 0, "remote": 1, "out_now": 2, "departed": 3, "away": 4}
     employees.sort(key=lambda e: (order.get(e["bucket"], 9), e["full_name"].lower()))
 
-    return {
+    payload: dict[str, Any] = {
         "date": today_str,
         "date_dmy": format_date_dmy(today_str),
-        "now_hm": now.strftime("%H:%M"),
+        "now_hm": now_hm,
         "now_seconds_of_day": now.hour * 3600 + now.minute * 60 + now.second,
         "counts": counts,
         "employees": employees,
-        "auto_clear": auto_clear_cfg,
     }
+    if include_admin_details:
+        payload["auto_clear"] = auto_clear_cfg
+    return payload
 
 
 async def _schedule_chat_sync_task(
@@ -1492,12 +1504,29 @@ def register_webapp_routes(
         state = await _build_state_payload(parsed, db, settings, report_service)
         return web.json_response(state, headers=_no_cache_headers())
 
+    async def api_roster(request: web.Request) -> web.Response:
+        parsed, _ = await _get_authenticated_context(request, settings)
+        user = await _require_registered(parsed)
+        is_admin = bool(user.is_admin or settings.is_admin_id(user.telegram_id))
+        roster = await _build_office_roster_payload(
+            settings,
+            report_service,
+            user.language,
+            include_admin_details=is_admin,
+        )
+        return web.json_response({"ok": True, "office_roster": roster}, headers=_no_cache_headers())
+
     async def api_admin_roster(request: web.Request) -> web.Response:
         parsed, _ = await _get_authenticated_context(request, settings)
         user = await _require_registered(parsed)
         if not (user.is_admin or settings.is_admin_id(user.telegram_id)):
             return web.json_response({"ok": False, "error": "Admin access required"}, status=403)
-        roster = await _build_office_roster_payload(settings, report_service, user.language)
+        roster = await _build_office_roster_payload(
+            settings,
+            report_service,
+            user.language,
+            include_admin_details=True,
+        )
         return web.json_response({"ok": True, "office_roster": roster}, headers=_no_cache_headers())
 
     async def api_checkin(request: web.Request) -> web.Response:
@@ -2721,6 +2750,7 @@ def register_webapp_routes(
     app.router.add_post("/api/webapp/note/delete", api_note_delete)
     app.router.add_post("/api/webapp/assistant", api_assistant)
     app.router.add_post("/api/webapp/assistant/clear", api_assistant_clear)
+    app.router.add_post("/api/webapp/roster", api_roster)
     app.router.add_post("/api/webapp/admin/roster", api_admin_roster)
     app.router.add_post("/api/webapp/admin/mark-arrival", api_admin_mark_arrival)
     app.router.add_post("/api/webapp/admin/clear-presence", api_admin_webapp_clear_presence)

@@ -140,6 +140,13 @@ def main_menu_keyboard(
             )
         )
 
+    builder.row(
+        InlineKeyboardButton(
+            text=t("ibtn_team_presence", lang),
+            callback_data="usr:team:all",
+        )
+    )
+
     if is_admin:
         admin_row: list[InlineKeyboardButton] = []
         if admin_web_url and admin_web_url.startswith("https://"):
@@ -710,6 +717,50 @@ def user_status_actions_keyboard(
                 callback_data="usr:checkout",
             )
         )
+    return builder.as_markup()
+
+
+def team_presence_keyboard(
+    counts: dict[str, int],
+    *,
+    active_filter: str = "all",
+    lang: str = DEFAULT_LANGUAGE,
+) -> InlineKeyboardMarkup:
+    """Filter/refresh inline keyboard for viewing who is in office vs remote."""
+    eff_filter = active_filter if active_filter in ("all", "office", "remote") else "all"
+    n_all = int(counts.get("total", 0) or 0)
+    n_office = int(counts.get("in_office", 0) or 0)
+    n_remote = int(counts.get("remote", 0) or 0)
+
+    def _lbl(key: str, n: int, mode: str) -> str:
+        txt = t(key, lang, n=n)
+        return f"• {txt}" if eff_filter == mode else txt
+
+    builder = InlineKeyboardBuilder()
+    builder.row(
+        InlineKeyboardButton(
+            text=_lbl("ibtn_team_filter_all", n_all, "all"),
+            callback_data="usr:team:all",
+        ),
+        InlineKeyboardButton(
+            text=_lbl("ibtn_team_filter_office", n_office, "office"),
+            callback_data="usr:team:office",
+        ),
+        InlineKeyboardButton(
+            text=_lbl("ibtn_team_filter_remote", n_remote, "remote"),
+            callback_data="usr:team:remote",
+        ),
+    )
+    builder.row(
+        InlineKeyboardButton(
+            text=t("ibtn_team_refresh", lang),
+            callback_data=f"usr:team:{eff_filter}",
+        ),
+        InlineKeyboardButton(
+            text=t("ibtn_team_back_menu", lang),
+            callback_data="usr:home",
+        ),
+    )
     return builder.as_markup()
 
 

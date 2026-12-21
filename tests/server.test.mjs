@@ -94,6 +94,9 @@ test('preview server responds to /, /admin, /invite, /invite/qr.js, /health, and
     assert.match(html, /onbNameHint/);
     assert.match(html, /leaveDatePresets/);
     assert.match(html, /calNoteForm/);
+    assert.match(html, /rosterFilterBar/);
+    assert.match(html, /rosterSearchInput/);
+    assert.match(html, /rosterDeptFilter/);
     assert.doesNotMatch(html, /homeAssistantCard/);
     // Ensure voice input remains completely removed
     assert.doesNotMatch(html, /btnAssistantVoice/);

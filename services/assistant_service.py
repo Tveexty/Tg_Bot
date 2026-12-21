@@ -31,6 +31,7 @@ ALLOWED_ACTIONS = frozenset(
         "check_out",
         "undo_check_out",
         "status_info",
+        "team_presence",
         "clarify",
     }
 )
@@ -423,6 +424,39 @@ def parse_local_command(
     ):
         return {"action": "status_info"}
 
+    # 6b. Team presence / roster query ("кто в офисе", "кто на удалёнке", "who's remote", "cine e la birou")
+    _tp_office = bool(
+        re.search(r"офис\w*|на\s+месте|на\s+работе|birou\w*|oficiu\w*|\boffice\b|\bin\s+today\b", lower)
+    )
+    _tp_remote = bool(
+        re.search(
+            r"удал[ёе]н\w*|дистанц\w*|из\s+дома|distan[țt]\w*|de\s+acas[ăa]|\bremote\b|\bwfh\b|work(?:ing)?\s+from\s+home",
+            lower,
+        )
+    )
+    _tp_team = bool(
+        re.search(r"команд\w*|коллег\w*|сотрудник\w*|echip\w*|coleg\w*|angaja[țt]\w*|\bteam\b|\bcolleagues?\b|\bstaff\b", lower)
+    )
+    _tp_roster_phrase = bool(
+        re.search(
+            r"список\s+сотрудник\w*|статус\s+команд\w*|где\s+коллег\w*|кто\s+(?:сейчас\s+)?где|"
+            r"lista\s+angaja[țt]\w*|status\s+echip\w*|cine\s+unde\s+e|"
+            r"(?:team|employees?)\s+(?:status|list|presence)|office\s+list|who\s+is\s+where",
+            lower,
+        )
+    )
+    _tp_who_cue = bool(
+        re.search(r"(?:^|[\s,?.!])(?:кто|cine|who(?:'s|’s|\s+is|\s+are)?)(?:$|[\s,?.!])", lower)
+    )
+    if _tp_roster_phrase or (_tp_who_cue and (_tp_office or _tp_remote or _tp_team)):
+        if _tp_remote and not _tp_office:
+            f_mode = "remote"
+        elif _tp_office and not _tp_remote:
+            f_mode = "office"
+        else:
+            f_mode = "all"
+        return {"action": "team_presence", "filter_mode": f_mode}
+
     # 7. Office exit ("вышел", "выхожу", "отойду", "по делам", "к врачу", "step out")
     is_exit_verb = bool(
         re.search(
@@ -615,6 +649,10 @@ def validate_assistant_plan(plan: dict[str, Any], *, today: date) -> dict[str, A
                 dur = 60
             out["duration_minutes"] = max(5, min(16 * 60, dur))
 
+    elif action == "team_presence":
+        f_mode = str(plan.get("filter_mode") or "all").strip().lower()
+        out["filter_mode"] = f_mode if f_mode in ("all", "office", "remote") else "all"
+
     return out
 
 
@@ -625,6 +663,10 @@ def _gemini_response_schema() -> dict[str, Any]:
             "action": {
                 "type": "STRING",
                 "enum": sorted(ALLOWED_ACTIONS),
+            },
+            "filter_mode": {
+                "type": "STRING",
+                "enum": ["all", "office", "remote"],
             },
             "event_type": {
                 "type": "STRING",
@@ -1217,6 +1259,23 @@ async def handle_assistant_message(
             "reply": reply,
             "action_taken": "status_info",
             "summary": f"{st_lbl} · {hrs}",
+            "needs_clarification": False,
+            "month_param": None,
+        }
+
+    if action == "team_presence":
+        f_mode = str(plan.get("filter_mode") or "all").strip().lower()
+        if f_mode not in ("all", "office", "remote"):
+            f_mode = "all"
+        reply, counts = await report_service.timesheet.build_team_presence_text(
+            lang=lang,
+            filter_mode=f_mode,
+            html_format=False,
+        )
+        return {
+            "reply": reply,
+            "action_taken": "team_presence",
+            "summary": f"🏢 {counts['in_office']} · 🏠 {counts['remote']}",
             "needs_clarification": False,
             "month_param": None,
         }

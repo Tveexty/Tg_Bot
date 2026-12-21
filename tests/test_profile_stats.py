@@ -190,7 +190,10 @@ class ProfileStatsAndBotConfigTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertIsNotNone(emp_kb)
         emp_buttons = [b.text for row in emp_kb.inline_keyboard for b in row]
-        self.assertEqual(len(emp_buttons), 1)
+        self.assertEqual(len(emp_buttons), 2)
+        self.assertTrue(
+            any(getattr(b, "callback_data", None) == "usr:team:all" for row in emp_kb.inline_keyboard for b in row)
+        )
         for old_label in ("Отпуск", "Больничный", "Удалёнка", "Выйти из офиса", "Мой статус", "Язык"):
             self.assertFalse(any(old_label in txt for txt in emp_buttons))
 
@@ -202,7 +205,8 @@ class ProfileStatsAndBotConfigTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertIsNotNone(adm_kb)
         adm_buttons = [b for row in adm_kb.inline_keyboard for b in row]
-        self.assertEqual(len(adm_buttons), 3)
+        self.assertEqual(len(adm_buttons), 4)
+        self.assertTrue(any(getattr(b, "callback_data", None) == "usr:team:all" for b in adm_buttons))
         self.assertTrue(any(getattr(b, "callback_data", None) == "adm:menu" for b in adm_buttons))
         self.assertTrue(any(getattr(b, "url", None) == "https://example.com/admin?token=abc" for b in adm_buttons))
 

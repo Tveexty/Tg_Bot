@@ -344,6 +344,36 @@ class ResolvedDay:
         return self.status in ("present", "remote") and not self.departure_time and self.open_exit is None
 
 
+def get_active_remote_window(rd: ResolvedDay, now_hm: str) -> str | None:
+    """Return active partial remote interval 'HH:MM–HH:MM' covering now_hm, if any."""
+    for lv in rd.partial_leaves:
+        if (
+            lv.event_type == "remote"
+            and lv.start_time
+            and lv.end_time
+            and lv.start_time <= now_hm < lv.end_time
+        ):
+            return f"{lv.start_time}–{lv.end_time}"
+    return None
+
+
+def classify_presence_bucket(rd: ResolvedDay, now_hm: str) -> str:
+    """Classify a resolved day into a live presence bucket for team/roster views."""
+    if rd.open_exit is not None:
+        return "out_now"
+    if rd.status in ("present", "remote") and rd.departure_time:
+        return "departed"
+    if rd.status == "remote":
+        return "remote"
+    if rd.status == "present":
+        if rd.remote_rest_from and now_hm >= rd.remote_rest_from:
+            return "remote"
+        if get_active_remote_window(rd, now_hm) is not None:
+            return "remote"
+        return "in_office"
+    return "away"
+
+
 class TimesheetService:
     """
     Движок презумпции присутствия, ручных правок администратора
@@ -962,6 +992,199 @@ class TimesheetService:
             lines.append("")
 
         return "\n".join(lines).strip()
+
+    async def build_team_presence_text(
+        self,
+        *,
+        lang: str = DEFAULT_LANGUAGE,
+        filter_mode: str = "all",
+        html_format: bool = True,
+        now_dt: datetime | None = None,
+    ) -> tuple[str, dict[str, int]]:
+        """Build an employee-safe team presence summary (who is in office vs remote)."""
+        lc = normalize_lang(lang)
+        eff_filter = filter_mode if filter_mode in ("all", "office", "remote") else "all"
+        now = now_dt or self.settings.now()
+        today_str = now.date().isoformat()
+        now_hm = now.strftime("%H:%M")
+
+        users, _, matrix, _, _ = await self.resolve_period(today_str, today_str)
+        counts = {
+            "in_office": 0,
+            "remote": 0,
+            "out_now": 0,
+            "departed": 0,
+            "away": 0,
+            "active_total": 0,
+            "total": len(users),
+        }
+        if not users:
+            return t("live_no_users", lc), counts
+
+        org_catalog = await self.db.get_org_catalog()
+
+        def esc(val: str) -> str:
+            return html.escape(val) if html_format else val
+
+        def b(val: str) -> str:
+            return f"<b>{val}</b>" if html_format else val
+
+        def it(val: str) -> str:
+            return f"<i>{val}</i>" if html_format else val
+
+        groups: dict[str, list[tuple[str, str]]] = {
+            "in_office": [],
+            "remote": [],
+            "out_now": [],
+            "departed": [],
+            "away": [],
+        }
+
+        for u in users:
+            rd = matrix[u.id][today_str]
+            bucket = classify_presence_bucket(rd, now_hm)
+            counts[bucket] += 1
+            if bucket in ("in_office", "remote", "out_now"):
+                counts["active_total"] += 1
+
+            name = esc(u.full_name)
+            dept_short = get_department_label(org_catalog, u.department_key, lc, short=True)
+            dept_tag = f" ({esc(dept_short)})" if dept_short else ""
+            active_rem_win = get_active_remote_window(rd, now_hm)
+
+            if bucket == "in_office":
+                details: list[str] = []
+                if rd.arrival_time:
+                    if lc == "ro":
+                        details.append(f"de la {rd.arrival_time}")
+                    elif lc == "en":
+                        details.append(f"since {rd.arrival_time}")
+                    else:
+                        details.append(f"с {rd.arrival_time}")
+                if rd.remote_rest_from and now_hm < rd.remote_rest_from:
+                    if lc == "ro":
+                        details.append(f"remote de la {rd.remote_rest_from}")
+                    elif lc == "en":
+                        details.append(f"remote from {rd.remote_rest_from}")
+                    else:
+                        details.append(f"с {rd.remote_rest_from} удалённо")
+                tail = f" — {', '.join(details)}" if details else ""
+                line = f"• {name}{dept_tag}{tail}"
+            elif bucket == "remote":
+                detail = ""
+                if rd.remote_rest_from and now_hm >= rd.remote_rest_from:
+                    if lc == "ro":
+                        detail = f"remote de la {rd.remote_rest_from}"
+                    elif lc == "en":
+                        detail = f"remote from {rd.remote_rest_from}"
+                    else:
+                        detail = f"удалённо с {rd.remote_rest_from}"
+                elif active_rem_win:
+                    detail = active_rem_win
+                elif rd.arrival_time:
+                    if lc == "ro":
+                        detail = f"de la {rd.arrival_time}"
+                    elif lc == "en":
+                        detail = f"since {rd.arrival_time}"
+                    else:
+                        detail = f"с {rd.arrival_time}"
+                tail = f" — {detail}" if detail else ""
+                line = f"• {name}{dept_tag}{tail}"
+            elif bucket == "out_now":
+                assert rd.open_exit is not None
+                out_hm = format_hm(rd.open_exit.start_time, self.settings.tz)
+                if lc == "ro":
+                    out_lbl = f"ieșit la {out_hm}"
+                elif lc == "en":
+                    out_lbl = f"stepped out at {out_hm}"
+                else:
+                    out_lbl = f"вышел в {out_hm}"
+                line = f"• {name}{dept_tag} — {out_lbl}"
+            elif bucket == "departed":
+                if lc == "ro":
+                    dep_lbl = f"până la {rd.departure_time}"
+                elif lc == "en":
+                    dep_lbl = f"until {rd.departure_time}"
+                else:
+                    dep_lbl = f"до {rd.departure_time}"
+                line = f"• {name}{dept_tag} — {dep_lbl}"
+            else:
+                line = f"• {name}{dept_tag} — {esc(ts_status_label(rd.status, lc))}"
+
+            groups[bucket].append((u.full_name.lower(), line))
+
+        for key in groups:
+            groups[key].sort(key=lambda item: item[0])
+
+        dmy = format_date_dmy(today_str)
+        if lc == "ro":
+            title_line = f"👥 {b(f'Echipa acum ({dmy}, {now_hm})')}"
+            sum_parts = [f"🏢 La birou: {counts['in_office']}", f"🏠 Remote: {counts['remote']}"]
+            if counts["out_now"] > 0:
+                sum_parts.append(f"🚪 Ieșiți: {counts['out_now']}")
+            sum_parts.append(f"Total: {counts['total']}")
+            sec_labels = {
+                "in_office": "🏢 La birou",
+                "remote": "🏠 Lucrează la distanță (Remote)",
+                "out_now": "🚪 Ieșiți din oficiu acum",
+                "departed": "🏁 Zi încheiată",
+                "away": "📅 Absenți / Concediu / Liber",
+            }
+            empty_office = "Nimeni nu este marcat la birou acum."
+            empty_remote = "Nimeni nu lucrează la distanță acum."
+        elif lc == "en":
+            title_line = f"👥 {b(f'Team Right Now ({dmy}, {now_hm})')}"
+            sum_parts = [f"🏢 In office: {counts['in_office']}", f"🏠 Remote: {counts['remote']}"]
+            if counts["out_now"] > 0:
+                sum_parts.append(f"🚪 Out: {counts['out_now']}")
+            sum_parts.append(f"Total: {counts['total']}")
+            sec_labels = {
+                "in_office": "🏢 In Office",
+                "remote": "🏠 Working Remotely (Remote)",
+                "out_now": "🚪 Stepped Out Now",
+                "departed": "🏁 Finished for Today",
+                "away": "📅 Away / Leave / Day Off",
+            }
+            empty_office = "No one is currently in the office."
+            empty_remote = "No one is currently working remotely."
+        else:
+            title_line = f"👥 {b(f'Сотрудники сейчас ({dmy}, {now_hm})')}"
+            sum_parts = [f"🏢 В офисе: {counts['in_office']}", f"🏠 Удалённо: {counts['remote']}"]
+            if counts["out_now"] > 0:
+                sum_parts.append(f"🚪 Вышли: {counts['out_now']}")
+            sum_parts.append(f"Всего: {counts['total']}")
+            sec_labels = {
+                "in_office": "🏢 В офисе (на месте)",
+                "remote": "🏠 Удалённо (Remote)",
+                "out_now": "🚪 Вышли из офиса",
+                "departed": "🏁 Завершили рабочий день",
+                "away": "📅 Отсутствуют / Отпуск / Выходной",
+            }
+            empty_office = "Сейчас в офисе никого нет."
+            empty_remote = "Сейчас никто не работает удалённо."
+
+        lines = [title_line, it(" · ".join(sum_parts)), ""]
+        if eff_filter == "office":
+            items = [ln for _, ln in groups["in_office"]]
+            lines.append(b(f"{sec_labels['in_office']} ({len(items)}):"))
+            lines.extend(items if items else [it(empty_office)])
+        elif eff_filter == "remote":
+            items = [ln for _, ln in groups["remote"]]
+            lines.append(b(f"{sec_labels['remote']} ({len(items)}):"))
+            lines.extend(items if items else [it(empty_remote)])
+        else:
+            for key in ("in_office", "remote", "out_now", "departed", "away"):
+                items = [ln for _, ln in groups[key]]
+                if key in ("out_now", "departed", "away") and not items:
+                    continue
+                lines.append(b(f"{sec_labels[key]} ({len(items)}):"))
+                if items:
+                    lines.extend(items)
+                else:
+                    lines.append(it(empty_office if key == "in_office" else empty_remote))
+                lines.append("")
+
+        return "\n".join(lines).strip(), counts
 
     # ------------------------------------------------------------------
     # Excel Format 1: Краткий отчет (Табель / Pontaj для печати и подписи)

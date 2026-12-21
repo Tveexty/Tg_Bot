@@ -63,6 +63,13 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "btn_admin_panel": "📊 Админ-панель",
         "btn_open_webapp": "✨ Открыть приложение",
         "ibtn_open_webapp": "✨ Открыть приложение",
+        "ibtn_team_presence": "👥 Кто в офисе / Remote",
+        "ibtn_team_filter_all": "Все ({n})",
+        "ibtn_team_filter_office": "🏢 Офис ({n})",
+        "ibtn_team_filter_remote": "🏠 Remote ({n})",
+        "ibtn_team_refresh": "🔄 Обновить",
+        "ibtn_team_back_menu": "⬅️ Меню",
+        "team_updated_toast": "Список обновлён",
         "webapp_menu_btn": "📱 Приложение",
         "webapp_open_prompt": (
             "✨ <b>Приложение учёта рабочего времени</b>\n\n"
@@ -175,6 +182,8 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
             "<i>Каждый рабочий день (Пн–Пт) учитывается автоматически. Отмечайте только события и отклонения:</i>\n\n"
             "🟢 <b>Присутствие и смена</b>\n"
             "• Нажмите «Присутствую», «Я ушёл» или «Я вернулся» на главном экране.\n\n"
+            "👥 <b>Кто в офисе / Remote</b>\n"
+            "• Нажмите «👥 Кто в офисе / Remote» или отправьте <code>/team</code> — видно, кто в офисе, а кто работает удалённо.\n\n"
             "🚪 <b>Выход из офиса</b>\n"
             "• Бот спросит: <i>«Вернёшься ли ты сегодня на работу?»</i>\n"
             "  💼 <b>По работе (вернусь)</b> — встречи, банк, госорганы. <b>0 ч вычета.</b>\n"
@@ -188,8 +197,8 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
             "📅 <b>Календарь и 📝 Заметки</b>\n"
             "• Нажмите на любой день в календаре, чтобы посмотреть часы и добавить личную заметку.\n\n"
             "🤖 <b>Быстрый ассистент</b>\n"
-            "• Просто напишите в чат или на главном экране: <i>«завтра удалёнка»</i>, <i>«вышел на 1 час»</i>.\n\n"
-            "⚙️ <b>Команды:</b> /app · /start · /status · /language · /help · /admin"
+            "• Просто напишите в чат или на главном экране: <i>«завтра удалёнка»</i>, <i>«вышел на 1 час»</i>, <i>«кто на удалёнке?»</i>.\n\n"
+            "⚙️ <b>Команды:</b> /app · /team · /start · /status · /language · /help · /admin"
         ),
         "fallback_use_buttons": (
             "ℹ️ Все действия — отпуск, больничный, удалёнка и выходы из офиса — "
@@ -915,6 +924,13 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "btn_admin_panel": "📊 Admin Panel",
         "btn_open_webapp": "✨ Open App",
         "ibtn_open_webapp": "✨ Open App",
+        "ibtn_team_presence": "👥 Who's in Office / Remote",
+        "ibtn_team_filter_all": "All ({n})",
+        "ibtn_team_filter_office": "🏢 Office ({n})",
+        "ibtn_team_filter_remote": "🏠 Remote ({n})",
+        "ibtn_team_refresh": "🔄 Refresh",
+        "ibtn_team_back_menu": "⬅️ Menu",
+        "team_updated_toast": "List updated",
         "webapp_menu_btn": "📱 App",
         "webapp_open_prompt": (
             "✨ <b>Work Time Tracking App</b>\n\n"
@@ -1027,6 +1043,8 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
             "<i>Workdays (Mon–Fri) are tracked automatically. Log only changes or exceptions:</i>\n\n"
             "🟢 <b>Daily Presence</b>\n"
             "• Tap «Present», «Left work», or «Back at work» right on the Home screen.\n\n"
+            "👥 <b>Who's in Office / Remote</b>\n"
+            "• Tap «👥 Who's in Office / Remote» or send <code>/team</code> to see who is in the office or working remotely.\n\n"
             "🚪 <b>Stepping Out of Office</b>\n"
             "• First answer: <i>«Will you return to work today?»</i>\n"
             "  💼 <b>Business (returning)</b> — client/bank visits. <b>0h deducted.</b>\n"
@@ -1040,8 +1058,8 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
             "📅 <b>Calendar & 📝 Notes</b>\n"
             "• Tap any day in the calendar to view hours and save personal notes.\n\n"
             "🤖 <b>Quick Assistant</b>\n"
-            "• Send plain text anytime: <i>«remote tomorrow»</i>, <i>«stepped out 1h personal»</i>.\n\n"
-            "⚙️ <b>Commands:</b> /app · /start · /status · /language · /help · /admin"
+            "• Send plain text anytime: <i>«remote tomorrow»</i>, <i>«stepped out 1h personal»</i>, <i>«who's remote?»</i>.\n\n"
+            "⚙️ <b>Commands:</b> /app · /team · /start · /status · /language · /help · /admin"
         ),
         "fallback_use_buttons": (
             "ℹ️ All actions — vacation, sick leave, remote work, and office exits — "
@@ -1765,6 +1783,13 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "btn_admin_panel": "📊 Panou admin",
         "btn_open_webapp": "✨ Deschide aplicația",
         "ibtn_open_webapp": "✨ Deschide aplicația",
+        "ibtn_team_presence": "👥 Cine e la birou / Remote",
+        "ibtn_team_filter_all": "Toți ({n})",
+        "ibtn_team_filter_office": "🏢 Birou ({n})",
+        "ibtn_team_filter_remote": "🏠 Remote ({n})",
+        "ibtn_team_refresh": "🔄 Actualizează",
+        "ibtn_team_back_menu": "⬅️ Meniu",
+        "team_updated_toast": "Lista a fost actualizată",
         "webapp_menu_btn": "📱 Aplicație",
         "webapp_open_prompt": (
             "✨ <b>Aplicația de evidență a timpului</b>\n\n"
@@ -1877,6 +1902,8 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
             "<i>Zilele lucrătoare (Lu–Vi) se calculează automat. Marcați doar excepțiile:</i>\n\n"
             "🟢 <b>Prezență zilnică</b>\n"
             "• Apăsați «Prezent», «Am plecat» sau «Am revenit» pe ecranul principal.\n\n"
+            "👥 <b>Cine e la birou / Remote</b>\n"
+            "• Apăsați «👥 Cine e la birou / Remote» sau trimiteți <code>/team</code> pentru a vedea cine este la birou sau lucrează la distanță.\n\n"
             "🚪 <b>Ieșire din oficiu</b>\n"
             "• Botul întreabă: <i>«Te întorci astăzi la lucru?»</i>\n"
             "  💼 <b>În serviciu (revin)</b> — clienți, bancă, instituții. <b>0h deduse.</b>\n"
@@ -1890,8 +1917,8 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
             "📅 <b>Calendar și 📝 Notițe</b>\n"
             "• Atingeți orice zi din calendar pentru detalii și notițe personale.\n\n"
             "🤖 <b>Asistent rapid</b>\n"
-            "• Scrieți simplu în chat: <i>«mâine lucrez de acasă»</i>, <i>«ies 1 oră personal»</i>.\n\n"
-            "⚙️ <b>Comenzi:</b> /app · /start · /status · /language · /help · /admin"
+            "• Scrieți simplu în chat: <i>«mâine lucrez de acasă»</i>, <i>«ies 1 oră personal»</i>, <i>«cine lucrează remote?»</i>.\n\n"
+            "⚙️ <b>Comenzi:</b> /app · /team · /start · /status · /language · /help · /admin"
         ),
         "fallback_use_buttons": (
             "ℹ️ Toate acțiunile — concediu, medical, lucru de acasă și ieșiri din oficiu — "

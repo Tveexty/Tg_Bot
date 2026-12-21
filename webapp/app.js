@@ -23,8 +23,8 @@
       navHistory: 'Заявки и Extra',
       navHistoryShort: 'Заявки',
       navAssistant: 'Ассистент',
-      navOffice: 'В офисе (HR)',
-      navOfficeShort: 'Офис',
+      navOffice: 'Команда / Офис',
+      navOfficeShort: 'Команда',
       navInfo: 'Инструкция',
       navInvite: 'QR-приглашение',
       navAdminPortal: 'HR Админ-панель',
@@ -94,7 +94,25 @@
       ],
       clearChat: 'Очистить',
       sendBtn: 'Отправить',
-      officeRosterTitle: 'Кто сейчас в офисе',
+      officeRosterTitle: 'Кто в офисе и на удалёнке',
+      rosterFilterAll: 'Все',
+      rosterFilterOffice: 'В офисе',
+      rosterFilterRemote: 'Удалённо',
+      rosterFilterOut: 'Вышли',
+      rosterFilterOther: 'Нет на месте',
+      rosterSearchPlaceholder: 'Поиск сотрудника...',
+      rosterAllDepts: 'Все департаменты',
+      rosterEmpty: 'По выбранному фильтру сотрудники не найдены.',
+      rosterUpdatedToast: 'Список команды обновлён',
+      rosterYouTag: 'Вы',
+      rosterStatusInOffice: 'В офисе',
+      rosterStatusRemote: 'Удалённо',
+      rosterStatusOutNow: 'Вышел',
+      rosterStatusDeparted: 'Завершил день',
+      rosterOutSince: 'Вышел в',
+      rosterRemoteSince: 'Удалённо с',
+      rosterRemoteLater: 'удалённо с',
+      rosterUpdatedAt: 'обновлено',
       refreshBtn: 'Обновить',
       openAdminBtn: 'HR Портал',
       checkInBtn: 'Присутствую на работе',
@@ -184,8 +202,8 @@
       navHistory: 'Cereri & Extra',
       navHistoryShort: 'Cereri',
       navAssistant: 'Asistent',
-      navOffice: 'La birou (HR)',
-      navOfficeShort: 'Birou',
+      navOffice: 'Echipa / Birou',
+      navOfficeShort: 'Echipa',
       navInfo: 'Instrucțiune',
       navInvite: 'Invitație QR',
       navAdminPortal: 'Panou HR Admin',
@@ -255,7 +273,25 @@
       ],
       clearChat: 'Curăță',
       sendBtn: 'Trimite',
-      officeRosterTitle: 'Cine este la birou acum',
+      officeRosterTitle: 'Cine este la birou și remote',
+      rosterFilterAll: 'Toți',
+      rosterFilterOffice: 'La birou',
+      rosterFilterRemote: 'Remote',
+      rosterFilterOut: 'Ieșiți',
+      rosterFilterOther: 'Absenți',
+      rosterSearchPlaceholder: 'Căutare angajat...',
+      rosterAllDepts: 'Toate departamentele',
+      rosterEmpty: 'Nu există angajați pentru filtrul ales.',
+      rosterUpdatedToast: 'Lista echipei a fost actualizată',
+      rosterYouTag: 'Dvs.',
+      rosterStatusInOffice: 'La birou',
+      rosterStatusRemote: 'La distanță',
+      rosterStatusOutNow: 'Ieșit',
+      rosterStatusDeparted: 'Zi încheiată',
+      rosterOutSince: 'Ieșit la',
+      rosterRemoteSince: 'Remote de la',
+      rosterRemoteLater: 'remote de la',
+      rosterUpdatedAt: 'actualizat',
       refreshBtn: 'Actualizează',
       openAdminBtn: 'Portal HR',
       checkInBtn: 'Sunt la lucru',
@@ -345,8 +381,8 @@
       navHistory: 'Requests & Extra',
       navHistoryShort: 'Requests',
       navAssistant: 'Assistant',
-      navOffice: 'In Office (HR)',
-      navOfficeShort: 'Office',
+      navOffice: 'Team / Office',
+      navOfficeShort: 'Team',
       navInfo: 'Guide',
       navInvite: 'QR Invite',
       navAdminPortal: 'HR Admin Panel',
@@ -416,7 +452,25 @@
       ],
       clearChat: 'Clear',
       sendBtn: 'Send',
-      officeRosterTitle: 'Who is in the Office Now',
+      officeRosterTitle: 'Who is in Office & Remote',
+      rosterFilterAll: 'All',
+      rosterFilterOffice: 'In Office',
+      rosterFilterRemote: 'Remote',
+      rosterFilterOut: 'Stepped Out',
+      rosterFilterOther: 'Away',
+      rosterSearchPlaceholder: 'Search employee...',
+      rosterAllDepts: 'All departments',
+      rosterEmpty: 'No employees match the selected filter.',
+      rosterUpdatedToast: 'Team list updated',
+      rosterYouTag: 'You',
+      rosterStatusInOffice: 'In Office',
+      rosterStatusRemote: 'Remote',
+      rosterStatusOutNow: 'Stepped Out',
+      rosterStatusDeparted: 'Finished',
+      rosterOutSince: 'Out since',
+      rosterRemoteSince: 'Remote since',
+      rosterRemoteLater: 'remote from',
+      rosterUpdatedAt: 'updated',
       refreshBtn: 'Refresh',
       openAdminBtn: 'HR Portal',
       checkInBtn: 'Check In (At Work)',
@@ -574,6 +628,9 @@
     exitWillReturn: true,
     exitPmode: 'now',
     extraMode: 'hours',
+    rosterFilter: 'all',
+    rosterSearch: '',
+    rosterDept: 'all',
     toastTimer: null,
     initData: tg && tg.initData ? tg.initData : '',
   };
@@ -699,6 +756,8 @@
     renderAssistantQuickActions();
     const noteInp = $('calNoteInput');
     if (noteInp) noteInp.placeholder = tr('calNotePlaceholder');
+    const rosterInp = $('rosterSearchInput');
+    if (rosterInp) rosterInp.placeholder = tr('rosterSearchPlaceholder');
 
     // Guide modal body with crisp SVG icon badges (safe DOM)
     const guideMount = $('infoGuideBody');
@@ -750,9 +809,9 @@
       : DEFAULT_ORG_CATALOG;
   }
 
-  function findDeptLabel(deptKey) {
+  function findDeptLabel(deptKey, useShort) {
     const d = getCatalog().find((x) => x.key === deptKey);
-    return d ? labelFromObj(d) : '';
+    return d ? labelFromObj(d, useShort) : '';
   }
 
   function findPosLabel(deptKey, posKey) {
@@ -998,12 +1057,15 @@
       ] : [],
       admin_link: '/admin?demo=1',
       office_roster: registered ? {
-        counts: { in_office: 11, remote: 3, out_now: 1, departed: 0, away: 2, active_total: 15, total: 17 },
+        now_hm: '14:30',
+        counts: { in_office: 2, remote: 2, out_now: 1, departed: 0, away: 1, active_total: 5, total: 6 },
         employees: [
-          { id: 101, full_name: 'Alina Degteva', department_key: 'legal', position_key: 'junior_lawyer', status: 'present', arrival_time: '09:02', worked_hours: 8 },
-          { id: 102, full_name: 'Denis Fullstack', department_key: 'it', position_key: 'it_specialist', status: 'remote', arrival_time: '09:00', worked_hours: 8 },
-          { id: 103, full_name: 'Dina Statnii', department_key: 'accounting', position_key: 'accountant', status: 'present', arrival_time: '08:55', worked_hours: 8 },
-          { id: 104, full_name: 'Gabriela HR', department_key: 'administrative', position_key: 'hr_manager', status: 'present', arrival_time: '09:00', worked_hours: 8 }
+          { id: 101, full_name: 'Alina Degteva', department_key: 'legal', position_key: 'junior_lawyer', bucket: 'in_office', status: 'present', arrival_time: '09:02', is_checked_in: true, is_departed: false },
+          { id: 103, full_name: 'Dina Statnii', department_key: 'accounting', position_key: 'accountant', bucket: 'in_office', status: 'present', arrival_time: '08:55', is_checked_in: true, is_departed: false },
+          { id: 102, full_name: 'Denis Fullstack', department_key: 'it', position_key: 'it_specialist', bucket: 'remote', status: 'remote', arrival_time: '09:00', is_checked_in: true, is_departed: false },
+          { id: 105, full_name: 'Victor Ciobanu', department_key: 'sales_marketing', position_key: 'project_manager', bucket: 'remote', status: 'present', remote_rest_from: '13:00', is_checked_in: true, is_departed: false },
+          { id: 104, full_name: 'Gabriela HR', department_key: 'administrative', position_key: 'hr_manager', bucket: 'out_now', status: 'present', open_exit_since: '14:05', is_checked_in: true, is_departed: false },
+          { id: 106, full_name: 'Ion Popescu', department_key: 'legal', position_key: 'lawyer_assistant', bucket: 'away', status: 'concediu', is_checked_in: false, is_departed: false }
         ]
       } : null,
       assistant_history: [
@@ -1203,6 +1265,9 @@
       d.assistant_history = [];
       return { ok: true };
     }
+    if (endpoint === '/api/webapp/roster') {
+      return { ok: true, office_roster: d.office_roster };
+    }
     return d;
   }
 
@@ -1248,19 +1313,20 @@
     $('heroUserOrg').textContent = orgLine;
 
     const isAdmin = !!u.is_admin;
-    $('navItemOffice').classList.toggle('hidden', !isAdmin);
-    $('btabItemOffice')?.classList.toggle('hidden', !isAdmin);
-    $('linkSidebarAdmin').classList.toggle('hidden', !isAdmin);
+    $('navItemOffice')?.classList.remove('hidden');
+    $('btabItemOffice')?.classList.remove('hidden');
+    $('linkSidebarAdmin')?.classList.toggle('hidden', !isAdmin);
+    $('btnOpenFullAdmin')?.classList.toggle('hidden', !isAdmin);
     if (d.admin_link) {
-      $('linkSidebarAdmin').href = d.admin_link;
-      $('btnOpenFullAdmin').href = d.admin_link;
+      if ($('linkSidebarAdmin')) $('linkSidebarAdmin').href = d.admin_link;
+      if ($('btnOpenFullAdmin')) $('btnOpenFullAdmin').href = d.admin_link;
     }
 
     renderToday();
     renderCalendar();
     renderHistory();
     renderAssistant();
-    if (isAdmin && d.office_roster) renderOfficeRoster();
+    if (d.office_roster) renderOfficeRoster();
   }
 
   function renderToday() {
@@ -1668,43 +1734,185 @@
     feed.scrollTop = feed.scrollHeight;
   }
 
+  function resolveEmpBucket(emp) {
+    if (emp && emp.bucket) return emp.bucket;
+    if (!emp) return 'away';
+    if (emp.open_exit_since || emp.open_exit) return 'out_now';
+    if ((emp.status === 'present' || emp.status === 'remote') && emp.departure_time) return 'departed';
+    if (emp.status === 'present') return 'in_office';
+    if (emp.status === 'remote') return 'remote';
+    return 'away';
+  }
+
   function renderOfficeRoster() {
     const roster = state.data && state.data.office_roster;
     if (!roster) return;
+    const allEmployees = Array.isArray(roster.employees) ? roster.employees : [];
     const c = roster.counts || {};
-    $('officeRosterCounts').textContent = `${tr('statusLabels').present}: ${c.in_office || 0} · ${tr('statusLabels').remote}: ${c.remote || 0} · Total: ${c.total || 0}`;
+    const nInOffice = Number(c.in_office || 0);
+    const nRemote = Number(c.remote || 0);
+    const nOut = Number(c.out_now || 0);
+    const nOther = Number(c.departed || 0) + Number(c.away || 0);
+    const nTotal = Number(c.total != null ? c.total : allEmployees.length);
+
+    const updPart = roster.now_hm ? ` · ${tr('rosterUpdatedAt')} ${roster.now_hm}` : '';
+    const countsEl = $('officeRosterCounts');
+    if (countsEl) {
+      countsEl.textContent = `${tr('rosterStatusInOffice')}: ${nInOffice} · ${tr('rosterStatusRemote')}: ${nRemote} · ${tr('rosterFilterAll')}: ${nTotal}${updPart}`;
+    }
+
+    if ($('rfCountAll')) $('rfCountAll').textContent = String(nTotal);
+    if ($('rfCountOffice')) $('rfCountOffice').textContent = String(nInOffice);
+    if ($('rfCountRemote')) $('rfCountRemote').textContent = String(nRemote);
+    if ($('rfCountOut')) $('rfCountOut').textContent = String(nOut);
+    if ($('rfCountOther')) $('rfCountOther').textContent = String(nOther);
+
+    document.querySelectorAll('#rosterFilterBar .roster-filter-pill').forEach((btn) => {
+      const active = btn.dataset.rfilter === (state.rosterFilter || 'all');
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+
+    const deptSel = $('rosterDeptFilter');
+    if (deptSel) {
+      const prevDept = state.rosterDept || 'all';
+      deptSel.textContent = '';
+      const optAll = document.createElement('option');
+      optAll.value = 'all';
+      optAll.textContent = tr('rosterAllDepts');
+      deptSel.appendChild(optAll);
+      getCatalog().forEach((d) => {
+        const opt = document.createElement('option');
+        opt.value = d.key;
+        opt.textContent = labelFromObj(d);
+        deptSel.appendChild(opt);
+      });
+      const hasPrev = Array.from(deptSel.options).some((o) => o.value === prevDept);
+      deptSel.value = hasPrev ? prevDept : 'all';
+      if (!hasPrev) state.rosterDept = 'all';
+    }
+
+    const q = String(state.rosterSearch || '').trim().toLowerCase();
+    const f = state.rosterFilter || 'all';
+    const dFilter = state.rosterDept || 'all';
+    const myId = state.data && state.data.user ? state.data.user.id : null;
+    const nowHm = String(roster.now_hm || '');
+
+    const filtered = allEmployees.filter((emp) => {
+      const b = resolveEmpBucket(emp);
+      if (f === 'in_office' && b !== 'in_office') return false;
+      if (f === 'remote' && b !== 'remote') return false;
+      if (f === 'out_now' && b !== 'out_now') return false;
+      if (f === 'other' && b !== 'departed' && b !== 'away') return false;
+      if (dFilter !== 'all' && emp.department_key !== dFilter) return false;
+      if (q) {
+        const deptName = emp.department_key ? findDeptLabel(emp.department_key) : (emp.department_label || '');
+        const posName = emp.position_key ? findPosLabel(emp.department_key, emp.position_key) : (emp.position_label || '');
+        const hay = `${emp.full_name || ''} ${deptName} ${posName}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
     const mount = $('officeRosterList');
+    if (!mount) return;
     mount.textContent = '';
-    (roster.employees || []).forEach((emp) => {
+
+    if (!filtered.length) {
+      const empty = document.createElement('div');
+      empty.className = 'roster-empty';
+      empty.textContent = tr('rosterEmpty');
+      mount.appendChild(empty);
+      return;
+    }
+
+    filtered.forEach((emp) => {
+      const b = resolveEmpBucket(emp);
       const row = document.createElement('div');
-      row.className = 'record-row';
+      row.className = 'record-row roster-row';
+
+      const avatar = document.createElement('div');
+      avatar.className = 'roster-avatar';
+      avatar.setAttribute('data-bucket', b);
+      avatar.textContent = initials(emp.full_name);
+
       const main = document.createElement('div');
-      main.className = 'record-main';
+      main.className = 'record-main roster-main';
+
+      const titleLine = document.createElement('div');
+      titleLine.className = 'roster-title-line';
       const title = document.createElement('div');
       title.className = 'record-title';
-      title.textContent = emp.full_name;
+      title.textContent = emp.full_name || '—';
+      titleLine.appendChild(title);
+      if (myId != null && emp.id === myId) {
+        const me = document.createElement('span');
+        me.className = 'roster-me-tag';
+        me.textContent = tr('rosterYouTag');
+        titleLine.appendChild(me);
+      }
+
       const sub = document.createElement('div');
       sub.className = 'record-sub';
-      const dLbl = emp.department_key ? findDeptLabel(emp.department_key) : (emp.department_label || '');
-      sub.textContent = [dLbl, emp.arrival_time ? `${tr('arrivalLbl')} ${emp.arrival_time}` : ''].filter(Boolean).join(' · ') || '—';
-      main.append(title, sub);
+      const dLbl = emp.department_key ? findDeptLabel(emp.department_key, true) : (emp.department_label || '');
+      const pLbl = emp.position_key ? findPosLabel(emp.department_key, emp.position_key) : (emp.position_label || '');
+      const orgTxt = [dLbl, pLbl].filter(Boolean).join(' · ');
+      let timeTxt = '';
+      if (b === 'in_office') {
+        const parts = [];
+        if (emp.arrival_time) parts.push(`${tr('arrivalLbl')} ${emp.arrival_time}`);
+        if (emp.remote_rest_from && (!nowHm || nowHm < emp.remote_rest_from)) {
+          parts.push(`${tr('rosterRemoteLater')} ${emp.remote_rest_from}`);
+        }
+        timeTxt = parts.join(' · ');
+      } else if (b === 'remote') {
+        if (emp.remote_rest_from && (!nowHm || nowHm >= emp.remote_rest_from)) {
+          timeTxt = `${tr('rosterRemoteSince')} ${emp.remote_rest_from}`;
+        } else if (emp.active_remote_window) {
+          timeTxt = emp.active_remote_window;
+        } else if (emp.arrival_time) {
+          timeTxt = `${tr('arrivalLbl')} ${emp.arrival_time}`;
+        }
+      } else if (b === 'out_now' && emp.open_exit_since) {
+        timeTxt = `${tr('rosterOutSince')} ${emp.open_exit_since}`;
+      } else if (b === 'departed' && emp.departure_time) {
+        timeTxt = `${tr('departureLbl')} ${emp.departure_time}`;
+      }
+      sub.textContent = [orgTxt, timeTxt].filter(Boolean).join(' · ') || '—';
+      main.append(titleLine, sub);
 
       const badge = document.createElement('span');
       badge.className = 'status-badge';
-      badge.setAttribute('data-status', emp.status);
-      badge.textContent = (tr('statusLabels') || {})[emp.status] || emp.status;
-      row.append(main, badge);
+      badge.setAttribute('data-bucket', b);
+      badge.setAttribute('data-status', b === 'remote' ? 'remote' : (b === 'in_office' ? 'present' : emp.status));
+      if (b === 'in_office') badge.textContent = tr('rosterStatusInOffice');
+      else if (b === 'remote') badge.textContent = tr('rosterStatusRemote');
+      else if (b === 'out_now') badge.textContent = tr('rosterStatusOutNow');
+      else if (b === 'departed') badge.textContent = tr('rosterStatusDeparted');
+      else badge.textContent = (tr('statusLabels') || {})[emp.status] || emp.status_label || emp.status;
+
+      row.append(avatar, main, badge);
       mount.appendChild(row);
     });
   }
 
+  async function refreshOfficeRoster(silent = false) {
+    if (!state.data || !state.data.registered) return;
+    try {
+      const res = await apiCall('/api/webapp/roster', {});
+      if (res && res.office_roster) {
+        state.data.office_roster = res.office_roster;
+        renderOfficeRoster();
+        if (!silent) showToast(tr('rosterUpdatedToast'));
+      }
+    } catch (err) {
+      if (!silent) showToast(err.message, true);
+    }
+  }
+
   // ---- Navigation & Modals (Swipe + Bottom Bar + Topbar Assistant + Desktop Sidebar) ----
   function getVisibleTabs() {
-    const tabs = ['tabHome', 'tabCalendar', 'tabHistory'];
-    if (state.data && state.data.user && state.data.user.is_admin) {
-      tabs.push('tabOffice');
-    }
-    return tabs;
+    return ['tabHome', 'tabCalendar', 'tabHistory', 'tabOffice'];
   }
 
   function switchTab(tabId, swipeDir) {
@@ -1726,6 +1934,9 @@
     const activeBtn = document.querySelector(`#sidebarNav .nav-item[data-tab="${tabId}"] span`);
     if (activeBtn && $('topbarTitle')) $('topbarTitle').textContent = activeBtn.textContent;
     closeMobileSidebar();
+    if (tabId === 'tabOffice' && state.data && state.data.registered && !DEMO_MODE) {
+      refreshOfficeRoster(true);
+    }
   }
 
   function openMobileSidebar() {
@@ -2278,11 +2489,23 @@
       } catch (err) { showToast(err.message, true); }
     });
 
-    $('btnRefreshRoster').addEventListener('click', async () => {
-      try {
-        state.data = await apiCall('/api/webapp/state', {});
-        renderAll();
-      } catch (err) { showToast(err.message, true); }
+    $('btnRefreshRoster')?.addEventListener('click', () => refreshOfficeRoster(false));
+
+    document.querySelectorAll('#rosterFilterBar .roster-filter-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.rosterFilter = btn.dataset.rfilter || 'all';
+        renderOfficeRoster();
+      });
+    });
+
+    $('rosterSearchInput')?.addEventListener('input', (e) => {
+      state.rosterSearch = e.target.value || '';
+      renderOfficeRoster();
+    });
+
+    $('rosterDeptFilter')?.addEventListener('change', (e) => {
+      state.rosterDept = e.target.value || 'all';
+      renderOfficeRoster();
     });
   }
 
