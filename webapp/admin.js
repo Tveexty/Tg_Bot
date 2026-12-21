@@ -122,7 +122,7 @@
       custReqCommentLbl: 'Обязательный комментарий при личном выходе',
       custEnableNotesLbl: 'Включить заметки в календаре сотрудников',
       custMorningRemLbl: 'Утреннее напоминание о приходе',
-      custEveningRemLbl: 'Вечернее напоминание закрыть день',
+      custEveningRemLbl: 'Вечерняя рассылка (конец дня / Extra каждый час)',
       custReportsTitle: '5. Настройки отчётов, PDF и печати',
       custRepFormatLbl: 'Формат отчёта по умолчанию',
       repDetailedOpt: 'Полный отчёт (часы + Extra)',
@@ -327,7 +327,7 @@
       custReqCommentLbl: 'Comentariu obligatoriu la ieșire personală',
       custEnableNotesLbl: 'Activează notițele în calendarul angajaților',
       custMorningRemLbl: 'Reminder dimineață pentru prezență',
-      custEveningRemLbl: 'Reminder seară pentru închidere zi',
+      custEveningRemLbl: 'Mesaj automat seară (sfârșit zi / Extra la fiecare oră)',
       custReportsTitle: '5. Setări rapoarte, PDF și tipărire',
       custRepFormatLbl: 'Format implicit raport',
       repDetailedOpt: 'Raport complet (ore + Extra)',
@@ -532,7 +532,7 @@
       custReqCommentLbl: 'Require comment on personal office exits',
       custEnableNotesLbl: 'Enable calendar notes for employees',
       custMorningRemLbl: 'Morning arrival reminder',
-      custEveningRemLbl: 'Evening shift-close reminder',
+      custEveningRemLbl: 'Evening auto-broadcast (end of day / hourly Extra)',
       custReportsTitle: '5. Reports, PDF & Print Defaults',
       custRepFormatLbl: 'Default Report Format',
       repDetailedOpt: 'Full Report (Hours + Extra)',
@@ -883,12 +883,12 @@
     if ($('custAllowPartial')) $('custAllowPartial').checked = m.allow_partial_day !== false;
     if ($('custAllowRemoteRest')) $('custAllowRemoteRest').checked = m.allow_remote_rest !== false;
     if ($('custAllowExtra')) $('custAllowExtra').checked = m.allow_extra_hours !== false;
-    if ($('custRequireExitComment')) $('custRequireExitComment').checked = !!m.require_exit_comment;
+    if ($('custRequireExitComment')) $('custRequireExitComment').checked = m.require_exit_comment !== false;
     if ($('custEnableNotes')) $('custEnableNotes').checked = m.enable_calendar_notes !== false;
     if ($('custMorningRemEnabled')) $('custMorningRemEnabled').checked = m.morning_reminder_enabled !== false;
-    if ($('custMorningRemTime')) $('custMorningRemTime').value = m.morning_reminder_time || '09:15';
-    if ($('custEveningRemEnabled')) $('custEveningRemEnabled').checked = !!m.evening_reminder_enabled;
-    if ($('custEveningRemTime')) $('custEveningRemTime').value = m.evening_reminder_time || '18:10';
+    if ($('custMorningRemTime')) $('custMorningRemTime').value = m.morning_reminder_time || '09:00';
+    if ($('custEveningRemEnabled')) $('custEveningRemEnabled').checked = m.evening_reminder_enabled !== false;
+    if ($('custEveningRemTime')) $('custEveningRemTime').value = m.evening_reminder_time || '18:00';
 
     if ($('custRepFormat')) $('custRepFormat').value = m.report_default_format || 'detailed';
     if ($('custRepLang')) $('custRepLang').value = m.report_lang || 'auto';
@@ -2481,9 +2481,9 @@
         require_exit_comment: !!$('custRequireExitComment')?.checked,
         enable_calendar_notes: $('custEnableNotes')?.checked !== false,
         morning_reminder_enabled: $('custMorningRemEnabled')?.checked !== false,
-        morning_reminder_time: $('custMorningRemTime')?.value || '09:15',
+        morning_reminder_time: $('custMorningRemTime')?.value || '09:00',
         evening_reminder_enabled: !!$('custEveningRemEnabled')?.checked,
-        evening_reminder_time: $('custEveningRemTime')?.value || '18:10',
+        evening_reminder_time: $('custEveningRemTime')?.value || '18:00',
         report_default_format: $('custRepFormat')?.value || 'detailed',
         report_lang: $('custRepLang')?.value || 'auto',
         pdf_orientation: $('custPdfOrientation')?.value || 'landscape',

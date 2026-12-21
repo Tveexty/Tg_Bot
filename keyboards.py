@@ -569,7 +569,6 @@ def inline_calendar_keyboard(
 def leave_confirm_keyboard(lang: str = DEFAULT_LANGUAGE) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     builder.row(
-        InlineKeyboardButton(text=t("ibtn_confirm_save", lang), callback_data="lv:save"),
         InlineKeyboardButton(text=t("ibtn_cancel", lang), callback_data="lv:cancel"),
     )
     return builder.as_markup()
@@ -683,8 +682,73 @@ def exit_personal_duration_keyboard(lang: str = DEFAULT_LANGUAGE) -> InlineKeybo
 def exit_comment_skip_keyboard(lang: str = DEFAULT_LANGUAGE) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     builder.row(
-        InlineKeyboardButton(text=t("ibtn_skip_comment", lang), callback_data="ex_comment:skip"),
         InlineKeyboardButton(text=t("ibtn_cancel", lang), callback_data="ex:cancel"),
+    )
+    return builder.as_markup()
+
+
+def morning_broadcast_keyboard(lang: str = DEFAULT_LANGUAGE) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.row(
+        InlineKeyboardButton(
+            text=t("bc_morning_btn_office", lang),
+            callback_data="bc:morn:office",
+        ),
+        InlineKeyboardButton(
+            text=t("bc_morning_btn_remote", lang),
+            callback_data="bc:morn:remote",
+        ),
+    )
+    builder.row(
+        InlineKeyboardButton(
+            text=t("ibtn_team_presence", lang),
+            callback_data="usr:team:all",
+        )
+    )
+    return builder.as_markup()
+
+
+def evening_broadcast_keyboard(lang: str = DEFAULT_LANGUAGE) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.row(
+        InlineKeyboardButton(
+            text=t("bc_evening_btn_finish", lang),
+            callback_data="bc:eve:finish",
+        )
+    )
+    builder.row(
+        InlineKeyboardButton(
+            text=t("bc_evening_btn_extra", lang),
+            callback_data="bc:eve:extra",
+        )
+    )
+    return builder.as_markup()
+
+
+def extra_hourly_keyboard(lang: str = DEFAULT_LANGUAGE) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.row(
+        InlineKeyboardButton(
+            text=t("bc_extra_btn_continue", lang),
+            callback_data="bc:ext:continue",
+        )
+    )
+    builder.row(
+        InlineKeyboardButton(
+            text=t("bc_extra_btn_finish", lang),
+            callback_data="bc:ext:finish",
+        )
+    )
+    return builder.as_markup()
+
+
+def extra_active_keyboard(lang: str = DEFAULT_LANGUAGE) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.row(
+        InlineKeyboardButton(
+            text=t("bc_extra_btn_finish", lang),
+            callback_data="bc:ext:finish",
+        )
     )
     return builder.as_markup()
 

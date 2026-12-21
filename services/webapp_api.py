@@ -1136,6 +1136,11 @@ def register_webapp_routes(
             except (TypeError, ValueError):
                 return web.json_response({"ok": False, "error": "Invalid duration_minutes"}, status=400)
         comment = str(body.get("comment") or "").strip()
+        if len(comment) < 2:
+            return web.json_response(
+                {"ok": False, "error": t("err_comment_required", lang)},
+                status=400,
+            )
 
         try:
             await db.record_leave_or_remote(
@@ -1194,6 +1199,11 @@ def register_webapp_routes(
             return web.json_response({"ok": False, "error": "Invalid work_date"}, status=400)
 
         comment = str(body.get("comment") or "").strip()
+        if len(comment) < 2:
+            return web.json_response(
+                {"ok": False, "error": t("err_comment_required", lang)},
+                status=400,
+            )
         will_return = bool(body.get("will_return", True))
         after_exit_mode = str(body.get("after_exit_mode") or "return").strip().lower()
 
@@ -1304,6 +1314,11 @@ def register_webapp_routes(
         start_time = str(body.get("start_time") or "").strip() or None
         end_time = str(body.get("end_time") or "").strip() or None
         comment = str(body.get("comment") or "").strip()
+        if len(comment) < 2:
+            return web.json_response(
+                {"ok": False, "error": t("err_comment_required", lang)},
+                status=400,
+            )
         duration_minutes: int | None = None
         if body.get("duration_minutes") not in (None, ""):
             try:
@@ -1564,6 +1579,12 @@ def register_webapp_routes(
             marked_by="self",
             actor_telegram_id=user.telegram_id,
             now=now,
+        )
+        await db.close_active_extra_sessions_for_users(
+            {user.id},
+            today_str,
+            ended_at=now,
+            status="finished",
         )
         log_activity("MINI APP", "УШЁЛ С РАБОТЫ", user=user, details=f"время={hm}")
         state = await _build_state_payload(parsed, db, settings, report_service)

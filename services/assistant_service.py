@@ -973,7 +973,7 @@ async def handle_assistant_message(
         ev_type = plan["event_type"]
         s_date = plan["start_date"]
         e_date = plan["end_date"]
-        comment = plan.get("comment") or ""
+        comment = plan.get("comment") or _clean_comment(message)
         await db.record_leave_or_remote(
             user.id,
             event_type=ev_type,

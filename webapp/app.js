@@ -8,8 +8,136 @@
 
   const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
   if (tg) {
-    try { tg.ready(); tg.expand(); } catch (_) {}
+    try {
+      tg.ready();
+      tg.expand();
+      if (typeof tg.disableVerticalSwipes === 'function') {
+        tg.disableVerticalSwipes();
+      }
+    } catch (_) {}
   }
+
+  function resetDocumentScroll() {
+    try {
+      if (window.scrollX !== 0 || window.scrollY !== 0) {
+        window.scrollTo(0, 0);
+      }
+      if (document.documentElement.scrollLeft !== 0) document.documentElement.scrollLeft = 0;
+      if (document.documentElement.scrollTop !== 0) document.documentElement.scrollTop = 0;
+      if (document.body) {
+        if (document.body.scrollLeft !== 0) document.body.scrollLeft = 0;
+        if (document.body.scrollTop !== 0) document.body.scrollTop = 0;
+      }
+    } catch (_) {}
+  }
+
+  function syncViewportMetrics() {
+    const root = document.documentElement;
+    const vv = window.visualViewport;
+    const vh = (vv && vv.height) || (tg && tg.viewportStableHeight) || window.innerHeight || 0;
+    if (vh > 0) {
+      root.style.setProperty('--app-vh', `${Math.round(vh)}px`);
+    }
+    const safeTop =
+      ((tg && tg.safeAreaInset && Number(tg.safeAreaInset.top)) || 0) +
+      ((tg && tg.contentSafeAreaInset && Number(tg.contentSafeAreaInset.top)) || 0);
+    const safeBottom =
+      ((tg && tg.safeAreaInset && Number(tg.safeAreaInset.bottom)) || 0) +
+      ((tg && tg.contentSafeAreaInset && Number(tg.contentSafeAreaInset.bottom)) || 0);
+    root.style.setProperty('--tg-js-safe-top', `${Math.max(0, Math.round(safeTop))}px`);
+    root.style.setProperty('--tg-js-safe-bottom', `${Math.max(0, Math.round(safeBottom))}px`);
+    resetDocumentScroll();
+  }
+
+  syncViewportMetrics();
+  window.addEventListener('resize', syncViewportMetrics, { passive: true });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncViewportMetrics, { passive: true });
+    window.visualViewport.addEventListener('scroll', resetDocumentScroll, { passive: true });
+  }
+  if (tg && typeof tg.onEvent === 'function') {
+    try {
+      tg.onEvent('viewportChanged', syncViewportMetrics);
+      tg.onEvent('safeAreaChanged', syncViewportMetrics);
+      tg.onEvent('contentSafeAreaChanged', syncViewportMetrics);
+    } catch (_) {}
+  }
+
+  document.addEventListener('focusin', (e) => {
+    resetDocumentScroll();
+    requestAnimationFrame(resetDocumentScroll);
+    setTimeout(resetDocumentScroll, 120);
+    const target = e.target;
+    if (
+      target &&
+      typeof target.matches === 'function' &&
+      target.matches('input, textarea, select') &&
+      typeof target.closest === 'function' &&
+      target.closest('.modal-body')
+    ) {
+      setTimeout(() => {
+        try {
+          target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        } catch (_) {}
+        resetDocumentScroll();
+      }, 150);
+    }
+  });
+  document.addEventListener('focusout', () => {
+    resetDocumentScroll();
+    requestAnimationFrame(resetDocumentScroll);
+    setTimeout(() => {
+      syncViewportMetrics();
+      resetDocumentScroll();
+    }, 120);
+  });
+
+  // iOS WKWebView overscroll boundary guard: block rubber-banding into empty void.
+  let _touchStartX = 0;
+  let _touchStartY = 0;
+  document.addEventListener('touchstart', (e) => {
+    if (!e.touches || e.touches.length !== 1) return;
+    _touchStartX = e.touches[0].clientX;
+    _touchStartY = e.touches[0].clientY;
+  }, { passive: true });
+
+  document.addEventListener('touchmove', (e) => {
+    if (!e.touches || e.touches.length !== 1) return;
+    const dx = e.touches[0].clientX - _touchStartX;
+    const dy = e.touches[0].clientY - _touchStartY;
+    let node = e.target;
+    if (Math.abs(dx) > Math.abs(dy)) {
+      while (node && node !== document.body && node !== document.documentElement) {
+        if (node.matches && node.matches('.roster-filter-bar, .table-wrap')) {
+          if (node.scrollWidth > node.clientWidth + 1) return;
+        }
+        node = node.parentElement;
+      }
+      e.preventDefault();
+      return;
+    }
+    let scroller = null;
+    while (node && node !== document.body && node !== document.documentElement) {
+      if (node.nodeType === 1) {
+        const cs = window.getComputedStyle(node);
+        const oy = cs.overflowY;
+        if ((oy === 'auto' || oy === 'scroll') && node.scrollHeight > node.clientHeight + 1) {
+          scroller = node;
+          break;
+        }
+      }
+      node = node.parentElement;
+    }
+    if (!scroller) {
+      e.preventDefault();
+      return;
+    }
+    const atTop = scroller.scrollTop <= 0;
+    const atBottom = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1;
+    if ((dy > 0 && atTop) || (dy < 0 && atBottom)) {
+      e.preventDefault();
+    }
+  }, { passive: false });
 
   const URL_PARAMS = new URLSearchParams(window.location.search);
   const DEMO_MODE = URL_PARAMS.get('demo') === '1';
@@ -145,7 +273,8 @@
       timeFrom: 'Время с',
       timeTo: 'Время до',
       leaveRestHint: 'Будет зафиксирован остаток рабочего дня начиная с текущего времени до конца смены.',
-      commentLabel: 'Комментарий (необязательно)',
+      commentLabel: 'Комментарий (обязательно) *',
+      errCommentRequired: 'Комментарий обязателен — укажите причину или детали (минимум 2 символа).',
       cancelBtn: 'Отмена',
       saveBtn: 'Сохранить',
       closeBtn: 'Понятно',
@@ -174,7 +303,7 @@
       extraByHours: 'Кол-во часов',
       extraByRange: 'Интервал (с — до)',
       extraHoursLabel: 'Часы (например, 2 или 1.5)',
-      extraCommentLabel: 'Описание задачи / проект',
+      extraCommentLabel: 'Описание задачи / проект (обязательно) *',
       infoModalTitle: 'Инструкция по учёту рабочего времени',
       savedToast: 'Сохранено',
       returnedToast: 'Возвращение на работу зафиксировано',
@@ -324,7 +453,8 @@
       timeFrom: 'Ora de la',
       timeTo: 'Ora până la',
       leaveRestHint: 'Se înregistrează restul zilei de lucru începând cu ora curentă până la finalul programului.',
-      commentLabel: 'Comentariu (opțional)',
+      commentLabel: 'Comentariu (obligatoriu) *',
+      errCommentRequired: 'Comentariul este obligatoriu — indicați motivul sau detaliile (minim 2 caractere).',
       cancelBtn: 'Anulare',
       saveBtn: 'Salvează',
       closeBtn: 'Am înțeles',
@@ -353,7 +483,7 @@
       extraByHours: 'Număr de ore',
       extraByRange: 'Interval (de la — până la)',
       extraHoursLabel: 'Ore (de ex. 2 sau 1.5)',
-      extraCommentLabel: 'Descriere / proiect',
+      extraCommentLabel: 'Descriere / proiect (obligatoriu) *',
       infoModalTitle: 'Instrucțiune privind evidența timpului',
       savedToast: 'Salvat',
       returnedToast: 'Revenirea la lucru a fost înregistrată',
@@ -503,7 +633,8 @@
       timeFrom: 'From time',
       timeTo: 'To time',
       leaveRestHint: 'Logs the rest of the workday from now until end of shift.',
-      commentLabel: 'Comment (optional)',
+      commentLabel: 'Comment (required) *',
+      errCommentRequired: 'A comment is required — please enter a reason or details (min. 2 characters).',
       cancelBtn: 'Cancel',
       saveBtn: 'Save',
       closeBtn: 'Got it',
@@ -532,7 +663,7 @@
       extraByHours: 'Total Hours',
       extraByRange: 'Time Range (from — to)',
       extraHoursLabel: 'Hours (e.g. 2 or 1.5)',
-      extraCommentLabel: 'Task / project note',
+      extraCommentLabel: 'Task / project note (required) *',
       infoModalTitle: 'Time Tracking Employee Guide',
       savedToast: 'Saved',
       returnedToast: 'Return to work logged',
@@ -1949,8 +2080,48 @@
     $('sidebarBackdrop')?.classList.add('hidden');
   }
 
-  function openModal(id) { $(id)?.classList.remove('hidden'); }
-  function closeModal(id) { $(id)?.classList.add('hidden'); }
+  function clearCommentError(inputId, errId) {
+    const inp = $(inputId);
+    const err = $(errId);
+    if (inp) inp.classList.remove('input-error');
+    if (err) {
+      err.textContent = '';
+      err.classList.add('hidden');
+    }
+  }
+
+  function validateRequiredComment(inputId, errId) {
+    const inp = $(inputId);
+    const err = $(errId);
+    const val = (inp ? inp.value : '').trim();
+    if (val.length < 2) {
+      const msg = tr('errCommentRequired');
+      if (inp) {
+        inp.classList.add('input-error');
+        try { inp.focus({ preventScroll: true }); } catch (_) { inp.focus(); }
+      }
+      if (err) {
+        err.textContent = msg;
+        err.classList.remove('hidden');
+      }
+      showToast(msg, true);
+      return null;
+    }
+    clearCommentError(inputId, errId);
+    return val;
+  }
+
+  function openModal(id) {
+    if (id === 'leaveModal') clearCommentError('leaveComment', 'leaveCommentErr');
+    if (id === 'exitModal') clearCommentError('exitComment', 'exitCommentErr');
+    if (id === 'extraModal') clearCommentError('extraComment', 'extraCommentErr');
+    $(id)?.classList.remove('hidden');
+    resetDocumentScroll();
+  }
+  function closeModal(id) {
+    $(id)?.classList.add('hidden');
+    resetDocumentScroll();
+  }
 
   function updateLeaveModalScope(scope) {
     state.leaveScope = scope;
@@ -2321,8 +2492,18 @@
       btn.addEventListener('click', () => updateLeaveModalScope(btn.dataset.scope));
     });
 
+    $('leaveComment')?.addEventListener('input', () => clearCommentError('leaveComment', 'leaveCommentErr'));
+    $('exitComment')?.addEventListener('input', () => clearCommentError('exitComment', 'exitCommentErr'));
+    $('extraComment')?.addEventListener('input', () => clearCommentError('extraComment', 'extraCommentErr'));
+    ['leaveForm', 'exitForm', 'extraForm'].forEach((fid) => {
+      const f = $(fid);
+      if (f) f.noValidate = true;
+    });
+
     $('leaveForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const comment = validateRequiredComment('leaveComment', 'leaveCommentErr');
+      if (comment === null) return;
       const eventType = $('leaveEventType').value;
       const startDate = $('leaveStartDate').value || todayIso();
       const endDate = state.leaveScope === 'full' ? ($('leaveEndDate').value || startDate) : startDate;
@@ -2331,7 +2512,7 @@
         start_date: startDate,
         end_date: endDate,
         day_scope: state.leaveScope,
-        comment: $('leaveComment').value.trim(),
+        comment,
       };
       if (state.leaveScope === 'partial') {
         payload.start_time = $('leaveStartTime').value;
@@ -2348,6 +2529,7 @@
     // Office exit modal ("Will you return today?")
     $('btnOpenExitModal').addEventListener('click', () => {
       $('exitComment').value = '';
+      clearCommentError('exitComment', 'exitCommentErr');
       updateExitReturnBranch(true);
       openModal('exitModal');
     });
@@ -2374,7 +2556,8 @@
 
     $('exitForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const comment = $('exitComment').value.trim();
+      const comment = validateRequiredComment('exitComment', 'exitCommentErr');
+      if (comment === null) return;
       let payload;
       if (!state.exitWillReturn) {
         const modeEl = document.querySelector('input[name="exitNoReturnMode"]:checked');
@@ -2412,6 +2595,7 @@
     const openExtra = () => {
       $('extraDate').value = todayIso();
       $('extraComment').value = '';
+      clearCommentError('extraComment', 'extraCommentErr');
       openModal('extraModal');
     };
     $('btnOpenExtraModal').addEventListener('click', openExtra);
@@ -2430,9 +2614,11 @@
 
     $('extraForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const comment = validateRequiredComment('extraComment', 'extraCommentErr');
+      if (comment === null) return;
       const payload = {
         work_date: $('extraDate').value || todayIso(),
-        comment: $('extraComment').value.trim(),
+        comment,
       };
       if (state.extraMode === 'hours') {
         payload.hours = Number($('extraHoursInput').value || 1);

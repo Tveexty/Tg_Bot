@@ -98,4 +98,12 @@ async def run_auto_clear_presence_if_due(
             + (f" [{names_preview}]" if names_preview else ""),
         )
 
+    if cleared_total:
+        await db.close_active_extra_sessions_for_users(
+            {u.id for u in cleared_total},
+            today_str,
+            ended_at=now_dt,
+            status="auto_closed",
+        )
+
     return cleared_total

@@ -204,6 +204,7 @@ async def send_overdue_reminders_once(
 
 
 from services.auto_clear_service import run_auto_clear_presence_if_due
+from services.daily_broadcast_service import run_daily_broadcasts_if_due
 
 
 async def reminder_loop(
@@ -211,9 +212,9 @@ async def reminder_loop(
     db: Database,
     settings: Settings,
 ) -> None:
-    """Фоновая asyncio-задача для напоминаний и ежедневного авто-снятия присутствия."""
+    """Фоновая asyncio-задача для напоминаний, авто-рассылок и ежедневного авто-снятия присутствия."""
     logger.info(
-        "Фоновая задача напоминаний и авто-сброса запущена (интервал: %s сек, запас: +%s мин).",
+        "Фоновая задача напоминаний, рассылок и авто-сброса запущена (интервал: %s сек, запас: +%s мин).",
         settings.reminder_check_interval_seconds,
         settings.reminder_grace_minutes,
     )
@@ -221,6 +222,7 @@ async def reminder_loop(
         try:
             await send_overdue_reminders_once(bot, db, settings)
             await run_auto_clear_presence_if_due(db, settings)
+            await run_daily_broadcasts_if_due(bot, db, settings)
         except asyncio.CancelledError:
             raise
         except Exception:

@@ -573,6 +573,33 @@ class Database:
                     ON extra_hours(user_id, work_date);
                 CREATE INDEX IF NOT EXISTS idx_extra_hours_date
                     ON extra_hours(work_date);
+
+                CREATE TABLE IF NOT EXISTS daily_broadcast_log (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    work_date TEXT NOT NULL,
+                    kind TEXT NOT NULL,
+                    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    sent_at TEXT NOT NULL,
+                    UNIQUE(work_date, kind, user_id)
+                );
+                CREATE INDEX IF NOT EXISTS idx_daily_broadcast_date_kind
+                    ON daily_broadcast_log(work_date, kind);
+
+                CREATE TABLE IF NOT EXISTS extra_tracking_sessions (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    work_date TEXT NOT NULL,
+                    started_at TEXT NOT NULL,
+                    start_hm TEXT NOT NULL,
+                    next_prompt_at TEXT NOT NULL,
+                    prompts_sent INTEGER NOT NULL DEFAULT 0,
+                    status TEXT NOT NULL DEFAULT 'active',
+                    ended_at TEXT,
+                    saved_extra_id INTEGER,
+                    UNIQUE(user_id, work_date)
+                );
+                CREATE INDEX IF NOT EXISTS idx_extra_sessions_active
+                    ON extra_tracking_sessions(status, next_prompt_at);
                 """
             )
             cursor = await self.conn.execute("PRAGMA table_info(users);")
@@ -699,6 +726,39 @@ class Database:
             if "duration_minutes" not in lv_cols:
                 await self.conn.execute(
                     "ALTER TABLE leave_events ADD COLUMN duration_minutes INTEGER;"
+                )
+            mig_cur = await self.conn.execute(
+                "SELECT value FROM app_settings WHERE key = 'daily_broadcasts_v1_migrated'"
+            )
+            mig_row = await mig_cur.fetchone()
+            await mig_cur.close()
+            if mig_row is None:
+                pc_cur = await self.conn.execute(
+                    "SELECT value FROM app_settings WHERE key = 'portal_customization'"
+                )
+                pc_row = await pc_cur.fetchone()
+                await pc_cur.close()
+                if pc_row is not None and pc_row["value"]:
+                    try:
+                        parsed_pc = json.loads(str(pc_row["value"]))
+                        if isinstance(parsed_pc, dict):
+                            parsed_pc["morning_reminder_enabled"] = True
+                            parsed_pc["evening_reminder_enabled"] = True
+                            parsed_pc["require_exit_comment"] = True
+                            await self.conn.execute(
+                                """
+                                INSERT INTO app_settings (key, value) VALUES ('portal_customization', ?)
+                                ON CONFLICT(key) DO UPDATE SET value = excluded.value
+                                """,
+                                (json.dumps(parsed_pc, ensure_ascii=False),),
+                            )
+                    except Exception:
+                        pass
+                await self.conn.execute(
+                    """
+                    INSERT INTO app_settings (key, value) VALUES ('daily_broadcasts_v1_migrated', '1')
+                    ON CONFLICT(key) DO UPDATE SET value = excluded.value
+                    """
                 )
             await self.conn.commit()
 
@@ -1260,12 +1320,12 @@ class Database:
             "allow_partial_day": True,
             "allow_remote_rest": True,
             "allow_extra_hours": True,
-            "require_exit_comment": False,
+            "require_exit_comment": True,
             "enable_calendar_notes": True,
             "morning_reminder_enabled": True,
-            "morning_reminder_time": "09:15",
-            "evening_reminder_enabled": False,
-            "evening_reminder_time": "18:10",
+            "morning_reminder_time": self.settings.work_start_str,
+            "evening_reminder_enabled": True,
+            "evening_reminder_time": self.settings.work_end_str,
             # Reports, PDF & Print
             "report_default_format": "detailed",  # brief | detailed
             "report_lang": "auto",                # auto | ru | ro | en
@@ -1460,6 +1520,231 @@ class Database:
             "auto_clear_custom_runs",
             json.dumps({"date": work_date, "user_ids": merged}),
         )
+
+    # ------------------------------------------------------------------
+    # Daily workday broadcasts & hourly Extra tracking sessions
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _row_to_extra_session(row: aiosqlite.Row) -> dict[str, Any]:
+        return {
+            "id": int(row["id"]),
+            "user_id": int(row["user_id"]),
+            "work_date": str(row["work_date"]),
+            "started_at": str(row["started_at"]),
+            "start_hm": str(row["start_hm"]),
+            "next_prompt_at": str(row["next_prompt_at"]),
+            "prompts_sent": int(row["prompts_sent"] or 0),
+            "status": str(row["status"]),
+            "ended_at": str(row["ended_at"]) if row["ended_at"] else None,
+            "saved_extra_id": int(row["saved_extra_id"]) if row["saved_extra_id"] is not None else None,
+        }
+
+    async def get_daily_broadcast_sent_user_ids(self, work_date: str, kind: str) -> set[int]:
+        cur = await self.conn.execute(
+            "SELECT user_id FROM daily_broadcast_log WHERE work_date = ? AND kind = ?",
+            (work_date, kind),
+        )
+        rows = await cur.fetchall()
+        await cur.close()
+        return {int(r["user_id"]) for r in rows}
+
+    async def mark_daily_broadcast_sent(
+        self,
+        work_date: str,
+        kind: str,
+        user_id: int,
+        sent_at: str,
+    ) -> None:
+        async with self._lock:
+            await self.conn.execute(
+                """
+                INSERT OR IGNORE INTO daily_broadcast_log (work_date, kind, user_id, sent_at)
+                VALUES (?, ?, ?, ?)
+                """,
+                (work_date, kind, int(user_id), sent_at),
+            )
+            await self.conn.commit()
+
+    async def start_extra_tracking_session(
+        self,
+        user_id: int,
+        work_date: str,
+        *,
+        started_at: datetime,
+        start_hm: str,
+        next_prompt_at: datetime,
+    ) -> dict[str, Any]:
+        async with self._lock:
+            await self.conn.execute(
+                """
+                INSERT INTO extra_tracking_sessions (
+                    user_id, work_date, started_at, start_hm, next_prompt_at,
+                    prompts_sent, status, ended_at, saved_extra_id
+                )
+                VALUES (?, ?, ?, ?, ?, 0, 'active', NULL, NULL)
+                ON CONFLICT(user_id, work_date) DO UPDATE SET
+                    started_at = excluded.started_at,
+                    start_hm = excluded.start_hm,
+                    next_prompt_at = excluded.next_prompt_at,
+                    prompts_sent = 0,
+                    status = 'active',
+                    ended_at = NULL,
+                    saved_extra_id = NULL
+                """,
+                (int(user_id), work_date, started_at.isoformat(), start_hm, next_prompt_at.isoformat()),
+            )
+            await self.conn.commit()
+            cur = await self.conn.execute(
+                "SELECT * FROM extra_tracking_sessions WHERE user_id = ? AND work_date = ?",
+                (int(user_id), work_date),
+            )
+            row = await cur.fetchone()
+            await cur.close()
+            assert row is not None
+            return self._row_to_extra_session(row)
+
+    async def get_extra_tracking_session(
+        self,
+        user_id: int,
+        work_date: str,
+    ) -> dict[str, Any] | None:
+        cur = await self.conn.execute(
+            "SELECT * FROM extra_tracking_sessions WHERE user_id = ? AND work_date = ?",
+            (int(user_id), work_date),
+        )
+        row = await cur.fetchone()
+        await cur.close()
+        return self._row_to_extra_session(row) if row is not None else None
+
+    async def get_due_extra_tracking_sessions(self, now_iso: str) -> list[dict[str, Any]]:
+        cur = await self.conn.execute(
+            """
+            SELECT s.*, u.telegram_id, u.full_name, u.language
+            FROM extra_tracking_sessions s
+            JOIN users u ON u.id = s.user_id
+            WHERE s.status = 'active'
+              AND u.telegram_id IS NOT NULL
+              AND s.next_prompt_at <= ?
+            ORDER BY s.next_prompt_at ASC
+            """,
+            (now_iso,),
+        )
+        rows = await cur.fetchall()
+        await cur.close()
+        out: list[dict[str, Any]] = []
+        for row in rows:
+            item = self._row_to_extra_session(row)
+            item["telegram_id"] = int(row["telegram_id"])
+            item["full_name"] = str(row["full_name"])
+            item["language"] = normalize_lang(row["language"])
+            out.append(item)
+        return out
+
+    async def advance_extra_tracking_session(
+        self,
+        session_id: int,
+        *,
+        next_prompt_at: datetime,
+    ) -> None:
+        async with self._lock:
+            await self.conn.execute(
+                """
+                UPDATE extra_tracking_sessions
+                SET prompts_sent = prompts_sent + 1, next_prompt_at = ?
+                WHERE id = ?
+                """,
+                (next_prompt_at.isoformat(), int(session_id)),
+            )
+            await self.conn.commit()
+
+    async def reschedule_extra_tracking_session(
+        self,
+        user_id: int,
+        work_date: str,
+        *,
+        next_prompt_at: datetime,
+    ) -> dict[str, Any] | None:
+        async with self._lock:
+            cur = await self.conn.execute(
+                """
+                UPDATE extra_tracking_sessions
+                SET status = 'active', next_prompt_at = ?, ended_at = NULL
+                WHERE user_id = ? AND work_date = ?
+                """,
+                (next_prompt_at.isoformat(), int(user_id), work_date),
+            )
+            await self.conn.commit()
+            if cur.rowcount <= 0:
+                return None
+            sel = await self.conn.execute(
+                "SELECT * FROM extra_tracking_sessions WHERE user_id = ? AND work_date = ?",
+                (int(user_id), work_date),
+            )
+            row = await sel.fetchone()
+            await sel.close()
+            return self._row_to_extra_session(row) if row is not None else None
+
+    async def set_extra_tracking_status(
+        self,
+        user_id: int,
+        work_date: str,
+        *,
+        status: str,
+        ended_at: datetime | None = None,
+        saved_extra_id: int | None = None,
+    ) -> dict[str, Any] | None:
+        async with self._lock:
+            await self.conn.execute(
+                """
+                UPDATE extra_tracking_sessions
+                SET status = ?,
+                    ended_at = COALESCE(?, ended_at),
+                    saved_extra_id = COALESCE(?, saved_extra_id)
+                WHERE user_id = ? AND work_date = ?
+                """,
+                (
+                    status,
+                    ended_at.isoformat() if ended_at is not None else None,
+                    saved_extra_id,
+                    int(user_id),
+                    work_date,
+                ),
+            )
+            await self.conn.commit()
+            sel = await self.conn.execute(
+                "SELECT * FROM extra_tracking_sessions WHERE user_id = ? AND work_date = ?",
+                (int(user_id), work_date),
+            )
+            row = await sel.fetchone()
+            await sel.close()
+            return self._row_to_extra_session(row) if row is not None else None
+
+    async def close_active_extra_sessions_for_users(
+        self,
+        user_ids: set[int] | list[int],
+        work_date: str,
+        *,
+        ended_at: datetime,
+        status: str = "auto_closed",
+    ) -> int:
+        ids = [int(uid) for uid in user_ids if int(uid) > 0]
+        if not ids:
+            return 0
+        placeholders = ",".join("?" for _ in ids)
+        async with self._lock:
+            cur = await self.conn.execute(
+                f"""
+                UPDATE extra_tracking_sessions
+                SET status = ?, ended_at = ?
+                WHERE work_date = ?
+                  AND status IN ('active', 'finishing')
+                  AND user_id IN ({placeholders})
+                """,
+                (status, ended_at.isoformat(), work_date, *ids),
+            )
+            await self.conn.commit()
+            return int(cur.rowcount or 0)
 
     # ------------------------------------------------------------------
     # Queries for work days, segments, absences

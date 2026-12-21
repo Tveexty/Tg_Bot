@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import contextlib
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 import html
 import logging
 import re
@@ -15,7 +15,7 @@ from aiogram.types import CallbackQuery, Message
 
 logger = logging.getLogger(__name__)
 
-from config import Settings, calc_minutes, format_hm
+from config import Settings, calc_minutes, format_hm, parse_iso_dt
 from database import Database, DomainError, User
 from i18n import (
     DEFAULT_LANGUAGE,
@@ -28,17 +28,20 @@ from i18n import (
 )
 from keyboards import (
     cancel_input_keyboard,
+    evening_broadcast_keyboard,
     exit_comment_skip_keyboard,
     exit_no_return_mode_keyboard,
     exit_personal_duration_keyboard,
     exit_personal_mode_keyboard,
     exit_reason_keyboard,
     exit_will_return_keyboard,
+    extra_active_keyboard,
     inline_calendar_keyboard,
     language_selection_keyboard,
     leave_confirm_keyboard,
     leave_scope_keyboard,
     main_menu_keyboard,
+    morning_broadcast_keyboard,
     open_webapp_inline_keyboard,
     registration_claim_profile_keyboard,
     registration_confirm_name_keyboard,
@@ -86,6 +89,9 @@ class UserStates(StatesGroup):
     waiting_business_exit_comment = State()
     waiting_personal_now_comment = State()
     waiting_personal_custom_duration = State()
+    waiting_noret_exit_comment = State()
+    waiting_personal_dur_comment = State()
+    waiting_extra_finish_comment = State()
 
 
 def _is_valid_full_name(text: str) -> bool:
@@ -909,7 +915,10 @@ async def cmd_cancel(
     message: Message,
     state: FSMContext,
     db: Database,
+    settings: Settings,
 ) -> None:
+    cur_state = await state.get_state()
+    data = await state.get_data()
     await state.clear()
     if message.from_user is None:
         return
@@ -918,6 +927,14 @@ async def cmd_cancel(
         lang = detect_lang(message.from_user.language_code)
         await _reply_clean(message, db, t("cancel_unregistered", lang))
         return
+    if cur_state == UserStates.waiting_extra_finish_comment.state:
+        extra_work_date = str(data.get("extra_work_date") or settings.today_str())
+        await db.close_active_extra_sessions_for_users(
+            {user.id},
+            extra_work_date,
+            ended_at=settings.now(),
+            status="auto_closed",
+        )
     kb = await _build_user_menu(user, db)
     await _reply_clean(message, db, t("cancel_done", user.language), reply_markup=kb)
 
@@ -927,9 +944,20 @@ async def cb_cancel_fsm(
     callback: CallbackQuery,
     state: FSMContext,
     db: Database,
+    settings: Settings,
 ) -> None:
+    cur_state = await state.get_state()
+    data = await state.get_data()
     await state.clear()
     user = await _get_registered_user(callback.from_user.id, db)
+    if user is not None and cur_state == UserStates.waiting_extra_finish_comment.state:
+        extra_work_date = str(data.get("extra_work_date") or settings.today_str())
+        await db.close_active_extra_sessions_for_users(
+            {user.id},
+            extra_work_date,
+            ended_at=settings.now(),
+            status="auto_closed",
+        )
     lang = user.language if user is not None else detect_lang(callback.from_user.language_code)
     if callback.message is not None:
         await _safe_edit(callback.message, t("cancel_action", lang))
@@ -1213,7 +1241,8 @@ async def cb_cal_pick(
                 title=title,
                 dates_label=dates_label,
                 days_count=len(target_dates),
-            ),
+            )
+            + t("leave_comment_required_prompt", lang),
             reply_markup=leave_confirm_keyboard(lang),
         )
     await callback.answer()
@@ -1292,11 +1321,7 @@ async def cb_leave_save(
     if user is None:
         await callback.answer(t("register_first_alert", DEFAULT_LANGUAGE), show_alert=True)
         return
-    if callback.message is not None:
-        await _finalize_leave_entry(
-            callback.message, user, state, db, comment="", edit_message=True
-        )
-    await callback.answer()
+    await callback.answer(t("err_comment_required", user.language), show_alert=True)
 
 
 @router.message(UserStates.confirming_leave, F.text, ~F.text.startswith("/"))
@@ -1311,8 +1336,17 @@ async def msg_leave_comment_and_save(
     if user is None:
         await _send_unregistered_prompt(message, state, db)
         return
+    comment = message.text.strip()
+    if len(comment) < 2:
+        await _reply_clean(
+            message,
+            db,
+            t("err_comment_required", user.language),
+            reply_markup=leave_confirm_keyboard(user.language),
+        )
+        return
     await _finalize_leave_entry(
-        message, user, state, db, comment=message.text.strip(), edit_message=False
+        message, user, state, db, comment=comment, edit_message=False
     )
 
 
@@ -1420,7 +1454,6 @@ async def cb_exit_no_return_mode(
     db: Database,
     settings: Settings,
 ) -> None:
-    await state.clear()
     user = await _get_registered_user(callback.from_user.id, db)
     if user is None:
         await callback.answer(t("register_first_alert", DEFAULT_LANGUAGE), show_alert=True)
@@ -1429,11 +1462,50 @@ async def cb_exit_no_return_mode(
     if mode not in ("remote_rest", "absent_rest"):
         await callback.answer()
         return
+    await state.set_state(UserStates.waiting_noret_exit_comment)
+    await state.update_data(noret_mode=mode)
+    if callback.message is not None:
+        await _safe_edit(
+            callback.message,
+            t("exit_comment_required_prompt", user.language),
+            reply_markup=exit_comment_skip_keyboard(user.language),
+        )
+    await callback.answer()
+
+
+@router.message(UserStates.waiting_noret_exit_comment, F.text, ~F.text.startswith("/"))
+async def msg_noret_exit_comment(
+    message: Message,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    if message.from_user is None or not message.text:
+        return
+    user = await _get_registered_user(message.from_user.id, db)
+    if user is None:
+        await _send_unregistered_prompt(message, state, db)
+        return
+    comment = message.text.strip()
+    if len(comment) < 2:
+        await _reply_clean(
+            message,
+            db,
+            t("err_comment_required", user.language),
+            reply_markup=exit_comment_skip_keyboard(user.language),
+        )
+        return
+    data = await state.get_data()
+    mode = str(data.get("noret_mode") or "remote_rest")
+    if mode not in ("remote_rest", "absent_rest"):
+        mode = "remote_rest"
+    await state.clear()
     now = settings.now()
-    res = await db.record_exit_no_return(
+    ex, _ = await db.record_exit_no_return(
         user.id,
         work_date=now.date().isoformat(),
         after_exit_mode=mode,
+        comment=comment,
         now=now,
         actor_telegram_id=user.telegram_id,
     )
@@ -1441,7 +1513,7 @@ async def cb_exit_no_return_mode(
     if mode == "remote_rest":
         text = t("exit_remote_rest_saved", user.language, hm=hm, work_end=settings.work_end_str)
     else:
-        ded_min = int(res.get("deducted_minutes") or 0)
+        ded_min = int(ex.duration_minutes or 0)
         ts_row = await db.get_timesheet(user.id, now.date().isoformat())
         total_ded = ts_row.deducted_minutes if ts_row else ded_min
         net_min = max(0, settings.standard_work_minutes - total_ded)
@@ -1453,8 +1525,7 @@ async def cb_exit_no_return_mode(
             net_hours=format_hours_str(net_min),
         )
     kb = await _build_user_menu(user, db)
-    await _replace_from_callback(callback, db, text, reply_markup=kb)
-    await callback.answer()
+    await _reply_clean(message, db, f"{text}\n💬 {html.escape(comment)}", reply_markup=kb)
 
 
 @router.callback_query(F.data == "ex:cancel")
@@ -1704,21 +1775,9 @@ async def cb_exit_comment_skip(
 ) -> None:
     user = await _get_registered_user(callback.from_user.id, db)
     if user is None:
-        await callback.answer()
+        await callback.answer(t("register_first_alert", DEFAULT_LANGUAGE), show_alert=True)
         return
-    cur_state = await state.get_state()
-    if callback.message is not None:
-        if cur_state == UserStates.waiting_business_exit_comment.state:
-            await _save_business_exit(
-                callback.message, user, state, db, settings, "", edit_message=True
-            )
-        elif cur_state == UserStates.waiting_personal_now_comment.state:
-            await _save_personal_now_exit(
-                callback.message, user, state, db, settings, "", edit_message=True
-            )
-        else:
-            await state.clear()
-    await callback.answer()
+    await callback.answer(t("err_comment_required", user.language), show_alert=True)
 
 
 @router.message(UserStates.waiting_business_exit_comment, F.text, ~F.text.startswith("/"))
@@ -1734,7 +1793,16 @@ async def msg_business_exit_comment(
     if user is None:
         await _send_unregistered_prompt(message, state, db)
         return
-    await _save_business_exit(message, user, state, db, settings, message.text.strip())
+    comment = message.text.strip()
+    if len(comment) < 2:
+        await _reply_clean(
+            message,
+            db,
+            t("err_comment_required", user.language),
+            reply_markup=exit_comment_skip_keyboard(user.language),
+        )
+        return
+    await _save_business_exit(message, user, state, db, settings, comment)
 
 
 @router.message(UserStates.waiting_personal_now_comment, F.text, ~F.text.startswith("/"))
@@ -1750,7 +1818,16 @@ async def msg_personal_now_comment(
     if user is None:
         await _send_unregistered_prompt(message, state, db)
         return
-    await _save_personal_now_exit(message, user, state, db, settings, message.text.strip())
+    comment = message.text.strip()
+    if len(comment) < 2:
+        await _reply_clean(
+            message,
+            db,
+            t("err_comment_required", user.language),
+            reply_markup=exit_comment_skip_keyboard(user.language),
+        )
+        return
+    await _save_personal_now_exit(message, user, state, db, settings, comment)
 
 
 async def _log_personal_duration_exit(
@@ -1833,16 +1910,13 @@ async def cb_exit_personal_duration(
         await callback.answer()
         return
 
-    await state.clear()
+    await state.set_state(UserStates.waiting_personal_dur_comment)
+    await state.update_data(dur_minutes=minutes, dur_start_iso=None, dur_end_iso=None)
     if callback.message is not None:
-        await _log_personal_duration_exit(
+        await _safe_edit(
             callback.message,
-            user,
-            db,
-            settings,
-            report_service,
-            duration_minutes=minutes,
-            edit_message=True,
+            t("exit_comment_required_prompt", user.language),
+            reply_markup=exit_comment_skip_keyboard(user.language),
         )
     await callback.answer()
 
@@ -1871,6 +1945,43 @@ async def msg_personal_custom_duration(
             reply_markup=cancel_input_keyboard(user.language),
         )
         return
+    await state.set_state(UserStates.waiting_personal_dur_comment)
+    await state.update_data(dur_minutes=mins, dur_start_iso=start_iso, dur_end_iso=end_iso)
+    await _reply_clean(
+        message,
+        db,
+        t("exit_comment_required_prompt", user.language),
+        reply_markup=exit_comment_skip_keyboard(user.language),
+    )
+
+
+@router.message(UserStates.waiting_personal_dur_comment, F.text, ~F.text.startswith("/"))
+async def msg_personal_dur_comment(
+    message: Message,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+    report_service: ReportService,
+) -> None:
+    if message.from_user is None or not message.text:
+        return
+    user = await _get_registered_user(message.from_user.id, db)
+    if user is None:
+        await _send_unregistered_prompt(message, state, db)
+        return
+    comment = message.text.strip()
+    if len(comment) < 2:
+        await _reply_clean(
+            message,
+            db,
+            t("err_comment_required", user.language),
+            reply_markup=exit_comment_skip_keyboard(user.language),
+        )
+        return
+    data = await state.get_data()
+    mins = int(data.get("dur_minutes") or 60)
+    start_iso = data.get("dur_start_iso")
+    end_iso = data.get("dur_end_iso")
     await state.clear()
     await _log_personal_duration_exit(
         message,
@@ -1879,8 +1990,9 @@ async def msg_personal_custom_duration(
         settings,
         report_service,
         duration_minutes=mins,
-        start_iso=start_iso,
-        end_iso=end_iso,
+        start_iso=str(start_iso) if start_iso else None,
+        end_iso=str(end_iso) if end_iso else None,
+        comment=comment,
     )
 
 
@@ -1993,6 +2105,12 @@ async def cb_user_checkout(
         actor_telegram_id=user.telegram_id,
         now=now,
     )
+    await db.close_active_extra_sessions_for_users(
+        {user.id},
+        now.date().isoformat(),
+        ended_at=now,
+        status="finished",
+    )
     summary = await report_service.timesheet.build_user_today_summary(user)
     banner = t("user_checkout_done", user.language, hm=now_hm)
     kb = user_status_actions_keyboard(is_departed=True, lang=user.language)
@@ -2102,6 +2220,330 @@ async def cb_user_team_presence(
                 )
     await callback.answer(t("team_updated_toast", user.language))
     log_activity("BOT", "КТО В ОФИСЕ / REMOTE", user=user, details=f"фильтр={filter_mode}")
+
+
+# ----------------------------------------------------------------------
+# Автоматические рассылки (утро / вечер / почасовое уточнение Extra)
+# ----------------------------------------------------------------------
+@router.callback_query(F.data == "bc:morn:office")
+async def cb_bc_morning_office(
+    callback: CallbackQuery,
+    db: Database,
+    settings: Settings,
+) -> None:
+    user = await _get_registered_user(callback.from_user.id, db)
+    if user is None:
+        lang = detect_lang(callback.from_user.language_code)
+        await callback.answer(t("register_first_alert", lang), show_alert=True)
+        return
+    now = settings.now()
+    today_str = now.date().isoformat()
+    now_hm = now.strftime("%H:%M")
+    await db.record_arrival(
+        user.id,
+        today_str,
+        arrival_mode="exact",
+        arrival_time=now_hm,
+        marked_by="self",
+        actor_telegram_id=user.telegram_id,
+        force_present=True,
+        now=now,
+    )
+    if callback.message is not None:
+        await _safe_edit(
+            callback.message,
+            t("bc_morning_office_done", user.language, hm=now_hm),
+        )
+    await callback.answer()
+    log_activity("BOT", "УТРЕННЯЯ ОТМЕТКА: ОФИС", user=user, details=f"время={now_hm}")
+
+
+@router.callback_query(F.data == "bc:morn:remote")
+async def cb_bc_morning_remote(
+    callback: CallbackQuery,
+    db: Database,
+    settings: Settings,
+) -> None:
+    user = await _get_registered_user(callback.from_user.id, db)
+    if user is None:
+        lang = detect_lang(callback.from_user.language_code)
+        await callback.answer(t("register_first_alert", lang), show_alert=True)
+        return
+    now = settings.now()
+    today_str = now.date().isoformat()
+    await db.record_leave_or_remote(
+        user.id,
+        event_type="remote",
+        start_date=today_str,
+        end_date=today_str,
+        comment=t("bc_morning_remote_comment", user.language),
+        actor_telegram_id=user.telegram_id,
+        now=now,
+    )
+    if callback.message is not None:
+        await _safe_edit(
+            callback.message,
+            t("bc_morning_remote_done", user.language, date=format_date_dmy(today_str)),
+        )
+    await callback.answer()
+    log_activity("BOT", "УТРЕННЯЯ ОТМЕТКА: REMOTE", user=user, details=f"дата={today_str}")
+
+
+@router.callback_query(F.data == "bc:eve:finish")
+async def cb_bc_evening_finish(
+    callback: CallbackQuery,
+    db: Database,
+    settings: Settings,
+) -> None:
+    user = await _get_registered_user(callback.from_user.id, db)
+    if user is None:
+        lang = detect_lang(callback.from_user.language_code)
+        await callback.answer(t("register_first_alert", lang), show_alert=True)
+        return
+    now = settings.now()
+    today_str = now.date().isoformat()
+    now_hm = now.strftime("%H:%M")
+    await db.close_active_extra_sessions_for_users(
+        {user.id},
+        today_str,
+        ended_at=now,
+        status="finished",
+    )
+    await db.record_departure(
+        user.id,
+        today_str,
+        departure_time=now_hm,
+        marked_by="self",
+        actor_telegram_id=user.telegram_id,
+        now=now,
+    )
+    if callback.message is not None:
+        await _safe_edit(
+            callback.message,
+            t("bc_evening_finish_done", user.language, hm=now_hm),
+        )
+    await callback.answer()
+    log_activity("BOT", "ВЕЧЕРНЯЯ ОТМЕТКА: ЗАВЕРШИЛ ДЕНЬ", user=user, details=f"время={now_hm}")
+
+
+@router.callback_query(F.data == "bc:eve:extra")
+async def cb_bc_evening_extra(
+    callback: CallbackQuery,
+    db: Database,
+    settings: Settings,
+) -> None:
+    user = await _get_registered_user(callback.from_user.id, db)
+    if user is None:
+        lang = detect_lang(callback.from_user.language_code)
+        await callback.answer(t("register_first_alert", lang), show_alert=True)
+        return
+    now = settings.now()
+    today_str = now.date().isoformat()
+    now_hm = now.strftime("%H:%M")
+    next_dt = now + timedelta(hours=1)
+    await db.start_extra_tracking_session(
+        user.id,
+        today_str,
+        started_at=now,
+        start_hm=now_hm,
+        next_prompt_at=next_dt,
+    )
+    if callback.message is not None:
+        await _safe_edit(
+            callback.message,
+            t(
+                "bc_evening_extra_started",
+                user.language,
+                start_hm=now_hm,
+                next_hm=next_dt.strftime("%H:%M"),
+            ),
+            reply_markup=extra_active_keyboard(user.language),
+        )
+    await callback.answer()
+    log_activity("BOT", "ЗАПУСК EXTRA (ВЕЧЕРНЯЯ РАССЫЛКА)", user=user, details=f"старт={now_hm}")
+
+
+@router.callback_query(F.data == "bc:ext:continue")
+async def cb_bc_extra_continue(
+    callback: CallbackQuery,
+    db: Database,
+    settings: Settings,
+) -> None:
+    user = await _get_registered_user(callback.from_user.id, db)
+    if user is None:
+        lang = detect_lang(callback.from_user.language_code)
+        await callback.answer(t("register_first_alert", lang), show_alert=True)
+        return
+    now = settings.now()
+    today_str = now.date().isoformat()
+    now_hm = now.strftime("%H:%M")
+    next_dt = now + timedelta(hours=1)
+    sess = await db.reschedule_extra_tracking_session(
+        user.id,
+        today_str,
+        next_prompt_at=next_dt,
+    )
+    if sess is None:
+        sess = await db.start_extra_tracking_session(
+            user.id,
+            today_str,
+            started_at=now,
+            start_hm=now_hm,
+            next_prompt_at=next_dt,
+        )
+    if callback.message is not None:
+        await _safe_edit(
+            callback.message,
+            t(
+                "bc_extra_continued",
+                user.language,
+                start_hm=sess["start_hm"],
+                next_hm=next_dt.strftime("%H:%M"),
+            ),
+            reply_markup=extra_active_keyboard(user.language),
+        )
+    await callback.answer()
+    log_activity("BOT", "ПРОДОЛЖЕНИЕ EXTRA (+1 Ч)", user=user, details=f"следующий пинг={next_dt.strftime('%H:%M')}")
+
+
+@router.callback_query(F.data == "bc:ext:finish")
+async def cb_bc_extra_finish(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    user = await _get_registered_user(callback.from_user.id, db)
+    if user is None:
+        lang = detect_lang(callback.from_user.language_code)
+        await callback.answer(t("register_first_alert", lang), show_alert=True)
+        return
+    now = settings.now()
+    today_str = now.date().isoformat()
+    now_hm = now.strftime("%H:%M")
+    sess = await db.get_extra_tracking_session(user.id, today_str)
+    if sess is None or sess["status"] not in ("active", "finishing"):
+        await callback.answer(t("bc_extra_already_closed", user.language), show_alert=True)
+        return
+    start_hm = str(sess["start_hm"])
+    end_hm = now_hm
+    started_dt = parse_iso_dt(sess["started_at"], settings.tz)
+    mins = max(15, calc_minutes(started_dt, now))
+    await db.set_extra_tracking_status(user.id, today_str, status="finishing")
+    await state.update_data(
+        extra_work_date=today_str,
+        extra_start_hm=start_hm,
+        extra_end_hm=end_hm,
+        extra_minutes=mins,
+    )
+    await state.set_state(UserStates.waiting_extra_finish_comment)
+    if callback.message is not None:
+        await _safe_edit(
+            callback.message,
+            t(
+                "bc_extra_finish_comment_prompt",
+                user.language,
+                start_hm=start_hm,
+                end_hm=end_hm,
+                hours=format_hours_str(mins),
+            ),
+            reply_markup=cancel_input_keyboard(user.language),
+        )
+    await callback.answer()
+
+
+@router.message(UserStates.waiting_extra_finish_comment, F.text, ~F.text.startswith("/"))
+async def msg_extra_finish_comment(
+    message: Message,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    if message.from_user is None or not message.text:
+        return
+    user = await _get_registered_user(message.from_user.id, db)
+    if user is None:
+        await _send_unregistered_prompt(message, state, db)
+        return
+    comment = message.text.strip()
+    if len(comment) < 2:
+        await _reply_clean(
+            message,
+            db,
+            t("err_comment_required", user.language),
+            reply_markup=cancel_input_keyboard(user.language),
+        )
+        return
+    data = await state.get_data()
+    now = settings.now()
+    work_date = str(data.get("extra_work_date") or now.date().isoformat())
+    start_hm = str(data.get("extra_start_hm") or now.strftime("%H:%M"))
+    end_hm = str(data.get("extra_end_hm") or now.strftime("%H:%M"))
+    mins = int(data.get("extra_minutes") or 15)
+    try:
+        s_m = int(start_hm[:2]) * 60 + int(start_hm[3:5])
+        e_m = int(end_hm[:2]) * 60 + int(end_hm[3:5])
+    except (ValueError, IndexError):
+        s_m, e_m = 0, 0
+    if e_m - s_m >= 15:
+        entry = await db.add_extra_hours(
+            user.id,
+            work_date,
+            minutes=None,
+            start_time=start_hm,
+            end_time=end_hm,
+            comment=comment,
+            actor_telegram_id=user.telegram_id,
+            now=now,
+        )
+    else:
+        entry = await db.add_extra_hours(
+            user.id,
+            work_date,
+            minutes=max(15, mins),
+            start_time=start_hm,
+            end_time=None,
+            comment=comment,
+            actor_telegram_id=user.telegram_id,
+            now=now,
+        )
+    await db.set_extra_tracking_status(
+        user.id,
+        work_date,
+        status="finished",
+        ended_at=now,
+        saved_extra_id=entry.id,
+    )
+    await db.record_departure(
+        user.id,
+        work_date,
+        departure_time=end_hm,
+        marked_by="self",
+        actor_telegram_id=user.telegram_id,
+        now=now,
+    )
+    await state.clear()
+    kb = await _build_user_menu(user, db)
+    await _reply_clean(
+        message,
+        db,
+        t(
+            "bc_extra_saved_done",
+            user.language,
+            date=format_date_dmy(work_date),
+            start_hm=start_hm,
+            end_hm=end_hm,
+            hours=format_hours_str(entry.minutes),
+            comment=html.escape(entry.comment),
+        ),
+        reply_markup=kb,
+    )
+    log_activity(
+        "BOT",
+        "EXTRA СОХРАНЕН (ПОЧАСОВОЙ ТРЕКЕР)",
+        user=user,
+        details=f"{start_hm}-{end_hm} ({format_hours_str(entry.minutes)} ч)",
+    )
 
 
 async def _run_chat_assistant_command(

@@ -630,6 +630,56 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "err_date_range_too_long": "Слишком большой диапазон дат (максимум 95 дней).",
         "err_already_exit_open": "У вас уже есть открытый выход из офиса. Сначала нажмите «✅ Вернулся в офис».",
         "err_no_open_exit": "Сейчас у вас нет открытого выхода из офиса.",
+        "err_comment_required": "Комментарий обязателен — укажите причину или детали (минимум 2 символа).",
+        "leave_comment_required_prompt": "\n\n✍️ <b>Обязательно напишите комментарий</b> (причину / детали) сообщением, чтобы сохранить заявку:",
+        "exit_comment_required_prompt": "✍️ <b>Обязательно напишите комментарий</b> (причину выхода / куда направляетесь), чтобы сохранить запись:",
+
+        "bc_morning_text": (
+            "☀️ <b>Доброе утро, {name}!</b>\n"
+            "Начало рабочего дня ({work_start}). Вы сегодня в офисе?"
+        ),
+        "bc_morning_btn_office": "🏢 Да, я в офисе",
+        "bc_morning_btn_remote": "🏠 Удалённо",
+        "bc_morning_office_done": "✅ <b>Отлично, отметили вас в офисе ({hm}).</b>\nПродуктивного дня!",
+        "bc_morning_remote_done": "🏠 <b>Отлично, отметили удалённую работу на сегодня ({date}).</b>\nПродуктивного дня!",
+        "bc_morning_remote_comment": "Утренняя отметка: удалённо",
+
+        "bc_evening_text": (
+            "🌇 <b>{name}, рабочий день закончился ({work_end}).</b>\n"
+            "Вы заканчиваете или хотите взять Extra-часы?"
+        ),
+        "bc_evening_btn_finish": "🏁 Заканчиваю день",
+        "bc_evening_btn_extra": "⚡ Да, беру Extra",
+        "bc_evening_finish_done": "🏁 <b>Рабочий день завершён ({hm}).</b>\nХорошего вечера!",
+        "bc_evening_extra_started": (
+            "⚡ <b>Учёт Extra-часов запущен с {start_hm}.</b>\n"
+            "Я буду уточнять каждый час (следующее сообщение около {next_hm}).\n"
+            "Когда закончите — нажмите кнопку ниже."
+        ),
+
+        "bc_extra_hourly_text": (
+            "⏱ <b>Уточнение по Extra-часам ({now_hm})</b>\n"
+            "Вы начали Extra в <b>{start_hm}</b> (прошло: <b>{elapsed} ч</b>).\n"
+            "Вы ещё продолжаете работать?"
+        ),
+        "bc_extra_btn_continue": "⚡ Продолжаю (+1 ч)",
+        "bc_extra_btn_finish": "🏁 Завершить и сохранить Extra",
+        "bc_extra_continued": (
+            "⚡ <b>Продолжаем учёт Extra (с {start_hm}).</b>\n"
+            "Уточню снова около <b>{next_hm}</b>."
+        ),
+        "bc_extra_finish_comment_prompt": (
+            "🏁 <b>Завершение Extra-часов</b>\n"
+            "Интервал: <b>{start_hm} – {end_hm}</b> ({hours} ч)\n\n"
+            "✍️ <b>Обязательно напишите комментарий</b> (какую задачу выполняли), чтобы сохранить Extra-часы:"
+        ),
+        "bc_extra_saved_done": (
+            "✅ <b>Extra-часы сохранены!</b>\n"
+            "📅 {date} · <b>{start_hm} – {end_hm}</b> ({hours} ч)\n"
+            "💬 {comment}\n"
+            "🏁 Рабочий день завершён."
+        ),
+        "bc_extra_already_closed": "Эта сессия Extra-часов уже завершена.",
 
         "exit_choose_reason": (
             "🚪 <b>Выход из офиса</b>\n\n"
@@ -639,12 +689,12 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         ),
         "exit_business_prompt": (
             "💼 <b>Выход по рабочим делам</b>\n\n"
-            "Напишите короткий комментарий (куда/к кому) или нажмите «➡️ Без комментария».\n"
+            "✍️ <b>Обязательно напишите комментарий</b> (куда / к кому / какая встреча).\n"
             "<i>Часы рабочего дня не вычитаются.</i>"
         ),
         "exit_personal_now_prompt": (
             "👤 <b>Выход по личным делам</b>\n\n"
-            "Напишите краткий комментарий (например: <i>банк</i>, <i>врач</i>) или нажмите «➡️ Без комментария».\n"
+            "✍️ <b>Обязательно напишите комментарий</b> (например: <i>банк</i>, <i>врач</i>).\n"
             "<i>Время отсутствия будет вычтено из рабочего дня после возврата.</i>"
         ),
         "exit_business_saved": (
@@ -1490,6 +1540,56 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "err_date_range_too_long": "Date range is too long (maximum 95 days).",
         "err_already_exit_open": "You already have an active office exit. Tap «✅ Back in Office» first.",
         "err_no_open_exit": "You do not have an active office exit right now.",
+        "err_comment_required": "A comment is required — please enter a reason or details (at least 2 characters).",
+        "leave_comment_required_prompt": "\n\n✍️ <b>Please send a mandatory comment</b> (reason / details) as a message to save this request:",
+        "exit_comment_required_prompt": "✍️ <b>Please enter a mandatory comment</b> (reason / details) to save this exit:",
+
+        "bc_morning_text": (
+            "☀️ <b>Good morning, {name}!</b>\n"
+            "The workday has started ({work_start}). Are you in the office today?"
+        ),
+        "bc_morning_btn_office": "🏢 Yes, in office",
+        "bc_morning_btn_remote": "🏠 Remote",
+        "bc_morning_office_done": "✅ <b>Checked in at the office ({hm}).</b>\nHave a productive day!",
+        "bc_morning_remote_done": "🏠 <b>Marked as working remotely today ({date}).</b>\nHave a productive day!",
+        "bc_morning_remote_comment": "Morning check-in: remote",
+
+        "bc_evening_text": (
+            "🌇 <b>{name}, the workday has ended ({work_end}).</b>\n"
+            "Are you finishing for today or taking Extra hours?"
+        ),
+        "bc_evening_btn_finish": "🏁 Finish day",
+        "bc_evening_btn_extra": "⚡ Yes, take Extra",
+        "bc_evening_finish_done": "🏁 <b>Workday finished ({hm}).</b>\nHave a great evening!",
+        "bc_evening_extra_started": (
+            "⚡ <b>Extra hours tracking started at {start_hm}.</b>\n"
+            "I will check in every hour (next message around {next_hm}).\n"
+            "When you finish, tap the button below."
+        ),
+
+        "bc_extra_hourly_text": (
+            "⏱ <b>Extra Hours Check-in ({now_hm})</b>\n"
+            "You started Extra at <b>{start_hm}</b> (elapsed: <b>{elapsed} h</b>).\n"
+            "Are you still working?"
+        ),
+        "bc_extra_btn_continue": "⚡ Still working (+1 h)",
+        "bc_extra_btn_finish": "🏁 Finish & save Extra",
+        "bc_extra_continued": (
+            "⚡ <b>Continuing Extra tracking (since {start_hm}).</b>\n"
+            "I will check in again around <b>{next_hm}</b>."
+        ),
+        "bc_extra_finish_comment_prompt": (
+            "🏁 <b>Finishing Extra Hours</b>\n"
+            "Interval: <b>{start_hm} – {end_hm}</b> ({hours} h)\n\n"
+            "✍️ <b>Please send a mandatory comment</b> (task / project) to save Extra hours:"
+        ),
+        "bc_extra_saved_done": (
+            "✅ <b>Extra hours saved!</b>\n"
+            "📅 {date} · <b>{start_hm} – {end_hm}</b> ({hours} h)\n"
+            "💬 {comment}\n"
+            "🏁 Workday finished."
+        ),
+        "bc_extra_already_closed": "This Extra hours session is already closed.",
 
         "exit_choose_reason": (
             "🚪 <b>Step Out of Office</b>\n\n"
@@ -1499,12 +1599,12 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         ),
         "exit_business_prompt": (
             "💼 <b>Work Business Exit</b>\n\n"
-            "Enter a brief note (client / location) or tap «➡️ Skip comment».\n"
+            "✍️ <b>Please enter a mandatory comment</b> (client / location / meeting).\n"
             "<i>No hours are deducted.</i>"
         ),
         "exit_personal_now_prompt": (
             "👤 <b>Personal Exit</b>\n\n"
-            "Enter a brief note (e.g. <i>bank</i>, <i>doctor</i>) or tap «➡️ Skip comment».\n"
+            "✍️ <b>Please enter a mandatory comment</b> (e.g. <i>bank</i>, <i>doctor</i>).\n"
             "<i>Absence time will be deducted once you return.</i>"
         ),
         "exit_business_saved": (
@@ -2350,6 +2450,56 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "err_date_range_too_long": "Intervalul de date este prea mare (maxim 95 de zile).",
         "err_already_exit_open": "Aveți deja o ieșire activă din oficiu. Apăsați mai întâi «✅ Am revenit la oficiu».",
         "err_no_open_exit": "Nu aveți nicio ieșire activă din oficiu în acest moment.",
+        "err_comment_required": "Comentariul este obligatoriu — indicați motivul sau detaliile (minim 2 caractere).",
+        "leave_comment_required_prompt": "\n\n✍️ <b>Scrieți obligatoriu un comentariu</b> (motiv / detalii) ca mesaj pentru a salva cererea:",
+        "exit_comment_required_prompt": "✍️ <b>Scrieți obligatoriu un comentariu</b> (motivul ieșirii / detalii) pentru a salva înregistrarea:",
+
+        "bc_morning_text": (
+            "☀️ <b>Bună dimineața, {name}!</b>\n"
+            "Începutul zilei de lucru ({work_start}). Sunteți la birou astăzi?"
+        ),
+        "bc_morning_btn_office": "🏢 Da, sunt la birou",
+        "bc_morning_btn_remote": "🏠 Remote",
+        "bc_morning_office_done": "✅ <b>V-am marcat la birou ({hm}).</b>\nO zi productivă!",
+        "bc_morning_remote_done": "🏠 <b>V-am marcat lucru la distanță pentru astăzi ({date}).</b>\nO zi productivă!",
+        "bc_morning_remote_comment": "Confirmare dimineață: remote",
+
+        "bc_evening_text": (
+            "🌇 <b>{name}, ziua de lucru s-a încheiat ({work_end}).</b>\n"
+            "Încheiați ziua sau doriți să luați ore Extra?"
+        ),
+        "bc_evening_btn_finish": "🏁 Închei ziua",
+        "bc_evening_btn_extra": "⚡ Da, iau Extra",
+        "bc_evening_finish_done": "🏁 <b>Ziua de lucru a fost încheiată ({hm}).</b>\nO seară frumoasă!",
+        "bc_evening_extra_started": (
+            "⚡ <b>Evidența orelor Extra a pornit de la {start_hm}.</b>\n"
+            "Vă voi întreba în fiecare oră (următorul mesaj în jur de {next_hm}).\n"
+            "Când terminați, apăsați butonul de mai jos."
+        ),
+
+        "bc_extra_hourly_text": (
+            "⏱ <b>Verificare ore Extra ({now_hm})</b>\n"
+            "Ați început Extra la <b>{start_hm}</b> (durată: <b>{elapsed} h</b>).\n"
+            "Mai continuați să lucrați?"
+        ),
+        "bc_extra_btn_continue": "⚡ Continui (+1 h)",
+        "bc_extra_btn_finish": "🏁 Încheie și salvează Extra",
+        "bc_extra_continued": (
+            "⚡ <b>Continuăm evidența Extra (de la {start_hm}).</b>\n"
+            "Revin cu o întrebare în jur de <b>{next_hm}</b>."
+        ),
+        "bc_extra_finish_comment_prompt": (
+            "🏁 <b>Finalizarea orelor Extra</b>\n"
+            "Interval: <b>{start_hm} – {end_hm}</b> ({hours} h)\n\n"
+            "✍️ <b>Scrieți obligatoriu un comentariu</b> (sarcina / proiectul) pentru a salva orele Extra:"
+        ),
+        "bc_extra_saved_done": (
+            "✅ <b>Orele Extra au fost salvate!</b>\n"
+            "📅 {date} · <b>{start_hm} – {end_hm}</b> ({hours} h)\n"
+            "💬 {comment}\n"
+            "🏁 Ziua de lucru a fost încheiată."
+        ),
+        "bc_extra_already_closed": "Această sesiune Extra a fost deja închisă.",
 
         "exit_choose_reason": (
             "🚪 <b>Ies din oficiu</b>\n\n"
@@ -2359,12 +2509,12 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         ),
         "exit_business_prompt": (
             "💼 <b>Ieșire în interes de serviciu</b>\n\n"
-            "Scrieți un scurt comentariu (destinație/client) sau apăsați «➡️ Fără comentariu».\n"
+            "✍️ <b>Scrieți obligatoriu un comentariu</b> (destinație / client / întâlnire).\n"
             "<i>Orele de lucru nu se scad.</i>"
         ),
         "exit_personal_now_prompt": (
             "👤 <b>Ieșire din motive personale</b>\n\n"
-            "Scrieți un scurt comentariu (de ex.: <i>bancă</i>, <i>medic</i>) sau apăsați «➡️ Fără comentariu».\n"
+            "✍️ <b>Scrieți obligatoriu un comentariu</b> (de ex.: <i>bancă</i>, <i>medic</i>).\n"
             "<i>Timpul de absență se va scădea din ziua de lucru la revenire.</i>"
         ),
         "exit_business_saved": (

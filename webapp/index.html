@@ -2,14 +2,14 @@
 <html lang="ru" data-theme="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Crowe Portal · Учёт рабочего времени</title>
   <meta name="description" content="Корпоративный сервис учёта рабочего времени Crowe: присутствие, выходы, частичные дни, удалёнка и Extra-часы." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="/app/style.css?v=12" />
+  <link rel="stylesheet" href="/app/style.css?v=13" />
 </head>
 <body>
   <div id="app" class="portal-shell">
@@ -624,8 +624,9 @@
         <p id="leaveRestHint" class="helper-box hidden" data-i18n="leaveRestHint">Будет зафиксирован остаток рабочего дня начиная с текущего времени до конца смены.</p>
 
         <div class="form-group">
-          <label for="leaveComment" class="form-label" data-i18n="commentLabel">Комментарий (необязательно)</label>
-          <input type="text" id="leaveComment" class="input" maxlength="200" placeholder="Причина или детали..." />
+          <label for="leaveComment" class="form-label" data-i18n="commentLabel">Комментарий (обязательно) *</label>
+          <input type="text" id="leaveComment" class="input" maxlength="200" minlength="2" required placeholder="Причина или детали..." />
+          <p class="field-error hidden" id="leaveCommentErr"></p>
         </div>
 
         <div class="modal-foot">
@@ -734,8 +735,9 @@
         </div>
 
         <div class="form-group">
-          <label for="exitComment" class="form-label" data-i18n="commentLabel">Комментарий (необязательно)</label>
-          <input type="text" id="exitComment" class="input" maxlength="200" placeholder="Например: встреча в банке" />
+          <label for="exitComment" class="form-label" data-i18n="commentLabel">Комментарий (обязательно) *</label>
+          <input type="text" id="exitComment" class="input" maxlength="200" minlength="2" required placeholder="Например: встреча в банке" />
+          <p class="field-error hidden" id="exitCommentErr"></p>
         </div>
 
         <div class="modal-foot">
@@ -821,8 +823,9 @@
         </div>
 
         <div class="form-group">
-          <label for="extraComment" class="form-label" data-i18n="extraCommentLabel">Описание задачи / проект</label>
-          <input type="text" id="extraComment" class="input" maxlength="200" placeholder="Например: закрытие квартального отчёта" />
+          <label for="extraComment" class="form-label" data-i18n="extraCommentLabel">Описание задачи / проект (обязательно) *</label>
+          <input type="text" id="extraComment" class="input" maxlength="200" minlength="2" required placeholder="Например: закрытие квартального отчёта" />
+          <p class="field-error hidden" id="extraCommentErr"></p>
         </div>
 
         <div class="modal-foot">
@@ -849,6 +852,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="/app/app.js?v=12"></script>
+  <script src="/app/app.js?v=13"></script>
 </body>
 </html>
