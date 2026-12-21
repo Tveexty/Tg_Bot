@@ -471,6 +471,45 @@ class Database:
                     created_at TEXT NOT NULL
                 );
 
+                CREATE TABLE IF NOT EXISTS hr_notifications (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    created_at TEXT NOT NULL,
+                    sender_telegram_id INTEGER,
+                    sender_name TEXT NOT NULL DEFAULT 'HR',
+                    kind TEXT NOT NULL DEFAULT 'message',
+                    audience TEXT NOT NULL DEFAULT 'all',
+                    message_text TEXT NOT NULL,
+                    total_targets INTEGER NOT NULL DEFAULT 0,
+                    sent_count INTEGER NOT NULL DEFAULT 0,
+                    failed_count INTEGER NOT NULL DEFAULT 0
+                );
+
+                CREATE TABLE IF NOT EXISTS hr_notification_deliveries (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    notification_id INTEGER NOT NULL REFERENCES hr_notifications(id) ON DELETE CASCADE,
+                    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    telegram_id INTEGER,
+                    status TEXT NOT NULL DEFAULT 'sent',
+                    response_action TEXT NOT NULL DEFAULT '',
+                    response_text TEXT NOT NULL DEFAULT '',
+                    responded_at TEXT,
+                    error_text TEXT NOT NULL DEFAULT ''
+                );
+
+                CREATE TABLE IF NOT EXISTS activity_logs (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    created_at TEXT NOT NULL,
+                    time_display TEXT NOT NULL,
+                    channel TEXT NOT NULL,
+                    device TEXT NOT NULL,
+                    ip_address TEXT NOT NULL DEFAULT '',
+                    actor_name TEXT NOT NULL DEFAULT '',
+                    actor_telegram_id INTEGER,
+                    action TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'OK',
+                    duration_ms INTEGER NOT NULL DEFAULT 0
+                );
+
                 CREATE INDEX IF NOT EXISTS idx_work_days_date
                     ON work_days(work_date);
                 CREATE INDEX IF NOT EXISTS idx_work_days_user_status
@@ -506,6 +545,12 @@ class Database:
                     ON presence_sessions(work_date);
                 CREATE INDEX IF NOT EXISTS idx_assistant_messages_user
                     ON assistant_messages(user_id, id);
+                CREATE INDEX IF NOT EXISTS idx_hr_deliv_notif
+                    ON hr_notification_deliveries(notification_id, id);
+                CREATE INDEX IF NOT EXISTS idx_hr_deliv_user
+                    ON hr_notification_deliveries(user_id, id);
+                CREATE INDEX IF NOT EXISTS idx_activity_logs_id
+                    ON activity_logs(id DESC);
                 """
             )
             cursor = await self.conn.execute("PRAGMA table_info(users);")
@@ -4119,6 +4164,333 @@ class Database:
             await cursor.close()
             await self.conn.commit()
             return deleted
+
+    # ------------------------------------------------------------------
+    # HR Broadcasts, Interactive Pings & Employee Responses
+    # ------------------------------------------------------------------
+
+    async def create_hr_notification(
+        self,
+        *,
+        sender_telegram_id: int | None,
+        sender_name: str,
+        kind: str,
+        audience: str,
+        message_text: str,
+        total_targets: int = 0,
+    ) -> int:
+        now_iso = self.settings.now().isoformat()
+        clean_kind = str(kind or "message").strip().lower()[:32]
+        clean_aud = str(audience or "all").strip().lower()[:32]
+        clean_sender = str(sender_name or "HR").strip()[:120]
+        clean_msg = str(message_text or "").strip()[:1500]
+        async with self._lock:
+            cursor = await self.conn.execute(
+                """
+                INSERT INTO hr_notifications
+                    (created_at, sender_telegram_id, sender_name, kind, audience, message_text, total_targets, sent_count, failed_count)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0)
+                """,
+                (
+                    now_iso,
+                    sender_telegram_id,
+                    clean_sender,
+                    clean_kind,
+                    clean_aud,
+                    clean_msg,
+                    max(0, int(total_targets)),
+                ),
+            )
+            notif_id = int(cursor.lastrowid or 0)
+            await cursor.close()
+            await self.conn.commit()
+            return notif_id
+
+    async def add_hr_delivery(
+        self,
+        *,
+        notification_id: int,
+        user_id: int,
+        telegram_id: int | None,
+        status: str = "sent",
+        error_text: str = "",
+    ) -> int:
+        async with self._lock:
+            cursor = await self.conn.execute(
+                """
+                INSERT INTO hr_notification_deliveries
+                    (notification_id, user_id, telegram_id, status, error_text)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (
+                    int(notification_id),
+                    int(user_id),
+                    telegram_id,
+                    str(status or "sent")[:24],
+                    str(error_text or "")[:240],
+                ),
+            )
+            deliv_id = int(cursor.lastrowid or 0)
+            await cursor.close()
+            await self.conn.commit()
+            return deliv_id
+
+    async def update_hr_delivery_status(
+        self,
+        delivery_id: int,
+        *,
+        status: str,
+        error_text: str = "",
+    ) -> None:
+        async with self._lock:
+            await self.conn.execute(
+                """
+                UPDATE hr_notification_deliveries
+                SET status = ?, error_text = ?
+                WHERE id = ?
+                """,
+                (str(status)[:24], str(error_text or "")[:240], int(delivery_id)),
+            )
+            await self.conn.commit()
+
+    async def update_hr_notification_counts(
+        self,
+        notification_id: int,
+        sent_count: int,
+        failed_count: int,
+    ) -> None:
+        async with self._lock:
+            await self.conn.execute(
+                """
+                UPDATE hr_notifications
+                SET sent_count = ?, failed_count = ?
+                WHERE id = ?
+                """,
+                (max(0, int(sent_count)), max(0, int(failed_count)), int(notification_id)),
+            )
+            await self.conn.commit()
+
+    async def get_hr_delivery_by_id(self, delivery_id: int) -> dict[str, Any] | None:
+        row = await self._fetchone(
+            """
+            SELECT
+                d.id AS delivery_id,
+                d.notification_id,
+                d.user_id,
+                d.telegram_id,
+                d.status,
+                d.response_action,
+                d.response_text,
+                d.responded_at,
+                d.error_text,
+                n.sender_telegram_id,
+                n.sender_name,
+                n.kind,
+                n.audience,
+                n.message_text,
+                n.created_at AS notif_created_at,
+                u.full_name AS user_name,
+                u.language AS user_language
+            FROM hr_notification_deliveries d
+            JOIN hr_notifications n ON n.id = d.notification_id
+            JOIN users u ON u.id = d.user_id
+            WHERE d.id = ?
+            """,
+            (int(delivery_id),),
+        )
+        if row is None:
+            return None
+        return dict(row)
+
+    async def record_hr_delivery_response(
+        self,
+        delivery_id: int,
+        *,
+        status: str,
+        response_action: str,
+        response_text: str = "",
+        responded_at: str | None = None,
+    ) -> dict[str, Any] | None:
+        eff_time = responded_at or self.settings.now().isoformat()
+        async with self._lock:
+            cursor = await self.conn.execute(
+                """
+                UPDATE hr_notification_deliveries
+                SET status = ?, response_action = ?, response_text = ?, responded_at = ?
+                WHERE id = ?
+                """,
+                (
+                    str(status or "acked")[:24],
+                    str(response_action or "")[:32],
+                    str(response_text or "").strip()[:1000],
+                    eff_time,
+                    int(delivery_id),
+                ),
+            )
+            changed = int(cursor.rowcount or 0)
+            await cursor.close()
+            await self.conn.commit()
+        if not changed:
+            return None
+        return await self.get_hr_delivery_by_id(delivery_id)
+
+    async def list_hr_notifications(self, *, limit: int = 25) -> list[dict[str, Any]]:
+        safe_limit = max(1, min(int(limit), 100))
+        notif_rows = await self._fetchall(
+            """
+            SELECT id, created_at, sender_telegram_id, sender_name, kind, audience,
+                   message_text, total_targets, sent_count, failed_count
+            FROM hr_notifications
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (safe_limit,),
+        )
+        if not notif_rows:
+            return []
+        ids = [int(r["id"]) for r in notif_rows]
+        placeholders = ",".join("?" for _ in ids)
+        deliv_rows = await self._fetchall(
+            f"""
+            SELECT d.id, d.notification_id, d.user_id, d.telegram_id, d.status,
+                   d.response_action, d.response_text, d.responded_at, d.error_text,
+                   u.full_name AS user_name
+            FROM hr_notification_deliveries d
+            JOIN users u ON u.id = d.user_id
+            WHERE d.notification_id IN ({placeholders})
+            ORDER BY d.id ASC
+            """,
+            tuple(ids),
+        )
+        by_notif: dict[int, list[dict[str, Any]]] = {}
+        for dr in deliv_rows:
+            nid = int(dr["notification_id"])
+            by_notif.setdefault(nid, []).append(
+                {
+                    "id": int(dr["id"]),
+                    "user_id": int(dr["user_id"]),
+                    "user_name": str(dr["user_name"]),
+                    "status": str(dr["status"]),
+                    "response_action": str(dr["response_action"] or ""),
+                    "response_text": str(dr["response_text"] or ""),
+                    "responded_at": str(dr["responded_at"] or ""),
+                    "error_text": str(dr["error_text"] or ""),
+                }
+            )
+
+        out: list[dict[str, Any]] = []
+        for r in notif_rows:
+            nid = int(r["id"])
+            dlist = by_notif.get(nid, [])
+            acked_count = sum(1 for x in dlist if x["status"] in ("acked", "replied"))
+            replied_count = sum(1 for x in dlist if x["status"] == "replied")
+            created_iso = str(r["created_at"] or "")
+            time_disp = created_iso
+            if len(created_iso) >= 16 and "T" in created_iso:
+                time_disp = f"{created_iso[8:10]}.{created_iso[5:7]}.{created_iso[:4]} {created_iso[11:16]}"
+            out.append(
+                {
+                    "id": nid,
+                    "created_at": created_iso,
+                    "time_display": time_disp,
+                    "sender_telegram_id": r["sender_telegram_id"],
+                    "sender_name": str(r["sender_name"] or "HR"),
+                    "kind": str(r["kind"] or "message"),
+                    "audience": str(r["audience"] or "all"),
+                    "message_text": str(r["message_text"] or ""),
+                    "total_targets": int(r["total_targets"] or 0),
+                    "sent_count": int(r["sent_count"] or 0),
+                    "failed_count": int(r["failed_count"] or 0),
+                    "acked_count": acked_count,
+                    "replied_count": replied_count,
+                    "deliveries": dlist,
+                }
+            )
+        return out
+
+    # ------------------------------------------------------------------
+    # Activity / Device Audit Logs (Terminal + Admin UI)
+    # ------------------------------------------------------------------
+
+    async def add_activity_log(
+        self,
+        *,
+        created_at: str,
+        time_display: str,
+        channel: str,
+        device: str,
+        ip_address: str = "",
+        actor_name: str = "",
+        actor_telegram_id: int | None = None,
+        action: str,
+        status: str = "OK",
+        duration_ms: int = 0,
+        max_keep: int = 1000,
+    ) -> int:
+        async with self._lock:
+            cursor = await self.conn.execute(
+                """
+                INSERT INTO activity_logs
+                    (created_at, time_display, channel, device, ip_address, actor_name, actor_telegram_id, action, status, duration_ms)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    str(created_at)[:40],
+                    str(time_display)[:32],
+                    str(channel or "http")[:24],
+                    str(device or "Unknown")[:140],
+                    str(ip_address or "")[:64],
+                    str(actor_name or "")[:120],
+                    actor_telegram_id,
+                    str(action or "")[:240],
+                    str(status or "OK")[:32],
+                    max(0, int(duration_ms)),
+                ),
+            )
+            log_id = int(cursor.lastrowid or 0)
+            await cursor.close()
+            if max_keep > 0 and log_id % 50 == 0:
+                await self.conn.execute(
+                    """
+                    DELETE FROM activity_logs
+                    WHERE id NOT IN (
+                        SELECT id FROM activity_logs ORDER BY id DESC LIMIT ?
+                    )
+                    """,
+                    (int(max_keep),),
+                )
+            await self.conn.commit()
+            return log_id
+
+    async def list_activity_logs(self, *, limit: int = 100) -> list[dict[str, Any]]:
+        safe_limit = max(1, min(int(limit), 300))
+        rows = await self._fetchall(
+            """
+            SELECT id, created_at, time_display, channel, device, ip_address,
+                   actor_name, actor_telegram_id, action, status, duration_ms
+            FROM activity_logs
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (safe_limit,),
+        )
+        return [
+            {
+                "id": int(r["id"]),
+                "created_at": str(r["created_at"] or ""),
+                "time_display": str(r["time_display"] or ""),
+                "channel": str(r["channel"] or ""),
+                "device": str(r["device"] or ""),
+                "ip_address": str(r["ip_address"] or ""),
+                "actor_name": str(r["actor_name"] or ""),
+                "actor_telegram_id": r["actor_telegram_id"],
+                "action": str(r["action"] or ""),
+                "status": str(r["status"] or "OK"),
+                "duration_ms": int(r["duration_ms"] or 0),
+            }
+            for r in rows
+        ]
+
 
 
 

@@ -129,6 +129,7 @@ def build_romanian_html_report(
     settings: Settings,
     report_format: str = "detailed",
     now: datetime | None = None,
+    options: dict[str, Any] | None = None,
 ) -> bytes:
     """
     Генерирует автономный интерактивный многостраничный HTML-отчёт строго на румынском языке.
@@ -248,6 +249,7 @@ def build_romanian_html_report(
         u_absent_d = 0
         u_arrivals = 0
         u_exits_cnt = 0
+        u_arr_samples: list[int] = []
         u_monthly_min: dict[str, int | None] = {ym: None for ym in months_order}
         u_monthly_present: dict[str, int] = {ym: 0 for ym in months_order}
 
@@ -298,6 +300,15 @@ def build_romanian_html_report(
                 if (not arr_disp and rd.status in ("present", "remote") and d_str <= today_str)
                 else ""
             )
+            arr_m: int | None = None
+            if rd.arrival_time and ":" in rd.arrival_time:
+                try:
+                    _ah, _am = rd.arrival_time[:5].split(":", 1)
+                    arr_m = int(_ah) * 60 + int(_am)
+                    if d_str <= today_str:
+                        u_arr_samples.append(arr_m)
+                except ValueError:
+                    arr_m = None
             sess_list = [
                 {
                     "s": s.start_time,
@@ -358,11 +369,14 @@ def build_romanian_html_report(
                 cell["ab"] = rd.arrival_marked_by or "self"
             elif arr_auto:
                 cell["aa"] = arr_auto
+            if arr_m is not None:
+                cell["arr_m"] = arr_m
             if sess_list:
                 cell["ss"] = sess_list
                 cell["sd"] = sess_disp
             if dep_exact:
                 cell["de"] = 1
+                cell["de_hm"] = rd.departure_time or dep_disp
             if rd.is_manual_override:
                 cell["ov"] = 1
             if rd.note:
@@ -375,6 +389,13 @@ def build_romanian_html_report(
         days_payload[u_key] = u_days
 
         u_norm_min = u_norm_weekdays * settings.standard_work_minutes
+        u_balance_min = u_worked - u_norm_min
+        u_overtime_min = max(0, u_balance_min)
+        u_avg_arr_m = (
+            int(round(sum(u_arr_samples) / len(u_arr_samples)))
+            if u_arr_samples
+            else None
+        )
         kpi_total_norm_min += u_norm_min
         kpi_total_worked_min += u_worked
         kpi_total_deduct_min += u_deduct
@@ -393,6 +414,8 @@ def build_romanian_html_report(
                 "reg_dmy": _dmy(u.start_date) if u.start_date else "—",
                 "norm_m": u_norm_min,
                 "worked_m": u_worked,
+                "balance_m": u_balance_min,
+                "overtime_m": u_overtime_min,
                 "office_m": u_office,
                 "remote_m": u_remote,
                 "deduct_m": u_deduct,
@@ -402,6 +425,7 @@ def build_romanian_html_report(
                 "medical_d": u_medical_d,
                 "absent_d": u_absent_d,
                 "arrivals": u_arrivals,
+                "avg_arr_m": u_avg_arr_m,
                 "exits": u_exits_cnt,
                 "months_m": u_monthly_min,
                 "months_p": u_monthly_present,
@@ -513,16 +537,21 @@ def build_romanian_html_report(
         "arrivals": arrival_rows,
         "leaves": leaves_payload,
         "exits": exits_payload,
+        "options": options or {},
     }
 
     safe_json = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).replace(
         "</", "<\\/"
     )
+    opts = options or {}
     safe_title = html.escape(period_title)
     safe_badge = html.escape(period_badge)
     safe_gen = html.escape(now_dt.strftime("%d.%m.%Y %H:%M"))
     safe_sched = html.escape(
         f"{settings.work_start_str} – {settings.work_end_str} ({_hours_str(settings.standard_work_minutes)} h/zi)"
+    )
+    safe_org_init = html.escape(
+        " · ".join(p for p in (str(opts.get("company") or "").strip(), str(opts.get("department") or "").strip()) if p)
     )
 
     html_doc = f"""<!DOCTYPE html>
@@ -531,6 +560,7 @@ def build_romanian_html_report(
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TimeTrack — {safe_title}</title>
+  <style id="dynPrintPage">@page {{ size: A4 landscape; margin: 7mm 7mm 8mm 7mm; }}</style>
   <style>
     :root {{
       --bg: #f4f6fa;
@@ -540,6 +570,10 @@ def build_romanian_html_report(
       --ink-2: #475569;
       --muted: #64748b;
       --border: #e2e8f0;
+      --accent: #1e293b;
+      --accent-dark: #0f172a;
+      --accent-soft: #e2e8f0;
+      --accent-grad: linear-gradient(135deg, #334155 0%, #0f172a 100%);
       --gold: #d97706;
       --gold-soft: #fef3c7;
       --gold-grad: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
@@ -556,7 +590,13 @@ def build_romanian_html_report(
       --gray-bg: #f1f5f9;
       --shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.12);
       --radius: 16px;
+      --font-scale: 1;
     }}
+    html[data-accent="emerald"] {{ --accent: #065f46; --accent-dark: #064e3b; --accent-soft: #d1fae5; --accent-grad: linear-gradient(135deg, #059669 0%, #065f46 100%); }}
+    html[data-accent="indigo"] {{ --accent: #3730a3; --accent-dark: #312e81; --accent-soft: #e0e7ff; --accent-grad: linear-gradient(135deg, #4f46e5 0%, #312e81 100%); }}
+    html[data-accent="ocean"] {{ --accent: #075985; --accent-dark: #0c4a6e; --accent-soft: #e0f2fe; --accent-grad: linear-gradient(135deg, #0284c7 0%, #0c4a6e 100%); }}
+    html[data-accent="burgundy"] {{ --accent: #881337; --accent-dark: #4c0519; --accent-soft: #ffe4e6; --accent-grad: linear-gradient(135deg, #be123c 0%, #881337 100%); }}
+    html[data-accent="amber"] {{ --accent: #92400e; --accent-dark: #78350f; --accent-soft: #fef3c7; --accent-grad: linear-gradient(135deg, #d97706 0%, #92400e 100%); }}
     [data-theme="dark"] {{
       --bg: #0f1117;
       --surface: #181b24;
@@ -1075,6 +1115,134 @@ def build_romanian_html_report(
       }}
       .print-deck-meta h2 {{ margin: 0 !important; font-size: 12pt !important; }}
       .print-deck-meta span {{ font-size: 7.8pt !important; color: #475569 !important; }}
+      .hr-drawer-backdrop, .hr-drawer, .sum-chips, .hr-no-print {{ display: none !important; }}
+    }}
+
+    /* === HR Customization Studio === */
+    html {{ font-size: calc(14px * var(--font-scale, 1)); }}
+    .brand-icon {{ background: var(--accent-grad) !important; }}
+    .hero-org {{ font-size: 0.8rem; font-weight: 700; color: var(--accent); letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 2px; }}
+    .hero-org:empty {{ display: none; }}
+    html[data-density="compact"] th, html[data-density="compact"] td {{ padding: 4px 5px !important; font-size: 11px !important; }}
+    html[data-density="spacious"] th, html[data-density="spacious"] td {{ padding: 10px 10px !important; font-size: 13px !important; }}
+    html[data-zebra="1"] tbody tr:nth-child(even) td {{ background: color-mix(in srgb, var(--accent-soft) 24%, var(--surface)); }}
+    html[data-sticky="0"] .sticky-col {{ position: static !important; box-shadow: none !important; }}
+    html[data-wknd="0"] th.wknd, html[data-wknd="0"] td.st-day_off {{ background: transparent !important; }}
+    .page-tab.active {{ background: var(--accent) !important; border-color: var(--accent) !important; color: #fff !important; }}
+    .sum-chips {{ display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }}
+    .sum-chip {{
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--ink-2);
+      border-radius: 999px; padding: 5px 11px; font-size: 12px; font-weight: 600; cursor: pointer;
+      transition: all 0.15s ease;
+    }}
+    .sum-chip:hover {{ border-color: var(--accent); color: var(--ink); }}
+    .sum-chip.active {{ background: var(--accent); color: #fff; border-color: var(--accent); }}
+    th.sortable {{ cursor: pointer; user-select: none; white-space: nowrap; }}
+    th.sortable:hover {{ background: color-mix(in srgb, var(--accent) 12%, var(--surface-2)); }}
+    th.sortable .sort-ind {{ font-size: 10px; opacity: 0.55; margin-left: 3px; }}
+    th.sortable.sorted .sort-ind {{ opacity: 1; color: var(--accent); }}
+    .late-badge {{ display: inline-block; background: var(--rose-bg); color: var(--rose); font-size: 9.5px; font-weight: 700; padding: 0 4px; border-radius: 4px; margin-left: 2px; }}
+    tr.row-late td:first-child {{ box-shadow: inset 3px 0 0 var(--rose); }}
+    tr.row-overtime td:first-child {{ box-shadow: inset 3px 0 0 var(--emerald); }}
+    tr.row-under td:first-child {{ box-shadow: inset 3px 0 0 var(--amber); }}
+    .c-emerald {{ color: var(--emerald); }}
+    .hr-charts-card {{ padding: 14px 16px; margin-bottom: 14px; }}
+    .hr-charts-grid {{ display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 14px; align-items: stretch; }}
+    .hr-chart-box {{ background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; min-width: 0; }}
+    .hr-chart-title {{ font-size: 12.5px; font-weight: 700; color: var(--ink); margin: 0 0 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }}
+    .hr-chart-box svg {{ width: 100%; height: auto; display: block; }}
+    .hr-punct-pill {{ background: var(--emerald-bg); color: var(--emerald); font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }}
+    .hr-stack-legend {{ display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; font-size: 11px; color: var(--ink-2); }}
+    .hr-stack-legend span {{ display: inline-flex; align-items: center; gap: 4px; }}
+    .hr-dot {{ width: 8px; height: 8px; border-radius: 2px; display: inline-block; }}
+    .btn-accent {{ background: var(--accent) !important; color: #fff !important; border-color: var(--accent) !important; }}
+    /* Hide matrix elements via data attributes */
+    html[data-m-code="0"] .mc-code {{ display: none; }}
+    html[data-m-hrs="0"] .mc-hrs {{ display: none; }}
+    html[data-m-arr="0"] .mc-arr {{ display: none; }}
+    html[data-m-ded="0"] .mc-dot {{ display: none; }}
+
+    /* Slide-over Drawer */
+    .hr-drawer-backdrop {{
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
+      z-index: 950; opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
+    }}
+    .hr-drawer-backdrop.open {{ opacity: 1; pointer-events: auto; }}
+    .hr-drawer {{
+      position: fixed; top: 0; right: 0; bottom: 0; width: min(410px, 100vw);
+      background: var(--surface); border-left: 1px solid var(--border);
+      box-shadow: -12px 0 40px rgba(15, 23, 42, 0.18); z-index: 960;
+      display: flex; flex-direction: column;
+      transform: translateX(100%); transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }}
+    .hr-drawer.open {{ transform: translateX(0); }}
+    .hr-drawer-head {{
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 16px; border-bottom: 1px solid var(--border); flex: 0 0 auto;
+    }}
+    .hr-drawer-head h3 {{ margin: 0; font-size: 15px; display: flex; align-items: center; gap: 6px; }}
+    .hr-drawer-body {{
+      flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      padding: 14px 16px 24px; display: flex; flex-direction: column; gap: 12px;
+    }}
+    .hr-drawer-foot {{
+      display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border);
+      flex: 0 0 auto; background: var(--surface-2);
+    }}
+    .hr-preset-grid {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }}
+    .hr-preset-btn {{
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--ink);
+      border-radius: 10px; padding: 7px 9px; font-size: 11.5px; font-weight: 700; cursor: pointer;
+      text-align: left;
+    }}
+    .hr-preset-btn:hover {{ border-color: var(--accent); }}
+    .hr-sec {{ border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; background: var(--surface-2); }}
+    .hr-sec-title {{ font-size: 11.5px; font-weight: 800; color: var(--accent); text-transform: uppercase; letter-spacing: 0.04em; margin: 0 0 8px; }}
+    .hr-field {{ display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }}
+    .hr-field:last-child {{ margin-bottom: 0; }}
+    .hr-field label {{ font-size: 11.5px; font-weight: 600; color: var(--ink-2); }}
+    .hr-field input[type="text"], .hr-field input[type="time"], .hr-field select {{
+      width: 100%; box-sizing: border-box; padding: 7px 9px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--ink); font-size: 13px;
+    }}
+    .hr-row-2 {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }}
+    .hr-swatches {{ display: flex; flex-wrap: wrap; gap: 7px; }}
+    .hr-swatch {{
+      width: 28px; height: 28px; border-radius: 8px; border: 2px solid transparent; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; color: #fff; font-size: 12px;
+    }}
+    .hr-swatch.active {{ border-color: var(--ink); transform: scale(1.08); }}
+    .hr-chk-grid {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }}
+    .hr-chk {{ display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink); cursor: pointer; }}
+    .hr-chk input {{ accent-color: var(--accent); width: 15px; height: 15px; }}
+    .hr-sign-preview {{
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px;
+      margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--border); font-size: 12.5px; color: var(--ink-2);
+    }}
+
+    /* Mobile responsive rules */
+    html, body {{ overflow-x: clip; max-width: 100%; }}
+    @media (max-width: 768px) {{
+      .wrap {{ padding: 10px 10px 28px; }}
+      .hero {{ flex-direction: column; align-items: stretch; gap: 12px; padding: 14px; }}
+      .hero-actions {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; width: 100%; }}
+      .hero-actions .btn {{ width: 100%; justify-content: center; font-size: 12px; padding: 8px 8px; }}
+      .page-nav {{ overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; padding-bottom: 4px; gap: 6px; }}
+      .page-tab {{ flex: 0 0 auto; white-space: nowrap; font-size: 12px; padding: 7px 11px; }}
+      .kpi-grid {{ grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px; }}
+      .hr-charts-grid {{ grid-template-columns: minmax(0, 1fr); }}
+      .card {{ padding: 12px; border-radius: 12px; }}
+      .card-head {{ flex-direction: column; align-items: stretch; gap: 8px; }}
+      .card-head .f-input {{ max-width: none !important; width: 100%; }}
+      .filters {{ grid-template-columns: minmax(0, 1fr) !important; }}
+      .filters > * {{ width: 100%; min-width: 0; }}
+    }}
+    @media (max-width: 480px) {{
+      .hero h1 {{ font-size: 1.15rem; }}
+      .kpi-val {{ font-size: 1.15rem; }}
+      .brand-meta {{ flex-direction: column; gap: 3px; align-items: flex-start; }}
+      .hr-chk-grid, .hr-row-2 {{ grid-template-columns: minmax(0, 1fr); }}
+      .hr-drawer {{ width: 100vw; }}
     }}
   </style>
 </head>
@@ -1084,6 +1252,7 @@ def build_romanian_html_report(
       <div class="brand">
         <div class="brand-icon">TT</div>
         <div>
+          <div class="hero-org" id="heroOrg">{safe_org_init}</div>
           <h1>{safe_title} <span class="badge-ro">RO</span></h1>
           <div class="brand-meta">
             <span>📅 Perioada: <strong>{safe_badge}</strong></span>
@@ -1092,10 +1261,12 @@ def build_romanian_html_report(
           </div>
         </div>
       </div>
-      <div class="hero-actions">
+      <div class="hero-actions hr-no-print">
+        <button type="button" class="btn btn-accent" id="btnOpenCust">⚙️ Personalizare HR</button>
+        <button type="button" class="btn" id="btnExportCsv">📥 Export CSV (Excel)</button>
         <button type="button" class="btn" id="btnTheme">🌙 Mod întunecat</button>
         <button type="button" class="btn" id="btnPrintCurrent">🖨️ PDF (Pagina curentă)</button>
-        <button type="button" class="btn btn-gold" id="btnPrintAll">📑 PDF Complet (Toți angajații)</button>
+        <button type="button" class="btn btn-gold" id="btnPrintAll">📑 PDF Complet</button>
       </div>
     </header>
 
@@ -1111,13 +1282,24 @@ def build_romanian_html_report(
     <!-- Pagina 1: Rezumat General / Anual -->
     <section class="page-panel" id="page-summary">
       <div class="kpi-grid" id="kpiGrid"></div>
+      <div class="card hr-charts-card" id="hrChartsCard">
+        <div class="hr-charts-grid" id="hrChartsGrid"></div>
+      </div>
       <div class="card">
         <div class="card-head">
           <div>
             <h2 class="card-title" id="summaryTitle">Rezumat pe angajați</h2>
-            <p class="card-sub">Apăsați pe numele unui angajat pentru a vedea toate zilele lui în pagina «Detaliat pe Zile».</p>
+            <p class="card-sub">Apăsați pe numele unui angajat pentru detalii sau pe antetul unei coloane pentru sortare.</p>
           </div>
           <input type="search" class="f-input" style="max-width:260px" id="sumSearch" placeholder="Caută angajat..." />
+        </div>
+        <div class="sum-chips" id="sumChips">
+          <button type="button" class="sum-chip active" data-sum-filter="all">Toți</button>
+          <button type="button" class="sum-chip" data-sum-filter="late">Cu întârzieri</button>
+          <button type="button" class="sum-chip" data-sum-filter="deduct">Cu deduceri</button>
+          <button type="button" class="sum-chip" data-sum-filter="overtime">Ore suplimentare</button>
+          <button type="button" class="sum-chip" data-sum-filter="under">Sub normă</button>
+          <button type="button" class="sum-chip" data-sum-filter="leave">Cu concediu / medical</button>
         </div>
         <div class="table-scroll">
           <table id="summaryTable" class="tbl-summary">
@@ -1125,6 +1307,7 @@ def build_romanian_html_report(
             <tbody id="summaryBody"></tbody>
           </table>
         </div>
+        <div class="hr-sign-preview" id="summarySignPreview"></div>
       </div>
     </section>
 
@@ -1341,10 +1524,168 @@ def build_romanian_html_report(
     </div>
   </div>
 
+  <!-- HR Customization Studio Drawer -->
+  <div class="hr-drawer-backdrop" id="hrCustBackdrop"></div>
+  <aside class="hr-drawer" id="hrCustDrawer" aria-label="Personalizare HR">
+    <div class="hr-drawer-head">
+      <h3>⚙️ Personalizare HR</h3>
+      <button type="button" class="btn" id="btnCloseCust" style="padding:4px 10px">✕</button>
+    </div>
+    <div class="hr-drawer-body">
+      <div class="hr-sec">
+        <div class="hr-sec-title">Presetări rapide</div>
+        <div class="hr-preset-grid">
+          <button type="button" class="hr-preset-btn" data-preset="standard">📊 Standard HR</button>
+          <button type="button" class="hr-preset-btn" data-preset="payroll">💰 Contabilitate / Salarizare</button>
+          <button type="button" class="hr-preset-btn" data-preset="discipline">⏱ Control Disciplină</button>
+          <button type="button" class="hr-preset-btn" data-preset="compact">📄 Compact A4</button>
+        </div>
+      </div>
+
+      <div class="hr-sec">
+        <div class="hr-sec-title">1. Antet &amp; Semnături</div>
+        <div class="hr-field">
+          <label for="optCompany">Companie</label>
+          <input type="text" id="optCompany" placeholder="Ex: Crowe Moldova SRL" />
+        </div>
+        <div class="hr-field">
+          <label for="optDept">Departament / Filială</label>
+          <input type="text" id="optDept" placeholder="Ex: Audit &amp; Contabilitate" />
+        </div>
+        <div class="hr-row-2">
+          <div class="hr-field">
+            <label for="optHrSigner">Întocmit (HR)</label>
+            <input type="text" id="optHrSigner" placeholder="Nume Prenume" />
+          </div>
+          <div class="hr-field">
+            <label for="optDirSigner">Aprobat (Director)</label>
+            <input type="text" id="optDirSigner" placeholder="Nume Prenume" />
+          </div>
+        </div>
+      </div>
+
+      <div class="hr-sec">
+        <div class="hr-sec-title">2. Temă &amp; Aspect</div>
+        <div class="hr-field">
+          <label>Culoare accent</label>
+          <div class="hr-swatches" id="optSwatches">
+            <button type="button" class="hr-swatch" data-accent-pick="slate" style="background:#1e293b" title="Slate"></button>
+            <button type="button" class="hr-swatch" data-accent-pick="emerald" style="background:#065f46" title="Emerald"></button>
+            <button type="button" class="hr-swatch" data-accent-pick="indigo" style="background:#3730a3" title="Indigo"></button>
+            <button type="button" class="hr-swatch" data-accent-pick="ocean" style="background:#075985" title="Ocean"></button>
+            <button type="button" class="hr-swatch" data-accent-pick="burgundy" style="background:#881337" title="Burgundy"></button>
+            <button type="button" class="hr-swatch" data-accent-pick="amber" style="background:#92400e" title="Amber"></button>
+          </div>
+        </div>
+        <div class="hr-row-2">
+          <div class="hr-field">
+            <label for="optDensity">Densitate tabel</label>
+            <select id="optDensity">
+              <option value="compact">Compact</option>
+              <option value="normal">Standard</option>
+              <option value="spacious">Spațiat</option>
+            </select>
+          </div>
+          <div class="hr-field">
+            <label for="optFontScale">Mărime font</label>
+            <select id="optFontScale">
+              <option value="0.9">90%</option>
+              <option value="1">100%</option>
+              <option value="1.1">110%</option>
+            </select>
+          </div>
+        </div>
+        <div class="hr-chk-grid">
+          <label class="hr-chk"><input type="checkbox" id="optZebra" /> Rânduri zebră</label>
+          <label class="hr-chk"><input type="checkbox" id="optHighlightWknd" /> Evidențiază weekend</label>
+          <label class="hr-chk"><input type="checkbox" id="optSticky" /> Nume fix (sticky)</label>
+          <label class="hr-chk"><input type="checkbox" id="optDark" /> Mod întunecat</label>
+        </div>
+      </div>
+
+      <div class="hr-sec">
+        <div class="hr-sec-title">3. Format Ore &amp; Celule Matrice</div>
+        <div class="hr-row-2" style="margin-bottom:8px">
+          <div class="hr-field">
+            <label for="optHourFmt">Format ore</label>
+            <select id="optHourFmt">
+              <option value="dec">Zecimal (8.5 h)</option>
+              <option value="hm">Ore și minute (8h 30m)</option>
+            </select>
+          </div>
+          <div class="hr-field" style="justify-content:flex-end">
+            <label class="hr-chk" style="padding-bottom:8px"><input type="checkbox" id="optHideWeekends" /> Ascunde weekend</label>
+          </div>
+        </div>
+        <div class="hr-chk-grid">
+          <label class="hr-chk"><input type="checkbox" id="optMCode" /> Cod status (P/D/C)</label>
+          <label class="hr-chk"><input type="checkbox" id="optMHrs" /> Ore în celulă</label>
+          <label class="hr-chk"><input type="checkbox" id="optMArr" /> Sosire / plecare</label>
+          <label class="hr-chk"><input type="checkbox" id="optMDed" /> Indicator deducere</label>
+        </div>
+      </div>
+
+      <div class="hr-sec">
+        <div class="hr-sec-title">4. Praguri HR &amp; Analitică</div>
+        <div class="hr-row-2" style="margin-bottom:8px">
+          <div class="hr-field">
+            <label for="optLateAfter">Întârziere după</label>
+            <input type="time" id="optLateAfter" value="09:10" />
+          </div>
+          <div class="hr-field" style="justify-content:flex-end">
+            <label class="hr-chk" style="padding-bottom:8px"><input type="checkbox" id="optShowCharts" /> Grafice SVG</label>
+          </div>
+        </div>
+        <div class="hr-chk-grid">
+          <label class="hr-chk"><input type="checkbox" id="optHlLate" /> Evidențiază întârzieri</label>
+          <label class="hr-chk"><input type="checkbox" id="optHlOvertime" /> Evidențiază ore supl.</label>
+          <label class="hr-chk"><input type="checkbox" id="optHlUnder" /> Evidențiază sub normă</label>
+        </div>
+      </div>
+
+      <div class="hr-sec">
+        <div class="hr-sec-title">5. Coloane Vizibile (Rezumat)</div>
+        <div class="hr-chk-grid" id="optSumCols">
+          <label class="hr-chk"><input type="checkbox" data-col="reg" /> Din data</label>
+          <label class="hr-chk"><input type="checkbox" data-col="norm" /> Normă</label>
+          <label class="hr-chk"><input type="checkbox" data-col="worked" /> Lucrat</label>
+          <label class="hr-chk"><input type="checkbox" data-col="balance" /> Sold (±)</label>
+          <label class="hr-chk"><input type="checkbox" data-col="office" /> Oficiu</label>
+          <label class="hr-chk"><input type="checkbox" data-col="remote" /> Distanță</label>
+          <label class="hr-chk"><input type="checkbox" data-col="deduct" /> Deduceri</label>
+          <label class="hr-chk"><input type="checkbox" data-col="present" /> Zile Prezent</label>
+          <label class="hr-chk"><input type="checkbox" data-col="concediu" /> Concediu</label>
+          <label class="hr-chk"><input type="checkbox" data-col="medical" /> Medical</label>
+          <label class="hr-chk"><input type="checkbox" data-col="arrivals" /> Sosiri</label>
+          <label class="hr-chk"><input type="checkbox" data-col="avg_arr" /> Medie sosire</label>
+          <label class="hr-chk"><input type="checkbox" data-col="late" /> Întârzieri</label>
+          <label class="hr-chk"><input type="checkbox" data-col="exits" /> Ieșiri</label>
+        </div>
+      </div>
+
+      <div class="hr-sec">
+        <div class="hr-sec-title">6. Print / PDF</div>
+        <div class="hr-field">
+          <label for="optOrient">Orientare pagină A4</label>
+          <select id="optOrient">
+            <option value="landscape">Landscape (Peisaj — recomandat)</option>
+            <option value="portrait">Portrait (Portret)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="hr-drawer-foot">
+      <button type="button" class="btn" id="btnResetCust" style="flex:1">↺ Resetare</button>
+      <button type="button" class="btn btn-accent" id="btnDoneCust" style="flex:1">✓ Aplică</button>
+    </div>
+  </aside>
+
   <script id="reportData" type="application/json">{safe_json}</script>
   <script>
   (() => {{
     const DATA = JSON.parse(document.getElementById("reportData").textContent);
+    const PREFS_KEY = "crowe_hr_report_prefs_v1";
+    const SRV_OPTS = DATA.options || {{}};
     const ST_LABEL = {{
       present: "Prezent",
       remote: "Lucru la distanță",
@@ -1357,14 +1698,95 @@ def build_romanian_html_report(
     const ST_CODE = {{ present: "P", remote: "D", concediu: "C", medical: "M", absent: "A", day_off: "L", no_data: "—" }};
     const WD_SHORT = ["Lu", "Ma", "Mi", "Jo", "Vi", "Sâ", "Du"];
 
+    const DEFAULT_COLS = {{
+      reg: true, norm: true, worked: true, balance: true, office: true, remote: true,
+      deduct: true, present: true, concediu: true, medical: true, arrivals: true,
+      avg_arr: true, late: true, exits: true
+    }};
+    const DEFAULT_PREFS = {{
+      company: SRV_OPTS.company || "",
+      department: SRV_OPTS.department || "",
+      hrSigner: SRV_OPTS.hr_signer || "",
+      dirSigner: SRV_OPTS.director_signer || "",
+      accent: SRV_OPTS.theme || "slate",
+      density: SRV_OPTS.density || "normal",
+      fontScale: SRV_OPTS.font_scale || "1",
+      zebra: true,
+      highlightWknd: true,
+      sticky: true,
+      dark: false,
+      hourFmt: SRV_OPTS.hour_fmt || "dec",
+      hideWeekends: Boolean(SRV_OPTS.hide_weekends),
+      mCode: true,
+      mHrs: true,
+      mArr: true,
+      mDed: true,
+      lateAfter: SRV_OPTS.late_after || "09:10",
+      showCharts: true,
+      hlLate: true,
+      hlOvertime: true,
+      hlUnder: false,
+      orientation: SRV_OPTS.orientation || "landscape",
+      cols: {{ ...DEFAULT_COLS }}
+    }};
+
+    function loadPrefs() {{
+      try {{
+        const raw = localStorage.getItem(PREFS_KEY);
+        if (!raw) return {{ ...DEFAULT_PREFS, cols: {{ ...DEFAULT_COLS }} }};
+        const saved = JSON.parse(raw);
+        const merged = {{ ...DEFAULT_PREFS, ...saved, cols: {{ ...DEFAULT_COLS, ...(saved.cols || {{}}) }} }};
+        // Respect explicit server-passed export options when present
+        if (SRV_OPTS.company) merged.company = SRV_OPTS.company;
+        if (SRV_OPTS.department) merged.department = SRV_OPTS.department;
+        if (SRV_OPTS.hr_signer) merged.hrSigner = SRV_OPTS.hr_signer;
+        if (SRV_OPTS.director_signer) merged.dirSigner = SRV_OPTS.director_signer;
+        if (SRV_OPTS.theme) merged.accent = SRV_OPTS.theme;
+        if (SRV_OPTS.hour_fmt) merged.hourFmt = SRV_OPTS.hour_fmt;
+        if (SRV_OPTS.late_after) merged.lateAfter = SRV_OPTS.late_after;
+        if (typeof SRV_OPTS.hide_weekends === "boolean") merged.hideWeekends = SRV_OPTS.hide_weekends;
+        if (SRV_OPTS.orientation) merged.orientation = SRV_OPTS.orientation;
+        return merged;
+      }} catch (_e) {{
+        return {{ ...DEFAULT_PREFS, cols: {{ ...DEFAULT_COLS }} }};
+      }}
+    }}
+    let prefs = loadPrefs();
+    function savePrefs() {{
+      try {{ localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); }} catch (_e) {{}}
+    }}
+
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s == null ? "" : s)
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
 
-    const fmtH = (min) => {{
-      const h = Math.round((Math.max(0, Number(min) || 0) / 60) * 100) / 100;
-      return Number.isInteger(h) ? String(h) : String(h);
+    const parseHmMin = (hm) => {{
+      if (!hm || !hm.includes(":")) return 9 * 60 + 10;
+      const [h, m] = hm.split(":").map((x) => parseInt(x, 10));
+      if (Number.isNaN(h) || Number.isNaN(m)) return 9 * 60 + 10;
+      return h * 60 + m;
+    }};
+    const fmtClockMin = (min) => {{
+      if (min == null || Number.isNaN(Number(min))) return "—";
+      const v = ((Math.round(Number(min)) % 1440) + 1440) % 1440;
+      return `${{String(Math.floor(v / 60)).padStart(2, "0")}}:${{String(v % 60).padStart(2, "0")}}`;
+    }};
+    const fmtH = (min, signed = false) => {{
+      const raw = Number(min) || 0;
+      const neg = raw < 0;
+      const absM = Math.abs(raw);
+      const sign = neg ? "−" : (signed && raw > 0 ? "+" : "");
+      if (prefs.hourFmt === "hm") {{
+        const h = Math.floor(absM / 60);
+        const m = Math.round(absM % 60);
+        if (h === 0 && m === 0) return "0h";
+        if (m === 0) return `${{sign}}${{h}}h`;
+        if (h === 0) return `${{sign}}${{m}}m`;
+        return `${{sign}}${{h}}h ${{String(m).padStart(2, "0")}}m`;
+      }}
+      const h = Math.round((absM / 60) * 100) / 100;
+      return `${{sign}}${{Number.isInteger(h) ? String(h) : String(h)}}`;
     }};
     const dmy = (iso) => iso ? `${{iso.slice(8, 10)}}.${{iso.slice(5, 7)}}.${{iso.slice(0, 4)}}` : "—";
     const wdOf = (iso) => {{
@@ -1375,7 +1797,35 @@ def build_romanian_html_report(
       const g = new Date(iso + "T00:00:00").getDay();
       return g === 0 || g === 6;
     }};
+    const visibleDates = (datesArr) => {{
+      if (!prefs.hideWeekends) return datesArr;
+      const filtered = datesArr.filter((d) => !isWknd(d));
+      return filtered.length ? filtered : datesArr;
+    }};
     const statusPill = (st) => `<span class="pill pill-${{esc(st)}}">${{esc(ST_LABEL[st] || st)}}</span>`;
+
+    function computeLateMap() {{
+      const threshold = parseHmMin(prefs.lateAfter);
+      const byUid = {{}};
+      let totalArrivals = 0;
+      let totalLate = 0;
+      const todayIso = DATA.meta.today || "9999-12-31";
+      Object.entries(DATA.days || {{}}).forEach(([uidKey, dayMap]) => {{
+        let cnt = 0;
+        Object.entries(dayMap || {{}}).forEach(([dStr, cell]) => {{
+          if (dStr > todayIso) return;
+          if (cell && typeof cell.arr_m === "number") {{
+            totalArrivals++;
+            if (cell.arr_m > threshold) {{
+              cnt++;
+              totalLate++;
+            }}
+          }}
+        }});
+        byUid[uidKey] = cnt;
+      }});
+      return {{ byUid, totalArrivals, totalLate, threshold }};
+    }}
 
     const todayYm = (DATA.meta.today || "").slice(0, 7);
     const initialMonthIdx = Math.max(0, DATA.months.findIndex((m) => m.ym === todayYm));
@@ -1385,6 +1835,9 @@ def build_romanian_html_report(
       monthIdx: initialMonthIdx,
       signMonthIdx: initialMonthIdx,
       sumQuery: "",
+      sumFilter: "all",
+      sumSortKey: "name",
+      sumSortDir: "asc",
       monthQuery: "",
       dailyMonth: "all",
       dailyDay: "",
@@ -1400,17 +1853,78 @@ def build_romanian_html_report(
       arrSize: 50
     }};
 
-    // Theme toggle
-    const btnTheme = $("btnTheme");
-    btnTheme.addEventListener("click", () => {{
-      const dark = document.documentElement.getAttribute("data-theme") === "dark";
-      if (dark) {{
-        document.documentElement.removeAttribute("data-theme");
-        btnTheme.textContent = "🌙 Mod întunecat";
-      }} else {{
-        document.documentElement.setAttribute("data-theme", "dark");
-        btnTheme.textContent = "☀️ Mod luminos";
+    function applyPrefsToDom() {{
+      const root = document.documentElement;
+      root.setAttribute("data-accent", prefs.accent || "slate");
+      root.setAttribute("data-density", prefs.density || "normal");
+      root.style.setProperty("--font-scale", String(prefs.fontScale || "1"));
+      root.setAttribute("data-zebra", prefs.zebra ? "1" : "0");
+      root.setAttribute("data-wknd", prefs.highlightWknd ? "1" : "0");
+      root.setAttribute("data-sticky", prefs.sticky ? "1" : "0");
+      root.setAttribute("data-m-code", prefs.mCode ? "1" : "0");
+      root.setAttribute("data-m-hrs", prefs.mHrs ? "1" : "0");
+      root.setAttribute("data-m-arr", prefs.mArr ? "1" : "0");
+      root.setAttribute("data-m-ded", prefs.mDed ? "1" : "0");
+      if (prefs.dark) root.setAttribute("data-theme", "dark");
+      else root.removeAttribute("data-theme");
+      $("btnTheme").textContent = prefs.dark ? "☀️ Mod luminos" : "🌙 Mod întunecat";
+
+      const orgText = [prefs.company, prefs.department].map((x) => String(x || "").trim()).filter(Boolean).join(" · ");
+      const heroOrg = $("heroOrg");
+      if (heroOrg) heroOrg.textContent = orgText;
+
+      const orient = prefs.orientation === "portrait" ? "portrait" : "landscape";
+      const dyn = $("dynPrintPage");
+      if (dyn) dyn.textContent = `@page {{ size: A4 ${{orient}}; margin: 7mm 7mm 8mm 7mm; }}`;
+
+      const signEl = $("summarySignPreview");
+      if (signEl) {{
+        const hrTxt = String(prefs.hrSigner || "").trim() || "______________________";
+        const dirTxt = String(prefs.dirSigner || "").trim() || "______________________";
+        signEl.innerHTML = `<span>Întocmit (HR): <strong>${{esc(hrTxt)}}</strong></span><span>Aprobat (Director): <strong>${{esc(dirTxt)}}</strong></span>`;
       }}
+
+      const chartsCard = $("hrChartsCard");
+      if (chartsCard) chartsCard.style.display = prefs.showCharts ? "" : "none";
+    }}
+
+    function syncDrawerControls() {{
+      $("optCompany").value = prefs.company || "";
+      $("optDept").value = prefs.department || "";
+      $("optHrSigner").value = prefs.hrSigner || "";
+      $("optDirSigner").value = prefs.dirSigner || "";
+      $("optDensity").value = prefs.density || "normal";
+      $("optFontScale").value = String(prefs.fontScale || "1");
+      $("optZebra").checked = Boolean(prefs.zebra);
+      $("optHighlightWknd").checked = Boolean(prefs.highlightWknd);
+      $("optSticky").checked = Boolean(prefs.sticky);
+      $("optDark").checked = Boolean(prefs.dark);
+      $("optHourFmt").value = prefs.hourFmt || "dec";
+      $("optHideWeekends").checked = Boolean(prefs.hideWeekends);
+      $("optMCode").checked = Boolean(prefs.mCode);
+      $("optMHrs").checked = Boolean(prefs.mHrs);
+      $("optMArr").checked = Boolean(prefs.mArr);
+      $("optMDed").checked = Boolean(prefs.mDed);
+      $("optLateAfter").value = prefs.lateAfter || "09:10";
+      $("optShowCharts").checked = Boolean(prefs.showCharts);
+      $("optHlLate").checked = Boolean(prefs.hlLate);
+      $("optHlOvertime").checked = Boolean(prefs.hlOvertime);
+      $("optHlUnder").checked = Boolean(prefs.hlUnder);
+      $("optOrient").value = prefs.orientation || "landscape";
+      document.querySelectorAll("#optSwatches .hr-swatch").forEach((sw) => {{
+        sw.classList.toggle("active", sw.dataset.accentPick === prefs.accent);
+      }});
+      document.querySelectorAll("#optSumCols input[data-col]").forEach((cb) => {{
+        cb.checked = prefs.cols[cb.dataset.col] !== false;
+      }});
+    }}
+
+    // Theme quick toggle
+    $("btnTheme").addEventListener("click", () => {{
+      prefs.dark = !prefs.dark;
+      savePrefs();
+      applyPrefsToDom();
+      syncDrawerControls();
     }});
 
     // Top counters
@@ -1451,49 +1965,152 @@ def build_romanian_html_report(
       b.addEventListener("click", () => switchPage(b.dataset.page));
     }});
 
+    function renderCharts() {{
+      const grid = $("hrChartsGrid");
+      if (!grid || !prefs.showCharts) return;
+      const lateInfo = computeLateMap();
+      const k = DATA.kpis;
+      const top = [...DATA.summary].sort((a, b) => (b.worked_m || 0) - (a.worked_m || 0)).slice(0, 8);
+      const maxMin = Math.max(60, ...top.map((r) => Math.max(r.worked_m || 0, r.norm_m || 0)));
+      const rowH = 26;
+      const svgH = Math.max(80, top.length * rowH + 14);
+      const bars = top.map((r, i) => {{
+        const y = 8 + i * rowH;
+        const wWork = Math.round(((r.worked_m || 0) / maxMin) * 230);
+        const wNorm = Math.round(((r.norm_m || 0) / maxMin) * 230);
+        const shortName = r.name.length > 18 ? r.name.slice(0, 17) + "…" : r.name;
+        const fill = (r.worked_m || 0) >= (r.norm_m || 0) ? "#059669" : "#d97706";
+        return `
+          <text x="0" y="${{y + 13}}" font-size="11" fill="currentColor" opacity="0.85">${{esc(shortName)}}</text>
+          <rect x="132" y="${{y + 3}}" width="${{Math.max(2, wNorm)}}" height="14" rx="4" fill="currentColor" opacity="0.12"></rect>
+          <rect x="132" y="${{y + 3}}" width="${{Math.max(2, wWork)}}" height="14" rx="4" fill="${{fill}}"></rect>
+          <text x="368" y="${{y + 13}}" font-size="10.5" fill="currentColor" font-weight="700">${{esc(fmtH(r.worked_m))}}</text>
+        `;
+      }}).join("");
+
+      const totDays = Math.max(1, k.present_d + k.remote_d + k.concediu_d + k.medical_d + k.absent_d);
+      const segs = [
+        {{ lbl: "Oficiu", v: k.present_d, c: "#059669" }},
+        {{ lbl: "Distanță", v: k.remote_d, c: "#0284c7" }},
+        {{ lbl: "Concediu", v: k.concediu_d, c: "#d97706" }},
+        {{ lbl: "Medical", v: k.medical_d, c: "#be123c" }},
+        {{ lbl: "Absent", v: k.absent_d, c: "#b91c1c" }},
+      ];
+      let xOff = 0;
+      const stackRects = segs.map((s) => {{
+        if (!s.v) return "";
+        const w = (s.v / totDays) * 300;
+        const out = `<rect x="${{xOff.toFixed(1)}}" y="0" width="${{w.toFixed(1)}}" height="22" fill="${{s.c}}"><title>${{esc(s.lbl)}}: ${{s.v}}</title></rect>`;
+        xOff += w;
+        return out;
+      }}).join("");
+      const punctPct = lateInfo.totalArrivals > 0
+        ? Math.round(((lateInfo.totalArrivals - lateInfo.totalLate) / lateInfo.totalArrivals) * 100)
+        : 100;
+
+      grid.innerHTML = `
+        <div class="hr-chart-box">
+          <div class="hr-chart-title"><span>Ore lucrate vs. Normă (Top 8)</span><span style="font-size:10.5px;color:var(--muted)">bara gri = normă</span></div>
+          <svg viewBox="0 0 430 ${{svgH}}" role="img" aria-label="Ore lucrate vs normă">${{bars || '<text x="10" y="30" font-size="12" fill="currentColor" opacity="0.6">Fără date</text>'}}</svg>
+        </div>
+        <div class="hr-chart-box" style="display:flex;flex-direction:column;justify-content:space-between">
+          <div>
+            <div class="hr-chart-title"><span>Distribuție statusuri</span><span class="hr-punct-pill">Punctualitate: ${{punctPct}}%</span></div>
+            <svg viewBox="0 0 300 22" style="border-radius:8px;overflow:hidden" role="img" aria-label="Distribuție statusuri">${{stackRects}}</svg>
+            <div class="hr-stack-legend">
+              ${{segs.map((s) => `<span><i class="hr-dot" style="background:${{s.c}}"></i>${{esc(s.lbl)}}: <strong>${{s.v}}</strong></span>`).join("")}}
+            </div>
+          </div>
+          <div style="margin-top:10px;font-size:11.5px;color:var(--ink-2)">
+            Prag întârziere: <strong>${{esc(prefs.lateAfter)}}</strong> · Întârzieri detectate: <strong class="c-rose">${{lateInfo.totalLate}}</strong> / ${{lateInfo.totalArrivals}} sosiri
+          </div>
+        </div>
+      `;
+    }}
+
     // Reusable HTML builders for both interactive screens and Full PDF print
     function buildKpiCardsHtml() {{
       const k = DATA.kpis;
+      const lateInfo = computeLateMap();
+      const bal = (k.worked_m || 0) - (k.norm_m || 0);
       return `
         <div class="kpi-card"><span class="kpi-lbl">Angajați</span><strong class="kpi-val mono">${{k.employees}}</strong><span class="kpi-sub">${{k.workdays}} zile lucrătoare active</span></div>
-        <div class="kpi-card"><span class="kpi-lbl">Ore lucrate total</span><strong class="kpi-val mono c-emerald">${{fmtH(k.worked_m)}} h</strong><span class="kpi-sub">Normă: ${{fmtH(k.norm_m)}} h</span></div>
+        <div class="kpi-card"><span class="kpi-lbl">Ore lucrate total</span><strong class="kpi-val mono c-emerald">${{fmtH(k.worked_m)}}${{prefs.hourFmt === 'dec' ? ' h' : ''}}</strong><span class="kpi-sub">Normă: ${{fmtH(k.norm_m)}}${{prefs.hourFmt === 'dec' ? ' h' : ''}} (sold ${{fmtH(bal, true)}})</span></div>
         <div class="kpi-card"><span class="kpi-lbl">Zile Prezent / Distanță</span><strong class="kpi-val mono c-sky">${{k.present_d}} / ${{k.remote_d}}</strong><span class="kpi-sub">Total zile active: ${{k.present_d + k.remote_d}}</span></div>
         <div class="kpi-card"><span class="kpi-lbl">Concediu / Medical</span><strong class="kpi-val mono c-amber">${{k.concediu_d}} / ${{k.medical_d}}</strong><span class="kpi-sub">Cereri: ${{k.leaves_cnt}} · Absent: ${{k.absent_d}}</span></div>
-        <div class="kpi-card"><span class="kpi-lbl">Sosiri marcate</span><strong class="kpi-val mono">${{k.arrivals}}</strong><span class="kpi-sub">Confirmări angajat / admin</span></div>
-        <div class="kpi-card"><span class="kpi-lbl">Deduceri personale</span><strong class="kpi-val mono c-rose">−${{fmtH(k.deduct_m)}} h</strong><span class="kpi-sub">Ieșiri din oficiu: ${{k.exits_cnt}}</span></div>
+        <div class="kpi-card"><span class="kpi-lbl">Sosiri / Întârzieri</span><strong class="kpi-val mono">${{k.arrivals}} / <span class="${{lateInfo.totalLate > 0 ? 'c-rose' : ''}}">${{lateInfo.totalLate}}</span></strong><span class="kpi-sub">Prag: ${{esc(prefs.lateAfter)}}</span></div>
+        <div class="kpi-card"><span class="kpi-lbl">Deduceri personale</span><strong class="kpi-val mono c-rose">−${{fmtH(k.deduct_m)}}${{prefs.hourFmt === 'dec' ? ' h' : ''}}</strong><span class="kpi-sub">Ieșiri din oficiu: ${{k.exits_cnt}}</span></div>
       `;
+    }}
+
+    function getFilteredSortedSummary(queryStr, applyFilter) {{
+      const lateInfo = computeLateMap();
+      const q = (queryStr || "").trim().toLowerCase();
+      let rows = DATA.summary.map((r) => ({{
+        ...r,
+        late_cnt: lateInfo.byUid[String(r.uid)] || 0,
+        balance_m: typeof r.balance_m === "number" ? r.balance_m : ((r.worked_m || 0) - (r.norm_m || 0)),
+        overtime_m: typeof r.overtime_m === "number" ? r.overtime_m : Math.max(0, (r.worked_m || 0) - (r.norm_m || 0)),
+      }})).filter((r) => !q || r.name.toLowerCase().includes(q));
+
+      if (applyFilter) {{
+        if (state.sumFilter === "late") rows = rows.filter((r) => r.late_cnt > 0);
+        else if (state.sumFilter === "deduct") rows = rows.filter((r) => (r.deduct_m || 0) > 0);
+        else if (state.sumFilter === "overtime") rows = rows.filter((r) => r.balance_m > 0);
+        else if (state.sumFilter === "under") rows = rows.filter((r) => r.balance_m < 0);
+        else if (state.sumFilter === "leave") rows = rows.filter((r) => (r.concediu_d || 0) + (r.medical_d || 0) > 0);
+      }}
+
+      const key = state.sumSortKey;
+      const dir = state.sumSortDir === "desc" ? -1 : 1;
+      rows.sort((a, b) => {{
+        if (key === "name") return a.name.localeCompare(b.name, "ro") * dir;
+        const av = a[key] == null ? (dir === 1 ? 999999 : -999999) : Number(a[key]);
+        const bv = b[key] == null ? (dir === 1 ? 999999 : -999999) : Number(b[key]);
+        return (av - bv) * dir;
+      }});
+      return rows;
     }}
 
     function buildSummaryParts(queryStr, interactive) {{
       const multiMonth = DATA.months.length > 1;
-      const mW = multiMonth ? (38.0 / DATA.months.length).toFixed(3) + "%" : "0%";
+      const mW = multiMonth ? (34.0 / DATA.months.length).toFixed(3) + "%" : "0%";
+      const colOn = (c) => prefs.cols[c] !== false;
+      const sortTh = (label, key, cls = "num col-stat") => {{
+        if (!interactive) return `<th class="${{cls}}">${{esc(label)}}</th>`;
+        const isSorted = state.sumSortKey === key;
+        const ind = isSorted ? (state.sumSortDir === "asc" ? "▲" : "▼") : "⇅";
+        return `<th class="${{cls}} sortable ${{isSorted ? 'sorted' : ''}}" data-sort-key="${{key}}">${{esc(label)}}<span class="sort-ind">${{ind}}</span></th>`;
+      }};
       const mCols = multiMonth
         ? DATA.months.map((m, idx) => `<th class="num col-m" ${{interactive ? 'style="cursor:pointer" data-jump-month="' + idx + '"' : ''}} title="Deschide luna ${{esc(m.label)}}">${{esc(m.short)}}</th>`).join("")
         : "";
       const headHtml = `<tr>
         <th class="num col-no">№</th>
-        <th class="sticky-col col-name">Angajat</th>
-        <th class="num col-reg">Din data</th>
+        ${{sortTh("Angajat", "name", "sticky-col col-name")}}
+        ${{colOn("reg") ? '<th class="num col-reg">Din data</th>' : ''}}
         ${{mCols}}
-        <th class="num col-stat">Normă</th>
-        <th class="num col-stat">Lucrat</th>
-        <th class="num col-stat">Oficiu</th>
-        <th class="num col-stat">Dist.</th>
-        <th class="num col-stat">Deduc.</th>
-        <th class="num col-stat">Prez.</th>
-        <th class="num col-stat">Conc.</th>
-        <th class="num col-stat">Med.</th>
-        <th class="num col-stat">Sosiri</th>
-        <th class="num col-stat">Ieșiri</th>
+        ${{colOn("norm") ? sortTh("Normă", "norm_m") : ''}}
+        ${{colOn("worked") ? sortTh("Lucrat", "worked_m") : ''}}
+        ${{colOn("balance") ? sortTh("Sold ±", "balance_m") : ''}}
+        ${{colOn("office") ? sortTh("Oficiu", "office_m") : ''}}
+        ${{colOn("remote") ? sortTh("Dist.", "remote_m") : ''}}
+        ${{colOn("deduct") ? sortTh("Deduc.", "deduct_m") : ''}}
+        ${{colOn("present") ? sortTh("Prez.", "present_d") : ''}}
+        ${{colOn("concediu") ? sortTh("Conc.", "concediu_d") : ''}}
+        ${{colOn("medical") ? sortTh("Med.", "medical_d") : ''}}
+        ${{colOn("arrivals") ? sortTh("Sosiri", "arrivals") : ''}}
+        ${{colOn("avg_arr") ? sortTh("Med. sos.", "avg_arr_m") : ''}}
+        ${{colOn("late") ? sortTh("Întârz.", "late_cnt") : ''}}
+        ${{colOn("exits") ? sortTh("Ieșiri", "exits") : ''}}
       </tr>`;
 
-      const q = (queryStr || "").trim().toLowerCase();
-      const rows = DATA.summary.filter((r) => !q || r.name.toLowerCase().includes(q));
+      const rows = getFilteredSortedSummary(queryStr, interactive);
       if (!rows.length) {{
         return {{
           mW,
           headHtml,
-          bodyHtml: `<tr><td colspan="26" class="empty-msg">Nu există date înregistrate pentru această perioadă.</td></tr>`,
+          bodyHtml: `<tr><td colspan="30" class="empty-msg">Nu există date înregistrate pentru filtrul selectat.</td></tr>`,
         }};
       }}
       const bodyHtml = rows.map((r, i) => {{
@@ -1508,29 +2125,39 @@ def build_romanian_html_report(
         const nameCell = interactive
           ? `<button type="button" class="emp-link" data-emp-jump="${{r.uid}}">${{esc(r.name)}}</button>`
           : esc(r.name);
-        return `<tr>
+        const rowCls = [
+          (prefs.hlLate && r.late_cnt > 0) ? "row-late" : "",
+          (prefs.hlOvertime && r.balance_m > 0) ? "row-overtime" : "",
+          (prefs.hlUnder && r.balance_m < 0) ? "row-under" : "",
+        ].filter(Boolean).join(" ");
+        const balCls = r.balance_m > 0 ? "c-emerald" : (r.balance_m < 0 ? "c-rose" : "");
+        return `<tr class="${{rowCls}}">
           <td class="num mono col-no">${{i + 1}}</td>
           <td class="sticky-col col-name">${{nameCell}}</td>
-          <td class="num mono col-reg" style="color:var(--muted)">${{esc(r.reg_dmy || "—")}}</td>
+          ${{colOn("reg") ? `<td class="num mono col-reg" style="color:var(--muted)">${{esc(r.reg_dmy || "—")}}</td>` : ''}}
           ${{mCells}}
-          <td class="num mono col-stat">${{fmtH(r.norm_m)}}</td>
-          <td class="num mono col-stat"><strong>${{fmtH(r.worked_m)}}</strong></td>
-          <td class="num mono col-stat">${{fmtH(r.office_m)}}</td>
-          <td class="num mono col-stat">${{fmtH(r.remote_m)}}</td>
-          <td class="num mono col-stat ${{r.deduct_m > 0 ? 'c-rose' : ''}}">${{r.deduct_m > 0 ? '−' + fmtH(r.deduct_m) : '0'}}</td>
-          <td class="num mono col-stat">${{r.present_d}}</td>
-          <td class="num mono col-stat">${{r.concediu_d}}</td>
-          <td class="num mono col-stat">${{r.medical_d}}</td>
-          <td class="num mono col-stat">${{r.arrivals}}</td>
-          <td class="num mono col-stat">${{r.exits}}</td>
+          ${{colOn("norm") ? `<td class="num mono col-stat">${{fmtH(r.norm_m)}}</td>` : ''}}
+          ${{colOn("worked") ? `<td class="num mono col-stat"><strong>${{fmtH(r.worked_m)}}</strong></td>` : ''}}
+          ${{colOn("balance") ? `<td class="num mono col-stat ${{balCls}}"><strong>${{fmtH(r.balance_m, true)}}</strong></td>` : ''}}
+          ${{colOn("office") ? `<td class="num mono col-stat">${{fmtH(r.office_m)}}</td>` : ''}}
+          ${{colOn("remote") ? `<td class="num mono col-stat">${{fmtH(r.remote_m)}}</td>` : ''}}
+          ${{colOn("deduct") ? `<td class="num mono col-stat ${{r.deduct_m > 0 ? 'c-rose' : ''}}">${{r.deduct_m > 0 ? '−' + fmtH(r.deduct_m) : '0'}}</td>` : ''}}
+          ${{colOn("present") ? `<td class="num mono col-stat">${{r.present_d}}</td>` : ''}}
+          ${{colOn("concediu") ? `<td class="num mono col-stat">${{r.concediu_d}}</td>` : ''}}
+          ${{colOn("medical") ? `<td class="num mono col-stat">${{r.medical_d}}</td>` : ''}}
+          ${{colOn("arrivals") ? `<td class="num mono col-stat">${{r.arrivals}}</td>` : ''}}
+          ${{colOn("avg_arr") ? `<td class="num mono col-stat">${{fmtClockMin(r.avg_arr_m)}}</td>` : ''}}
+          ${{colOn("late") ? `<td class="num mono col-stat ${{r.late_cnt > 0 ? 'c-rose' : ''}}">${{r.late_cnt}}</td>` : ''}}
+          ${{colOn("exits") ? `<td class="num mono col-stat">${{r.exits}}</td>` : ''}}
         </tr>`;
       }}).join("");
       return {{ mW, headHtml, bodyHtml }};
     }}
 
-    // Render KPIs + Summary Page
+    // Render KPIs + Charts + Summary Page
     function renderSummary() {{
       $("kpiGrid").innerHTML = buildKpiCardsHtml();
+      renderCharts();
 
       const multiMonth = DATA.months.length > 1;
       $("summaryTitle").textContent = multiMonth
@@ -1546,6 +2173,18 @@ def build_romanian_html_report(
         th.addEventListener("click", () => {{
           state.monthIdx = Number(th.dataset.jumpMonth) || 0;
           switchPage("months");
+        }});
+      }});
+      $("summaryHead").querySelectorAll("[data-sort-key]").forEach((th) => {{
+        th.addEventListener("click", () => {{
+          const k = th.dataset.sortKey;
+          if (state.sumSortKey === k) {{
+            state.sumSortDir = state.sumSortDir === "asc" ? "desc" : "asc";
+          }} else {{
+            state.sumSortKey = k;
+            state.sumSortDir = k === "name" ? "asc" : "desc";
+          }}
+          renderSummary();
         }});
       }});
 
@@ -1575,8 +2214,9 @@ def build_romanian_html_report(
     }}
 
     function buildMonthMatrixParts(m, queryStr) {{
-      const dayW = (68.0 / Math.max(1, m.dates.length)).toFixed(3) + "%";
-      const dayHeads = m.dates.map((d) =>
+      const mDates = visibleDates(m.dates);
+      const dayW = (68.0 / Math.max(1, mDates.length)).toFixed(3) + "%";
+      const dayHeads = mDates.map((d) =>
         `<th class="num col-day ${{isWknd(d) ? 'wknd' : ''}}">${{d.slice(8, 10)}}<br>${{wdOf(d)}}</th>`
       ).join("");
       const headHtml = `<tr>
@@ -1589,24 +2229,25 @@ def build_romanian_html_report(
       </tr>`;
 
       const todayIso = DATA.meta.today || "9999-12-31";
+      const lateThreshold = parseHmMin(prefs.lateAfter);
       const q = (queryStr || "").trim().toLowerCase();
       const us = DATA.users.filter((u) => {{
         if (q && !u.name.toLowerCase().includes(q)) return false;
         const uMap = DATA.days[String(u.id)] || {{}};
-        return m.dates.some((d) => Boolean(uMap[d]));
+        return mDates.some((d) => Boolean(uMap[d]));
       }});
       if (!us.length) {{
         return {{
           dayW,
           count: 0,
           headHtml,
-          bodyHtml: `<tr><td colspan="${{m.dates.length + 5}}" class="empty-msg">Nu există date pentru luna selectată.</td></tr>`,
+          bodyHtml: `<tr><td colspan="${{mDates.length + 5}}" class="empty-msg">Nu există date pentru luna selectată.</td></tr>`,
         }};
       }}
       const bodyHtml = us.map((u, idx) => {{
         const uMap = DATA.days[String(u.id)] || {{}};
         let wm = 0, dm = 0, cp = 0, cd = 0, cc = 0, cm = 0;
-        const cells = m.dates.map((d) => {{
+        const cells = mDates.map((d) => {{
           const c = uMap[d];
           if (!c || c.s === "no_data") {{
             return `<td class="m-cell col-day st-no_data"><span class="mc-code">—</span></td>`;
@@ -1619,16 +2260,18 @@ def build_romanian_html_report(
           else if (c.s === "medical") cm++;
 
           const code = ST_CODE[c.s] || c.s;
+          const isLate = prefs.hlLate && typeof c.arr_m === "number" && c.arr_m > lateThreshold && d <= todayIso;
           const hrsHtml = (c.wm > 0)
-            ? `<span class="mc-hrs mono">${{fmtH(c.wm)}}h</span>`
+            ? `<span class="mc-hrs mono">${{fmtH(c.wm)}}${{prefs.hourFmt === 'dec' ? 'h' : ''}}</span>`
             : `<span class="mc-hrs">—</span>`;
           const arrLabel = (c.sd && c.ss && c.ss.length > 1)
             ? c.sd
-            : (c.a ? (c.dep_exact ? `${{c.a}}→${{c.dep_exact}}` : c.a) : (c.sd || ""));
+            : (c.a ? (c.de_hm ? `${{c.a}}→${{c.de_hm}}` : c.a) : (c.sd || ""));
+          const lateMark = isLate ? `<span class="late-badge" title="Întârziere">!</span>` : "";
           const arrHtml = arrLabel ? `<span class="mc-arr mono" title="${{esc(arrLabel)}}">${{esc(arrLabel)}}</span>` : "";
           const dot = (c.ov || (c.ex && c.ex.length)) ? `<span class="mc-dot" title="Detalii / ieșiri / editare"></span>` : "";
           return `<td class="m-cell col-day st-${{esc(c.s)}}" data-uid="${{u.id}}" data-date="${{d}}">
-            <span class="mc-code">${{esc(code)}}${{c.dm > 0 ? '*' : ''}}${{dot}}</span>
+            <span class="mc-code">${{esc(code)}}${{c.dm > 0 ? '*' : ''}}${{lateMark}}${{dot}}</span>
             ${{hrsHtml}}${{arrHtml}}
           </td>`;
         }}).join("");
@@ -2199,6 +2842,197 @@ def build_romanian_html_report(
     $("arrFltEmp").addEventListener("change", (e) => {{ state.arrEmp = e.target.value; state.arrPage = 1; renderArrivals(); }});
     $("arrFltQuery").addEventListener("input", (e) => {{ state.arrQuery = e.target.value; state.arrPage = 1; renderArrivals(); }});
 
+    // Quick HR filter chips on Summary
+    document.querySelectorAll("#sumChips .sum-chip").forEach((chip) => {{
+      chip.addEventListener("click", () => {{
+        state.sumFilter = chip.dataset.sumFilter || "all";
+        document.querySelectorAll("#sumChips .sum-chip").forEach((c) => c.classList.toggle("active", c === chip));
+        renderSummary();
+      }});
+    }});
+
+    // HR Customization Studio Drawer
+    const PRESETS = {{
+      standard: {{
+        accent: "slate", density: "normal", fontScale: "1", zebra: true, highlightWknd: true,
+        sticky: true, hourFmt: "dec", hideWeekends: false, mCode: true, mHrs: true, mArr: true, mDed: true,
+        showCharts: true, hlLate: true, hlOvertime: true, hlUnder: false, orientation: "landscape",
+        cols: {{ ...DEFAULT_COLS }}
+      }},
+      payroll: {{
+        accent: "emerald", density: "normal", fontScale: "1", zebra: true, highlightWknd: false,
+        sticky: true, hourFmt: "dec", hideWeekends: true, mCode: true, mHrs: true, mArr: false, mDed: true,
+        showCharts: true, hlLate: false, hlOvertime: true, hlUnder: true, orientation: "landscape",
+        cols: {{ reg: true, norm: true, worked: true, balance: true, office: true, remote: true, deduct: true, present: true, concediu: true, medical: true, arrivals: false, avg_arr: false, late: false, exits: true }}
+      }},
+      discipline: {{
+        accent: "burgundy", density: "compact", fontScale: "1", zebra: true, highlightWknd: true,
+        sticky: true, hourFmt: "hm", hideWeekends: true, mCode: true, mHrs: true, mArr: true, mDed: true,
+        showCharts: true, hlLate: true, hlOvertime: false, hlUnder: true, orientation: "landscape",
+        cols: {{ reg: false, norm: true, worked: true, balance: true, office: false, remote: false, deduct: true, present: true, concediu: false, medical: false, arrivals: true, avg_arr: true, late: true, exits: true }}
+      }},
+      compact: {{
+        accent: "indigo", density: "compact", fontScale: "0.9", zebra: false, highlightWknd: true,
+        sticky: true, hourFmt: "dec", hideWeekends: false, mCode: true, mHrs: false, mArr: false, mDed: true,
+        showCharts: false, hlLate: false, hlOvertime: false, hlUnder: false, orientation: "landscape",
+        cols: {{ reg: false, norm: true, worked: true, balance: true, office: false, remote: false, deduct: true, present: true, concediu: true, medical: true, arrivals: false, avg_arr: false, late: false, exits: false }}
+      }}
+    }};
+
+    function openCustDrawer() {{
+      syncDrawerControls();
+      $("hrCustBackdrop").classList.add("open");
+      $("hrCustDrawer").classList.add("open");
+    }}
+    function closeCustDrawer() {{
+      $("hrCustBackdrop").classList.remove("open");
+      $("hrCustDrawer").classList.remove("open");
+    }}
+    function refreshCurrentView() {{
+      applyPrefsToDom();
+      if (state.page === "summary") renderSummary();
+      else if (state.page === "months") renderMonthMatrix();
+      else if (state.page === "daily") renderDaily();
+      else if (state.page === "arrivals") renderArrivals();
+      else if (state.page === "events") renderEvents();
+      else if (state.page === "sign") renderSignTable();
+    }}
+
+    $("btnOpenCust").addEventListener("click", openCustDrawer);
+    $("btnCloseCust").addEventListener("click", closeCustDrawer);
+    $("btnDoneCust").addEventListener("click", closeCustDrawer);
+    $("hrCustBackdrop").addEventListener("click", closeCustDrawer);
+
+    document.querySelectorAll("[data-preset]").forEach((btn) => {{
+      btn.addEventListener("click", () => {{
+        const p = PRESETS[btn.dataset.preset];
+        if (!p) return;
+        prefs = {{
+          ...prefs,
+          ...p,
+          cols: {{ ...DEFAULT_COLS, ...p.cols }}
+        }};
+        savePrefs();
+        syncDrawerControls();
+        refreshCurrentView();
+      }});
+    }});
+
+    $("btnResetCust").addEventListener("click", () => {{
+      prefs = {{ ...DEFAULT_PREFS, cols: {{ ...DEFAULT_COLS }} }};
+      try {{ localStorage.removeItem(PREFS_KEY); }} catch (_e) {{}}
+      syncDrawerControls();
+      refreshCurrentView();
+    }});
+
+    const bindVal = (id, key, ev = "input") => {{
+      $(id).addEventListener(ev, (e) => {{
+        prefs[key] = e.target.value;
+        savePrefs();
+        refreshCurrentView();
+      }});
+    }};
+    const bindChk = (id, key) => {{
+      $(id).addEventListener("change", (e) => {{
+        prefs[key] = Boolean(e.target.checked);
+        savePrefs();
+        refreshCurrentView();
+      }});
+    }};
+    bindVal("optCompany", "company");
+    bindVal("optDept", "department");
+    bindVal("optHrSigner", "hrSigner");
+    bindVal("optDirSigner", "dirSigner");
+    bindVal("optDensity", "density", "change");
+    bindVal("optFontScale", "fontScale", "change");
+    bindVal("optHourFmt", "hourFmt", "change");
+    bindVal("optLateAfter", "lateAfter", "change");
+    bindVal("optOrient", "orientation", "change");
+    bindChk("optZebra", "zebra");
+    bindChk("optHighlightWknd", "highlightWknd");
+    bindChk("optSticky", "sticky");
+    bindChk("optDark", "dark");
+    bindChk("optHideWeekends", "hideWeekends");
+    bindChk("optMCode", "mCode");
+    bindChk("optMHrs", "mHrs");
+    bindChk("optMArr", "mArr");
+    bindChk("optMDed", "mDed");
+    bindChk("optShowCharts", "showCharts");
+    bindChk("optHlLate", "hlLate");
+    bindChk("optHlOvertime", "hlOvertime");
+    bindChk("optHlUnder", "hlUnder");
+
+    document.querySelectorAll("#optSwatches .hr-swatch").forEach((sw) => {{
+      sw.addEventListener("click", () => {{
+        prefs.accent = sw.dataset.accentPick || "slate";
+        savePrefs();
+        syncDrawerControls();
+        refreshCurrentView();
+      }});
+    }});
+    document.querySelectorAll("#optSumCols input[data-col]").forEach((cb) => {{
+      cb.addEventListener("change", () => {{
+        prefs.cols[cb.dataset.col] = Boolean(cb.checked);
+        savePrefs();
+        if (state.page === "summary") renderSummary();
+      }});
+    }});
+
+    // UTF-8 BOM CSV export (Excel compatible)
+    function csvCell(v) {{
+      const s = String(v == null ? "" : v);
+      if (/[;"\\n\\r,]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+      return s;
+    }}
+    $("btnExportCsv").addEventListener("click", () => {{
+      let headers = [];
+      let rows = [];
+      let nameTag = state.page || "summary";
+
+      if (state.page === "arrivals") {{
+        headers = ["Data", "Angajat", "Sosire / Interval", "Tip marcare", "Marcat de", "Plecare", "Status", "Ore", "Notă"];
+        rows = (DATA.arrivals || []).map((a) => [a.dmy, a.name, a.arr, a.mode, a.by, a.dep, ST_LABEL[a.st] || a.st, fmtH(a.wm), a.n || ""]);
+      }} else if (state.page === "events") {{
+        headers = ["Tip", "Data / Perioada", "Angajat", "Detalii", "Deducere", "Notă"];
+        rows = [
+          ...(DATA.leaves || []).map((lv) => [lv.title || lv.type, lv.period, lv.name, lv.days + " zile", "0", lv.comment || ""]),
+          ...(DATA.exits || []).map((ex) => [ex.reason, ex.dmy, ex.name, ex.interval, ex.ded_h || "0", ex.comment || ""]),
+        ];
+      }} else if (state.page === "daily") {{
+        headers = ["Data", "Angajat", "Status", "Sosire", "Plecare", "Ore lucrate", "Deduceri", "Notă"];
+        DATA.users.forEach((u) => {{
+          const uMap = DATA.days[String(u.id)] || {{}};
+          Object.keys(uMap).sort().forEach((d) => {{
+            const c = uMap[d];
+            if (!c || c.s === "no_data") return;
+            rows.push([dmy(d), u.name, ST_LABEL[c.s] || c.s, c.sd || c.a || c.aa || "—", c.dep || "—", fmtH(c.wm), fmtH(c.dm), c.n || ""]);
+          }});
+        }});
+      }} else {{
+        nameTag = "rezumat";
+        headers = ["Angajat", "Din data", "Normă", "Lucrat", "Sold", "Oficiu", "Distanță", "Deduceri", "Prezent (z)", "Concediu (z)", "Medical (z)", "Sosiri", "Medie sosire", "Întârzieri", "Ieșiri"];
+        rows = getFilteredSortedSummary(state.sumQuery, true).map((r) => [
+          r.name, r.reg_dmy || "—", fmtH(r.norm_m), fmtH(r.worked_m), fmtH(r.balance_m, true),
+          fmtH(r.office_m), fmtH(r.remote_m), fmtH(r.deduct_m),
+          r.present_d, r.concediu_d, r.medical_d, r.arrivals, fmtClockMin(r.avg_arr_m), r.late_cnt, r.exits
+        ]);
+      }}
+
+      const lines = [headers.map(csvCell).join(";"), ...rows.map((r) => r.map(csvCell).join(";"))];
+      const csv = "\\uFEFF" + lines.join("\\r\\n");
+      const blob = new Blob([csv], {{ type: "text/csv;charset=utf-8;" }});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `raport_hr_${{nameTag}}_${{DATA.meta.start}}_${{DATA.meta.end}}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }});
+
+    applyPrefsToDom();
+    syncDrawerControls();
     switchPage(state.page);
   }})();
   </script>

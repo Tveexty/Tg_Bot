@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="/admin/style.css?v=11" />
+  <link rel="stylesheet" href="/admin/style.css?v=12" />
 </head>
 <body>
   <div class="admin-shell">
@@ -85,6 +85,7 @@
               <button type="button" class="fmt-pill" data-ftype="html" id="btnFmtHtml">HTML (.html)</button>
               <span class="ro-lang-tag" id="lblExportRoBadge" title="Отчёты формируются на румынском языке">RO</span>
             </div>
+            <button type="button" class="btn btn-secondary" id="btnReportConfig">⚙️ Настроить отчёт</button>
             <button type="button" class="btn btn-outline" id="btnExportBrief">
               <span id="lblExportBrief">Краткий табель (.xlsx)</span>
             </button>
@@ -143,6 +144,7 @@
         <button type="button" class="view-tab active" data-view="viewMatrix" id="tabBtnMatrix">Табель (Редактирование)</button>
         <button type="button" class="view-tab" data-view="viewLogs" id="tabBtnLogs">Журнал выходов и заявок</button>
         <button type="button" class="view-tab" data-view="viewUsers" id="tabBtnUsers">Сотрудники</button>
+        <button type="button" class="view-tab" data-view="viewComms" id="tabBtnComms">📣 Связь и Пинги</button>
       </div>
 
       <!-- View 1: Editable Timesheet Matrix -->
@@ -233,6 +235,80 @@
               </thead>
               <tbody id="usersTableBody"></tbody>
             </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- View 4: HR Comms, Pings & Live Activity Log -->
+      <section id="viewComms" class="view-section">
+        <div class="card comms-composer-card">
+          <div class="section-head-row" style="margin-bottom:10px">
+            <h3 class="section-heading" id="lblCommsTitle" style="margin:0">📣 Рассылка и пинги сотрудникам через бота</h3>
+            <span class="comms-hint-badge" id="lblCommsTargetCount">0</span>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" id="lblCommsKind">Тип обращения</label>
+            <div class="comms-pill-row" id="commsKindGroup">
+              <button type="button" class="comms-pill active" data-kind="message" id="btnKindMessage">💬 Сообщение</button>
+              <button type="button" class="comms-pill" data-kind="ping_checkin" id="btnKindCheckin">🔔 Пинг: приход</button>
+              <button type="button" class="comms-pill" data-kind="ping_checkout" id="btnKindCheckout">🌙 Пинг: уход</button>
+              <button type="button" class="comms-pill" data-kind="ack_request" id="btnKindAck">✅ Подтверждение</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" id="lblCommsAudience">Получатели</label>
+            <div class="comms-pill-row" id="commsAudienceGroup">
+              <button type="button" class="comms-pill active" data-aud="all" id="btnAudAll">👥 Всем</button>
+              <button type="button" class="comms-pill" data-aud="not_checked_in" id="btnAudNotIn">⏳ Не отметились</button>
+              <button type="button" class="comms-pill" data-aud="in_office" id="btnAudOffice">🏢 В офисе</button>
+              <button type="button" class="comms-pill" data-aud="remote" id="btnAudRemote">🏠 Удалённо</button>
+              <button type="button" class="comms-pill" data-aud="out_now" id="btnAudOut">🚪 Вышли сейчас</button>
+              <button type="button" class="comms-pill" data-aud="selected" id="btnAudSelected">☑️ Выбрать вручную</button>
+            </div>
+          </div>
+
+          <div id="commsEmpSelectBox" class="form-group hidden">
+            <div class="ac-emp-head">
+              <input type="search" id="commsEmpSearch" class="input" placeholder="Поиск сотрудника..." style="max-width:260px" />
+              <div class="ac-emp-actions">
+                <button type="button" class="q-min" id="btnCommsPickAll">Все</button>
+                <button type="button" class="q-min" id="btnCommsPickNone">Сброс</button>
+              </div>
+            </div>
+            <div id="commsEmpChecklist" class="ac-emp-list"></div>
+          </div>
+
+          <div class="form-group">
+            <label for="commsMessageInput" class="form-label" id="lblCommsMessage">Текст сообщения</label>
+            <textarea id="commsMessageInput" class="input comms-textarea" rows="3" maxlength="1500" placeholder="Введите сообщение для сотрудников..."></textarea>
+          </div>
+
+          <div class="comms-send-row">
+            <button type="button" class="btn btn-gold" id="btnCommsSend">📨 Отправить через бота</button>
+            <span class="comms-send-status" id="commsSendStatus"></span>
+          </div>
+        </div>
+
+        <div class="comms-grid-2">
+          <div class="card">
+            <div class="section-head-row" style="margin-bottom:10px">
+              <h3 class="section-heading" id="lblCommsHistoryTitle" style="margin:0">История рассылок и ответов</h3>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnRefreshCommsHistory">🔄</button>
+            </div>
+            <div id="commsHistoryList" class="comms-history-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="section-head-row" style="margin-bottom:10px">
+              <h3 class="section-heading" id="lblActivityTitle" style="margin:0">🖥 Журнал активности устройств</h3>
+              <div style="display:flex;gap:6px;align-items:center">
+                <input type="search" id="activitySearchInput" class="input" placeholder="Фильтр..." style="width:140px;padding:5px 8px;font-size:12px" />
+                <button type="button" class="btn btn-secondary btn-sm" id="btnRefreshActivity">🔄</button>
+              </div>
+            </div>
+            <div id="activityFeedList" class="activity-feed-list"></div>
           </div>
         </div>
       </section>
@@ -510,8 +586,113 @@
     </div>
   </div>
 
+  <!-- HR Report Customization Modal -->
+  <div id="reportConfigModalBackdrop" class="modal-backdrop hidden">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="rcModalTitle">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title" id="rcModalTitle">⚙️ Настройка HR-отчёта</h2>
+          <p class="modal-subtitle" id="rcModalSub">Параметры применяются к выгрузкам Excel (.xlsx) и HTML (.html).</p>
+        </div>
+        <button type="button" class="modal-close" id="btnCloseReportConfig" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label class="form-label" for="rcCompany" id="lblRcCompany">Компания</label>
+            <input type="text" id="rcCompany" class="input" placeholder="Crowe Moldova SRL" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="rcDept" id="lblRcDept">Отдел / Филиал</label>
+            <input type="text" id="rcDept" class="input" placeholder="Audit & Tax" />
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label class="form-label" for="rcHrSigner" id="lblRcHrSigner">Составил (HR)</label>
+            <input type="text" id="rcHrSigner" class="input" placeholder="ФИО" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="rcDirSigner" id="lblRcDirSigner">Утвердил (Директор)</label>
+            <input type="text" id="rcDirSigner" class="input" placeholder="ФИО" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" id="lblRcTheme">Цветовая тема</label>
+          <div class="rc-swatches" id="rcThemeSwatches">
+            <button type="button" class="rc-swatch active" data-rc-theme="slate" style="background:#1e293b" title="Slate"></button>
+            <button type="button" class="rc-swatch" data-rc-theme="emerald" style="background:#065f46" title="Emerald"></button>
+            <button type="button" class="rc-swatch" data-rc-theme="indigo" style="background:#3730a3" title="Indigo"></button>
+            <button type="button" class="rc-swatch" data-rc-theme="ocean" style="background:#075985" title="Ocean"></button>
+            <button type="button" class="rc-swatch" data-rc-theme="burgundy" style="background:#881337" title="Burgundy"></button>
+            <button type="button" class="rc-swatch" data-rc-theme="amber" style="background:#92400e" title="Amber"></button>
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label class="form-label" for="rcHourFmt" id="lblRcHourFmt">Формат часов</label>
+            <select id="rcHourFmt" class="input">
+              <option value="dec">Десятичный (8.5 h)</option>
+              <option value="hm">Часы и минуты (8h 30m)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="rcLateAfter" id="lblRcLateAfter">Опоздание после</label>
+            <input type="time" id="rcLateAfter" class="input mono" value="09:10" />
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label class="form-label" for="rcOrient" id="lblRcOrient">Ориентация печати A4</label>
+            <select id="rcOrient" class="input">
+              <option value="landscape">Landscape (Альбомная)</option>
+              <option value="portrait">Portrait (Книжная)</option>
+            </select>
+          </div>
+          <div class="form-group" style="justify-content:flex-end">
+            <label class="ac-emp-item" style="padding:8px 10px">
+              <input type="checkbox" id="rcHideWeekends" />
+              <span id="lblRcHideWknd">Скрыть выходные</span>
+            </label>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" id="lblRcSections">Разделы расширенного Excel</label>
+          <div class="form-grid-2">
+            <label class="ac-emp-item" style="padding:7px 10px">
+              <input type="checkbox" id="rcSecDaily" checked />
+              <span id="lblRcSecDaily">Detaliat pe Zile</span>
+            </label>
+            <label class="ac-emp-item" style="padding:7px 10px">
+              <input type="checkbox" id="rcSecEvents" checked />
+              <span id="lblRcSecEvents">Jurnal evenimente / sosiri</span>
+            </label>
+          </div>
+        </div>
+        <div class="form-group">
+          <div class="ac-emp-head">
+            <label class="form-label" id="lblRcEmployees">Сотрудники в отчёте (пусто = все)</label>
+            <div class="ac-emp-actions">
+              <button type="button" class="q-min" id="btnRcEmpAll">Все</button>
+              <button type="button" class="q-min" id="btnRcEmpNone">Сброс</button>
+            </div>
+          </div>
+          <div id="rcEmpChecklist" class="ac-emp-list" style="max-height:150px"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" id="btnRcReset">↺ Сброс</button>
+        <div class="modal-footer-right" style="flex-wrap:wrap">
+          <button type="button" class="btn btn-outline btn-sm" id="btnRcPreviewHtml">👁 HTML</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnRcDownloadXlsx">📥 Excel</button>
+          <button type="button" class="btn btn-gold" id="btnRcSave">Сохранить</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast" role="status"></div>
 
-  <script src="/admin/app.js?v=11"></script>
+  <script src="/admin/app.js?v=12"></script>
 </body>
 </html>

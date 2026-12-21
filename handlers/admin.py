@@ -41,6 +41,8 @@ from keyboards import (
     admin_add_user_date_keyboard,
     admin_autoclear_keyboard,
     admin_autoclear_users_keyboard,
+    admin_broadcast_menu_keyboard,
+    admin_broadcast_text_keyboard,
     admin_clear_all_confirm_keyboard,
     admin_clear_one_list_keyboard,
     admin_confirm_delete_keyboard,
@@ -74,6 +76,7 @@ class AdminStates(StatesGroup):
     waiting_new_user_name = State()
     waiting_new_user_date = State()
     waiting_autoclear_time = State()
+    waiting_broadcast_text = State()
 
 
 def _err_text(exc: ValueError, lang: str) -> str:
@@ -1894,3 +1897,161 @@ async def cb_admin_hang_close_day(
     if callback.message is not None:
         await _safe_edit_text(callback.message, text, reply_markup=kb)
     await callback.answer(t("adm_hang_day_closed_toast", lang))
+
+
+# ----------------------------------------------------------------------
+# HR рассылка и пинги сотрудникам из админ-панели Telegram
+# ----------------------------------------------------------------------
+
+
+@router.callback_query(F.data == "adm:broadcast")
+async def cb_admin_broadcast_menu(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    await state.clear()
+    admin = await _ensure_admin_callback(callback, db, settings)
+    if admin is None:
+        return
+    if callback.message is not None:
+        await _safe_edit_text(
+            callback.message,
+            t("adm_broadcast_menu", admin.language),
+            reply_markup=admin_broadcast_menu_keyboard(admin.language),
+        )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("adm:bc_pick:"))
+async def cb_admin_broadcast_pick(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    admin = await _ensure_admin_callback(callback, db, settings)
+    if admin is None:
+        return
+    parts = (callback.data or "").split(":")
+    kind = parts[2] if len(parts) > 2 else "message"
+    audience = parts[3] if len(parts) > 3 else "all"
+    aud_labels = {
+        "all": t("adm_bc_all", admin.language),
+        "not_checked_in": t("adm_bc_not_checked", admin.language),
+        "in_office": t("adm_bc_in_office", admin.language),
+    }
+    await state.set_state(AdminStates.waiting_broadcast_text)
+    await state.update_data(bc_kind=kind, bc_audience=audience)
+    if callback.message is not None:
+        await _safe_edit_text(
+            callback.message,
+            t("adm_bc_enter_text", admin.language, aud=aud_labels.get(audience, audience)),
+            reply_markup=admin_broadcast_text_keyboard(admin.language),
+        )
+    await callback.answer()
+
+
+@router.callback_query(F.data == "adm:bc_send_default")
+async def cb_admin_broadcast_send_default(
+    callback: CallbackQuery,
+    state: FSMContext,
+    bot: Bot,
+    db: Database,
+    settings: Settings,
+    report_service: ReportService,
+) -> None:
+    admin = await _ensure_admin_callback(callback, db, settings)
+    if admin is None:
+        return
+    data = await state.get_data()
+    kind = str(data.get("bc_kind") or "ping_checkin")
+    audience = str(data.get("bc_audience") or "all")
+    await state.clear()
+
+    from services.hr_comms import send_hr_broadcast
+
+    res = await send_hr_broadcast(
+        bot,
+        db,
+        report_service,
+        settings,
+        sender_telegram_id=admin.telegram_id,
+        sender_name=admin.full_name,
+        kind=kind,
+        audience=audience,
+        message_text="",
+        device_label="Telegram Bot (Admin)",
+    )
+    msg_out = (
+        t("adm_bc_no_targets", admin.language)
+        if res["total_targets"] == 0
+        else t(
+            "adm_bc_done",
+            admin.language,
+            sent=res["sent_count"],
+            total=res["total_targets"],
+            failed=res["failed_count"],
+            skipped=res["unlinked_skipped"],
+        )
+    )
+    if callback.message is not None:
+        await _safe_edit_text(
+            callback.message,
+            msg_out,
+            reply_markup=_admin_kb_for(admin, settings),
+        )
+    await callback.answer("✅")
+
+
+@router.message(AdminStates.waiting_broadcast_text, F.text, ~F.text.startswith("/"))
+async def handle_admin_broadcast_text(
+    message: Message,
+    state: FSMContext,
+    bot: Bot,
+    db: Database,
+    settings: Settings,
+    report_service: ReportService,
+) -> None:
+    admin = await _ensure_admin_message(message, db, settings)
+    if admin is None or not message.text:
+        return
+    data = await state.get_data()
+    kind = str(data.get("bc_kind") or "message")
+    audience = str(data.get("bc_audience") or "all")
+    await state.clear()
+
+    from services.hr_comms import send_hr_broadcast
+
+    res = await send_hr_broadcast(
+        bot,
+        db,
+        report_service,
+        settings,
+        sender_telegram_id=admin.telegram_id,
+        sender_name=admin.full_name,
+        kind=kind,
+        audience=audience,
+        message_text=message.text.strip(),
+        device_label="Telegram Bot (Admin)",
+    )
+    msg_out = (
+        t("adm_bc_no_targets", admin.language)
+        if res["total_targets"] == 0
+        else t(
+            "adm_bc_done",
+            admin.language,
+            sent=res["sent_count"],
+            total=res["total_targets"],
+            failed=res["failed_count"],
+            skipped=res["unlinked_skipped"],
+        )
+    )
+    await _reply_clean_admin(
+        message,
+        db,
+        msg_out,
+        reply_markup=_admin_kb_for(admin, settings),
+    )
+

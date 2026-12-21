@@ -34,10 +34,130 @@ from database import Database, OverdueAbsence, User
 from handlers import admin_router, user_router
 from i18n import t
 from keyboards import set_default_webapp_url
+from services.activity_logger import (
+    log_activity,
+    parse_device_label,
+)
 from services.reports import ReportService
 from services.webapp_api import register_webapp_routes
+import time as _time
 
 logger = logging.getLogger(__name__)
+
+_ROUTE_LABELS: dict[str, str] = {
+    "/app": "Открыл Mini App (/app)",
+    "/app/": "Открыл Mini App (/app)",
+    "/admin": "Открыл Веб-Админку (/admin)",
+    "/admin/": "Открыл Веб-Админку (/admin)",
+    "/api/webapp/state": "Загрузка состояния Mini App",
+    "/api/webapp/register": "Регистрация в Mini App",
+    "/api/webapp/language": "Смена языка в Mini App",
+    "/api/webapp/checkin": "Отметка прихода (В офисе)",
+    "/api/webapp/checkout": "Отметка ухода (Завершил день)",
+    "/api/webapp/checkout/undo": "Возврат на работу (Отмена ухода)",
+    "/api/webapp/leave": "Заявка (отпуск/больничный/удалёнка)",
+    "/api/webapp/leave/cancel": "Отмена заявки",
+    "/api/webapp/exit": "Выход из офиса",
+    "/api/webapp/exit/return": "Возврат в офис",
+    "/api/webapp/exit/delete": "Удаление записи выхода",
+    "/api/webapp/assistant": "Запрос ИИ-помощнику",
+    "/api/webapp/assistant/clear": "Очистка чата помощника",
+    "/api/webapp/assistant/transcribe": "Голосовая команда (транскрибация)",
+    "/api/webapp/admin/roster": "Админ: список «Кто в офисе»",
+    "/api/webapp/admin/mark-arrival": "Админ: отметил приход сотрудника",
+    "/api/webapp/admin/clear-presence": "Админ: снял присутствие сотрудника",
+    "/api/webapp/admin/clear-all-presence": "Админ: снял присутствие у всех",
+    "/api/webapp/admin/auto-clear": "Админ: настройки авто-сброса",
+    "/api/webapp/admin/broadcast": "Админ: HR рассылка/пинг из Mini App",
+    "/api/admin/timesheet": "Веб-Админка: загрузка табеля",
+    "/api/admin/timesheet/update": "Веб-Админка: правка дня в табеле",
+    "/api/admin/timesheet/reset": "Веб-Админка: сброс дня к авто",
+    "/api/admin/exit/delete": "Веб-Админка: удаление выхода",
+    "/api/admin/leave/delete": "Веб-Админка: удаление заявки",
+    "/api/admin/user/create": "Веб-Админка: добавлен сотрудник",
+    "/api/admin/user/start-date": "Веб-Админка: дата начала учёта",
+    "/api/admin/user/rename": "Веб-Админка: переименован сотрудник",
+    "/api/admin/user/delete": "Веб-Админка: удалён сотрудник",
+    "/api/admin/presence/clear-one": "Веб-Админка: снято присутствие",
+    "/api/admin/presence/clear-all": "Веб-Админка: снято у всех",
+    "/api/admin/auto-clear": "Веб-Админка: авто-сброс",
+    "/api/admin/export": "Веб-Админка: выгрузка отчёта",
+    "/api/admin/broadcast": "Веб-Админка: HR рассылка/пинг",
+    "/api/admin/broadcast/history": "Веб-Админка: история рассылок",
+    "/api/admin/activity": "Веб-Админка: журнал активности",
+}
+
+
+class TelegramActivityMiddleware:
+    """Aiogram outer middleware that logs every user/admin action in Telegram to terminal & DB."""
+
+    def __init__(self, db: Database, settings: Settings) -> None:
+        self.db = db
+        self.settings = settings
+
+    async def __call__(self, handler, event, data):
+        started = _time.monotonic()
+        actor_name = ""
+        actor_tg_id: int | None = None
+        action = ""
+        device = "Telegram Bot"
+
+        msg = getattr(event, "message", None)
+        cb = getattr(event, "callback_query", None)
+        if msg is not None and getattr(msg, "from_user", None) is not None:
+            fu = msg.from_user
+            actor_tg_id = fu.id
+            actor_name = (fu.full_name or fu.username or f"tg:{fu.id}").strip()
+            if getattr(msg, "voice", None) is not None:
+                device = "Telegram Bot (voice)"
+                dur = getattr(msg.voice, "duration", 0) or 0
+                action = f"Отправил голосовое сообщение ({dur} сек)"
+            elif getattr(msg, "audio", None) is not None:
+                device = "Telegram Bot (audio)"
+                action = "Отправил аудиофайл"
+            else:
+                device = "Telegram Bot (chat)"
+                txt = " ".join(str(getattr(msg, "text", "") or "").split())
+                if txt.startswith("/"):
+                    action = f"Команда {txt[:80]}"
+                elif txt:
+                    action = f"Сообщение: «{txt[:60]}»"
+                else:
+                    action = "Событие в чате"
+        elif cb is not None and getattr(cb, "from_user", None) is not None:
+            fu = cb.from_user
+            actor_tg_id = fu.id
+            actor_name = (fu.full_name or fu.username or f"tg:{fu.id}").strip()
+            device = "Telegram Bot (inline)"
+            cb_data = str(getattr(cb, "data", "") or "")[:80]
+            action = f"Нажал кнопку ({cb_data})"
+
+        status = "OK"
+        try:
+            return await handler(event, data)
+        except Exception as exc:
+            status = f"ERR:{type(exc).__name__}"
+            raise
+        finally:
+            if action:
+                elapsed_ms = int((_time.monotonic() - started) * 1000)
+                if actor_tg_id is not None:
+                    with contextlib.suppress(Exception):
+                        u = await self.db.get_user_by_telegram_id(actor_tg_id)
+                        if u is not None and u.full_name:
+                            actor_name = u.full_name
+                with contextlib.suppress(Exception):
+                    await log_activity(
+                        self.db,
+                        self.settings,
+                        channel="telegram",
+                        device=device,
+                        actor_name=actor_name,
+                        actor_telegram_id=actor_tg_id,
+                        action=action,
+                        status=status,
+                        duration_ms=elapsed_ms,
+                    )
 
 _PUBLIC_HOST_RE = re.compile(
     r"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$"
@@ -452,8 +572,67 @@ def create_web_app(
                     pass
         return await handler(request)
 
+    @web.middleware
+    async def activity_audit_middleware(
+        request: web.Request,
+        handler,
+    ) -> web.StreamResponse:
+        path = request.path or "/"
+        # Skip noisy health checks & static assets; log page entries and all API calls
+        if path in ("/health", "/healthz", "/favicon.ico") or (
+            not path.startswith("/api/")
+            and path not in ("/app", "/app/", "/admin", "/admin/")
+        ):
+            return await handler(request)
+
+        started = _time.monotonic()
+        status_label = "OK"
+        resp_status = 200
+        try:
+            resp = await handler(request)
+            resp_status = int(getattr(resp, "status", 200) or 200)
+            status_label = "OK" if resp_status < 400 else f"HTTP {resp_status}"
+            return resp
+        except web.HTTPException as exc:
+            resp_status = int(getattr(exc, "status", 500) or 500)
+            status_label = f"HTTP {resp_status}"
+            raise
+        except Exception as exc:
+            status_label = f"ERR:{type(exc).__name__}"
+            raise
+        finally:
+            elapsed_ms = int((_time.monotonic() - started) * 1000)
+            ua = request.headers.get("User-Agent", "")
+            dev_hdr = request.headers.get("X-Client-Device", "")
+            device = parse_device_label(ua, dev_hdr)
+            fwd = (request.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+            ip_addr = fwd or (request.remote or "")
+            actor_name = str(request.get("act_actor") or "").strip()
+            actor_tg_id = request.get("act_tg_id")
+            action = str(request.get("act_action") or "").strip()
+            if not action:
+                action = _ROUTE_LABELS.get(path, f"{request.method} {path}")
+            channel = (
+                "admin"
+                if path.startswith("/api/admin/") or path.startswith("/admin")
+                else "webapp"
+            )
+            with contextlib.suppress(Exception):
+                await log_activity(
+                    db,
+                    settings,
+                    channel=channel,
+                    device=device,
+                    ip_address=ip_addr,
+                    actor_name=actor_name,
+                    actor_telegram_id=actor_tg_id,
+                    action=action,
+                    status=status_label,
+                    duration_ms=elapsed_ms,
+                )
+
     app = web.Application(
-        middlewares=[auto_discover_public_url],
+        middlewares=[auto_discover_public_url, activity_audit_middleware],
         client_max_size=6 * 1024 * 1024,
     )
 
@@ -730,6 +909,9 @@ async def main() -> None:
     dp["settings"] = settings
     dp["db"] = db
     dp["report_service"] = report_service
+
+    # Подключаем аудит активности Telegram-бота (вывод устройства, пользователя и действия в терминал)
+    dp.update.outer_middleware(TelegramActivityMiddleware(db, settings))
 
     # Подключаем роутеры (админ-роутер и пользовательский роутер)
     dp.include_router(admin_router)

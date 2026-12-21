@@ -159,6 +159,63 @@
       lblAutoClearHint: "Рекомендуется ставить время позже 18:00 (например, 22:00 или 23:00), чтобы сотрудники, работающие после 18:00, могли спокойно сами отметить свой точный уход. У остальных в выбранное время присутствие снимется автоматически.",
       toastAutoClearSaved: "Авто-сброс обновлён!",
 
+      btnReportConfig: "⚙️ Настроить отчёт",
+      tabComms: "📣 Связь и Пинги",
+      btnQuickPing: "🔔 Пинг",
+      rcModalTitle: "⚙️ Настройка HR-отчёта",
+      rcModalSub: "Параметры применяются к выгрузкам Excel (.xlsx) и HTML (.html).",
+      lblRcCompany: "Компания",
+      lblRcDept: "Отдел / Филиал",
+      lblRcHrSigner: "Составил (HR)",
+      lblRcDirSigner: "Утвердил (Директор)",
+      lblRcTheme: "Цветовая тема",
+      lblRcHourFmt: "Формат часов",
+      lblRcLateAfter: "Опоздание после",
+      lblRcOrient: "Ориентация печати A4",
+      lblRcHideWknd: "Скрыть выходные",
+      lblRcSections: "Разделы расширенного Excel",
+      lblRcSecDaily: "Detaliat pe Zile",
+      lblRcSecEvents: "Jurnal evenimente / sosiri",
+      lblRcEmployees: "Сотрудники в отчёте (пусто = все)",
+      btnRcReset: "↺ Сброс",
+      btnRcAll: "Все",
+      btnRcNone: "Сброс",
+      toastRcSaved: "Настройки отчёта сохранены!",
+      commsTitle: "📣 Рассылка и пинги сотрудникам через бота",
+      commsKind: "Тип обращения",
+      commsAudience: "Получатели",
+      commsMessage: "Текст сообщения",
+      commsPlaceholder: "Введите сообщение для сотрудников...",
+      commsSendBtn: "📨 Отправить через бота",
+      commsHistoryTitle: "История рассылок и ответов",
+      commsActivityTitle: "🖥 Журнал активности устройств",
+      commsActivityFilter: "Фильтр...",
+      commsKindMessage: "💬 Сообщение",
+      commsKindCheckin: "🔔 Пинг: приход",
+      commsKindCheckout: "🌙 Пинг: уход",
+      commsKindAck: "✅ Подтверждение",
+      commsAudAll: "👥 Всем",
+      commsAudNotIn: "⏳ Не отметились",
+      commsAudOffice: "🏢 В офисе",
+      commsAudRemote: "🏠 Удалённо",
+      commsAudOut: "🚪 Вышли сейчас",
+      commsAudSelected: "☑️ Выбрать вручную",
+      commsTplCheckin: "Доброе утро! Пожалуйста, отметьте свой приход в офис или работу удалённо.",
+      commsTplCheckout: "Рабочий день подходит к концу. Вы ещё работаете или уже ушли из офиса?",
+      commsTplAck: "Пожалуйста, подтвердите, что ознакомились с информацией ниже.",
+      commsTargetFmt: "Выбрано: {n}",
+      commsUnlinkedTag: "нет Telegram",
+      commsSentFmt: "Отправлено: {sent} / {total} (без TG: {skip})",
+      commsEmptyHistory: "Рассылок пока не было.",
+      commsEmptyActivity: "Событий пока нет.",
+      commsErrEmptyMsg: "Введите текст сообщения",
+      commsErrSelectEmp: "Выберите хотя бы одного сотрудника",
+      commsDelivDetails: "Доставка и ответы ({n})",
+      commsStatusSent: "Отправлено",
+      commsStatusFailed: "Ошибка",
+      commsStatusAcked: "Подтверждено",
+      commsStatusReplied: "Ответ",
+
       unitH: "ч",
       statusLabels: {
         present: "Присутствует",
@@ -337,6 +394,63 @@
       errAcSelectEmployee: "Selectați cel puțin un angajat",
       lblAutoClearHint: "Recomandăm o oră după 18:00 (ex. 22:00 sau 23:00), astfel încât angajații care lucrează după 18:00 să poată marca singuri ora exactă a plecării.",
       toastAutoClearSaved: "Auto-eliminarea a fost actualizată!",
+
+      btnReportConfig: "⚙️ Configurare raport",
+      tabComms: "📣 Mesaje și Ping-uri",
+      btnQuickPing: "🔔 Ping",
+      rcModalTitle: "⚙️ Configurare raport HR",
+      rcModalSub: "Parametrii se aplică exporturilor Excel (.xlsx) și HTML (.html).",
+      lblRcCompany: "Companie",
+      lblRcDept: "Departament / Filială",
+      lblRcHrSigner: "Întocmit (HR)",
+      lblRcDirSigner: "Aprobat (Director)",
+      lblRcTheme: "Temă cromatică",
+      lblRcHourFmt: "Format ore",
+      lblRcLateAfter: "Întârziere după",
+      lblRcOrient: "Orientare tipărire A4",
+      lblRcHideWknd: "Ascunde weekend",
+      lblRcSections: "Secțiuni Excel detaliat",
+      lblRcSecDaily: "Detaliat pe Zile",
+      lblRcSecEvents: "Jurnal evenimente / sosiri",
+      lblRcEmployees: "Angajați incluși (gol = toți)",
+      btnRcReset: "↺ Resetare",
+      btnRcAll: "Toți",
+      btnRcNone: "Golire",
+      toastRcSaved: "Setările raportului au fost salvate!",
+      commsTitle: "📣 Mesaje și ping-uri către angajați prin bot",
+      commsKind: "Tip mesaj",
+      commsAudience: "Destinatari",
+      commsMessage: "Textul mesajului",
+      commsPlaceholder: "Introduceți mesajul pentru angajați...",
+      commsSendBtn: "📨 Trimite prin bot",
+      commsHistoryTitle: "Istoric mesaje și răspunsuri",
+      commsActivityTitle: "🖥 Jurnal activitate dispozitive",
+      commsActivityFilter: "Filtru...",
+      commsKindMessage: "💬 Mesaj",
+      commsKindCheckin: "🔔 Ping: sosire",
+      commsKindCheckout: "🌙 Ping: plecare",
+      commsKindAck: "✅ Confirmare",
+      commsAudAll: "👥 Toți",
+      commsAudNotIn: "⏳ Nemarcați",
+      commsAudOffice: "🏢 În oficiu",
+      commsAudRemote: "🏠 La distanță",
+      commsAudOut: "🚪 Ieșiți acum",
+      commsAudSelected: "☑️ Selectează manual",
+      commsTplCheckin: "Bună dimineața! Vă rugăm să marcați sosirea la oficiu sau munca la distanță.",
+      commsTplCheckout: "Ziua de lucru se apropie de final. Mai lucrați sau ați plecat deja?",
+      commsTplAck: "Vă rugăm să confirmați că ați luat cunoștință de informația de mai jos.",
+      commsTargetFmt: "Selectați: {n}",
+      commsUnlinkedTag: "fără Telegram",
+      commsSentFmt: "Trimis: {sent} / {total} (fără TG: {skip})",
+      commsEmptyHistory: "Nu există mesaje trimise încă.",
+      commsEmptyActivity: "Nu există evenimente încă.",
+      commsErrEmptyMsg: "Introduceți textul mesajului",
+      commsErrSelectEmp: "Selectați cel puțin un angajat",
+      commsDelivDetails: "Livrare și răspunsuri ({n})",
+      commsStatusSent: "Trimis",
+      commsStatusFailed: "Eroare",
+      commsStatusAcked: "Confirmat",
+      commsStatusReplied: "Răspuns",
 
       unitH: "h",
       statusLabels: {
@@ -517,6 +631,63 @@
       lblAutoClearHint: "We recommend setting a time after 18:00 (e.g. 22:00 or 23:00) so employees working overtime after 18:00 can record their own exact departure time.",
       toastAutoClearSaved: "Auto-clear schedule saved!",
 
+      btnReportConfig: "⚙️ Customize report",
+      tabComms: "📣 Messages & Pings",
+      btnQuickPing: "🔔 Ping",
+      rcModalTitle: "⚙️ HR Report Settings",
+      rcModalSub: "Applied to both Excel (.xlsx) and HTML (.html) exports.",
+      lblRcCompany: "Company",
+      lblRcDept: "Department / Branch",
+      lblRcHrSigner: "Prepared by (HR)",
+      lblRcDirSigner: "Approved by (Director)",
+      lblRcTheme: "Color theme",
+      lblRcHourFmt: "Hour format",
+      lblRcLateAfter: "Late after",
+      lblRcOrient: "A4 print orientation",
+      lblRcHideWknd: "Hide weekends",
+      lblRcSections: "Detailed Excel sheets",
+      lblRcSecDaily: "Detaliat pe Zile",
+      lblRcSecEvents: "Jurnal evenimente / sosiri",
+      lblRcEmployees: "Employees included (empty = all)",
+      btnRcReset: "↺ Reset",
+      btnRcAll: "All",
+      btnRcNone: "Clear",
+      toastRcSaved: "Report settings saved!",
+      commsTitle: "📣 Broadcasts & pings via bot",
+      commsKind: "Message type",
+      commsAudience: "Recipients",
+      commsMessage: "Message text",
+      commsPlaceholder: "Enter message for employees...",
+      commsSendBtn: "📨 Send via bot",
+      commsHistoryTitle: "Broadcast & reply history",
+      commsActivityTitle: "🖥 Device activity log",
+      commsActivityFilter: "Filter...",
+      commsKindMessage: "💬 Message",
+      commsKindCheckin: "🔔 Ping: check-in",
+      commsKindCheckout: "🌙 Ping: check-out",
+      commsKindAck: "✅ Acknowledge",
+      commsAudAll: "👥 All",
+      commsAudNotIn: "⏳ Not checked in",
+      commsAudOffice: "🏢 In office",
+      commsAudRemote: "🏠 Remote",
+      commsAudOut: "🚪 Out now",
+      commsAudSelected: "☑️ Select manually",
+      commsTplCheckin: "Good morning! Please mark your office check-in or remote work.",
+      commsTplCheckout: "The workday is wrapping up. Are you still working or have you left?",
+      commsTplAck: "Please confirm that you have read the notice below.",
+      commsTargetFmt: "Selected: {n}",
+      commsUnlinkedTag: "no Telegram",
+      commsSentFmt: "Sent: {sent} / {total} (no TG: {skip})",
+      commsEmptyHistory: "No broadcasts sent yet.",
+      commsEmptyActivity: "No activity recorded yet.",
+      commsErrEmptyMsg: "Enter message text",
+      commsErrSelectEmp: "Select at least one employee",
+      commsDelivDetails: "Deliveries & replies ({n})",
+      commsStatusSent: "Sent",
+      commsStatusFailed: "Failed",
+      commsStatusAcked: "Acknowledged",
+      commsStatusReplied: "Replied",
+
       unitH: "h",
       statusLabels: {
         present: "Present",
@@ -543,6 +714,42 @@
     },
   };
 
+  const REPORT_CFG_KEY = "crowe_admin_report_cfg_v1";
+  const DEFAULT_REPORT_CFG = {
+    company: "",
+    department: "",
+    hr_signer: "",
+    director_signer: "",
+    theme: "slate",
+    hour_fmt: "dec",
+    late_after: "09:10",
+    orientation: "landscape",
+    hide_weekends: false,
+    sec_daily: true,
+    sec_events: true,
+    emp_ids: [],
+  };
+  function loadReportCfg() {
+    try {
+      const raw = localStorage.getItem(REPORT_CFG_KEY);
+      if (!raw) return { ...DEFAULT_REPORT_CFG, emp_ids: [] };
+      const parsed = JSON.parse(raw);
+      return { ...DEFAULT_REPORT_CFG, ...parsed, emp_ids: Array.isArray(parsed.emp_ids) ? parsed.emp_ids : [] };
+    } catch (_) {
+      return { ...DEFAULT_REPORT_CFG, emp_ids: [] };
+    }
+  }
+  function saveReportCfg() {
+    try { localStorage.setItem(REPORT_CFG_KEY, JSON.stringify(state.reportCfg)); } catch (_) {}
+  }
+
+  function getClientDeviceHeader() {
+    const w = window.innerWidth || screen.width || 0;
+    const h = window.innerHeight || screen.height || 0;
+    const tgPart = tg && tg.platform ? `TG ${tg.platform}` : "WebAdmin";
+    return `${tgPart} | ${w}x${h}`;
+  }
+
   const state = {
     token: "",
     password: "",
@@ -559,6 +766,11 @@
     editing: null,
     autoClearScope: "all",
     autoClearUserIds: [],
+    reportCfg: loadReportCfg(),
+    commsKind: "message",
+    commsAudience: "all",
+    commsSelectedIds: [],
+    activityLogs: [],
   };
 
   function dict() {
@@ -631,6 +843,7 @@
     if ($("inpSearchEmployee")) $("inpSearchEmployee").placeholder = tr("searchPlaceholder");
     if ($("lblExportRoBadge")) $("lblExportRoBadge").title = tr("roBadgeHint");
     set("lblPreviewHtml", "previewHtml");
+    set("btnReportConfig", "btnReportConfig");
     syncExportFormatUI();
 
     set("kpiLblEmp", "kpiEmp");
@@ -643,6 +856,7 @@
     set("tabBtnMatrix", "tabMatrix");
     set("tabBtnLogs", "tabLogs");
     set("tabBtnUsers", "tabUsers");
+    set("tabBtnComms", "tabComms");
 
     set("lblTableHint", "tableHint");
     $("pillPresent").textContent = `${stCode("present")} — ${stLabel("present")}`;
@@ -699,6 +913,49 @@
     set("btnCancelAutoClear", "btnModalCancel");
     set("btnSaveAutoClear", "btnModalSave");
 
+    set("rcModalTitle", "rcModalTitle");
+    set("rcModalSub", "rcModalSub");
+    set("lblRcCompany", "lblRcCompany");
+    set("lblRcDept", "lblRcDept");
+    set("lblRcHrSigner", "lblRcHrSigner");
+    set("lblRcDirSigner", "lblRcDirSigner");
+    set("lblRcTheme", "lblRcTheme");
+    set("lblRcHourFmt", "lblRcHourFmt");
+    set("lblRcLateAfter", "lblRcLateAfter");
+    set("lblRcOrient", "lblRcOrient");
+    set("lblRcHideWknd", "lblRcHideWknd");
+    set("lblRcSections", "lblRcSections");
+    set("lblRcSecDaily", "lblRcSecDaily");
+    set("lblRcSecEvents", "lblRcSecEvents");
+    set("lblRcEmployees", "lblRcEmployees");
+    set("btnRcReset", "btnRcReset");
+    set("btnRcEmpAll", "btnRcAll");
+    set("btnRcEmpNone", "btnRcNone");
+    set("btnRcSave", "btnModalSave");
+
+    set("lblCommsTitle", "commsTitle");
+    set("lblCommsKind", "commsKind");
+    set("lblCommsAudience", "commsAudience");
+    set("lblCommsMessage", "commsMessage");
+    if ($("commsMessageInput")) $("commsMessageInput").placeholder = tr("commsPlaceholder");
+    set("btnCommsSend", "commsSendBtn");
+    set("lblCommsHistoryTitle", "commsHistoryTitle");
+    set("lblActivityTitle", "commsActivityTitle");
+    if ($("activitySearchInput")) $("activitySearchInput").placeholder = tr("commsActivityFilter");
+    set("btnKindMessage", "commsKindMessage");
+    set("btnKindCheckin", "commsKindCheckin");
+    set("btnKindCheckout", "commsKindCheckout");
+    set("btnKindAck", "commsKindAck");
+    set("btnAudAll", "commsAudAll");
+    set("btnAudNotIn", "commsAudNotIn");
+    set("btnAudOffice", "commsAudOffice");
+    set("btnAudRemote", "commsAudRemote");
+    set("btnAudOut", "commsAudOut");
+    set("btnAudSelected", "commsAudSelected");
+    set("btnCommsPickAll", "btnRcAll");
+    set("btnCommsPickNone", "btnRcNone");
+    if ($("commsEmpSearch")) $("commsEmpSearch").placeholder = tr("searchPlaceholder");
+
     set("lblModalStatus", "lblModalStatus");
     $("stChoicePresent").textContent = stLabel("present");
     $("stChoiceRemote").textContent = stLabel("remote");
@@ -735,7 +992,10 @@
   }
 
   function authHeaders() {
-    const h = { "Content-Type": "application/json" };
+    const h = {
+      "Content-Type": "application/json",
+      "X-Client-Device": getClientDeviceHeader(),
+    };
     if (state.token) {
       h["Authorization"] = `Bearer ${state.token}`;
       h["X-Admin-Token"] = state.token;
@@ -1366,6 +1626,15 @@
         }
       });
 
+      if (u.is_linked && u.telegram_id != null) {
+        const btnPing = document.createElement("button");
+        btnPing.type = "button";
+        btnPing.className = "btn btn-outline btn-sm";
+        btnPing.textContent = tr("btnQuickPing");
+        btnPing.addEventListener("click", () => openCommsForEmployee(u.id));
+        tdAct.appendChild(btnPing);
+      }
+
       tdAct.appendChild(btnRename);
 
       if (!u.is_admin) {
@@ -1775,6 +2044,7 @@
   // =========================================================================
   function buildExportUrl(format, fileType, disposition = "attachment") {
     computeSelectedPeriod();
+    const cfg = state.reportCfg || {};
     const params = new URLSearchParams({
       format,
       file_type: fileType,
@@ -1783,7 +2053,357 @@
       end: state.endDate,
       lang: "ro",
     });
+    if (cfg.company) params.set("company", cfg.company);
+    if (cfg.department) params.set("department", cfg.department);
+    if (cfg.hr_signer) params.set("hr_signer", cfg.hr_signer);
+    if (cfg.director_signer) params.set("director_signer", cfg.director_signer);
+    if (cfg.theme) params.set("theme", cfg.theme);
+    if (cfg.hour_fmt) params.set("hour_fmt", cfg.hour_fmt);
+    if (cfg.late_after) params.set("late_after", cfg.late_after);
+    if (cfg.orientation) params.set("orientation", cfg.orientation);
+    if (cfg.hide_weekends) params.set("hide_weekends", "1");
+    if (Array.isArray(cfg.emp_ids) && cfg.emp_ids.length > 0) {
+      params.set("emp_ids", cfg.emp_ids.join(","));
+    }
+    const secs = [];
+    if (cfg.sec_daily !== false) secs.push("daily");
+    if (cfg.sec_events !== false) secs.push("events");
+    if (secs.length && secs.length < 2) params.set("sections", secs.join(","));
+    else if (secs.length === 0) params.set("sections", "summary_only");
     return `/api/admin/export?${params.toString()}`;
+  }
+
+  // =========================================================================
+  // Report Config Modal
+  // =========================================================================
+  function renderRcEmployeeChecklist() {
+    const list = $("rcEmpChecklist");
+    if (!list) return;
+    list.textContent = "";
+    const rows = state.data?.rows || [];
+    const selectedSet = new Set((state.reportCfg.emp_ids || []).map(Number));
+    for (const r of rows) {
+      const uid = Number(r.user.id);
+      const lbl = document.createElement("label");
+      lbl.className = "ac-emp-item";
+      const chk = document.createElement("input");
+      chk.type = "checkbox";
+      chk.checked = selectedSet.has(uid);
+      chk.addEventListener("change", () => {
+        const next = new Set((state.reportCfg.emp_ids || []).map(Number));
+        if (chk.checked) next.add(uid);
+        else next.delete(uid);
+        state.reportCfg.emp_ids = Array.from(next);
+      });
+      const span = document.createElement("span");
+      span.textContent = r.user.full_name;
+      lbl.appendChild(chk);
+      lbl.appendChild(span);
+      list.appendChild(lbl);
+    }
+  }
+
+  function syncReportConfigModal() {
+    const c = state.reportCfg;
+    if ($("rcCompany")) $("rcCompany").value = c.company || "";
+    if ($("rcDept")) $("rcDept").value = c.department || "";
+    if ($("rcHrSigner")) $("rcHrSigner").value = c.hr_signer || "";
+    if ($("rcDirSigner")) $("rcDirSigner").value = c.director_signer || "";
+    if ($("rcHourFmt")) $("rcHourFmt").value = c.hour_fmt || "dec";
+    if ($("rcLateAfter")) $("rcLateAfter").value = c.late_after || "09:10";
+    if ($("rcOrient")) $("rcOrient").value = c.orientation || "landscape";
+    if ($("rcHideWeekends")) $("rcHideWeekends").checked = Boolean(c.hide_weekends);
+    if ($("rcSecDaily")) $("rcSecDaily").checked = c.sec_daily !== false;
+    if ($("rcSecEvents")) $("rcSecEvents").checked = c.sec_events !== false;
+    document.querySelectorAll("#rcThemeSwatches .rc-swatch").forEach((sw) => {
+      sw.classList.toggle("active", sw.dataset.rcTheme === (c.theme || "slate"));
+    });
+    renderRcEmployeeChecklist();
+  }
+
+  function readReportConfigInputs() {
+    state.reportCfg.company = ($("rcCompany")?.value || "").trim();
+    state.reportCfg.department = ($("rcDept")?.value || "").trim();
+    state.reportCfg.hr_signer = ($("rcHrSigner")?.value || "").trim();
+    state.reportCfg.director_signer = ($("rcDirSigner")?.value || "").trim();
+    state.reportCfg.hour_fmt = $("rcHourFmt")?.value || "dec";
+    state.reportCfg.late_after = $("rcLateAfter")?.value || "09:10";
+    state.reportCfg.orientation = $("rcOrient")?.value || "landscape";
+    state.reportCfg.hide_weekends = Boolean($("rcHideWeekends")?.checked);
+    state.reportCfg.sec_daily = Boolean($("rcSecDaily")?.checked);
+    state.reportCfg.sec_events = Boolean($("rcSecEvents")?.checked);
+  }
+
+  function openReportConfigModal() {
+    syncReportConfigModal();
+    $("reportConfigModalBackdrop")?.classList.remove("hidden");
+  }
+  function closeReportConfigModal() {
+    $("reportConfigModalBackdrop")?.classList.add("hidden");
+  }
+
+  // =========================================================================
+  // HR Comms (Broadcast / Pings) & Live Device Activity Log
+  // =========================================================================
+  function getCommsTargetCount() {
+    const rows = state.data?.rows || [];
+    const aud = state.commsAudience || "all";
+    if (aud === "selected") {
+      const selSet = new Set(state.commsSelectedIds.map(Number));
+      return rows.filter((r) => selSet.has(Number(r.user.id)) && r.user.is_linked).length;
+    }
+    if (aud === "all") return rows.filter((r) => r.user.is_linked).length;
+    if (aud === "in_office") return rows.filter((r) => r.user.is_linked && r.user.today_bucket === "in_office").length;
+    if (aud === "remote") return rows.filter((r) => r.user.is_linked && r.user.today_bucket === "remote").length;
+    if (aud === "out_now") return rows.filter((r) => r.user.is_linked && r.user.today_bucket === "out_now").length;
+    if (aud === "not_checked_in") {
+      const todayIso = state.data?.period?.today || "";
+      return rows.filter((r) => {
+        if (!r.user.is_linked) return false;
+        const c = r.cells?.[todayIso];
+        return c && (c.status === "present" || c.status === "remote") && !c.is_checked_in && !c.is_departed;
+      }).length;
+    }
+    return 0;
+  }
+
+  function syncCommsUI() {
+    document.querySelectorAll("#commsKindGroup .comms-pill").forEach((b) => {
+      b.classList.toggle("active", b.dataset.kind === state.commsKind);
+    });
+    document.querySelectorAll("#commsAudienceGroup .comms-pill").forEach((b) => {
+      b.classList.toggle("active", b.dataset.aud === state.commsAudience);
+    });
+    $("commsEmpSelectBox")?.classList.toggle("hidden", state.commsAudience !== "selected");
+    const cnt = getCommsTargetCount();
+    if ($("lblCommsTargetCount")) $("lblCommsTargetCount").textContent = tr("commsTargetFmt", { n: cnt });
+    if (state.commsAudience === "selected") renderCommsChecklist();
+  }
+
+  function renderCommsChecklist() {
+    const list = $("commsEmpChecklist");
+    if (!list) return;
+    list.textContent = "";
+    const q = ($("commsEmpSearch")?.value || "").trim().toLowerCase();
+    const selSet = new Set(state.commsSelectedIds.map(Number));
+    const rows = (state.data?.rows || []).filter((r) => !q || r.user.full_name.toLowerCase().includes(q));
+    for (const r of rows) {
+      const u = r.user;
+      const uid = Number(u.id);
+      const lbl = document.createElement("label");
+      lbl.className = "ac-emp-item";
+      const chk = document.createElement("input");
+      chk.type = "checkbox";
+      chk.checked = selSet.has(uid);
+      chk.disabled = !u.is_linked;
+      chk.addEventListener("change", () => {
+        const next = new Set(state.commsSelectedIds.map(Number));
+        if (chk.checked) next.add(uid);
+        else next.delete(uid);
+        state.commsSelectedIds = Array.from(next);
+        if ($("lblCommsTargetCount")) $("lblCommsTargetCount").textContent = tr("commsTargetFmt", { n: getCommsTargetCount() });
+      });
+      const span = document.createElement("span");
+      span.textContent = u.is_linked ? u.full_name : `${u.full_name} (${tr("commsUnlinkedTag")})`;
+      if (!u.is_linked) lbl.style.opacity = "0.55";
+      lbl.appendChild(chk);
+      lbl.appendChild(span);
+      list.appendChild(lbl);
+    }
+  }
+
+  function openCommsForEmployee(userId) {
+    state.commsAudience = "selected";
+    state.commsSelectedIds = [Number(userId)];
+    state.commsKind = "ping_checkin";
+    const tabBtn = document.querySelector('#adminTabs .view-tab[data-view="viewComms"]');
+    if (tabBtn) tabBtn.click();
+    if ($("commsMessageInput") && !$("commsMessageInput").value.trim()) {
+      $("commsMessageInput").value = tr("commsTplCheckin");
+    }
+    syncCommsUI();
+    setTimeout(() => $("commsMessageInput")?.focus(), 80);
+  }
+
+  function renderCommsHistory(items) {
+    const box = $("commsHistoryList");
+    if (!box) return;
+    box.textContent = "";
+    if (!items || !items.length) {
+      const empty = document.createElement("div");
+      empty.className = "comms-empty";
+      empty.textContent = tr("commsEmptyHistory");
+      box.appendChild(empty);
+      return;
+    }
+    for (const n of items) {
+      const card = document.createElement("div");
+      card.className = "comms-hist-item";
+      const head = document.createElement("div");
+      head.className = "comms-hist-head";
+      const left = document.createElement("strong");
+      left.textContent = `${n.sender_name || "HR"} · ${n.kind}`;
+      const right = document.createElement("span");
+      right.className = "act-time";
+      right.textContent = n.time_display || "";
+      head.appendChild(left);
+      head.appendChild(right);
+
+      const msg = document.createElement("div");
+      msg.className = "comms-hist-msg";
+      msg.textContent = n.message_text || "";
+
+      const badges = document.createElement("div");
+      badges.className = "comms-hist-badges";
+      const mkPill = (cls, txt) => {
+        const s = document.createElement("span");
+        s.className = `comms-stat-pill ${cls}`;
+        s.textContent = txt;
+        return s;
+      };
+      badges.appendChild(mkPill("ok", `${tr("commsStatusSent")}: ${n.sent_count || 0}/${n.total_targets || 0}`));
+      if ((n.failed_count || 0) > 0) badges.appendChild(mkPill("err", `${tr("commsStatusFailed")}: ${n.failed_count}`));
+      if ((n.acked_count || 0) > 0) badges.appendChild(mkPill("ack", `${tr("commsStatusAcked")}: ${n.acked_count}`));
+      if ((n.replied_count || 0) > 0) badges.appendChild(mkPill("ack", `${tr("commsStatusReplied")}: ${n.replied_count}`));
+
+      card.appendChild(head);
+      card.appendChild(msg);
+      card.appendChild(badges);
+
+      const deliveries = Array.isArray(n.deliveries) ? n.deliveries : [];
+      if (deliveries.length) {
+        const det = document.createElement("details");
+        det.className = "comms-deliv-details";
+        const sum = document.createElement("summary");
+        sum.textContent = tr("commsDelivDetails", { n: deliveries.length });
+        det.appendChild(sum);
+        const list = document.createElement("div");
+        list.className = "comms-deliv-list";
+        for (const d of deliveries) {
+          const row = document.createElement("div");
+          row.className = "comms-deliv-row";
+          const nm = document.createElement("strong");
+          nm.textContent = d.full_name || `#${d.user_id}`;
+          const info = document.createElement("span");
+          const parts = [d.status];
+          if (d.acked_at) parts.push("✓");
+          if (d.response_action) parts.push(d.response_action);
+          if (d.response_text) parts.push(`«${d.response_text}»`);
+          if (d.error_text) parts.push(d.error_text);
+          info.textContent = parts.join(" · ");
+          row.appendChild(nm);
+          row.appendChild(info);
+          list.appendChild(row);
+        }
+        det.appendChild(list);
+        card.appendChild(det);
+      }
+      box.appendChild(card);
+    }
+  }
+
+  function renderActivityFeed() {
+    const box = $("activityFeedList");
+    if (!box) return;
+    box.textContent = "";
+    const q = ($("activitySearchInput")?.value || "").trim().toLowerCase();
+    const logs = (state.activityLogs || []).filter((it) => {
+      if (!q) return true;
+      return `${it.device || ""} ${it.actor_name || ""} ${it.action || ""} ${it.status || ""}`.toLowerCase().includes(q);
+    });
+    if (!logs.length) {
+      const empty = document.createElement("div");
+      empty.className = "comms-empty";
+      empty.textContent = tr("commsEmptyActivity");
+      box.appendChild(empty);
+      return;
+    }
+    for (const lg of logs) {
+      const row = document.createElement("div");
+      row.className = "act-row";
+      const top = document.createElement("div");
+      top.className = "act-row-top";
+      const tm = document.createElement("span");
+      tm.className = "act-time";
+      tm.textContent = lg.time_display || "";
+      const dev = document.createElement("span");
+      dev.className = "act-device";
+      dev.textContent = lg.device || "Unknown";
+      top.appendChild(tm);
+      top.appendChild(dev);
+      const act = document.createElement("div");
+      act.className = "act-action";
+      act.textContent = lg.action || "";
+      const actor = document.createElement("div");
+      actor.className = "act-actor";
+      actor.textContent = `${lg.actor_name || "Гость"} · ${lg.status || "OK"}${lg.duration_ms ? ` (${lg.duration_ms}ms)` : ""}`;
+      row.appendChild(top);
+      row.appendChild(act);
+      row.appendChild(actor);
+      box.appendChild(row);
+    }
+  }
+
+  async function loadCommsHistory() {
+    try {
+      const res = await adminFetch("/api/admin/broadcast/history?limit=25");
+      renderCommsHistory(res.notifications || []);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  async function loadActivityFeed() {
+    try {
+      const res = await adminFetch("/api/admin/activity?limit=100");
+      state.activityLogs = res.logs || [];
+      renderActivityFeed();
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  async function loadCommsData() {
+    syncCommsUI();
+    await Promise.all([loadCommsHistory(), loadActivityFeed()]);
+  }
+
+  async function sendCommsBroadcast() {
+    const msg = ($("commsMessageInput")?.value || "").trim();
+    if (state.commsKind === "message" && !msg) {
+      showToast(tr("commsErrEmptyMsg"), "error");
+      return;
+    }
+    if (state.commsAudience === "selected" && state.commsSelectedIds.length === 0) {
+      showToast(tr("commsErrSelectEmp"), "error");
+      return;
+    }
+    const btn = $("btnCommsSend");
+    if (btn) btn.disabled = true;
+    try {
+      const res = await adminFetch("/api/admin/broadcast", {
+        method: "POST",
+        body: JSON.stringify({
+          kind: state.commsKind,
+          audience: state.commsAudience,
+          message: msg,
+          user_ids: state.commsAudience === "selected" ? state.commsSelectedIds : undefined,
+        }),
+      });
+      const r = res.result || {};
+      const statusTxt = tr("commsSentFmt", {
+        sent: r.sent_count || 0,
+        total: r.total_targets || 0,
+        skip: r.unlinked_skipped || 0,
+      });
+      if ($("commsSendStatus")) $("commsSendStatus").textContent = statusTxt;
+      showToast(statusTxt, (r.failed_count || 0) > 0 ? "default" : "success");
+      await loadCommsData();
+    } catch (err) {
+      showToast(err.message, "error");
+    } finally {
+      if (btn) btn.disabled = false;
+    }
   }
 
   async function downloadReport(format) {
@@ -1909,8 +2529,94 @@
         const target = btn.dataset.view;
         document.querySelectorAll("#adminTabs .view-tab").forEach((b) => b.classList.toggle("active", b === btn));
         document.querySelectorAll(".view-section").forEach((s) => s.classList.toggle("active", s.id === target));
+        if (target === "viewComms") loadCommsData();
       });
     });
+
+    // Report Config Modal controls
+    $("btnReportConfig")?.addEventListener("click", openReportConfigModal);
+    $("btnCloseReportConfig")?.addEventListener("click", closeReportConfigModal);
+    $("reportConfigModalBackdrop")?.addEventListener("click", (e) => {
+      if (e.target === $("reportConfigModalBackdrop")) closeReportConfigModal();
+    });
+    document.querySelectorAll("#rcThemeSwatches .rc-swatch").forEach((sw) => {
+      sw.addEventListener("click", () => {
+        state.reportCfg.theme = sw.dataset.rcTheme || "slate";
+        document.querySelectorAll("#rcThemeSwatches .rc-swatch").forEach((x) => x.classList.toggle("active", x === sw));
+      });
+    });
+    $("btnRcEmpAll")?.addEventListener("click", () => {
+      state.reportCfg.emp_ids = (state.data?.rows || []).map((r) => Number(r.user.id));
+      renderRcEmployeeChecklist();
+    });
+    $("btnRcEmpNone")?.addEventListener("click", () => {
+      state.reportCfg.emp_ids = [];
+      renderRcEmployeeChecklist();
+    });
+    $("btnRcReset")?.addEventListener("click", () => {
+      state.reportCfg = { ...DEFAULT_REPORT_CFG, emp_ids: [] };
+      saveReportCfg();
+      syncReportConfigModal();
+    });
+    $("btnRcSave")?.addEventListener("click", () => {
+      readReportConfigInputs();
+      saveReportCfg();
+      closeReportConfigModal();
+      showToast(tr("toastRcSaved"), "success");
+    });
+    $("btnRcPreviewHtml")?.addEventListener("click", () => {
+      readReportConfigInputs();
+      saveReportCfg();
+      closeReportConfigModal();
+      previewHtmlReport();
+    });
+    $("btnRcDownloadXlsx")?.addEventListener("click", () => {
+      readReportConfigInputs();
+      saveReportCfg();
+      const prev = state.exportFileType;
+      state.exportFileType = "xlsx";
+      downloadReport("detailed").finally(() => { state.exportFileType = prev; syncExportFormatUI(); });
+    });
+
+    // HR Comms & Live Activity controls
+    document.querySelectorAll("#commsKindGroup .comms-pill").forEach((b) => {
+      b.addEventListener("click", () => {
+        const nextKind = b.dataset.kind || "message";
+        state.commsKind = nextKind;
+        const inp = $("commsMessageInput");
+        if (inp) {
+          const tplMap = {
+            ping_checkin: tr("commsTplCheckin"),
+            ping_checkout: tr("commsTplCheckout"),
+            ack_request: tr("commsTplAck"),
+          };
+          const allTpls = Object.values(tplMap);
+          if (!inp.value.trim() || allTpls.includes(inp.value.trim())) {
+            inp.value = tplMap[nextKind] || "";
+          }
+        }
+        syncCommsUI();
+      });
+    });
+    document.querySelectorAll("#commsAudienceGroup .comms-pill").forEach((b) => {
+      b.addEventListener("click", () => {
+        state.commsAudience = b.dataset.aud || "all";
+        syncCommsUI();
+      });
+    });
+    $("commsEmpSearch")?.addEventListener("input", renderCommsChecklist);
+    $("btnCommsPickAll")?.addEventListener("click", () => {
+      state.commsSelectedIds = (state.data?.rows || []).filter((r) => r.user.is_linked).map((r) => Number(r.user.id));
+      syncCommsUI();
+    });
+    $("btnCommsPickNone")?.addEventListener("click", () => {
+      state.commsSelectedIds = [];
+      syncCommsUI();
+    });
+    $("btnCommsSend")?.addEventListener("click", sendCommsBroadcast);
+    $("btnRefreshCommsHistory")?.addEventListener("click", loadCommsHistory);
+    $("btnRefreshActivity")?.addEventListener("click", loadActivityFeed);
+    $("activitySearchInput")?.addEventListener("input", renderActivityFeed);
 
     // Modal controls
     document.querySelectorAll("#modalStatusGrid .st-choice").forEach((b) => {

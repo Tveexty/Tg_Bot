@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="/app/style.css?v=11" />
+  <link rel="stylesheet" href="/app/style.css?v=12" />
 </head>
 <body>
   <div id="app" class="app-root">
@@ -320,10 +320,39 @@
             </div>
           </section>
 
+          <!-- Компактная сводка точных показателей за месяц -->
+          <section class="card home-compact-stats" id="homeCompactStats">
+            <div class="home-kpi-grid">
+              <div class="home-kpi-cell">
+                <span class="home-kpi-lbl" id="homeKpiHoursLbl">Часы</span>
+                <strong class="home-kpi-val mono" id="homeKpiHours">0 ч</strong>
+                <span class="home-kpi-sub mono" id="homeKpiTodaySub">сегодня: 0 ч</span>
+              </div>
+              <div class="home-kpi-cell">
+                <span class="home-kpi-lbl" id="homeKpiDaysLbl">Офис / Уд.</span>
+                <strong class="home-kpi-val mono sky" id="homeKpiDays">0 / 0</strong>
+                <span class="home-kpi-sub" id="homeKpiDaysSub">дней</span>
+              </div>
+              <div class="home-kpi-cell">
+                <span class="home-kpi-lbl" id="homeKpiDeductLbl">Вычеты</span>
+                <strong class="home-kpi-val mono rose" id="homeKpiDeduct">0 ч</strong>
+                <span class="home-kpi-sub" id="homeKpiDeductSub">личные</span>
+              </div>
+              <div class="home-kpi-cell">
+                <span class="home-kpi-lbl" id="homeKpiExtraLbl">Extra</span>
+                <strong class="home-kpi-val mono emerald" id="homeKpiExtra">+0 ч</strong>
+                <span class="home-kpi-sub" id="homeKpiExtraSub">сверх нормы</span>
+              </div>
+            </div>
+          </section>
+
           <!-- Выходы из офиса сегодня -->
-          <section class="card today-exits-card hidden" id="todayExitsCard">
-            <h3 class="card-heading" id="lblTodayExits">Выходы из офиса сегодня</h3>
-            <p class="card-caption section-desc" id="todayExitsDesc">Когда вернётесь — нажмите «Вернуться», чтобы сохранить фактическое время отсутствия.</p>
+          <section class="card today-exits-card" id="todayExitsCard">
+            <div class="today-exits-head">
+              <h3 class="card-heading" id="lblTodayExits">Выходы из офиса сегодня</h3>
+              <span class="today-exits-count mono" id="todayExitsCount">0</span>
+            </div>
+            <p class="card-caption section-desc hidden" id="todayExitsDesc">Когда вернётесь — нажмите «Вернуться», чтобы сохранить фактическое время отсутствия.</p>
             <div id="todayExitsList" class="records-list"></div>
           </section>
         </section>
@@ -465,6 +494,9 @@
               </button>
               <button type="button" class="roster-bar-btn schedule" id="btnRosterAutoClear">
                 <span id="btnRosterAutoClearText">⏰ Авто-сброс: 22:00</span>
+              </button>
+              <button type="button" class="roster-bar-btn broadcast" id="btnRosterBroadcast">
+                <span id="btnRosterBroadcastText">📣 Написать / Пинг</span>
               </button>
             </div>
           </article>
@@ -1017,10 +1049,10 @@
     </div>
   </div>
 
-  <!-- Bottom Sheet 6: Умный помощник -->
+  <!-- Bottom Sheet 6: Умный помощник (компактный чат) -->
   <div id="assistantSheet" class="bottom-sheet assistant-sheet" role="dialog" aria-modal="true" aria-labelledby="assistantSheetTitle">
     <div class="sheet-handle"></div>
-    <div class="sheet-header">
+    <div class="sheet-header assistant-compact-head">
       <div class="assistant-head-title-wrap">
         <span class="assistant-head-badge" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
@@ -1028,12 +1060,14 @@
             <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z" />
           </svg>
         </span>
-        <div>
+        <div class="assistant-title-line">
           <h2 class="sheet-title" id="assistantSheetTitle">Помощник</h2>
-          <p class="sheet-subtitle" id="assistantSheetSub">Напишите своими словами — помощник сам оформит отпуск, удалёнку или выход</p>
+          <span class="assistant-lang-pill mono">RU·RO·EN</span>
+          <p class="sheet-subtitle assistant-sub-hidden" id="assistantSheetSub">Напишите своими словами — помощник сам оформит отпуск, удалёнку или выход</p>
         </div>
       </div>
       <div class="assistant-head-actions">
+        <button type="button" class="assistant-clear-btn" id="btnToggleExamples" aria-label="Быстрые команды" title="Быстрые команды">💡</button>
         <button type="button" class="assistant-clear-btn hidden" id="btnAssistantClear" aria-label="Очистить историю" title="Очистить историю">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polyline points="3 6 5 6 21 6" />
@@ -1103,6 +1137,53 @@
     </div>
   </div>
 
+  <!-- Bottom Sheet 7 (только для админов): Рассылка / Пинг сотрудникам через бота -->
+  <div id="adminBroadcastSheet" class="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="admBcTitle">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <div>
+        <h2 class="sheet-title" id="admBcTitle">📣 Сообщение / Пинг</h2>
+        <p class="sheet-subtitle" id="admBcSub">Отправится сотрудникам через Telegram-бота</p>
+      </div>
+      <button type="button" class="sheet-close" data-close-sheet aria-label="Close">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="sheet-field">
+        <span class="field-label" id="lblAdmBcKind">Тип</span>
+        <div class="adm-bc-chips" id="admBcKindGroup">
+          <button type="button" class="adm-bc-chip active" data-bc-kind="message" id="admBcKindMsg">💬 Сообщение</button>
+          <button type="button" class="adm-bc-chip" data-bc-kind="ping_checkin" id="admBcKindIn">🔔 Приход</button>
+          <button type="button" class="adm-bc-chip" data-bc-kind="ping_checkout" id="admBcKindOut">🌙 Уход</button>
+          <button type="button" class="adm-bc-chip" data-bc-kind="ack_request" id="admBcKindAck">✅ Подтв.</button>
+        </div>
+      </div>
+
+      <div class="sheet-field" id="admBcAudienceField">
+        <span class="field-label" id="lblAdmBcAudience">Кому</span>
+        <div class="adm-bc-chips" id="admBcAudienceGroup">
+          <button type="button" class="adm-bc-chip active" data-bc-aud="all" id="admBcAudAll">Все</button>
+          <button type="button" class="adm-bc-chip" data-bc-aud="not_checked_in" id="admBcAudNotIn">Не отметились</button>
+          <button type="button" class="adm-bc-chip" data-bc-aud="in_office" id="admBcAudOffice">В офисе</button>
+          <button type="button" class="adm-bc-chip" data-bc-aud="remote" id="admBcAudRemote">Удалённо</button>
+          <button type="button" class="adm-bc-chip" data-bc-aud="out_now" id="admBcAudOut">Вышли</button>
+        </div>
+      </div>
+
+      <div class="sheet-field hidden" id="admBcTargetEmpBox">
+        <span class="adm-bc-target-pill" id="admBcTargetEmpName">—</span>
+      </div>
+
+      <div class="sheet-field">
+        <label for="admBcMessage" class="field-label" id="lblAdmBcMessage">Текст</label>
+        <textarea id="admBcMessage" class="text-input adm-bc-textarea" rows="3" maxlength="1500" placeholder="Введите текст сообщения..."></textarea>
+      </div>
+
+      <button type="button" class="btn btn-gold btn-full btn-lg" id="btnSubmitAdminBroadcast">
+        <span id="btnSubmitAdminBroadcastText">📨 Отправить</span>
+      </button>
+    </div>
+  </div>
+
   <!-- Анимация успеха -->
   <div id="celebrationOverlay" class="celebration-overlay hidden" aria-hidden="true">
     <div id="burstLayer" class="burst-layer"></div>
@@ -1117,6 +1198,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/app/app.js?v=11"></script>
+  <script src="/app/app.js?v=12"></script>
 </body>
 </html>

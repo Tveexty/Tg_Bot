@@ -663,6 +663,12 @@ def admin_panel_keyboard(
     )
     builder.row(
         InlineKeyboardButton(
+            text=t("ibtn_adm_broadcast", lang),
+            callback_data="adm:broadcast",
+        )
+    )
+    builder.row(
+        InlineKeyboardButton(
             text=t("ibtn_adm_users", lang),
             callback_data="adm:users:0",
         ),
@@ -675,6 +681,58 @@ def admin_panel_keyboard(
         InlineKeyboardButton(
             text=t("ibtn_back", lang),
             callback_data="usr:home",
+        )
+    )
+    return builder.as_markup()
+
+
+def admin_broadcast_menu_keyboard(lang: str = DEFAULT_LANGUAGE) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.row(
+        InlineKeyboardButton(
+            text=t("adm_bc_all", lang),
+            callback_data="adm:bc_pick:message:all",
+        )
+    )
+    builder.row(
+        InlineKeyboardButton(
+            text=t("adm_bc_not_checked", lang),
+            callback_data="adm:bc_pick:ping_checkin:not_checked_in",
+        )
+    )
+    builder.row(
+        InlineKeyboardButton(
+            text=t("adm_bc_in_office", lang),
+            callback_data="adm:bc_pick:message:in_office",
+        )
+    )
+    builder.row(
+        InlineKeyboardButton(
+            text=t("adm_bc_checkout_ping", lang),
+            callback_data="adm:bc_pick:ping_checkout:in_office",
+        )
+    )
+    builder.row(
+        InlineKeyboardButton(
+            text=t("ibtn_back", lang),
+            callback_data="adm:menu",
+        )
+    )
+    return builder.as_markup()
+
+
+def admin_broadcast_text_keyboard(lang: str = DEFAULT_LANGUAGE) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.row(
+        InlineKeyboardButton(
+            text=t("adm_bc_send_default", lang),
+            callback_data="adm:bc_send_default",
+        )
+    )
+    builder.row(
+        InlineKeyboardButton(
+            text=t("ibtn_cancel", lang),
+            callback_data="adm:broadcast",
         )
     )
     return builder.as_markup()

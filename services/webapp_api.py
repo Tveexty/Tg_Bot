@@ -36,7 +36,10 @@ from i18n import (
     ts_status_label,
 )
 from keyboards import main_menu_keyboard
+from services.activity_logger import parse_device_label, set_request_activity
 from services.chat_cleaner import replace_ui_message, sync_chat_menu_button_for_user
+from services.hr_comms import send_hr_broadcast
+from services.presence_calc import _merge_intervals, _overlap_minutes, hm_to_minutes
 from services.reports import ReportService
 from services.timesheet_service import format_date_dmy, format_hours_str
 
@@ -329,6 +332,135 @@ def _arrival_start_seconds(
     return base
 
 
+def _format_hm_compact(minutes: int, lang: str = "ru", *, signed_plus: bool = False) -> str:
+    val = int(round(minutes))
+    sign = ""
+    if val < 0:
+        sign = "-"
+        val = abs(val)
+    elif signed_plus and val > 0:
+        sign = "+"
+    h, m = divmod(val, 60)
+    h_u = "ч" if lang == "ru" else "h"
+    m_u = "м" if lang == "ru" else "m"
+    if h == 0:
+        return f"{sign}{m} {m_u}" if m > 0 else f"0 {h_u}"
+    if m == 0:
+        return f"{sign}{h} {h_u}"
+    return f"{sign}{h}{h_u} {m:02d}{m_u}"
+
+
+def _compute_today_exact_elapsed_minutes(
+    today_rd: Any,
+    settings: Settings,
+    now: datetime,
+) -> int:
+    """Compute live exact worked minutes for today without falling back to static 9h for an ongoing day."""
+    if not getattr(today_rd, "has_data", False):
+        return 0
+    if today_rd.status not in ("present", "remote"):
+        return max(0, int(getattr(today_rd, "worked_minutes", 0) or 0))
+    if getattr(today_rd, "worked_minutes_override", None) is not None:
+        return max(0, int(today_rd.worked_minutes_override))
+    if getattr(today_rd, "is_departed", False):
+        return max(0, int(getattr(today_rd, "worked_minutes", 0) or 0))
+
+    tz = settings.tz
+    now_min = now.hour * 60 + now.minute
+    work_start_min = settings.work_start.hour * 60 + settings.work_start.minute
+    work_end_min = settings.work_end.hour * 60 + settings.work_end.minute
+
+    sessions = list(getattr(today_rd, "sessions", ()) or ())
+    merged_intervals: list[tuple[int, int]] = []
+    if sessions:
+        raw_intervals: list[tuple[int, int]] = []
+        for sess in sessions:
+            s_min = hm_to_minutes(sess.start_time)
+            if s_min is None:
+                continue
+            if sess.end_time:
+                e_min = hm_to_minutes(sess.end_time)
+                if e_min is None:
+                    continue
+            else:
+                e_min = max(s_min, now_min)
+            if e_min > s_min:
+                raw_intervals.append((s_min, e_min))
+        merged_intervals = _merge_intervals(raw_intervals)
+        gross_min = sum(e - s for s, e in merged_intervals)
+    elif getattr(today_rd, "arrival_time", None):
+        arr_min = hm_to_minutes(today_rd.arrival_time)
+        if arr_min is None:
+            return 0
+        if now_min > arr_min:
+            merged_intervals = [(arr_min, now_min)]
+            gross_min = now_min - arr_min
+        else:
+            gross_min = 0
+    else:
+        # Presumption day without explicit check-in yet: elapsed within scheduled window up to now
+        if now_min <= work_start_min:
+            return 0
+        capped_now = min(now_min, work_end_min)
+        merged_intervals = [(work_start_min, capped_now)]
+        gross_min = max(0, capped_now - work_start_min)
+
+    exits = list(getattr(today_rd, "exits", ()) or ())
+    ded_min = 0
+    if exits:
+        for ex in exits:
+            if not getattr(ex, "is_deductible", False):
+                continue
+            try:
+                ex_start_dt = parse_iso_dt(ex.start_time, tz)
+                ex_end_dt = parse_iso_dt(ex.end_time, tz) if ex.end_time else now
+                if ex_end_dt > ex_start_dt and ex.end_time is None:
+                    dur = max(0, calc_minutes(ex_start_dt, ex_end_dt))
+                    ex_s = ex_start_dt.hour * 60 + ex_start_dt.minute
+                    ex_e = ex_end_dt.hour * 60 + ex_end_dt.minute
+                else:
+                    dur = max(0, int(ex.duration_minutes or 0))
+                    ex_s = hm_to_minutes(format_hm(ex.start_time, tz))
+                    ex_e = hm_to_minutes(format_hm(ex.end_time, tz)) if ex.end_time else None
+                if ex_s is not None and ex_e is not None and ex_e > ex_s and merged_intervals:
+                    ov = _overlap_minutes(ex_s, ex_e, merged_intervals)
+                    ded_min += min(dur, ov)
+                else:
+                    ded_min += dur
+            except Exception:
+                ded_min += max(0, int(getattr(ex, "duration_minutes", 0) or 0))
+    else:
+        ded_min = max(0, int(getattr(today_rd, "deducted_minutes", 0) or 0))
+
+    return max(0, gross_min - ded_min)
+
+
+def _parse_export_options(query: Any) -> dict[str, Any]:
+    opts: dict[str, Any] = {}
+    for key in ("company", "department", "hr_signer", "director_signer", "theme", "hour_fmt", "late_after", "font_scale", "density", "orientation"):
+        val = (query.get(key) or "").strip()
+        if val:
+            opts[key] = val[:120]
+    raw_hw = (query.get("hide_weekends") or "").strip().lower()
+    if raw_hw in ("1", "true", "yes"):
+        opts["hide_weekends"] = True
+    elif raw_hw in ("0", "false", "no"):
+        opts["hide_weekends"] = False
+    raw_emp = (query.get("emp_ids") or "").strip()
+    if raw_emp:
+        ids: list[int] = []
+        for part in raw_emp.split(","):
+            part = part.strip()
+            if part.isdigit() and int(part) > 0:
+                ids.append(int(part))
+        if ids:
+            opts["employee_ids"] = ids
+    raw_sec = (query.get("sections") or "").strip()
+    if raw_sec:
+        opts["sections"] = [s.strip().lower() for s in raw_sec.split(",") if s.strip()]
+    return opts
+
+
 async def _build_state_payload(
     parsed: WebAppInitData,
     db: Database,
@@ -417,11 +549,30 @@ async def _build_state_payload(
     open_exit = await db.get_open_office_exit(user.id)
     leaves = await db.list_user_leave_events(user.id, limit=25)
 
+    today_exact_minutes = _compute_today_exact_elapsed_minutes(today_rd, settings, now)
+    now_min_of_day = now.hour * 60 + now.minute
+    work_start_min = settings.work_start.hour * 60 + settings.work_start.minute
+    work_end_min = settings.work_end.hour * 60 + settings.work_end.minute
+    if today_rd.has_data and today_rd.status in ("present", "remote"):
+        if today_rd.is_departed or now_min_of_day >= work_end_min:
+            today_expected_so_far_min = settings.standard_work_minutes
+        elif now_min_of_day <= work_start_min:
+            today_expected_so_far_min = 0
+        else:
+            today_expected_so_far_min = min(
+                settings.standard_work_minutes, now_min_of_day - work_start_min
+            )
+    else:
+        today_expected_so_far_min = 0
+
     month_days = []
     tot_worked_min = 0
     tot_deducted_min = 0
     attended_worked_min = 0
+    completed_past_worked_min = 0
+    exact_worked_min = 0
     expected_worked_to_date_min = 0
+    expected_exact_to_date_min = 0
     count_present = 0
     count_remote = 0
     count_concediu = 0
@@ -432,6 +583,7 @@ async def _build_state_payload(
     month_exits_count = 0
     month_personal_exits_count = 0
     month_business_exits_count = 0
+    marked_arrival_days = 0
     arrival_minutes_samples: list[int] = []
 
     user_start = user.start_date or ""
@@ -444,6 +596,15 @@ async def _build_state_payload(
             count_total_workdays += 1
         if not is_future and rd.has_data:
             attended_worked_min += rd.worked_minutes
+            if d_str < today_str:
+                completed_past_worked_min += rd.worked_minutes
+                exact_worked_min += rd.worked_minutes
+                if rd.status in ("present", "remote"):
+                    expected_exact_to_date_min += settings.standard_work_minutes
+            elif d_str == today_str:
+                exact_worked_min += today_exact_minutes
+                if rd.status in ("present", "remote"):
+                    expected_exact_to_date_min += today_expected_so_far_min
             if rd.status in ("present", "remote"):
                 expected_worked_to_date_min += settings.standard_work_minutes
         if rd.status == "present" and not is_future:
@@ -467,6 +628,7 @@ async def _build_state_payload(
                     month_business_exits_count += 1
 
         if not is_future and rd.arrival_time and ":" in rd.arrival_time:
+            marked_arrival_days += 1
             try:
                 ah, am = rd.arrival_time.split(":", 1)
                 arrival_minutes_samples.append(int(ah) * 60 + int(am))
@@ -504,6 +666,9 @@ async def _build_state_payload(
                 "is_departed": rd.is_departed,
             }
         )
+
+    exact_balance_min = exact_worked_min - expected_exact_to_date_min
+    extra_min = max(0, exact_balance_min)
 
     avg_arrival_hm: str | None = None
     if arrival_minutes_samples:
@@ -544,6 +709,8 @@ async def _build_state_payload(
         "month_deducted_minutes": tot_deducted_min,
         "expected_worked_to_date_minutes": expected_worked_to_date_min,
         "balance_minutes": attended_worked_min - expected_worked_to_date_min,
+        "exact_balance_minutes": exact_balance_min,
+        "extra_minutes": extra_min,
         "year_concediu_days": len(year_days_by_type["concediu"]),
         "year_medical_days": len(year_days_by_type["medical"]),
         "year_remote_days": len(year_days_by_type["remote"]),
@@ -600,6 +767,8 @@ async def _build_state_payload(
             "worked_minutes": today_rd.worked_minutes,
             "worked_hours": today_rd.worked_hours,
             "worked_hours_str": format_hours_str(today_rd.worked_minutes),
+            "exact_worked_minutes": today_exact_minutes,
+            "exact_worked_hm": _format_hm_compact(today_exact_minutes, lang),
             "deducted_minutes": today_rd.deducted_minutes,
             "deducted_hours": today_rd.deducted_hours,
             "note": today_rd.note,
@@ -630,7 +799,16 @@ async def _build_state_payload(
                 "worked_hours_str": format_hours_str(tot_worked_min),
                 "attended_hours": round(attended_worked_min / 60.0, 2),
                 "attended_hours_str": format_hours_str(attended_worked_min),
+                "exact_worked_minutes": exact_worked_min,
+                "exact_worked_hm": _format_hm_compact(exact_worked_min, lang),
+                "completed_past_worked_minutes": completed_past_worked_min,
                 "deducted_hours": round(tot_deducted_min / 60.0, 2),
+                "deducted_minutes": tot_deducted_min,
+                "deducted_hm": _format_hm_compact(tot_deducted_min, lang),
+                "extra_minutes": extra_min,
+                "extra_hm": _format_hm_compact(extra_min, lang, signed_plus=True),
+                "marked_arrival_days": marked_arrival_days,
+                "today_exits_count": len(today_rd.exits),
                 "present_days": count_present,
                 "remote_days": count_remote,
                 "concediu_days": count_concediu,
@@ -845,6 +1023,14 @@ def register_webapp_routes(
         payload = await _build_state_payload(
             parsed, db, settings, report_service, month_param=month_param
         )
+        u_info = payload.get("user") or {}
+        tg_info = payload.get("telegram_user") or {}
+        set_request_activity(
+            request,
+            actor_name=u_info.get("full_name") or tg_info.get("full_name") or "",
+            actor_telegram_id=tg_info.get("id"),
+            action=f"Загрузил состояние Mini App (месяц: {month_param or 'текущий'})",
+        )
         return web.json_response(payload, headers=_no_cache_headers())
 
     async def api_register(request: web.Request) -> web.Response:
@@ -904,6 +1090,12 @@ def register_webapp_routes(
             user = await db.register_user(parsed.user.id, full_name, language=lang)
 
         assert user is not None
+        set_request_activity(
+            request,
+            actor_name=user.full_name,
+            actor_telegram_id=parsed.user.id,
+            action="Подтвердил существующий профиль" if claimed else f"Зарегистрировался ({user.full_name})",
+        )
         role_line = (
             t("reg_admin_role_line", user.language, admin_btn=t("btn_admin_panel", user.language))
             if user.is_admin
@@ -946,6 +1138,12 @@ def register_webapp_routes(
                 asyncio.create_task(
                     sync_chat_menu_button_for_user(bot, settings, updated.telegram_id, new_lang)
                 )
+        set_request_activity(
+            request,
+            actor_name=user.full_name if user else "",
+            actor_telegram_id=parsed.user.id,
+            action=f"Сменил язык на {new_lang.upper()}",
+        )
         state = await _build_state_payload(parsed, db, settings, report_service)
         state["language"] = new_lang
         return web.json_response(state, headers=_no_cache_headers())
@@ -975,6 +1173,12 @@ def register_webapp_routes(
         except ValueError as exc:
             return web.json_response({"ok": False, "error": _err_text(exc, lang)}, status=400)
 
+        set_request_activity(
+            request,
+            actor_name=user.full_name,
+            actor_telegram_id=user.telegram_id,
+            action=f"Оформил {event_type} ({start_date}..{end_date})",
+        )
         month_param = start_date[:7] if len(start_date) >= 7 else None
         state = await _build_state_payload(
             parsed, db, settings, report_service, month_param=month_param
@@ -991,6 +1195,12 @@ def register_webapp_routes(
         deleted = await db.cancel_leave_event(event_id, user_id=user.id)
         if deleted is None:
             return web.json_response({"ok": False, "error": "Not found"}, status=404)
+        set_request_activity(
+            request,
+            actor_name=user.full_name,
+            actor_telegram_id=user.telegram_id,
+            action=f"Отменил отсутствие #{event_id}",
+        )
         state = await _build_state_payload(parsed, db, settings, report_service)
         return web.json_response(state, headers=_no_cache_headers())
 
@@ -1070,6 +1280,12 @@ def register_webapp_routes(
         except ValueError as exc:
             return web.json_response({"ok": False, "error": _err_text(exc, lang)}, status=400)
 
+        set_request_activity(
+            request,
+            actor_name=user.full_name,
+            actor_telegram_id=user.telegram_id,
+            action=f"Записал выход ({reason_type}, {work_date})",
+        )
         state = await _build_state_payload(parsed, db, settings, report_service)
         return web.json_response(state, headers=_no_cache_headers())
 
@@ -1091,6 +1307,12 @@ def register_webapp_routes(
         except ValueError as exc:
             return web.json_response({"ok": False, "error": _err_text(exc, lang)}, status=400)
 
+        set_request_activity(
+            request,
+            actor_name=user.full_name,
+            actor_telegram_id=user.telegram_id,
+            action=f"Вернулся в офис (выход #{exit_id or 'текущий'})",
+        )
         state = await _build_state_payload(parsed, db, settings, report_service)
         return web.json_response(state, headers=_no_cache_headers())
 
@@ -1104,6 +1326,12 @@ def register_webapp_routes(
         deleted = await db.delete_office_exit(exit_id, user_id=user.id)
         if deleted is None:
             return web.json_response({"ok": False, "error": "Not found"}, status=404)
+        set_request_activity(
+            request,
+            actor_name=user.full_name,
+            actor_telegram_id=user.telegram_id,
+            action=f"Удалил выход #{exit_id}",
+        )
         state = await _build_state_payload(parsed, db, settings, report_service)
         return web.json_response(state, headers=_no_cache_headers())
 
@@ -1172,6 +1400,12 @@ def register_webapp_routes(
             action_taken=result.get("action_taken", ""),
         )
 
+        set_request_activity(
+            request,
+            actor_name=user.full_name,
+            actor_telegram_id=user.telegram_id,
+            action=f"Запрос ассистенту: {raw_msg[:60]}",
+        )
         state = await _build_state_payload(
             parsed,
             db,
@@ -1192,6 +1426,12 @@ def register_webapp_routes(
         parsed, _ = await _get_authenticated_context(request, settings)
         user = await _require_registered(parsed)
         await db.clear_assistant_messages(user.id)
+        set_request_activity(
+            request,
+            actor_name=user.full_name,
+            actor_telegram_id=user.telegram_id,
+            action="Очистил историю ассистента",
+        )
         state = await _build_state_payload(parsed, db, settings, report_service)
         return web.json_response(state, headers=_no_cache_headers())
 
@@ -1235,6 +1475,13 @@ def register_webapp_routes(
                 status=502,
             )
 
+        if not is_partial:
+            set_request_activity(
+                request,
+                actor_name=user.full_name,
+                actor_telegram_id=user.telegram_id,
+                action=f"Голосовой ввод ({lang.upper()}): {transcript[:60]}",
+            )
         return web.json_response(
             {"ok": True, "transcript": transcript, "language": lang, "partial": is_partial},
             headers=_no_cache_headers(),
@@ -1265,6 +1512,12 @@ def register_webapp_routes(
             force_present=True,
             now=now,
         )
+        set_request_activity(
+            request,
+            actor_name=user.full_name,
+            actor_telegram_id=user.telegram_id,
+            action=f"Отметил приход в офис ({hm})",
+        )
         state = await _build_state_payload(parsed, db, settings, report_service)
         return web.json_response(state, headers=_no_cache_headers())
 
@@ -1283,6 +1536,12 @@ def register_webapp_routes(
             actor_telegram_id=user.telegram_id,
             now=now,
         )
+        set_request_activity(
+            request,
+            actor_name=user.full_name,
+            actor_telegram_id=user.telegram_id,
+            action=f"Отметил уход из офиса ({hm})",
+        )
         state = await _build_state_payload(parsed, db, settings, report_service)
         return web.json_response(state, headers=_no_cache_headers())
 
@@ -1291,6 +1550,12 @@ def register_webapp_routes(
         user = await _require_registered(parsed)
         now = settings.now()
         await db.clear_departure(user.id, now.date().isoformat(), now=now)
+        set_request_activity(
+            request,
+            actor_name=user.full_name,
+            actor_telegram_id=user.telegram_id,
+            action="Отменил уход (вернулся в офис)",
+        )
         state = await _build_state_payload(parsed, db, settings, report_service)
         return web.json_response(state, headers=_no_cache_headers())
 
@@ -1337,6 +1602,12 @@ def register_webapp_routes(
         except ValueError as exc:
             return web.json_response({"ok": False, "error": str(exc)}, status=400)
 
+        set_request_activity(
+            request,
+            actor_name=admin.full_name,
+            actor_telegram_id=admin.telegram_id,
+            action=f"Админ отметил приход: {target.full_name} ({mode}, {work_date})",
+        )
         state = await _build_state_payload(parsed, db, settings, report_service)
         return web.json_response(state, headers=_no_cache_headers())
 
@@ -1378,6 +1649,12 @@ def register_webapp_routes(
         except ValueError as exc:
             return web.json_response({"ok": False, "error": str(exc)}, status=400)
 
+        set_request_activity(
+            request,
+            actor_name=admin.full_name,
+            actor_telegram_id=admin.telegram_id,
+            action=f"Админ ({action}) присутствие: {target.full_name} ({dep_time})",
+        )
         state = await _build_state_payload(parsed, db, settings, report_service)
         return web.json_response(state, headers=_no_cache_headers())
 
@@ -1401,6 +1678,12 @@ def register_webapp_routes(
         except ValueError as exc:
             return web.json_response({"ok": False, "error": str(exc)}, status=400)
 
+        set_request_activity(
+            request,
+            actor_name=admin.full_name,
+            actor_telegram_id=admin.telegram_id,
+            action=f"Админ снял присутствие у всех ({len(cleared)} сотр., {dep_time})",
+        )
         state = await _build_state_payload(parsed, db, settings, report_service)
         state["cleared_count"] = len(cleared)
         return web.json_response(state, headers=_no_cache_headers())
@@ -1433,12 +1716,64 @@ def register_webapp_routes(
         state["auto_clear"] = cfg
         return web.json_response(state, headers=_no_cache_headers())
 
+    async def api_admin_webapp_broadcast(request: web.Request) -> web.Response:
+        parsed, body = await _get_authenticated_context(request, settings)
+        admin = await _require_registered(parsed)
+        if not (admin.is_admin or settings.is_admin_id(admin.telegram_id)):
+            return web.json_response({"ok": False, "error": "Admin access required"}, status=403)
+
+        kind = str(body.get("kind") or "message").strip().lower()
+        audience = str(body.get("audience") or "all").strip().lower()
+        message_text = str(body.get("message") or "").strip()
+        raw_uids = body.get("user_ids")
+        user_ids: list[int] | None = None
+        if isinstance(raw_uids, list):
+            user_ids = [int(x) for x in raw_uids if str(x).isdigit()]
+        device_label = parse_device_label(
+            request.headers.get("User-Agent", ""),
+            request.headers.get("X-Client-Device", ""),
+        )
+        try:
+            result = await send_hr_broadcast(
+                bot,
+                db,
+                report_service,
+                settings,
+                sender_telegram_id=admin.telegram_id,
+                sender_name=admin.full_name,
+                kind=kind,
+                audience=audience,
+                message_text=message_text,
+                user_ids=user_ids,
+                device_label=device_label,
+            )
+        except ValueError as exc:
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
+
+        set_request_activity(
+            request,
+            actor_name=admin.full_name,
+            actor_telegram_id=admin.telegram_id,
+            action=f"HR пинг/рассылка из Mini App ({kind}, {result['sent_count']}/{result['total_targets']})",
+        )
+        roster = await _build_office_roster_payload(settings, report_service, admin.language)
+        return web.json_response(
+            {"ok": True, "result": result, "office_roster": roster},
+            headers=_no_cache_headers(),
+        )
+
     # ------------------------------------------------------------------
     # Web Admin Panel API (/api/admin/*)
     # ------------------------------------------------------------------
 
     async def api_admin_timesheet(request: web.Request) -> web.Response:
-        _, auth_lang = await _authenticate_admin(request, db, settings)
+        admin_tg_id, auth_lang = await _authenticate_admin(request, db, settings)
+        set_request_activity(
+            request,
+            actor_name="Администратор",
+            actor_telegram_id=admin_tg_id,
+            action="Открыл табель в веб-админке",
+        )
         admin_lang = normalize_lang(request.query.get("lang") or auth_lang)
         now = settings.now()
         today = now.date()
@@ -1690,6 +2025,12 @@ def register_webapp_routes(
         except ValueError as exc:
             return web.json_response({"ok": False, "error": str(exc)}, status=400)
 
+        set_request_activity(
+            request,
+            actor_name="Администратор",
+            actor_telegram_id=admin_tg_id,
+            action=f"Изменил табель: {user.full_name} ({work_date} → {status})",
+        )
         rd = await report_service.timesheet.resolve_user_day(user_id, work_date)
         return web.json_response(
             {
@@ -1767,7 +2108,7 @@ def register_webapp_routes(
 
     async def api_admin_create_user(request: web.Request) -> web.Response:
         body = await _read_json_body(request)
-        _, auth_lang = await _authenticate_admin(request, db, settings, body)
+        admin_tg_id, auth_lang = await _authenticate_admin(request, db, settings, body)
         full_name = " ".join(str(body.get("full_name") or "").split())
         if not _is_valid_full_name(full_name):
             return web.json_response({"ok": False, "error": "Invalid full name"}, status=400)
@@ -1787,6 +2128,12 @@ def register_webapp_routes(
             )
         except ValueError as exc:
             return web.json_response({"ok": False, "error": str(exc)}, status=400)
+        set_request_activity(
+            request,
+            actor_name="Администратор",
+            actor_telegram_id=admin_tg_id,
+            action=f"Добавил сотрудника: {created.full_name}",
+        )
         return web.json_response(
             {
                 "ok": True,
@@ -1807,7 +2154,7 @@ def register_webapp_routes(
 
     async def api_admin_update_start_date(request: web.Request) -> web.Response:
         body = await _read_json_body(request)
-        await _authenticate_admin(request, db, settings, body)
+        admin_tg_id, _ = await _authenticate_admin(request, db, settings, body)
         try:
             user_id = int(body.get("user_id") or 0)
             reg_date = date.fromisoformat(str(body.get("registered_date") or "").strip()).isoformat()
@@ -1816,6 +2163,12 @@ def register_webapp_routes(
         updated = await db.update_user_registered_date(user_id, reg_date)
         if updated is None:
             return web.json_response({"ok": False, "error": "Not found"}, status=404)
+        set_request_activity(
+            request,
+            actor_name="Администратор",
+            actor_telegram_id=admin_tg_id,
+            action=f"Изменил дату старта: {updated.full_name} → {reg_date}",
+        )
         return web.json_response(
             {
                 "ok": True,
@@ -1827,7 +2180,7 @@ def register_webapp_routes(
 
     async def api_admin_rename_user(request: web.Request) -> web.Response:
         body = await _read_json_body(request)
-        await _authenticate_admin(request, db, settings, body)
+        admin_tg_id, _ = await _authenticate_admin(request, db, settings, body)
         try:
             user_id = int(body.get("user_id") or 0)
         except (TypeError, ValueError):
@@ -1838,6 +2191,12 @@ def register_webapp_routes(
         updated = await db.update_user_full_name(user_id, full_name)
         if updated is None:
             return web.json_response({"ok": False, "error": "Not found"}, status=404)
+        set_request_activity(
+            request,
+            actor_name="Администратор",
+            actor_telegram_id=admin_tg_id,
+            action=f"Переименовал сотрудника #{user_id} → {updated.full_name}",
+        )
         return web.json_response({"ok": True, "full_name": updated.full_name})
 
     async def api_admin_delete_user(request: web.Request) -> web.Response:
@@ -1857,10 +2216,16 @@ def register_webapp_routes(
         ok = await db.delete_user(user_id)
         if not ok:
             return web.json_response({"ok": False, "error": "Not found"}, status=404)
+        set_request_activity(
+            request,
+            actor_name="Администратор",
+            actor_telegram_id=admin_tg_id,
+            action=f"Удалил сотрудника: {target.full_name}",
+        )
         return web.json_response({"ok": True})
 
     async def api_admin_export(request: web.Request) -> web.Response:
-        await _authenticate_admin(request, db, settings)
+        admin_tg_id, _ = await _authenticate_admin(request, db, settings)
         fmt = (request.query.get("format") or "detailed").strip().lower()
         if fmt not in ("brief", "detailed"):
             fmt = "detailed"
@@ -1872,6 +2237,7 @@ def register_webapp_routes(
             disposition = "attachment"
         # Все отчёты (Excel и HTML) строго на румынском языке
         report_lang = "ro"
+        export_options = _parse_export_options(request.query)
 
         today = settings.today()
         raw_year = (request.query.get("year") or "").strip()
@@ -1899,6 +2265,13 @@ def register_webapp_routes(
             except ValueError:
                 return web.json_response({"ok": False, "error": "Invalid date"}, status=400)
 
+        set_request_activity(
+            request,
+            actor_name="Администратор",
+            actor_telegram_id=admin_tg_id,
+            action=f"Экспорт отчёта {file_type.upper()} ({fmt}, {start_str}..{end_str})",
+        )
+
         is_full_year = (
             start_str.endswith("-01-01")
             and end_str.endswith("-12-31")
@@ -1912,7 +2285,10 @@ def register_webapp_routes(
 
         if file_type == "html":
             content = await report_service.timesheet.generate_html_report(
-                start_str, end_str, report_format=fmt
+                start_str,
+                end_str,
+                report_format=fmt,
+                options=export_options or None,
             )
             prefix = "tabel_pontaj" if fmt == "brief" else "raport_pontaj_detaliat"
             filename = f"{prefix}_{suffix}.html"
@@ -1928,12 +2304,18 @@ def register_webapp_routes(
 
         if fmt == "detailed":
             content = await report_service.timesheet.generate_detailed_hourly_excel(
-                start_str, end_str, lang=report_lang
+                start_str,
+                end_str,
+                lang=report_lang,
+                options=export_options or None,
             )
             prefix = "raport_ore_detaliat"
         else:
             content = await report_service.timesheet.generate_brief_timesheet_excel(
-                start_str, end_str, lang=report_lang
+                start_str,
+                end_str,
+                lang=report_lang,
+                options=export_options or None,
             )
             prefix = "tabel_pontaj"
 
@@ -1981,6 +2363,12 @@ def register_webapp_routes(
         except ValueError as exc:
             return web.json_response({"ok": False, "error": str(exc)}, status=400)
 
+        set_request_activity(
+            request,
+            actor_name="Администратор",
+            actor_telegram_id=admin_tg_id,
+            action=f"Админ ({action}) присутствие: {target.full_name} ({dep_time})",
+        )
         return web.json_response(
             {"ok": True, "user_id": target.id, "action": action, "departure_time": dep_time},
             headers=_no_cache_headers(),
@@ -2003,6 +2391,12 @@ def register_webapp_routes(
         except ValueError as exc:
             return web.json_response({"ok": False, "error": str(exc)}, status=400)
 
+        set_request_activity(
+            request,
+            actor_name="Администратор",
+            actor_telegram_id=admin_tg_id,
+            action=f"Админ снял присутствие у всех ({len(cleared)} сотр., {dep_time})",
+        )
         return web.json_response(
             {
                 "ok": True,
@@ -2040,6 +2434,69 @@ def register_webapp_routes(
             return web.json_response({"ok": False, "error": str(exc)}, status=400)
         return web.json_response({"ok": True, "auto_clear": cfg}, headers=_no_cache_headers())
 
+    async def api_admin_broadcast(request: web.Request) -> web.Response:
+        body = await _read_json_body(request)
+        admin_tg_id, _ = await _authenticate_admin(request, db, settings, body)
+        admin_user = await db.get_user_by_telegram_id(admin_tg_id) if admin_tg_id else None
+        sender_name = admin_user.full_name if admin_user else "HR"
+
+        kind = str(body.get("kind") or "message").strip().lower()
+        audience = str(body.get("audience") or "all").strip().lower()
+        message_text = str(body.get("message") or "").strip()
+        raw_uids = body.get("user_ids")
+        user_ids: list[int] | None = None
+        if isinstance(raw_uids, list):
+            user_ids = [int(x) for x in raw_uids if str(x).isdigit()]
+        device_label = parse_device_label(
+            request.headers.get("User-Agent", ""),
+            request.headers.get("X-Client-Device", ""),
+        )
+        try:
+            result = await send_hr_broadcast(
+                bot,
+                db,
+                report_service,
+                settings,
+                sender_telegram_id=admin_tg_id,
+                sender_name=sender_name,
+                kind=kind,
+                audience=audience,
+                message_text=message_text,
+                user_ids=user_ids,
+                device_label=device_label,
+            )
+        except ValueError as exc:
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
+
+        set_request_activity(
+            request,
+            actor_name=sender_name,
+            actor_telegram_id=admin_tg_id,
+            action=f"HR рассылка ({kind}, {audience}): {result['sent_count']}/{result['total_targets']}",
+        )
+        return web.json_response({"ok": True, "result": result}, headers=_no_cache_headers())
+
+    async def api_admin_broadcast_history(request: web.Request) -> web.Response:
+        await _authenticate_admin(request, db, settings)
+        try:
+            limit = max(1, min(50, int(request.query.get("limit") or 25)))
+        except ValueError:
+            limit = 25
+        notifications = await db.list_hr_notifications(limit=limit)
+        return web.json_response(
+            {"ok": True, "notifications": notifications},
+            headers=_no_cache_headers(),
+        )
+
+    async def api_admin_activity(request: web.Request) -> web.Response:
+        await _authenticate_admin(request, db, settings)
+        try:
+            limit = max(1, min(200, int(request.query.get("limit") or 100)))
+        except ValueError:
+            limit = 100
+        logs = await db.list_activity_logs(limit=limit)
+        return web.json_response({"ok": True, "logs": logs}, headers=_no_cache_headers())
+
     # Employee routes
     app.router.add_post("/api/webapp/state", api_state)
     app.router.add_post("/api/webapp/register", api_register)
@@ -2060,6 +2517,7 @@ def register_webapp_routes(
     app.router.add_post("/api/webapp/admin/clear-presence", api_admin_webapp_clear_presence)
     app.router.add_post("/api/webapp/admin/clear-all-presence", api_admin_webapp_clear_all_presence)
     app.router.add_post("/api/webapp/admin/auto-clear", api_admin_webapp_auto_clear)
+    app.router.add_post("/api/webapp/admin/broadcast", api_admin_webapp_broadcast)
 
     # Admin Web Panel routes
     app.router.add_get("/api/admin/timesheet", api_admin_timesheet)
@@ -2075,4 +2533,7 @@ def register_webapp_routes(
     app.router.add_post("/api/admin/presence/clear-all", api_admin_clear_all_presence)
     app.router.add_get("/api/admin/auto-clear", api_admin_auto_clear)
     app.router.add_post("/api/admin/auto-clear", api_admin_auto_clear)
+    app.router.add_post("/api/admin/broadcast", api_admin_broadcast)
+    app.router.add_get("/api/admin/broadcast/history", api_admin_broadcast_history)
+    app.router.add_get("/api/admin/activity", api_admin_activity)
     app.router.add_get("/api/admin/export", api_admin_export)

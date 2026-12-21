@@ -320,6 +320,39 @@
       exitBusinessTag: "0ч вычет",
       exitPersonalTag: "вычет",
 
+      homeKpiHoursLbl: "Часы",
+      homeKpiDaysLbl: "Офис / Уд.",
+      homeKpiDaysSub: "дней",
+      homeKpiDeductLbl: "Вычеты",
+      homeKpiDeductSub: "личные",
+      homeKpiExtraLbl: "Extra",
+      homeKpiExtraSub: "сверх нормы",
+      homeKpiTodayFmt: "сегодня: {v}",
+      todayExitsEmpty: "Выходов сегодня не было",
+      assistantExamplesAria: "Быстрые команды",
+      btnRosterBroadcast: "📣 Написать / Пинг",
+      rosterPingBtn: "🔔",
+      admBcTitle: "📣 Сообщение / Пинг",
+      admBcSub: "Отправится сотрудникам через Telegram-бота",
+      lblAdmBcKind: "Тип",
+      lblAdmBcAudience: "Кому",
+      lblAdmBcMessage: "Текст",
+      admBcMessagePh: "Введите текст сообщения...",
+      admBcKindMsg: "💬 Сообщение",
+      admBcKindIn: "🔔 Приход",
+      admBcKindOut: "🌙 Уход",
+      admBcKindAck: "✅ Подтв.",
+      admBcAudAll: "Все",
+      admBcAudNotIn: "Не отметились",
+      admBcAudOffice: "В офисе",
+      admBcAudRemote: "Удалённо",
+      admBcAudOut: "Вышли",
+      btnSubmitAdmBc: "📨 Отправить",
+      admBcTplIn: "Доброе утро! Пожалуйста, отметьте приход в офис или работу удалённо.",
+      admBcTplOut: "Рабочий день завершается. Вы ещё работаете или уже ушли?",
+      admBcTplAck: "Пожалуйста, подтвердите ознакомление с сообщением.",
+      admBcErrEmpty: "Введите текст сообщения",
+      admBcSentToast: "Отправлено: {sent}/{total}",
       unitH: "ч",
       unitMin: "мин",
       presets: ["30м", "1ч", "1.5ч", "2ч", "3ч"],
@@ -658,6 +691,39 @@
       exitBusinessTag: "0h deducere",
       exitPersonalTag: "deducere",
 
+      homeKpiHoursLbl: "Ore",
+      homeKpiDaysLbl: "Oficiu / Dist.",
+      homeKpiDaysSub: "zile",
+      homeKpiDeductLbl: "Deduceri",
+      homeKpiDeductSub: "personale",
+      homeKpiExtraLbl: "Extra",
+      homeKpiExtraSub: "peste normă",
+      homeKpiTodayFmt: "azi: {v}",
+      todayExitsEmpty: "Nu au fost ieșiri astăzi",
+      assistantExamplesAria: "Comenzi rapide",
+      btnRosterBroadcast: "📣 Mesaj / Ping",
+      rosterPingBtn: "🔔",
+      admBcTitle: "📣 Mesaj / Ping",
+      admBcSub: "Se trimite angajaților prin botul Telegram",
+      lblAdmBcKind: "Tip",
+      lblAdmBcAudience: "Către",
+      lblAdmBcMessage: "Text",
+      admBcMessagePh: "Introduceți textul mesajului...",
+      admBcKindMsg: "💬 Mesaj",
+      admBcKindIn: "🔔 Sosire",
+      admBcKindOut: "🌙 Plecare",
+      admBcKindAck: "✅ Confirm.",
+      admBcAudAll: "Toți",
+      admBcAudNotIn: "Nemarcați",
+      admBcAudOffice: "În oficiu",
+      admBcAudRemote: "Distanță",
+      admBcAudOut: "Ieșiți",
+      btnSubmitAdmBc: "📨 Trimite",
+      admBcTplIn: "Bună dimineața! Vă rugăm să marcați sosirea la oficiu sau munca la distanță.",
+      admBcTplOut: "Ziua de lucru se încheie. Mai lucrați sau ați plecat deja?",
+      admBcTplAck: "Vă rugăm să confirmați citirea mesajului.",
+      admBcErrEmpty: "Introduceți textul mesajului",
+      admBcSentToast: "Trimis: {sent}/{total}",
       unitH: "h",
       unitMin: "min",
       presets: ["30m", "1h", "1.5h", "2h", "3h"],
@@ -996,6 +1062,39 @@
       exitBusinessTag: "0h ded.",
       exitPersonalTag: "deducted",
 
+      homeKpiHoursLbl: "Hours",
+      homeKpiDaysLbl: "Office / Rem.",
+      homeKpiDaysSub: "days",
+      homeKpiDeductLbl: "Deducted",
+      homeKpiDeductSub: "personal",
+      homeKpiExtraLbl: "Extra",
+      homeKpiExtraSub: "over norm",
+      homeKpiTodayFmt: "today: {v}",
+      todayExitsEmpty: "No exits today",
+      assistantExamplesAria: "Quick commands",
+      btnRosterBroadcast: "📣 Message / Ping",
+      rosterPingBtn: "🔔",
+      admBcTitle: "📣 Message / Ping",
+      admBcSub: "Sent to employees via the Telegram bot",
+      lblAdmBcKind: "Type",
+      lblAdmBcAudience: "To",
+      lblAdmBcMessage: "Text",
+      admBcMessagePh: "Enter message text...",
+      admBcKindMsg: "💬 Message",
+      admBcKindIn: "🔔 Check-in",
+      admBcKindOut: "🌙 Check-out",
+      admBcKindAck: "✅ Confirm",
+      admBcAudAll: "All",
+      admBcAudNotIn: "Not checked in",
+      admBcAudOffice: "In office",
+      admBcAudRemote: "Remote",
+      admBcAudOut: "Out now",
+      btnSubmitAdmBc: "📨 Send",
+      admBcTplIn: "Good morning! Please mark your office check-in or remote work.",
+      admBcTplOut: "The workday is ending. Are you still working or have you left?",
+      admBcTplAck: "Please confirm you read this message.",
+      admBcErrEmpty: "Enter message text",
+      admBcSentToast: "Sent: {sent}/{total}",
       unitH: "h",
       unitMin: "min",
       presets: ["30m", "1h", "1.5h", "2h", "3h"],
@@ -1063,6 +1162,10 @@
     // Admin clear presence (single) & auto-clear schedule sheets
     admClearUser: null,
     admClearTime: "18:00",
+    assistantExamplesOpen: null,
+    admBcKind: "message",
+    admBcAudience: "all",
+    admBcTargetUser: null,
     admAutoClearEnabled: true,
     admAutoClearTime: "22:00",
     admAutoClearScope: "all", // all | selected
@@ -1427,6 +1530,28 @@
     else applyTheme("dark", false);
   }
 
+  function getClientDeviceHeader() {
+    const w = window.innerWidth || screen.width || 0;
+    const h = window.innerHeight || screen.height || 0;
+    const tgPlat = tg && tg.platform && tg.platform !== "unknown" ? `TG ${tg.platform}` : "Web";
+    const tgVer = tg && tg.version ? ` ${tg.version}` : "";
+    return `${tgPlat}${tgVer} | ${w}x${h}`;
+  }
+
+  function syncViewportMetrics() {
+    const root = document.documentElement;
+    const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight || 0;
+    if (vh > 0) root.style.setProperty("--app-vh", `${Math.round(vh)}px`);
+    const safeTop =
+      ((tg && tg.safeAreaInset && Number(tg.safeAreaInset.top)) || 0) +
+      ((tg && tg.contentSafeAreaInset && Number(tg.contentSafeAreaInset.top)) || 0);
+    const safeBottom =
+      ((tg && tg.safeAreaInset && Number(tg.safeAreaInset.bottom)) || 0) +
+      ((tg && tg.contentSafeAreaInset && Number(tg.contentSafeAreaInset.bottom)) || 0);
+    if (safeTop > 0) root.style.setProperty("--tg-safe-top", `${Math.round(safeTop)}px`);
+    if (safeBottom > 0) root.style.setProperty("--tg-safe-bottom", `${Math.round(safeBottom)}px`);
+  }
+
   async function apiCall(endpoint, body = {}, timeoutMs = 20000) {
     if (!INIT_DATA) {
       throw new Error(tr("tgOnlyTitle"));
@@ -1437,7 +1562,11 @@
     try {
       res = await fetch(`/api/webapp/${endpoint}`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-Telegram-Init-Data": INIT_DATA },
+        headers: {
+          "Content-Type": "application/json",
+          "X-Telegram-Init-Data": INIT_DATA,
+          "X-Client-Device": getClientDeviceHeader(),
+        },
         body: JSON.stringify(body),
         signal: controller ? controller.signal : undefined,
       });
@@ -1603,6 +1732,34 @@
     set("subExit", "subExit");
     set("lblTodayExits", "lblTodayExits");
     set("todayExitsDesc", "todayExitsDesc");
+    set("homeKpiHoursLbl", "homeKpiHoursLbl");
+    set("homeKpiDaysLbl", "homeKpiDaysLbl");
+    set("homeKpiDaysSub", "homeKpiDaysSub");
+    set("homeKpiDeductLbl", "homeKpiDeductLbl");
+    set("homeKpiDeductSub", "homeKpiDeductSub");
+    set("homeKpiExtraLbl", "homeKpiExtraLbl");
+    set("homeKpiExtraSub", "homeKpiExtraSub");
+    if ($("btnToggleExamples")) {
+      $("btnToggleExamples").setAttribute("aria-label", tr("assistantExamplesAria"));
+      $("btnToggleExamples").title = tr("assistantExamplesAria");
+    }
+    set("btnRosterBroadcastText", "btnRosterBroadcast");
+    set("admBcTitle", "admBcTitle");
+    set("admBcSub", "admBcSub");
+    set("lblAdmBcKind", "lblAdmBcKind");
+    set("lblAdmBcAudience", "lblAdmBcAudience");
+    set("lblAdmBcMessage", "lblAdmBcMessage");
+    if ($("admBcMessage")) $("admBcMessage").placeholder = tr("admBcMessagePh");
+    set("admBcKindMsg", "admBcKindMsg");
+    set("admBcKindIn", "admBcKindIn");
+    set("admBcKindOut", "admBcKindOut");
+    set("admBcKindAck", "admBcKindAck");
+    set("admBcAudAll", "admBcAudAll");
+    set("admBcAudNotIn", "admBcAudNotIn");
+    set("admBcAudOffice", "admBcAudOffice");
+    set("admBcAudRemote", "admBcAudRemote");
+    set("admBcAudOut", "admBcAudOut");
+    set("btnSubmitAdminBroadcastText", "btnSubmitAdmBc");
     set("lblMyLeavesTitle", "lblMyLeavesTitle");
     set("myLeavesDesc", "myLeavesDesc");
     set("calGridHint", "calGridHint");
@@ -1838,12 +1995,46 @@
       openCard.classList.add("hidden");
     }
 
-    // Today exits list
+    // Compact exact KPI summary strip (#homeCompactStats)
+    const mSum = state.data?.month?.summary || {};
+    const hVal = $("homeKpiHours");
+    const hSub = $("homeKpiTodaySub");
+    const dVal = $("homeKpiDays");
+    const dedVal = $("homeKpiDeduct");
+    const exVal = $("homeKpiExtra");
+    if (hVal) {
+      hVal.textContent = mSum.exact_worked_hm || `${mSum.attended_hours_str ?? 0} ${tr("unitH")}`;
+    }
+    if (hSub) {
+      const tdStr = today.exact_worked_hm || `${today.worked_hours_str ?? 0} ${tr("unitH")}`;
+      hSub.textContent = tr("homeKpiTodayFmt", { v: tdStr });
+    }
+    if (dVal) {
+      dVal.textContent = `${mSum.attended_office_days ?? 0} / ${mSum.attended_remote_days ?? 0}`;
+    }
+    if (dedVal) {
+      dedVal.textContent = mSum.deducted_hm || `${mSum.deducted_hours ?? 0} ${tr("unitH")}`;
+    }
+    if (exVal) {
+      exVal.textContent = mSum.extra_hm || `+0 ${tr("unitH")}`;
+    }
+
+    // Today exits list (always compact structured header with count pill)
     const exitsCard = $("todayExitsCard");
     const exitsList = $("todayExitsList");
+    const exitsCnt = $("todayExitsCount");
+    const exitsDesc = $("todayExitsDesc");
     exitsList.textContent = "";
     const exits = today.exits || [];
-    exitsCard.classList.toggle("hidden", exits.length === 0);
+    if (exitsCard) exitsCard.classList.remove("hidden");
+    if (exitsCnt) exitsCnt.textContent = String(exits.length);
+    if (exitsDesc) exitsDesc.classList.toggle("hidden", exits.length === 0);
+    if (exits.length === 0) {
+      const emptyLine = document.createElement("p");
+      emptyLine.className = "today-exits-empty";
+      emptyLine.textContent = tr("todayExitsEmpty");
+      exitsList.appendChild(emptyLine);
+    }
 
     for (const ex of exits) {
       const row = document.createElement("div");
@@ -2007,7 +2198,7 @@
       ? tr("attendedSubPast", { factH: factHoursStr, total: totalWorkdays })
       : tr("attendedSubCurrent", { factH: factHoursStr, planD: planOfficeDays, planH: planHoursStr });
 
-    $("kpiValHours").textContent = `${planHoursStr}${tr("unitH")}`;
+    $("kpiValHours").textContent = sum.exact_worked_hm || `${planHoursStr}${tr("unitH")}`;
     $("kpiValConcediu").textContent = String(sum.concediu_days ?? 0);
     $("kpiValMedical").textContent = String(sum.medical_days ?? 0);
     $("kpiValRemote").textContent = String(sum.remote_days ?? 0);
@@ -2580,6 +2771,18 @@
         btnRow.appendChild(restoreBtn);
       }
 
+      if (emp.is_linked && emp.telegram_id != null) {
+        const pingBtn = document.createElement("button");
+        pingBtn.type = "button";
+        pingBtn.className = "roster-ping-btn";
+        pingBtn.dataset.empId = String(emp.id);
+        pingBtn.title = tr("admBcTitle");
+        pingBtn.setAttribute("aria-label", tr("admBcTitle"));
+        pingBtn.textContent = tr("rosterPingBtn");
+        pingBtn.addEventListener("click", () => openAdminBroadcastSheet(emp));
+        btnRow.appendChild(pingBtn);
+      }
+
       rightCol.appendChild(stBadge);
       rightCol.appendChild(btnRow);
 
@@ -2890,8 +3093,9 @@
         : "0";
     }
     if ($("profValDeductedMonth")) {
-      const dedMin = Number(pstats.month_deducted_minutes || 0);
-      $("profValDeductedMonth").textContent = dedMin > 0 ? fmtDur(dedMin) : `0 ${tr("unitH")}`;
+      const mSum = state.data?.month?.summary || {};
+      const dedMin = Number(pstats.month_deducted_minutes ?? mSum.deducted_minutes ?? 0);
+      $("profValDeductedMonth").textContent = mSum.deducted_hm || (dedMin > 0 ? fmtDur(dedMin) : `0 ${tr("unitH")}`);
     }
     const yearNum = pstats.year || new Date().getFullYear();
     if ($("profLblYearTotals")) {
@@ -3012,6 +3216,34 @@
     if (clockSpan) {
       if (clockSpan.textContent !== hms) clockSpan.textContent = hms;
       clockSpan.classList.toggle("is-paused", live.isPaused);
+    }
+
+    const liveTodayMin = Math.max(0, Math.floor((live.elapsedSec || 0) / 60));
+    const fmtCompactHm = (mins) => {
+      const mTotal = Math.max(0, Math.floor(mins));
+      const hh = Math.floor(mTotal / 60);
+      const mm = mTotal % 60;
+      const hu = tr("unitH");
+      const mu = state.lang === "ru" ? "м" : "m";
+      if (hh === 0) return mm > 0 ? `${mm} ${mu}` : `0 ${hu}`;
+      if (mm === 0) return `${hh} ${hu}`;
+      return `${hh}${hu} ${String(mm).padStart(2, "0")}${mu}`;
+    };
+    const mObj = state.data?.month;
+    const todayIso = state.data?.schedule?.today_date || "";
+    const isCurrentMonth = mObj && todayIso && mObj.ym === todayIso.slice(0, 7);
+    if (isCurrentMonth && mObj.summary && typeof mObj.summary.completed_past_worked_minutes === "number") {
+      const totalExactMin = mObj.summary.completed_past_worked_minutes + liveTodayMin;
+      const hEl = $("homeKpiHours");
+      if (hEl) {
+        const nextH = fmtCompactHm(totalExactMin);
+        if (hEl.textContent !== nextH) hEl.textContent = nextH;
+      }
+      const subTodayEl = $("homeKpiTodaySub");
+      if (subTodayEl) {
+        const nextTd = tr("homeKpiTodayFmt", { v: fmtCompactHm(liveTodayMin) });
+        if (subTodayEl.textContent !== nextTd) subTodayEl.textContent = nextTd;
+      }
     }
 
     if (subEl) {
@@ -3568,6 +3800,14 @@
   // =========================================================================
   // Smart Assistant Bottom Sheet
   // =========================================================================
+  function syncAssistantExamplesVisibility() {
+    const wrap = $("assistantExamples");
+    if (!wrap) return;
+    const hasMsgs = state.assistantHistory.some((m) => m.role === "user" || m.role === "bot");
+    const show = state.assistantExamplesOpen === null ? !hasMsgs : Boolean(state.assistantExamplesOpen);
+    wrap.classList.toggle("collapsed", !show);
+  }
+
   function renderAssistantExamples() {
     const wrap = $("assistantExamples");
     if (!wrap) return;
@@ -3585,6 +3825,7 @@
       });
       wrap.appendChild(chip);
     }
+    syncAssistantExamplesVisibility();
   }
 
   function renderAssistantMessages() {
@@ -3620,6 +3861,70 @@
       box.appendChild(bubble);
     }
     box.scrollTop = box.scrollHeight;
+    syncAssistantExamplesVisibility();
+  }
+
+  function syncAdminBroadcastUI() {
+    document.querySelectorAll("#admBcKindGroup .adm-bc-chip").forEach((b) => {
+      b.classList.toggle("active", b.dataset.bcKind === state.admBcKind);
+    });
+    document.querySelectorAll("#admBcAudienceGroup .adm-bc-chip").forEach((b) => {
+      b.classList.toggle("active", b.dataset.bcAud === state.admBcAudience);
+    });
+    const isSingle = Boolean(state.admBcTargetUser);
+    $("admBcAudienceField")?.classList.toggle("hidden", isSingle);
+    $("admBcTargetEmpBox")?.classList.toggle("hidden", !isSingle);
+    if (isSingle && $("admBcTargetEmpName")) {
+      $("admBcTargetEmpName").textContent = `👤 ${state.admBcTargetUser.full_name}`;
+    }
+  }
+
+  function openAdminBroadcastSheet(emp = null) {
+    if (!state.data?.user?.is_admin) return;
+    state.admBcTargetUser = emp ? { id: emp.id, full_name: emp.full_name } : null;
+    state.admBcKind = emp ? "ping_checkin" : "message";
+    state.admBcAudience = emp ? "selected" : "all";
+    const inp = $("admBcMessage");
+    if (inp) {
+      inp.value = emp ? tr("admBcTplIn") : "";
+    }
+    syncAdminBroadcastUI();
+    openSheet("adminBroadcastSheet");
+  }
+
+  async function submitAdminBroadcast() {
+    if (state.busy) return;
+    const msg = ($("admBcMessage")?.value || "").trim();
+    if (state.admBcKind === "message" && !msg) {
+      showToast(tr("admBcErrEmpty"), "error");
+      return;
+    }
+    const body = {
+      kind: state.admBcKind,
+      audience: state.admBcTargetUser ? "selected" : state.admBcAudience,
+      message: msg,
+    };
+    if (state.admBcTargetUser) {
+      body.user_ids = [Number(state.admBcTargetUser.id)];
+    }
+    state.busy = true;
+    const btn = $("btnSubmitAdminBroadcast");
+    if (btn) btn.disabled = true;
+    try {
+      const res = await apiCall("admin/broadcast", body);
+      if (res.office_roster) {
+        state.data.office_roster = res.office_roster;
+        renderOfficeRoster();
+      }
+      const r = res.result || {};
+      closeAllSheets(false);
+      showToast(tr("admBcSentToast", { sent: r.sent_count || 0, total: r.total_targets || 0 }), "success");
+    } catch (err) {
+      showToast((err && err.message) || tr("toastNetError"), "error");
+    } finally {
+      state.busy = false;
+      if (btn) btn.disabled = false;
+    }
   }
 
   async function handleAssistantClear() {
@@ -5050,6 +5355,39 @@
 
     $("btnRosterClearAll")?.addEventListener("click", handleRosterClearAll);
     $("btnRosterAutoClear")?.addEventListener("click", openAdminAutoClearSheet);
+    $("btnRosterBroadcast")?.addEventListener("click", () => openAdminBroadcastSheet(null));
+    $("btnToggleExamples")?.addEventListener("click", () => {
+      const wrap = $("assistantExamples");
+      const currentlyHidden = wrap ? wrap.classList.contains("collapsed") : true;
+      state.assistantExamplesOpen = currentlyHidden;
+      syncAssistantExamplesVisibility();
+    });
+    document.querySelectorAll("#admBcKindGroup .adm-bc-chip").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextKind = btn.dataset.bcKind || "message";
+        state.admBcKind = nextKind;
+        const inp = $("admBcMessage");
+        if (inp) {
+          const tplMap = {
+            ping_checkin: tr("admBcTplIn"),
+            ping_checkout: tr("admBcTplOut"),
+            ack_request: tr("admBcTplAck"),
+          };
+          const allTpls = Object.values(tplMap);
+          if (!inp.value.trim() || allTpls.includes(inp.value.trim())) {
+            inp.value = tplMap[nextKind] || "";
+          }
+        }
+        syncAdminBroadcastUI();
+      });
+    });
+    document.querySelectorAll("#admBcAudienceGroup .adm-bc-chip").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.admBcAudience = btn.dataset.bcAud || "all";
+        syncAdminBroadcastUI();
+      });
+    });
+    $("btnSubmitAdminBroadcast")?.addEventListener("click", submitAdminBroadcast);
 
     // Admin Clear Single Employee Sheet controls
     $("admClearOneTime")?.addEventListener("input", (e) => {
@@ -5396,7 +5734,21 @@
   }
 
   async function bootstrap() {
-    if (tg) { try { tg.ready(); tg.expand(); } catch (_) {} }
+    if (tg) {
+      try { tg.ready(); tg.expand(); } catch (_) {}
+      if (typeof tg.onEvent === "function") {
+        try {
+          tg.onEvent("viewportChanged", syncViewportMetrics);
+          tg.onEvent("safeAreaChanged", syncViewportMetrics);
+          tg.onEvent("contentSafeAreaChanged", syncViewportMetrics);
+        } catch (_) {}
+      }
+    }
+    syncViewportMetrics();
+    window.addEventListener("resize", syncViewportMetrics);
+    if (window.visualViewport && typeof window.visualViewport.addEventListener === "function") {
+      window.visualViewport.addEventListener("resize", syncViewportMetrics);
+    }
     initTheme();
     bindEvents();
     applyStaticTranslations();

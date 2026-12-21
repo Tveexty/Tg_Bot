@@ -77,6 +77,9 @@ class UserStates(StatesGroup):
     waiting_personal_now_comment = State()
     waiting_personal_custom_duration = State()
 
+    # Ответ сотрудника на сообщение / пинг от HR
+    waiting_hr_reply = State()
+
 
 def _is_valid_full_name(text: str) -> bool:
     cleaned = " ".join(text.split())
@@ -1888,6 +1891,252 @@ async def handle_voice_assistant_command(
             transcript=html.escape(transcript),
             reply=html.escape(result["reply"]),
         ),
+        reply_markup=kb,
+    )
+
+
+async def _notify_hr_sender(
+    bot,
+    db: Database,
+    settings: Settings,
+    sender_telegram_id: int | None,
+    html_text: str,
+) -> None:
+    if bot is None:
+        return
+    recipients: set[int] = set()
+    if sender_telegram_id:
+        recipients.add(int(sender_telegram_id))
+    else:
+        recipients.update(int(aid) for aid in settings.admin_ids)
+    for chat_id in recipients:
+        with contextlib.suppress(Exception):
+            await bot.send_message(chat_id=chat_id, text=html_text)
+
+
+@router.callback_query(F.data.startswith("hr_ack:"))
+async def cb_hr_ack(
+    callback: CallbackQuery,
+    db: Database,
+    settings: Settings,
+) -> None:
+    if callback.from_user is None:
+        return
+    try:
+        delivery_id = int((callback.data or "").split(":", 1)[1])
+    except (IndexError, ValueError):
+        await callback.answer("Invalid", show_alert=True)
+        return
+    deliv = await db.get_hr_delivery_by_id(delivery_id)
+    user = await _get_registered_user(callback.from_user.id, db)
+    if deliv is None or user is None or int(deliv["user_id"]) != user.id:
+        lang = user.language if user else detect_lang(callback.from_user.language_code)
+        await callback.answer(t("hr_delivery_not_found", lang), show_alert=True)
+        return
+    now_hm = settings.now().strftime("%H:%M")
+    await db.record_hr_delivery_response(
+        delivery_id,
+        status="acked",
+        response_action="ack",
+        response_text="",
+    )
+    badge = t("hr_acked_badge", user.language, time=now_hm)
+    if callback.message is not None:
+        orig_text = callback.message.html_text or callback.message.text or ""
+        with contextlib.suppress(Exception):
+            await callback.message.edit_text(f"{orig_text}\n\n{badge}")
+    await _notify_hr_sender(
+        callback.bot,
+        db,
+        settings,
+        deliv.get("sender_telegram_id"),
+        t(
+            "hr_admin_action_fwd",
+            "ru",
+            name=html.escape(user.full_name),
+            action=f"✅ Подтвердил(а) сообщение в {now_hm}",
+        ),
+    )
+    await callback.answer("✅")
+
+
+@router.callback_query(F.data.startswith("hr_act:"))
+async def cb_hr_action(
+    callback: CallbackQuery,
+    db: Database,
+    settings: Settings,
+) -> None:
+    if callback.from_user is None:
+        return
+    parts = (callback.data or "").split(":")
+    if len(parts) < 3:
+        await callback.answer("Invalid", show_alert=True)
+        return
+    try:
+        delivery_id = int(parts[1])
+    except ValueError:
+        await callback.answer("Invalid", show_alert=True)
+        return
+    action = parts[2].strip().lower()
+    deliv = await db.get_hr_delivery_by_id(delivery_id)
+    user = await _get_registered_user(callback.from_user.id, db)
+    if deliv is None or user is None or int(deliv["user_id"]) != user.id:
+        lang = user.language if user else detect_lang(callback.from_user.language_code)
+        await callback.answer(t("hr_delivery_not_found", lang), show_alert=True)
+        return
+
+    now_dt = settings.now()
+    today_str = now_dt.date().isoformat()
+    now_hm = now_dt.strftime("%H:%M")
+    status_line = ""
+    admin_action_text = ""
+
+    try:
+        if action == "checkin":
+            await db.record_arrival(
+                user.id,
+                today_str,
+                arrival_time=now_hm,
+                marked_by="self",
+                actor_telegram_id=user.telegram_id,
+                now=now_dt,
+            )
+            status_line = t("hr_act_checkin_done", user.language, time=now_hm)
+            admin_action_text = f"отметился(лась) в офисе ({now_hm})"
+        elif action == "remote":
+            await db.record_leave_or_remote(
+                user.id,
+                event_type="remote",
+                start_date=today_str,
+                end_date=today_str,
+                comment="HR ping",
+                actor_telegram_id=user.telegram_id,
+            )
+            status_line = t("hr_act_remote_done", user.language)
+            admin_action_text = f"работает удалённо ({now_hm})"
+        elif action == "checkout":
+            await db.record_departure(
+                user.id,
+                today_str,
+                departure_time=now_hm,
+                marked_by="self",
+                actor_telegram_id=user.telegram_id,
+                now=now_dt,
+            )
+            status_line = t("hr_act_checkout_done", user.language, time=now_hm)
+            admin_action_text = f"завершил(а) день ({now_hm})"
+        elif action == "return_office":
+            open_ex = await db.get_open_office_exit(user.id)
+            if open_ex is not None:
+                await db.close_open_office_exit(user.id, exit_id=open_ex.id, now=now_dt)
+            status_line = t("hr_act_return_done", user.language, time=now_hm)
+            admin_action_text = f"вернулся(лась) в офис ({now_hm})"
+        else:
+            action = "still_working"
+            status_line = t("hr_act_still_working_done", user.language, time=now_hm)
+            admin_action_text = f"подтвердил(а), что ещё работает ({now_hm})"
+    except Exception as exc:
+        logger.warning("HR action '%s' failed for user %s: %s", action, user.id, exc)
+        await callback.answer(str(exc)[:180], show_alert=True)
+        return
+
+    await db.record_hr_delivery_response(
+        delivery_id,
+        status="acked",
+        response_action=action,
+        response_text=status_line,
+    )
+    if callback.message is not None:
+        orig_text = callback.message.html_text or callback.message.text or ""
+        with contextlib.suppress(Exception):
+            await callback.message.edit_text(f"{orig_text}\n\n<b>{html.escape(status_line)}</b>")
+    await _notify_hr_sender(
+        callback.bot,
+        db,
+        settings,
+        deliv.get("sender_telegram_id"),
+        t(
+            "hr_admin_action_fwd",
+            "ru",
+            name=html.escape(user.full_name),
+            action=html.escape(admin_action_text),
+        ),
+    )
+    await callback.answer(status_line[:180])
+
+
+@router.callback_query(F.data.startswith("hr_reply:"))
+async def cb_hr_reply_start(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+) -> None:
+    if callback.from_user is None:
+        return
+    try:
+        delivery_id = int((callback.data or "").split(":", 1)[1])
+    except (IndexError, ValueError):
+        await callback.answer("Invalid", show_alert=True)
+        return
+    deliv = await db.get_hr_delivery_by_id(delivery_id)
+    user = await _get_registered_user(callback.from_user.id, db)
+    if deliv is None or user is None or int(deliv["user_id"]) != user.id:
+        lang = user.language if user else detect_lang(callback.from_user.language_code)
+        await callback.answer(t("hr_delivery_not_found", lang), show_alert=True)
+        return
+    await state.set_state(UserStates.waiting_hr_reply)
+    await state.update_data(hr_reply_delivery_id=delivery_id)
+    if callback.message is not None:
+        await callback.message.answer(
+            t("hr_reply_prompt", user.language),
+            reply_markup=cancel_input_keyboard(user.language, callback_data="usr:home"),
+        )
+    await callback.answer()
+
+
+@router.message(UserStates.waiting_hr_reply, F.text, ~F.text.startswith("/"))
+async def handle_hr_reply_text(
+    message: Message,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    if message.from_user is None or not message.text:
+        return
+    user = await _get_registered_user(message.from_user.id, db)
+    if user is None:
+        await state.clear()
+        await _send_unregistered_prompt(message, state, db)
+        return
+    data = await state.get_data()
+    delivery_id = int(data.get("hr_reply_delivery_id") or 0)
+    await state.clear()
+
+    reply_text = message.text.strip()[:1000]
+    deliv = await db.record_hr_delivery_response(
+        delivery_id,
+        status="replied",
+        response_action="reply",
+        response_text=reply_text,
+    ) if delivery_id > 0 else None
+
+    await _notify_hr_sender(
+        message.bot,
+        db,
+        settings,
+        deliv.get("sender_telegram_id") if deliv else None,
+        t(
+            "hr_admin_reply_fwd",
+            "ru",
+            name=html.escape(user.full_name),
+            text=html.escape(reply_text),
+        ),
+    )
+    kb = await _build_user_menu(user, db)
+    await _reply_clean(
+        message,
+        db,
+        t("hr_reply_sent", user.language),
         reply_markup=kb,
     )
 

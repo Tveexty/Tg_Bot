@@ -520,11 +520,19 @@ class TimesheetService:
         end_date: str,
         *,
         report_format: str = "detailed",
+        options: dict[str, Any] | None = None,
     ) -> bytes:
         """Генерирует автономный интерактивный многостраничный HTML-отчёт строго на румынском языке."""
         from services.html_report import build_romanian_html_report
 
         users, dates, matrix, leaves, exits = await self.resolve_period(start_date, end_date)
+        opts = options or {}
+        emp_ids = opts.get("employee_ids")
+        if emp_ids:
+            id_set = {int(x) for x in emp_ids}
+            users = [u for u in users if u.id in id_set]
+            leaves = [lv for lv in leaves if lv.user_id in id_set]
+            exits = [ex for ex in exits if ex.user_id in id_set]
         return build_romanian_html_report(
             start_date=start_date,
             end_date=end_date,
@@ -536,6 +544,7 @@ class TimesheetService:
             settings=self.settings,
             report_format=report_format,
             now=self.settings.now(),
+            options=opts,
         )
 
     # ------------------------------------------------------------------
@@ -757,24 +766,35 @@ class TimesheetService:
     # Excel Format 1: Краткий отчет (Табель / Pontaj для печати и подписи)
     # ------------------------------------------------------------------
 
-    def _build_excel_palette(self) -> dict[str, Any]:
+    def _build_excel_palette(self, theme: str = "slate") -> dict[str, Any]:
+        theme_map = {
+            "slate": ("1E293B", "0F172A", "475569", "F8FAFC"),
+            "emerald": ("065F46", "064E3B", "047857", "F0FDF4"),
+            "indigo": ("3730A3", "312E81", "4F46E5", "EEF2FF"),
+            "ocean": ("075985", "0C4A6E", "0284C7", "F0F9FF"),
+            "burgundy": ("881337", "4C0519", "9F1239", "FFF1F2"),
+            "amber": ("92400E", "78350F", "B45309", "FFFBEB"),
+        }
+        head_c, dark_c, wknd_c, zebra_c = theme_map.get(
+            str(theme or "slate").strip().lower(), theme_map["slate"]
+        )
         thin = Side(style="thin", color="CBD5E1")
         return {
-            "title_font": Font(name="Calibri", size=14, bold=True, color="1F2937"),
+            "title_font": Font(name="Calibri", size=14, bold=True, color=dark_c),
             "sub_font": Font(name="Calibri", size=10, italic=True, color="4B5563"),
             "head_font": Font(name="Calibri", size=10, bold=True, color="FFFFFF"),
             "body_font": Font(name="Calibri", size=10, color="111827"),
             "bold_font": Font(name="Calibri", size=10, bold=True, color="111827"),
-            "head_fill": PatternFill("solid", fgColor="1E293B"),
-            "dark_head_fill": PatternFill("solid", fgColor="0F172A"),
-            "wknd_head_fill": PatternFill("solid", fgColor="475569"),
+            "head_fill": PatternFill("solid", fgColor=head_c),
+            "dark_head_fill": PatternFill("solid", fgColor=dark_c),
+            "wknd_head_fill": PatternFill("solid", fgColor=wknd_c),
             "deduct_fill": PatternFill("solid", fgColor="FFF7ED"),
             "remote_fill": PatternFill("solid", fgColor="E0F2FE"),
             "leave_fill": PatternFill("solid", fgColor="FEF3C7"),
             "med_fill": PatternFill("solid", fgColor="FFE4E6"),
             "wknd_fill": PatternFill("solid", fgColor="F3F4F6"),
             "no_data_fill": PatternFill("solid", fgColor="F8FAFC"),
-            "zebra_fill": PatternFill("solid", fgColor="F8FAFC"),
+            "zebra_fill": PatternFill("solid", fgColor=zebra_c),
             "status_fills": {
                 "present": PatternFill("solid", fgColor="ECFDF5"),
                 "remote": PatternFill("solid", fgColor="E0F2FE"),
@@ -810,6 +830,10 @@ class TimesheetService:
         pal: dict[str, Any],
         today_str: str,
         now_hm: str,
+        company: str = "",
+        department: str = "",
+        hr_signer: str = "",
+        director_signer: str = "",
     ) -> None:
         wd_names = WEEKDAYS_SHORT[lc]
         compact = len(dates) > 7
@@ -829,8 +853,9 @@ class TimesheetService:
             if lc == "ro"
             else ("ТАБЕЛЬ УЧЁТА РАБОЧЕГО ВРЕМЕНИ (КРАТКИЙ)" if lc == "ru" else "ATTENDANCE TIMESHEET (BRIEF)")
         )
+        org_prefix = " · ".join(p for p in (company.strip(), department.strip()) if p)
         ws.merge_cells(f"A1:{last_col_letter}1")
-        ws["A1"] = f"{title_str} · {period_label}"
+        ws["A1"] = f"{org_prefix} — {title_str} · {period_label}" if org_prefix else f"{title_str} · {period_label}"
         ws["A1"].font = pal["title_font"]
         ws["A1"].alignment = Alignment(horizontal="left", vertical="center")
         ws.row_dimensions[1].height = 24
@@ -1007,25 +1032,27 @@ class TimesheetService:
                 c.alignment = pal["align_center"]
                 c.border = pal["border"]
 
+        hr_lbl = (
+            f"Întocmit (HR): {hr_signer.strip() or '______________________'}"
+            if lc == "ro"
+            else (
+                f"Составил (HR): {hr_signer.strip() or '______________________'}"
+                if lc == "ru"
+                else f"Prepared by (HR): {hr_signer.strip() or '______________________'}"
+            )
+        )
+        dir_lbl = (
+            f"Aprobat (Director): {director_signer.strip() or '___________________'}"
+            if lc == "ro"
+            else (
+                f"Утвердил (Руководитель): {director_signer.strip() or '___________________'}"
+                if lc == "ru"
+                else f"Approved by (Director): {director_signer.strip() or '___________________'}"
+            )
+        )
         footer_row = header_row + len(users) + 3
-        ws.cell(
-            row=footer_row,
-            column=2,
-            value=(
-                "Întocmit (HR): ______________________"
-                if lc == "ro"
-                else ("Составил (HR): ______________________" if lc == "ru" else "Prepared by (HR): ______________________")
-            ),
-        ).font = pal["body_font"]
-        ws.cell(
-            row=footer_row + 2,
-            column=2,
-            value=(
-                "Aprobat (Director): ___________________"
-                if lc == "ro"
-                else ("Утвердил (Руководитель): ___________________" if lc == "ru" else "Approved by (Director): ___________________")
-            ),
-        ).font = pal["body_font"]
+        ws.cell(row=footer_row, column=2, value=hr_lbl).font = pal["body_font"]
+        ws.cell(row=footer_row + 2, column=2, value=dir_lbl).font = pal["body_font"]
 
         ws.column_dimensions["A"].width = 4.5
         ws.column_dimensions["B"].width = 26
@@ -1058,6 +1085,8 @@ class TimesheetService:
         pal: dict[str, Any],
         today_str: str,
         now_hm: str,
+        company: str = "",
+        department: str = "",
     ) -> None:
         wd_names = WEEKDAYS_SHORT[lc]
         std_min = self.settings.standard_work_minutes
@@ -1109,12 +1138,14 @@ class TimesheetService:
         total_cols = 2 + len(dates) + len(summary_headers)
         last_col = get_column_letter(total_cols)
 
-        ws.merge_cells(f"A1:{last_col}1")
-        ws["A1"] = (
+        org_prefix = " · ".join(p for p in (company.strip(), department.strip()) if p)
+        base_h_title = (
             f"RAPORT EXTINS PE ORE · {period_label}"
             if lc == "ro"
             else (f"РАСШИРЕННЫЙ ПОЧАСОВОЙ ОТЧЁТ · {period_label}" if lc == "ru" else f"DETAILED HOURLY REPORT · {period_label}")
         )
+        ws.merge_cells(f"A1:{last_col}1")
+        ws["A1"] = f"{org_prefix} — {base_h_title}" if org_prefix else base_h_title
         ws["A1"].font = pal["title_font"]
         ws.row_dimensions[1].height = 24
 
@@ -1346,6 +1377,10 @@ class TimesheetService:
         pal: dict[str, Any],
         today_str: str,
         include_signature: bool = False,
+        company: str = "",
+        department: str = "",
+        hr_signer: str = "",
+        director_signer: str = "",
     ) -> None:
         m_short = MONTHS_SHORT[lc]
         std_min = self.settings.standard_work_minutes
@@ -1407,12 +1442,14 @@ class TimesheetService:
         total_cols = len(headers)
         last_col = get_column_letter(total_cols)
 
-        ws.merge_cells(f"A1:{last_col}1")
-        ws["A1"] = (
+        org_prefix = " · ".join(p for p in (company.strip(), department.strip()) if p)
+        base_a_title = (
             f"REZUMAT ANUAL / PERIOADĂ · {period_label}"
             if lc == "ro"
             else (f"СВОДНЫЙ ОТЧЁТ ЗА ПЕРИОД · {period_label}" if lc == "ru" else f"ANNUAL / PERIOD SUMMARY · {period_label}")
         )
+        ws.merge_cells(f"A1:{last_col}1")
+        ws["A1"] = f"{org_prefix} — {base_a_title}" if org_prefix else base_a_title
         ws["A1"].font = pal["title_font"]
         ws.row_dimensions[1].height = 24
 
@@ -1516,6 +1553,29 @@ class TimesheetService:
                     c.font = pal["status_fonts"]["no_data"]
                 if row_num % 2 == 0:
                     c.fill = pal["zebra_fill"]
+
+        if include_signature:
+            hr_lbl = (
+                f"Întocmit (HR): {hr_signer.strip() or '______________________'}"
+                if lc == "ro"
+                else (
+                    f"Составил (HR): {hr_signer.strip() or '______________________'}"
+                    if lc == "ru"
+                    else f"Prepared by (HR): {hr_signer.strip() or '______________________'}"
+                )
+            )
+            dir_lbl = (
+                f"Aprobat (Director): {director_signer.strip() or '___________________'}"
+                if lc == "ro"
+                else (
+                    f"Утвердил (Руководитель): {director_signer.strip() or '___________________'}"
+                    if lc == "ru"
+                    else f"Approved by (Director): {director_signer.strip() or '___________________'}"
+                )
+            )
+            footer_row = header_row + len(users) + 3
+            ws.cell(row=footer_row, column=2, value=hr_lbl).font = pal["body_font"]
+            ws.cell(row=footer_row + 2, column=2, value=dir_lbl).font = pal["body_font"]
 
         ws.column_dimensions["A"].width = 4.5
         ws.column_dimensions["B"].width = 26
@@ -1711,13 +1771,31 @@ class TimesheetService:
         end_date: str,
         *,
         lang: str = "ro",
+        options: dict[str, Any] | None = None,
     ) -> bytes:
         lc = normalize_lang(lang)
+        opts = options or {}
+        theme = str(opts.get("theme") or "slate")
+        company = str(opts.get("company") or "")
+        department = str(opts.get("department") or "")
+        hr_signer = str(opts.get("hr_signer") or "")
+        director_signer = str(opts.get("director_signer") or "")
+        hide_weekends = bool(opts.get("hide_weekends", False))
+        emp_ids = opts.get("employee_ids")
+
         users, dates, matrix, _, _ = await self.resolve_period(start_date, end_date)
+        if emp_ids:
+            id_set = {int(x) for x in emp_ids}
+            users = [u for u in users if u.id in id_set]
+        if hide_weekends:
+            wk_dates = [d for d in dates if date.fromisoformat(d).weekday() < 5]
+            if wk_dates:
+                dates = wk_dates
+
         now_dt = self.settings.now()
         today_str = now_dt.date().isoformat()
         now_hm = now_dt.strftime("%H:%M")
-        pal = self._build_excel_palette()
+        pal = self._build_excel_palette(theme=theme)
         month_groups = group_dates_by_month(dates)
         m_long = MONTHS_LONG[lc]
 
@@ -1752,6 +1830,10 @@ class TimesheetService:
                 pal=pal,
                 today_str=today_str,
                 now_hm=now_hm,
+                company=company,
+                department=department,
+                hr_signer=hr_signer,
+                director_signer=director_signer,
             )
         elif len(active_month_groups) == 1:
             only_ym, only_dates = active_month_groups[0]
@@ -1773,6 +1855,10 @@ class TimesheetService:
                 pal=pal,
                 today_str=today_str,
                 now_hm=now_hm,
+                company=company,
+                department=department,
+                hr_signer=hr_signer,
+                director_signer=director_signer,
             )
         else:
             ws_sum = wb.active
@@ -1793,6 +1879,10 @@ class TimesheetService:
                 pal=pal,
                 today_str=today_str,
                 include_signature=True,
+                company=company,
+                department=department,
+                hr_signer=hr_signer,
+                director_signer=director_signer,
             )
             for ym, m_dates in active_month_groups:
                 y_num, m_num = int(ym[:4]), int(ym[5:7])
@@ -1811,6 +1901,10 @@ class TimesheetService:
                     pal=pal,
                     today_str=today_str,
                     now_hm=now_hm,
+                    company=company,
+                    department=department,
+                    hr_signer=hr_signer,
+                    director_signer=director_signer,
                 )
 
         buf = BytesIO()
@@ -1827,14 +1921,38 @@ class TimesheetService:
         end_date: str,
         *,
         lang: str = "ro",
+        options: dict[str, Any] | None = None,
     ) -> bytes:
         lc = normalize_lang(lang)
+        opts = options or {}
+        theme = str(opts.get("theme") or "slate")
+        company = str(opts.get("company") or "")
+        department = str(opts.get("department") or "")
+        hr_signer = str(opts.get("hr_signer") or "")
+        director_signer = str(opts.get("director_signer") or "")
+        hide_weekends = bool(opts.get("hide_weekends", False))
+        emp_ids = opts.get("employee_ids")
+        sections_raw = opts.get("sections") or []
+        sections_set = {str(s).strip().lower() for s in sections_raw if str(s).strip()}
+        include_daily = (not sections_set) or ("daily" in sections_set)
+        include_events = (not sections_set) or ("events" in sections_set) or ("arrivals" in sections_set)
+
         users, dates, matrix, leaves, exits = await self.resolve_period(start_date, end_date)
+        if emp_ids:
+            id_set = {int(x) for x in emp_ids}
+            users = [u for u in users if u.id in id_set]
+            leaves = [lv for lv in leaves if lv.user_id in id_set]
+            exits = [ex for ex in exits if ex.user_id in id_set]
+        if hide_weekends:
+            wk_dates = [d for d in dates if date.fromisoformat(d).weekday() < 5]
+            if wk_dates:
+                dates = wk_dates
+
         users_by_id = {u.id: u for u in users}
         now_dt = self.settings.now()
         today_str = now_dt.date().isoformat()
         now_hm = now_dt.strftime("%H:%M")
-        pal = self._build_excel_palette()
+        pal = self._build_excel_palette(theme=theme)
         month_groups = group_dates_by_month(dates)
         m_long = MONTHS_LONG[lc]
 
@@ -1869,6 +1987,8 @@ class TimesheetService:
                 pal=pal,
                 today_str=today_str,
                 now_hm=now_hm,
+                company=company,
+                department=department,
             )
         elif len(active_month_groups) == 1:
             only_ym, only_dates = active_month_groups[0]
@@ -1890,6 +2010,8 @@ class TimesheetService:
                 pal=pal,
                 today_str=today_str,
                 now_hm=now_hm,
+                company=company,
+                department=department,
             )
         else:
             ws_sum = wb.active
@@ -1910,6 +2032,10 @@ class TimesheetService:
                 pal=pal,
                 today_str=today_str,
                 include_signature=False,
+                company=company,
+                department=department,
+                hr_signer=hr_signer,
+                director_signer=director_signer,
             )
             for ym, m_dates in active_month_groups:
                 y_num, m_num = int(ym[:4]), int(ym[5:7])
@@ -1928,22 +2054,30 @@ class TimesheetService:
                     pal=pal,
                     today_str=today_str,
                     now_hm=now_hm,
+                    company=company,
+                    department=department,
                 )
 
         # Лист «Detaliat pe Zile»: только фактические дни с данными (начиная с даты регистрации сотрудника, без будущего)
-        ws_daily = wb.create_sheet(
-            title="Detaliat pe Zile" if lc == "ro" else ("Подробно по дням" if lc == "ru" else "Daily Details")
-        )
-        self._populate_daily_details_sheet(
-            ws_daily,
-            users=active_users,
-            dates=dates,
-            matrix=matrix,
-            lc=lc,
-            pal=pal,
-            today_str=today_str,
-            now_hm=now_hm,
-        )
+        if include_daily:
+            ws_daily = wb.create_sheet(
+                title="Detaliat pe Zile" if lc == "ro" else ("Подробно по дням" if lc == "ru" else "Daily Details")
+            )
+            self._populate_daily_details_sheet(
+                ws_daily,
+                users=active_users,
+                dates=dates,
+                matrix=matrix,
+                lc=lc,
+                pal=pal,
+                today_str=today_str,
+                now_hm=now_hm,
+            )
+
+        if not include_events:
+            buf = BytesIO()
+            wb.save(buf)
+            return buf.getvalue()
 
         # Лист «Jurnal evenimente»: Детальный журнал выходов, отпусков, приходов и ручных правок
         ws2 = wb.create_sheet(
