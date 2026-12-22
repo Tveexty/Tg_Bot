@@ -474,6 +474,8 @@ html, body {
 }
 
 .badge.present { background: var(--present-bg); color: var(--present-fg); }
+.badge.late { background: var(--concediu-bg); color: var(--concediu-fg); }
+.badge.auto { background: var(--surface-muted); color: var(--text-secondary); }
 .badge.remote { background: var(--remote-bg); color: var(--remote-fg); }
 .badge.concediu { background: var(--concediu-bg); color: var(--concediu-fg); }
 .badge.medical, .badge.absent { background: var(--medical-bg); color: var(--medical-fg); }

@@ -283,6 +283,8 @@ class ResolvedDay:
     partial_remote_minutes: int = 0
     partial_leave_display: str = ""
     remote_rest_from: str | None = None
+    checkin_status: str | None = None
+    expected_arrival_time: str | None = None
 
     @property
     def has_data(self) -> bool:
@@ -342,6 +344,14 @@ class ResolvedDay:
     @property
     def is_currently_present(self) -> bool:
         return self.status in ("present", "remote") and not self.departure_time and self.open_exit is None
+
+
+def effective_status_label(rd: ResolvedDay, lang: str = DEFAULT_LANGUAGE) -> str:
+    """Return user/report display label honoring morning check-in status (auto / on_time / late)."""
+    lc = normalize_lang(lang)
+    if rd.status == "present" and rd.checkin_status in ("auto", "on_time", "late"):
+        return t(f"checkin_status_{rd.checkin_status}", lc)
+    return ts_status_label(rd.status, lc)
 
 
 def get_active_remote_window(rd: ResolvedDay, now_hm: str) -> str | None:
@@ -609,6 +619,8 @@ class TimesheetService:
             partial_remote_minutes=partial_rem_min,
             partial_leave_display=partial_display,
             remote_rest_from=remote_rest_from,
+            checkin_status=ts.checkin_status,
+            expected_arrival_time=ts.expected_arrival_time,
         )
 
     async def resolve_period(
@@ -795,7 +807,7 @@ class TimesheetService:
                 "summary_presumption_body",
                 lc,
                 full_name=html.escape(user.full_name),
-                status_label=ts_status_label(resolved.status, lc),
+                status_label=effective_status_label(resolved, lc),
                 default_hint=default_hint,
                 worked_hours=worked_hours_str,
                 std_hours=std_hours_str,
@@ -804,18 +816,26 @@ class TimesheetService:
         ]
 
         if resolved.arrival_display:
-            adm_tag = (
-                " (админ)"
-                if lc == "ru"
-                else (" (admin)" if lc in ("ro", "en") else " (admin)")
-            )
-            src = adm_tag if resolved.arrival_marked_by == "admin" else ""
+            if resolved.arrival_marked_by == "admin":
+                src = " (админ)" if lc == "ru" else " (admin)"
+            elif resolved.arrival_marked_by == "auto":
+                src = " (авто)" if lc == "ru" else " (auto)"
+            else:
+                src = ""
             if lc == "ro":
                 lines.append(f"🕘 Sosire la oficiu: <b>{resolved.arrival_display}</b>{src}")
             elif lc == "en":
                 lines.append(f"🕘 Workplace arrival: <b>{resolved.arrival_display}</b>{src}")
             else:
                 lines.append(f"🕘 Приход на работу: <b>{resolved.arrival_display}</b>{src}")
+
+        if resolved.checkin_status == "late" and resolved.expected_arrival_time:
+            if lc == "ro":
+                lines.append(f"⏰ Sosire estimată: <b>~{resolved.expected_arrival_time}</b>")
+            elif lc == "en":
+                lines.append(f"⏰ Estimated arrival: <b>~{resolved.expected_arrival_time}</b>")
+            else:
+                lines.append(f"⏰ Ожидаемое время прибытия: <b>~{resolved.expected_arrival_time}</b>")
 
         if resolved.departure_time:
             dep_tag = ""
@@ -899,8 +919,10 @@ class TimesheetService:
 
         ac_cfg = await self.db.get_auto_clear_settings()
         unit_h = "ч" if lc == "ru" else "h"
+        auto_lbl = "авто" if lc == "ru" else "auto"
         groups: dict[str, list[str]] = {
             "present": [],
+            "late": [],
             "remote": [],
             "out_now": [],
             "departed": [],
@@ -913,7 +935,8 @@ class TimesheetService:
             rd = matrix[u.id][today_str]
             name = html.escape(u.full_name)
             hrs = format_hours_str(rd.worked_minutes)
-            arr_tag = f" · 🕘 {rd.arrival_display}" if rd.arrival_display else ""
+            arr_auto_sfx = f" ({auto_lbl})" if rd.arrival_marked_by == "auto" else ""
+            arr_tag = f" · 🕘 {rd.arrival_display}{arr_auto_sfx}" if rd.arrival_display else ""
             if rd.open_exit is not None:
                 s_hm = format_hm(rd.open_exit.start_time, self.settings.tz)
                 icon = "💼" if rd.open_exit.reason_type == "business" else "👤"
@@ -926,6 +949,10 @@ class TimesheetService:
                 elif rd.departure_marked_by == "admin":
                     dep_tag = " (админ)" if lc == "ru" else " (admin)"
                 groups["departed"].append(f"• {name} — 🏁 {rd.departure_time}{dep_tag}{arr_tag}")
+            elif rd.status == "present" and rd.checkin_status == "late":
+                eta_part = f" (~{rd.expected_arrival_time})" if rd.expected_arrival_time else ""
+                act_part = f" · 🕘 {rd.arrival_display}" if rd.arrival_display and rd.arrival_display != rd.expected_arrival_time else ""
+                groups["late"].append(f"• {name} — {hrs} {unit_h}{eta_part}{act_part}")
             elif rd.status == "present":
                 ded = f" (−{format_hours_str(rd.deducted_minutes)} {unit_h})" if rd.deducted_minutes else ""
                 groups["present"].append(f"• {name} — {hrs} {unit_h}{ded}{arr_tag}")
@@ -948,6 +975,7 @@ class TimesheetService:
             sub_line = f"<i>Prezumția prezenței: {std_h} h/zi · {ac_info}</i>"
             sec_labels = {
                 "present": "🏢 Prezent acum",
+                "late": "⏰ Întârzie puțin",
                 "remote": "🏠 Lucru la distanță",
                 "out_now": "🚪 Plecați din oficiu acum",
                 "departed": "🏁 Plecați (zi încheiată)",
@@ -961,6 +989,7 @@ class TimesheetService:
             sub_line = f"<i>Presumption of presence: {std_h} h/day · {ac_info}</i>"
             sec_labels = {
                 "present": "🏢 Currently Present",
+                "late": "⏰ Running Late",
                 "remote": "🏠 Remote Work",
                 "out_now": "🚪 Currently Stepped Out",
                 "departed": "🏁 Departed (day finished)",
@@ -974,6 +1003,7 @@ class TimesheetService:
             sub_line = f"<i>Презумпция присутствия: {std_h} ч/день · {ac_info}</i>"
             sec_labels = {
                 "present": "🏢 Присутствуют сейчас",
+                "late": "⏰ Немного опаздывают",
                 "remote": "🏠 Удалённая работа",
                 "out_now": "🚪 Вышли из офиса сейчас",
                 "departed": "🏁 Ушли / Завершили день",
@@ -983,7 +1013,7 @@ class TimesheetService:
             }
 
         lines = [title_line, sub_line, ""]
-        for key in ("present", "remote", "out_now", "departed", "concediu", "medical", "other"):
+        for key in ("present", "late", "remote", "out_now", "departed", "concediu", "medical", "other"):
             items = groups[key]
             if not items:
                 continue
@@ -1054,7 +1084,15 @@ class TimesheetService:
 
             if bucket == "in_office":
                 details: list[str] = []
-                if rd.arrival_time:
+                if rd.checkin_status == "late":
+                    eta_txt = f" (~{rd.expected_arrival_time})" if rd.expected_arrival_time else ""
+                    if lc == "ro":
+                        details.append(f"⏰ întârzie{eta_txt}")
+                    elif lc == "en":
+                        details.append(f"⏰ late{eta_txt}")
+                    else:
+                        details.append(f"⏰ опаздывает{eta_txt}")
+                elif rd.arrival_time:
                     if lc == "ro":
                         details.append(f"de la {rd.arrival_time}")
                     elif lc == "en":
@@ -1204,6 +1242,8 @@ class TimesheetService:
             "deduct_fill": PatternFill("solid", fgColor="FFF7ED"),
             "remote_fill": PatternFill("solid", fgColor="E0F2FE"),
             "leave_fill": PatternFill("solid", fgColor="FEF3C7"),
+            "late_fill": PatternFill("solid", fgColor="FEF3C7"),
+            "late_font": Font(name="Calibri", size=10, bold=True, color="B45309"),
             "med_fill": PatternFill("solid", fgColor="FFE4E6"),
             "wknd_fill": PatternFill("solid", fgColor="F3F4F6"),
             "no_data_fill": PatternFill("solid", fgColor="F8FAFC"),
@@ -1378,8 +1418,13 @@ class TimesheetService:
                 is_work_or_partial = rd.status in ("present", "remote") or (
                     rd.status in ("concediu", "medical") and rd.worked_minutes > 0
                 )
+                is_late_checkin = rd.status == "present" and rd.checkin_status == "late"
+                auto_short = "авто" if lc == "ru" else "auto"
                 if compact:
                     val = ts_status_code(rd.status, lc)
+                    if is_late_checkin:
+                        late_short = "оп." if lc == "ru" else ("înt." if lc == "ro" else "late")
+                        val = f"{val} ({late_short})"
                     if rd.deducted_minutes > 0 and rd.status in ("present", "remote"):
                         val = f"{val}*"
                     if has_multi_sess and is_work_or_partial:
@@ -1388,7 +1433,8 @@ class TimesheetService:
                         has_any_arrival = True
                     else:
                         if rd.arrival_display and is_work_or_partial:
-                            val = f"{val}\n{rd.arrival_display}"
+                            arr_lbl = f"~{rd.expected_arrival_time}" if (is_late_checkin and rd.expected_arrival_time and rd.arrival_display == rd.expected_arrival_time) else rd.arrival_display
+                            val = f"{val}\n{arr_lbl}"
                             row_has_extra = True
                             has_any_arrival = True
                             if rd.arrival_mode == "range":
@@ -1398,7 +1444,7 @@ class TimesheetService:
                             row_has_extra = True
                             has_any_arrival = True
                 else:
-                    val = ts_status_label(rd.status, lc)
+                    val = effective_status_label(rd, lc)
                     if rd.deducted_minutes > 0 and rd.status in ("present", "remote"):
                         val = f"{val} (-{format_hours_str(rd.deducted_minutes)}{unit_h})"
                     if has_multi_sess and is_work_or_partial:
@@ -1407,8 +1453,14 @@ class TimesheetService:
                         has_any_arrival = True
                     else:
                         if rd.arrival_display and is_work_or_partial:
-                            src_sfx = f" ({adm_short})" if rd.arrival_marked_by == "admin" else ""
-                            val = f"{val}\n{rd.arrival_display}{src_sfx}"
+                            if rd.arrival_marked_by == "admin":
+                                src_sfx = f" ({adm_short})"
+                            elif rd.arrival_marked_by == "auto":
+                                src_sfx = f" ({auto_short})"
+                            else:
+                                src_sfx = ""
+                            arr_lbl = f"~{rd.expected_arrival_time}" if (is_late_checkin and rd.expected_arrival_time and rd.arrival_display == rd.expected_arrival_time) else rd.arrival_display
+                            val = f"{val}\n{arr_lbl}{src_sfx}"
                             row_has_extra = True
                             has_any_arrival = True
                             if rd.arrival_mode == "range":
@@ -1418,8 +1470,12 @@ class TimesheetService:
                             row_has_extra = True
                             has_any_arrival = True
                 c = ws.cell(row=r_idx, column=idx, value=val)
-                c.fill = pal["status_fills"].get(rd.status, pal["status_fills"]["present"])
-                c.font = pal["status_fonts"].get(rd.status, pal["body_font"])
+                if is_late_checkin:
+                    c.fill = pal["late_fill"]
+                    c.font = pal["late_font"]
+                else:
+                    c.fill = pal["status_fills"].get(rd.status, pal["status_fills"]["present"])
+                    c.font = pal["status_fonts"].get(rd.status, pal["body_font"])
                 c.alignment = pal["align_center"]
                 c.border = pal["border"]
 
@@ -1700,7 +1756,10 @@ class TimesheetService:
                 else:
                     c.value = rd.worked_hours
                     c.number_format = "0.##"
-                    if rd.deducted_minutes > 0 or rd.partial_leave_minutes > 0 or rd.is_manual_override:
+                    if rd.status == "present" and rd.checkin_status == "late":
+                        c.fill = pal["late_fill"]
+                        c.font = pal["late_font"]
+                    elif rd.deducted_minutes > 0 or rd.partial_leave_minutes > 0 or rd.is_manual_override:
                         c.fill = pal["deduct_fill"]
                         c.font = Font(name="Calibri", size=10, bold=True, color="C2410C")
                     elif rd.status == "remote" or rd.partial_remote_minutes > 0:
@@ -1726,11 +1785,24 @@ class TimesheetService:
             ]
             if is_single_day:
                 only_rd = matrix[u.id][dates[0]]
+                auto_short = "авто" if lc == "ru" else "auto"
                 if only_rd.sessions_display and len(only_rd.sessions) > 1:
                     arr_str = only_rd.sessions_display
                 elif only_rd.arrival_display:
-                    sfx = f" ({adm_short})" if only_rd.arrival_marked_by == "admin" else ""
-                    arr_str = f"{only_rd.arrival_display}{sfx}"
+                    if only_rd.arrival_marked_by == "admin":
+                        sfx = f" ({adm_short})"
+                    elif only_rd.arrival_marked_by == "auto":
+                        sfx = f" ({auto_short})"
+                    else:
+                        sfx = ""
+                    if only_rd.checkin_status == "late" and only_rd.expected_arrival_time:
+                        if only_rd.arrival_display != only_rd.expected_arrival_time:
+                            est_lbl = "ожид." if lc == "ru" else ("est." if lc == "ro" else "ETA")
+                            arr_str = f"{only_rd.arrival_display} ({est_lbl} ~{only_rd.expected_arrival_time}){sfx}"
+                        else:
+                            arr_str = f"~{only_rd.expected_arrival_time}{sfx}"
+                    else:
+                        arr_str = f"{only_rd.arrival_display}{sfx}"
                 elif only_rd.status in ("present", "remote") and dates[0] <= today_str:
                     arr_str = f"{self.settings.work_start_str} (auto)"
                 else:
@@ -2074,8 +2146,19 @@ class TimesheetService:
                 if not rd.has_data:
                     continue
                 if rd.arrival_display:
-                    arr_val = rd.arrival_display
-                    by_val = adm_lbl if rd.arrival_marked_by == "admin" else emp_lbl
+                    if rd.checkin_status == "late" and rd.expected_arrival_time:
+                        if rd.arrival_display != rd.expected_arrival_time:
+                            est_lbl = "ожид." if lc == "ru" else ("est." if lc == "ro" else "ETA")
+                            arr_val = f"{rd.arrival_display} ({est_lbl} ~{rd.expected_arrival_time})"
+                        else:
+                            arr_val = f"~{rd.expected_arrival_time}"
+                    else:
+                        arr_val = rd.arrival_display
+                    by_val = (
+                        adm_lbl
+                        if rd.arrival_marked_by == "admin"
+                        else (auto_lbl if rd.arrival_marked_by == "auto" else emp_lbl)
+                    )
                 elif rd.status in ("present", "remote") and d_str <= today_str:
                     arr_val = f"{self.settings.work_start_str} (auto)"
                     by_val = auto_lbl
@@ -2115,7 +2198,7 @@ class TimesheetService:
                         u.full_name,
                         dept_lbl,
                         pos_lbl,
-                        ts_status_label(rd.status, lc),
+                        effective_status_label(rd, lc),
                         arr_val,
                         by_val,
                         dep_val,
@@ -2128,7 +2211,11 @@ class TimesheetService:
                     ]
                 )
                 ws.row_dimensions[row_idx].height = 20
-                fill_st = pal["status_fills"].get(rd.status)
+                fill_st = (
+                    pal["late_fill"]
+                    if (rd.status == "present" and rd.checkin_status == "late")
+                    else pal["status_fills"].get(rd.status)
+                )
                 for col_i in range(1, len(headers) + 1):
                     c = ws.cell(row=row_idx, column=col_i)
                     c.font = pal["bold_font"] if col_i in (4, 14, 15) else pal["body_font"]
@@ -2138,6 +2225,8 @@ class TimesheetService:
                         c.number_format = "0.##"
                     if col_i == 7 and fill_st is not None:
                         c.fill = fill_st
+                        if rd.status == "present" and rd.checkin_status == "late":
+                            c.font = pal["late_font"]
                     elif row_idx % 2 == 1:
                         c.fill = pal["zebra_fill"]
                 row_idx += 1

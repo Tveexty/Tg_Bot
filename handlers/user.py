@@ -16,7 +16,7 @@ from aiogram.types import CallbackQuery, Message
 logger = logging.getLogger(__name__)
 
 from config import Settings, calc_minutes, format_hm, parse_iso_dt
-from database import Database, DomainError, User
+from database import Database, DomainError, User, normalize_arrival_hhmm
 from i18n import (
     DEFAULT_LANGUAGE,
     btn_texts,
@@ -42,6 +42,8 @@ from keyboards import (
     leave_scope_keyboard,
     main_menu_keyboard,
     morning_broadcast_keyboard,
+    morning_late_actions_keyboard,
+    morning_late_eta_keyboard,
     open_webapp_inline_keyboard,
     registration_claim_profile_keyboard,
     registration_confirm_name_keyboard,
@@ -92,6 +94,8 @@ class UserStates(StatesGroup):
     waiting_noret_exit_comment = State()
     waiting_personal_dur_comment = State()
     waiting_extra_finish_comment = State()
+    waiting_late_eta = State()
+    waiting_late_actual_time = State()
 
 
 def _is_valid_full_name(text: str) -> bool:
@@ -2225,9 +2229,71 @@ async def cb_user_team_presence(
 # ----------------------------------------------------------------------
 # Автоматические рассылки (утро / вечер / почасовое уточнение Extra)
 # ----------------------------------------------------------------------
+def _parse_user_hhmm_or_offset(raw: str, ref_dt: datetime) -> str | None:
+    """Parse '09:30', '9.45', '10', '+20', '20 мин', '30 min', '1 час', or '1h' into 'HH:MM'."""
+    cleaned = str(raw or "").strip().lower()
+    if not cleaned:
+        return None
+    m_off = re.match(r"^\+?\s*(\d{1,3})\s*(?:мин|min|m)\b", cleaned)
+    if not m_off:
+        m_off = re.match(r"^\+\s*(\d{1,3})$", cleaned)
+    if m_off:
+        delta = max(1, min(600, int(m_off.group(1))))
+        target = ref_dt + timedelta(minutes=delta)
+        if target.date() > ref_dt.date():
+            return "23:55"
+        return target.strftime("%H:%M")
+    m_hr = re.match(r"^\+?\s*(\d{1,2})\s*(?:ч|час|часа|часов|h|hr|hrs|ora|ore)\b", cleaned)
+    if m_hr:
+        delta = max(1, min(10, int(m_hr.group(1)))) * 60
+        target = ref_dt + timedelta(minutes=delta)
+        if target.date() > ref_dt.date():
+            return "23:55"
+        return target.strftime("%H:%M")
+    try:
+        return normalize_arrival_hhmm(cleaned)
+    except ValueError:
+        return None
+
+
 @router.callback_query(F.data == "bc:morn:office")
 async def cb_bc_morning_office(
     callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    user = await _get_registered_user(callback.from_user.id, db)
+    if user is None:
+        lang = detect_lang(callback.from_user.language_code)
+        await callback.answer(t("register_first_alert", lang), show_alert=True)
+        return
+    await state.clear()
+    now = settings.now()
+    today_str = now.date().isoformat()
+    cust = await db.get_portal_customization()
+    start_hm = str(cust.get("morning_reminder_time") or cust.get("work_start") or settings.work_start_str)
+    ts = await db.confirm_morning_on_time(
+        user.id,
+        today_str,
+        default_start_time=start_hm,
+        actor_telegram_id=user.telegram_id,
+        now=now,
+    )
+    eff_hm = ts.arrival_time or start_hm
+    if callback.message is not None:
+        await _safe_edit(
+            callback.message,
+            t("bc_morning_office_done", user.language, hm=eff_hm),
+        )
+    await callback.answer()
+    log_activity("BOT", "УТРЕННЯЯ ОТМЕТКА: НА МЕСТЕ", user=user, details=f"старт={eff_hm}")
+
+
+@router.callback_query(F.data == "bc:morn:late")
+async def cb_bc_morning_late(
+    callback: CallbackQuery,
+    state: FSMContext,
     db: Database,
     settings: Settings,
 ) -> None:
@@ -2238,29 +2304,30 @@ async def cb_bc_morning_office(
         return
     now = settings.now()
     today_str = now.date().isoformat()
-    now_hm = now.strftime("%H:%M")
-    await db.record_arrival(
+    cust = await db.get_portal_customization()
+    start_hm = str(cust.get("morning_reminder_time") or cust.get("work_start") or settings.work_start_str)
+    await db.mark_morning_late(
         user.id,
         today_str,
-        arrival_mode="exact",
-        arrival_time=now_hm,
-        marked_by="self",
+        default_start_time=start_hm,
         actor_telegram_id=user.telegram_id,
-        force_present=True,
         now=now,
     )
+    await state.set_state(UserStates.waiting_late_eta)
     if callback.message is not None:
         await _safe_edit(
             callback.message,
-            t("bc_morning_office_done", user.language, hm=now_hm),
+            t("bc_morning_late_eta_prompt", user.language),
+            reply_markup=morning_late_eta_keyboard(now, user.language),
         )
     await callback.answer()
-    log_activity("BOT", "УТРЕННЯЯ ОТМЕТКА: ОФИС", user=user, details=f"время={now_hm}")
+    log_activity("BOT", "УТРЕННЯЯ ОТМЕТКА: ОПАЗДЫВАЮ", user=user, details="ожидаем время прибытия")
 
 
-@router.callback_query(F.data == "bc:morn:remote")
-async def cb_bc_morning_remote(
+@router.callback_query(F.data.startswith("bc:late:eta:"))
+async def cb_bc_late_eta_preset(
     callback: CallbackQuery,
+    state: FSMContext,
     db: Database,
     settings: Settings,
 ) -> None:
@@ -2269,6 +2336,182 @@ async def cb_bc_morning_remote(
         lang = detect_lang(callback.from_user.language_code)
         await callback.answer(t("register_first_alert", lang), show_alert=True)
         return
+    raw_hm = (callback.data or "").split("bc:late:eta:", 1)[-1].strip()
+    try:
+        eta_hm = normalize_arrival_hhmm(raw_hm)
+    except ValueError:
+        await callback.answer(t("bc_late_time_invalid", user.language), show_alert=True)
+        return
+    now = settings.now()
+    today_str = now.date().isoformat()
+    await db.mark_morning_late(
+        user.id,
+        today_str,
+        expected_arrival_time=eta_hm,
+        actor_telegram_id=user.telegram_id,
+        now=now,
+    )
+    await state.clear()
+    if callback.message is not None:
+        await _safe_edit(
+            callback.message,
+            t("bc_morning_late_saved", user.language, eta=eta_hm),
+            reply_markup=morning_late_actions_keyboard(user.language),
+        )
+    await callback.answer()
+    log_activity("BOT", "ОПОЗДАНИЕ: ОЖИДАЕМОЕ ВРЕМЯ", user=user, details=f"eta=~{eta_hm}")
+
+
+@router.message(UserStates.waiting_late_eta, F.text, ~F.text.startswith("/"))
+async def msg_late_eta(
+    message: Message,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    if message.from_user is None or not message.text:
+        return
+    user = await _get_registered_user(message.from_user.id, db)
+    if user is None:
+        await _send_unregistered_prompt(message, state, db)
+        return
+    now = settings.now()
+    eta_hm = _parse_user_hhmm_or_offset(message.text, now)
+    if not eta_hm:
+        await _reply_clean(
+            message,
+            db,
+            t("bc_late_time_invalid", user.language),
+            reply_markup=morning_late_eta_keyboard(now, user.language),
+        )
+        return
+    today_str = now.date().isoformat()
+    await db.mark_morning_late(
+        user.id,
+        today_str,
+        expected_arrival_time=eta_hm,
+        actor_telegram_id=user.telegram_id,
+        now=now,
+    )
+    await state.clear()
+    await _reply_clean(
+        message,
+        db,
+        t("bc_morning_late_saved", user.language, eta=eta_hm),
+        reply_markup=morning_late_actions_keyboard(user.language),
+    )
+    log_activity("BOT", "ОПОЗДАНИЕ: ОЖИДАЕМОЕ ВРЕМЯ", user=user, details=f"eta=~{eta_hm}")
+
+
+@router.callback_query(F.data == "bc:late:arrived")
+async def cb_bc_late_arrived_now(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    user = await _get_registered_user(callback.from_user.id, db)
+    if user is None:
+        lang = detect_lang(callback.from_user.language_code)
+        await callback.answer(t("register_first_alert", lang), show_alert=True)
+        return
+    await state.clear()
+    now = settings.now()
+    today_str = now.date().isoformat()
+    now_hm = now.strftime("%H:%M")
+    await db.mark_morning_late(
+        user.id,
+        today_str,
+        actual_arrival_time=now_hm,
+        actor_telegram_id=user.telegram_id,
+        now=now,
+    )
+    if callback.message is not None:
+        await _safe_edit(
+            callback.message,
+            t("bc_late_actual_saved", user.language, hm=now_hm),
+            reply_markup=morning_late_actions_keyboard(user.language, include_arrived_now=False),
+        )
+    await callback.answer()
+    log_activity("BOT", "ОПОЗДАНИЕ: ПРИБЫЛ НА МЕСТО", user=user, details=f"факт={now_hm}")
+
+
+@router.callback_query(F.data == "bc:late:adjust")
+async def cb_bc_late_adjust(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+) -> None:
+    user = await _get_registered_user(callback.from_user.id, db)
+    if user is None:
+        lang = detect_lang(callback.from_user.language_code)
+        await callback.answer(t("register_first_alert", lang), show_alert=True)
+        return
+    await state.set_state(UserStates.waiting_late_actual_time)
+    if callback.message is not None:
+        await _safe_edit(
+            callback.message,
+            t("bc_late_adjust_prompt", user.language),
+            reply_markup=cancel_input_keyboard(user.language),
+        )
+    await callback.answer()
+
+
+@router.message(UserStates.waiting_late_actual_time, F.text, ~F.text.startswith("/"))
+async def msg_late_actual_time(
+    message: Message,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    if message.from_user is None or not message.text:
+        return
+    user = await _get_registered_user(message.from_user.id, db)
+    if user is None:
+        await _send_unregistered_prompt(message, state, db)
+        return
+    now = settings.now()
+    actual_hm = _parse_user_hhmm_or_offset(message.text, now)
+    if not actual_hm:
+        await _reply_clean(
+            message,
+            db,
+            t("bc_late_time_invalid", user.language),
+            reply_markup=cancel_input_keyboard(user.language),
+        )
+        return
+    today_str = now.date().isoformat()
+    await db.mark_morning_late(
+        user.id,
+        today_str,
+        actual_arrival_time=actual_hm,
+        actor_telegram_id=user.telegram_id,
+        now=now,
+    )
+    await state.clear()
+    kb = await _build_user_menu(user, db)
+    await _reply_clean(
+        message,
+        db,
+        t("bc_late_actual_saved", user.language, hm=actual_hm),
+        reply_markup=kb,
+    )
+    log_activity("BOT", "ОПОЗДАНИЕ: СКОРРЕКТИРОВАН СТАРТ", user=user, details=f"факт={actual_hm}")
+
+
+@router.callback_query(F.data == "bc:morn:remote")
+async def cb_bc_morning_remote(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    user = await _get_registered_user(callback.from_user.id, db)
+    if user is None:
+        lang = detect_lang(callback.from_user.language_code)
+        await callback.answer(t("register_first_alert", lang), show_alert=True)
+        return
+    await state.clear()
     now = settings.now()
     today_str = now.date().isoformat()
     await db.record_leave_or_remote(

@@ -18,6 +18,7 @@ from aiogram.utils.web_app import WebAppInitData, safe_parse_webapp_init_data
 
 from config import BASE_DIR, Settings, calc_minutes, format_hm, parse_iso_dt
 from database import (
+    VALID_CHECKIN_STATUSES,
     VALID_EXIT_REASONS,
     VALID_LEAVE_TYPES,
     VALID_TIMESHEET_STATUSES,
@@ -25,6 +26,7 @@ from database import (
     DomainError,
     OfficeExit,
     User,
+    normalize_arrival_hhmm,
 )
 from i18n import (
     detect_lang,
@@ -44,10 +46,12 @@ from org_structure import (
 )
 from services.activity_log import is_valid_fio, log_activity, validate_and_normalize_fio
 from services.chat_cleaner import replace_ui_message, sync_chat_menu_button_for_user
+from services.daily_broadcast_service import auto_start_workday_if_due
 from services.reports import ReportService
 from services.timesheet_service import (
     classify_presence_bucket,
     compute_department_breakdown,
+    effective_status_label,
     format_date_dmy,
     format_hours_str,
     get_active_remote_window,
@@ -379,6 +383,7 @@ async def _build_state_payload(
     now = settings.now()
     today = now.date()
     today_str = today.isoformat()
+    await auto_start_workday_if_due(db, settings, now=now)
 
     user = await db.get_user_by_telegram_id(tg_user.id)
     if user is not None:
@@ -551,6 +556,9 @@ async def _build_state_payload(
                 "arrival_time_end": rd.arrival_time_end,
                 "arrival_display": rd.arrival_display,
                 "arrival_marked_by": rd.arrival_marked_by,
+                "checkin_status": rd.checkin_status,
+                "expected_arrival_time": rd.expected_arrival_time,
+                "display_status_label": effective_status_label(rd, lang),
                 "departure_time": rd.departure_time,
                 "departure_marked_by": rd.departure_marked_by,
                 "sessions": _serialize_sessions(rd),
@@ -655,6 +663,9 @@ async def _build_state_payload(
             "status": today_rd.status,
             "has_data": today_rd.has_data,
             "status_label": ts_status_label(today_rd.status, lang),
+            "display_status_label": effective_status_label(today_rd, lang),
+            "checkin_status": today_rd.checkin_status,
+            "expected_arrival_time": today_rd.expected_arrival_time,
             "is_weekend": today_rd.is_weekend,
             "is_default": today_rd.is_default,
             "is_manual_override": today_rd.is_manual_override,
@@ -815,6 +826,9 @@ async def _build_office_roster_payload(
             "bucket": bucket,
             "status": rd.status,
             "status_label": ts_status_label(rd.status, lang),
+            "display_status_label": effective_status_label(rd, lang),
+            "checkin_status": rd.checkin_status,
+            "expected_arrival_time": rd.expected_arrival_time,
             "arrival_time": rd.arrival_time,
             "departure_time": rd.departure_time,
             "remote_rest_from": rd.remote_rest_from,
@@ -1550,18 +1564,126 @@ def register_webapp_routes(
         now = settings.now()
         today_str = now.date().isoformat()
         hm = now.strftime("%H:%M")
+        cust = await db.get_portal_customization()
+        start_hm = str(cust.get("morning_reminder_time") or cust.get("work_start") or settings.work_start_str)
+        today_ts = await db.get_timesheet(user.id, today_str)
 
-        await db.record_arrival(
+        if today_ts is not None and today_ts.checkin_status == "late":
+            await db.mark_morning_late(
+                user.id,
+                today_str,
+                actual_arrival_time=hm,
+                actor_telegram_id=user.telegram_id,
+                now=now,
+            )
+        elif today_ts is not None and today_ts.checkin_status == "auto":
+            await db.confirm_morning_on_time(
+                user.id,
+                today_str,
+                default_start_time=start_hm,
+                actor_telegram_id=user.telegram_id,
+                now=now,
+            )
+        else:
+            await db.record_arrival(
+                user.id,
+                today_str,
+                arrival_mode="exact",
+                arrival_time=hm,
+                marked_by="self",
+                actor_telegram_id=user.telegram_id,
+                force_present=True,
+                checkin_status="on_time",
+                update_checkin_status=True,
+                now=now,
+            )
+        log_activity("MINI APP", "ПРИХОД НА РАБОТУ", user=user, details=f"время={hm}")
+        state = await _build_state_payload(parsed, db, settings, report_service)
+        return web.json_response(state, headers=_no_cache_headers())
+
+    async def api_morning_confirm(request: web.Request) -> web.Response:
+        parsed, _ = await _get_authenticated_context(request, settings)
+        user = await _require_registered(parsed)
+        now = settings.now()
+        today_str = now.date().isoformat()
+        cust = await db.get_portal_customization()
+        start_hm = str(cust.get("morning_reminder_time") or cust.get("work_start") or settings.work_start_str)
+
+        ts = await db.confirm_morning_on_time(
             user.id,
             today_str,
-            arrival_mode="exact",
-            arrival_time=hm,
-            marked_by="self",
+            default_start_time=start_hm,
             actor_telegram_id=user.telegram_id,
-            force_present=True,
             now=now,
         )
-        log_activity("MINI APP", "ПРИХОД НА РАБОТУ", user=user, details=f"время={hm}")
+        log_activity("MINI APP", "УТРЕННЯЯ ОТМЕТКА: НА МЕСТЕ", user=user, details=f"старт={ts.arrival_time or start_hm}")
+        state = await _build_state_payload(parsed, db, settings, report_service)
+        return web.json_response(state, headers=_no_cache_headers())
+
+    async def api_morning_late(request: web.Request) -> web.Response:
+        parsed, body = await _get_authenticated_context(request, settings)
+        user = await _require_registered(parsed)
+        now = settings.now()
+        today_str = now.date().isoformat()
+        raw_eta = str(body.get("expected_arrival_time") or "").strip()
+        if not raw_eta:
+            return web.json_response({"ok": False, "error": "expected_arrival_time is required"}, status=400)
+        try:
+            eta_hm = normalize_arrival_hhmm(raw_eta)
+        except ValueError:
+            return web.json_response({"ok": False, "error": "Invalid time format (HH:MM)"}, status=400)
+
+        await db.mark_morning_late(
+            user.id,
+            today_str,
+            expected_arrival_time=eta_hm,
+            actor_telegram_id=user.telegram_id,
+            now=now,
+        )
+        log_activity("MINI APP", "ОПОЗДАНИЕ: ОЖИДАЕМОЕ ВРЕМЯ", user=user, details=f"eta=~{eta_hm}")
+        state = await _build_state_payload(parsed, db, settings, report_service)
+        return web.json_response(state, headers=_no_cache_headers())
+
+    async def api_arrival_adjust(request: web.Request) -> web.Response:
+        parsed, body = await _get_authenticated_context(request, settings)
+        user = await _require_registered(parsed)
+        now = settings.now()
+        today_str = now.date().isoformat()
+        raw_time = str(body.get("arrival_time") or "").strip()
+        if not raw_time:
+            return web.json_response({"ok": False, "error": "arrival_time is required"}, status=400)
+        if raw_time.lower() == "now":
+            arr_hm = now.strftime("%H:%M")
+        else:
+            try:
+                arr_hm = normalize_arrival_hhmm(raw_time)
+            except ValueError:
+                return web.json_response({"ok": False, "error": "Invalid time format (HH:MM)"}, status=400)
+
+        today_ts = await db.get_timesheet(user.id, today_str)
+        if today_ts is not None and today_ts.checkin_status == "late":
+            await db.mark_morning_late(
+                user.id,
+                today_str,
+                actual_arrival_time=arr_hm,
+                actor_telegram_id=user.telegram_id,
+                now=now,
+            )
+        else:
+            await db.record_arrival(
+                user.id,
+                today_str,
+                arrival_mode="exact",
+                arrival_time=arr_hm,
+                marked_by="self",
+                actor_telegram_id=user.telegram_id,
+                force_present=True,
+                checkin_status="on_time",
+                update_checkin_status=True,
+                replace_existing_start=True,
+                now=now,
+            )
+        log_activity("MINI APP", "КОРРЕКЦИЯ ВРЕМЕНИ СТАРТА", user=user, details=f"факт={arr_hm}")
         state = await _build_state_payload(parsed, db, settings, report_service)
         return web.json_response(state, headers=_no_cache_headers())
 
@@ -1768,10 +1890,11 @@ def register_webapp_routes(
             except ValueError:
                 return web.json_response({"ok": False, "error": "Invalid date format"}, status=400)
 
+        today_str = today.isoformat()
+        await auto_start_workday_if_due(db, settings, now=now)
         users, dates, matrix, leaves, exits = await report_service.timesheet.resolve_period(
             start_str, end_str
         )
-        today_str = today.isoformat()
         if start_str <= today_str <= end_str:
             today_matrix = {u.id: matrix[u.id][today_str] for u in users}
         else:
@@ -1820,6 +1943,9 @@ def register_webapp_routes(
                     "has_data": rd.has_data,
                     "code": ts_status_code(rd.status, admin_lang),
                     "label": ts_status_label(rd.status, admin_lang),
+                    "display_status_label": effective_status_label(rd, admin_lang),
+                    "checkin_status": rd.checkin_status,
+                    "expected_arrival_time": rd.expected_arrival_time,
                     "is_weekend": rd.is_weekend,
                     "is_default": rd.is_default,
                     "is_manual_override": rd.is_manual_override,
@@ -1895,6 +2021,9 @@ def register_webapp_routes(
                         "language": u.language,
                         "today_bucket": today_bucket,
                         "today_status": trd.status if trd else "no_data",
+                        "today_checkin_status": trd.checkin_status if trd else None,
+                        "today_expected_arrival": trd.expected_arrival_time if trd else None,
+                        "today_display_status": effective_status_label(trd, admin_lang) if trd else ts_status_label("no_data", admin_lang),
                         "today_departure": today_dep,
                         "today_departure_by": today_dep_by,
                         "auto_clear_time": u.auto_clear_time,
@@ -2025,11 +2154,22 @@ def register_webapp_routes(
             update_departure = bool(body.get("update_departure", False))
             raw_dep = body.get("departure_time")
             departure_time = str(raw_dep).strip() if raw_dep not in (None, "") else None
+            update_checkin_status = bool(body.get("update_checkin_status", False))
+            raw_cs = body.get("checkin_status")
+            checkin_status = (
+                str(raw_cs).strip().lower()
+                if raw_cs not in (None, "", "none")
+                else None
+            )
+            raw_eta = body.get("expected_arrival_time")
+            expected_arrival_time = str(raw_eta).strip() if raw_eta not in (None, "") else None
         except (TypeError, ValueError):
             return web.json_response({"ok": False, "error": "Invalid parameters"}, status=400)
 
         if status not in VALID_TIMESHEET_STATUSES:
             return web.json_response({"ok": False, "error": "Invalid status"}, status=400)
+        if update_checkin_status and checkin_status is not None and checkin_status not in VALID_CHECKIN_STATUSES:
+            return web.json_response({"ok": False, "error": "Invalid checkin_status"}, status=400)
 
         user = await db.get_user_by_id(user_id)
         if user is None:
@@ -2050,6 +2190,9 @@ def register_webapp_routes(
                 update_arrival=update_arrival,
                 departure_time=departure_time,
                 update_departure=update_departure,
+                checkin_status=checkin_status,
+                expected_arrival_time=expected_arrival_time,
+                update_checkin_status=update_checkin_status,
             )
         except ValueError as exc:
             return web.json_response({"ok": False, "error": str(exc)}, status=400)
@@ -2060,6 +2203,8 @@ def register_webapp_routes(
                 "ok": True,
                 "cell": {
                     "status": rd.status,
+                    "checkin_status": rd.checkin_status,
+                    "expected_arrival_time": rd.expected_arrival_time,
                     "worked_minutes": rd.worked_minutes,
                     "worked_hours": rd.worked_hours,
                     "deducted_minutes": rd.deducted_minutes,
@@ -2758,6 +2903,9 @@ def register_webapp_routes(
     app.router.add_post("/api/webapp/register", api_register)
     app.router.add_post("/api/webapp/language", api_language)
     app.router.add_post("/api/webapp/checkin", api_checkin)
+    app.router.add_post("/api/webapp/morning/confirm", api_morning_confirm)
+    app.router.add_post("/api/webapp/morning/late", api_morning_late)
+    app.router.add_post("/api/webapp/arrival/adjust", api_arrival_adjust)
     app.router.add_post("/api/webapp/checkout", api_checkout)
     app.router.add_post("/api/webapp/checkout/undo", api_checkout_undo)
     app.router.add_post("/api/webapp/leave", api_leave)

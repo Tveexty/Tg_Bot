@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import calendar
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from aiogram.types import (
     InlineKeyboardButton,
@@ -695,14 +695,69 @@ def morning_broadcast_keyboard(lang: str = DEFAULT_LANGUAGE) -> InlineKeyboardMa
             callback_data="bc:morn:office",
         ),
         InlineKeyboardButton(
-            text=t("bc_morning_btn_remote", lang),
-            callback_data="bc:morn:remote",
+            text=t("bc_morning_btn_late", lang),
+            callback_data="bc:morn:late",
         ),
     )
     builder.row(
         InlineKeyboardButton(
+            text=t("bc_morning_btn_remote", lang),
+            callback_data="bc:morn:remote",
+        ),
+        InlineKeyboardButton(
             text=t("ibtn_team_presence", lang),
             callback_data="usr:team:all",
+        ),
+    )
+    return builder.as_markup()
+
+
+def morning_late_eta_keyboard(
+    now_dt: datetime,
+    lang: str = DEFAULT_LANGUAGE,
+) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    btns: list[InlineKeyboardButton] = []
+    # Round presets gently to next 5-minute mark for neat ETA options, capped at 23:55
+    for offset in (15, 30, 45, 60):
+        target = now_dt + timedelta(minutes=offset)
+        if target.date() > now_dt.date():
+            hhmm = "23:55"
+        else:
+            total_m = target.hour * 60 + target.minute
+            rounded_m = min(23 * 60 + 55, ((total_m + 2) // 5) * 5)
+            hhmm = f"{rounded_m // 60:02d}:{rounded_m % 60:02d}"
+        btns.append(
+            InlineKeyboardButton(
+                text=f"~{hhmm} (+{offset} мин)" if lang == "ru" else (f"~{hhmm} (+{offset} min)"),
+                callback_data=f"bc:late:eta:{hhmm}",
+            )
+        )
+    builder.row(btns[0], btns[1])
+    builder.row(btns[2], btns[3])
+    builder.row(
+        InlineKeyboardButton(text=t("ibtn_cancel", lang), callback_data="cancel_fsm")
+    )
+    return builder.as_markup()
+
+
+def morning_late_actions_keyboard(
+    lang: str = DEFAULT_LANGUAGE,
+    *,
+    include_arrived_now: bool = True,
+) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    if include_arrived_now:
+        builder.row(
+            InlineKeyboardButton(
+                text=t("bc_late_btn_arrived_now", lang),
+                callback_data="bc:late:arrived",
+            )
+        )
+    builder.row(
+        InlineKeyboardButton(
+            text=t("bc_late_btn_adjust_time", lang),
+            callback_data="bc:late:adjust",
         )
     )
     return builder.as_markup()

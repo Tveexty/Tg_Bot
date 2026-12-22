@@ -47,6 +47,57 @@ def _is_permanent_tg_error(exc: Exception) -> bool:
     )
 
 
+async def auto_start_workday_if_due(
+    db: Database,
+    settings: Settings,
+    *,
+    now: datetime | None = None,
+) -> int:
+    """Automatically start work tracking at scheduled start time (e.g., 09:00) on workdays."""
+    cust = await db.get_portal_customization()
+    now_dt = now or settings.now()
+    if not _is_workday(now_dt.date(), cust.get("work_days")):
+        return 0
+
+    start_hm = str(cust.get("morning_reminder_time") or cust.get("work_start") or settings.work_start_str)
+    sched_min = _hm_to_minutes(start_hm, settings.work_start_str)
+    now_min = now_dt.hour * 60 + now_dt.minute
+    if not (sched_min <= now_min <= min(23 * 60 + 59, sched_min + 180)):
+        return 0
+
+    today_str = now_dt.date().isoformat()
+    users, _, matrix, _, _ = await TimesheetService(db, settings).resolve_period(today_str, today_str)
+    done_ids = await db.get_daily_broadcast_sent_user_ids(today_str, "auto_start")
+    started_count = 0
+
+    for u in users:
+        if u.id in done_ids:
+            continue
+        if u.start_date and today_str < u.start_date:
+            continue
+        rd = matrix[u.id][today_str]
+        if (
+            rd.status in ("concediu", "medical", "absent", "remote", "day_off")
+            or rd.departure_time
+            or rd.arrival_time
+            or rd.checkin_status is not None
+        ):
+            await db.mark_daily_broadcast_sent(today_str, "auto_start", u.id, now_dt.isoformat())
+            continue
+        started = await db.auto_start_user_workday(
+            u.id,
+            today_str,
+            start_time=start_hm,
+            now=now_dt,
+        )
+        await db.mark_daily_broadcast_sent(today_str, "auto_start", u.id, now_dt.isoformat())
+        if started:
+            started_count += 1
+            log_activity("SYSTEM", "АВТОСТАРТ РАБОЧЕГО ДНЯ", user=u, details=f"с {start_hm}")
+
+    return started_count
+
+
 async def send_morning_broadcasts_if_due(
     bot: Bot,
     db: Database,
@@ -54,19 +105,22 @@ async def send_morning_broadcasts_if_due(
     *,
     now: datetime | None = None,
 ) -> int:
-    """Send automatic start-of-day check-in broadcast once per workday to linked active users."""
+    """Auto-start work tracking at 09:00 and send morning check-in question once per workday."""
     cust = await db.get_portal_customization()
-    if not cust.get("morning_reminder_enabled", True):
-        return 0
-
     now_dt = now or settings.now()
     if not _is_workday(now_dt.date(), cust.get("work_days")):
         return 0
 
-    morning_hm = str(cust.get("morning_reminder_time") or settings.work_start_str)
+    morning_hm = str(cust.get("morning_reminder_time") or cust.get("work_start") or settings.work_start_str)
     sched_min = _hm_to_minutes(morning_hm, settings.work_start_str)
     now_min = now_dt.hour * 60 + now_dt.minute
     if not (sched_min <= now_min <= min(23 * 60 + 59, sched_min + 180)):
+        return 0
+
+    # Always auto-start work tracking at 09:00 before sending notifications
+    await auto_start_workday_if_due(db, settings, now=now_dt)
+
+    if not cust.get("morning_reminder_enabled", True):
         return 0
 
     today_str = now_dt.date().isoformat()
@@ -77,8 +131,15 @@ async def send_morning_broadcasts_if_due(
     for u in users:
         if u.telegram_id is None or u.id in sent_ids:
             continue
+        if u.start_date and today_str < u.start_date:
+            continue
         rd = matrix[u.id][today_str]
-        if rd.status in ("concediu", "medical", "absent") or rd.departure_time:
+        if (
+            rd.status in ("concediu", "medical", "absent", "remote", "day_off")
+            or rd.departure_time
+            or rd.checkin_status in ("on_time", "late")
+            or rd.arrival_marked_by in ("self", "admin")
+        ):
             continue
         text = t(
             "bc_morning_text",
@@ -227,9 +288,10 @@ async def run_daily_broadcasts_if_due(
     *,
     now: datetime | None = None,
 ) -> dict[str, int]:
-    """Run morning, evening, and hourly Extra follow-up broadcasts if due."""
+    """Run auto-start, morning, evening, and hourly Extra follow-up broadcasts if due."""
     now_dt = now or settings.now()
+    a = await auto_start_workday_if_due(db, settings, now=now_dt)
     m = await send_morning_broadcasts_if_due(bot, db, settings, now=now_dt)
     e = await send_evening_broadcasts_if_due(bot, db, settings, now=now_dt)
     x = await send_hourly_extra_checkins_if_due(bot, db, settings, now=now_dt)
-    return {"morning": m, "evening": e, "extra_hourly": x}
+    return {"auto_started": a, "morning": m, "evening": e, "extra_hourly": x}

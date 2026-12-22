@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="/app/style.css?v=13" />
+  <link rel="stylesheet" href="/app/style.css?v=14" />
 </head>
 <body>
   <div id="app" class="portal-shell">
@@ -299,6 +299,16 @@
               </div>
 
               <div class="status-meta-strip" id="heroMetaStrip"></div>
+
+              <div id="morningCheckinBar" class="morning-checkin-bar hidden" role="region" aria-label="Morning status check-in">
+                <p class="morning-checkin-text" id="morningCheckinText">Мы начинаем отсчёт с 09:00. Ты на месте или немного опаздываешь?</p>
+                <div class="morning-checkin-actions">
+                  <button type="button" class="btn btn-primary btn-sm" id="btnMorningOnTime" data-i18n="morningOnTimeBtn">На месте</button>
+                  <button type="button" class="btn btn-gold-outline btn-sm" id="btnMorningLate" data-i18n="morningLateBtn">Опаздываю</button>
+                  <button type="button" class="btn btn-primary btn-sm hidden" id="btnLateArrivedNow" data-i18n="lateArrivedNowBtn">Я уже на месте</button>
+                  <button type="button" class="btn btn-outline btn-sm hidden" id="btnAdjustStartTime" data-i18n="adjustStartBtn">Изменить время старта</button>
+                </div>
+              </div>
 
               <div class="presence-actions">
                 <button type="button" class="btn btn-primary action-rich-btn" id="btnCheckIn">
@@ -850,8 +860,35 @@
     </div>
   </div>
 
+  <!-- MODAL 5: LATE ETA / ADJUST ACTUAL START TIME -->
+  <div id="lateEtaModal" class="modal-backdrop hidden">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="lateEtaModalTitle">
+      <div class="modal-head">
+        <h3 id="lateEtaModalTitle">Немного опаздываю</h3>
+        <button type="button" class="icon-btn" data-close-modal="lateEtaModal" aria-label="Close">✕</button>
+      </div>
+      <form id="lateEtaForm" class="modal-body" novalidate>
+        <div class="dt-block">
+          <div class="dt-presets" id="lateTimePresets"></div>
+          <div class="form-group">
+            <label for="lateTimeInput" class="form-label" id="lateTimeInputLabel">Примерно во сколько будешь на месте?</label>
+            <div class="dt-input-wrap">
+              <svg class="dt-input-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><polyline points="12 7 12 12 15.5 14"/></svg>
+              <input type="time" id="lateTimeInput" class="input dt-input mono" required />
+            </div>
+            <p class="field-error hidden" id="lateTimeErr"></p>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-outline" data-close-modal="lateEtaModal" data-i18n="cancelBtn">Отмена</button>
+          <button type="submit" class="btn btn-primary" data-i18n="saveBtn">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="/app/app.js?v=13"></script>
+  <script src="/app/app.js?v=14"></script>
 </body>
 </html>

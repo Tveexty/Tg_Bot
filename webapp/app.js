@@ -313,6 +313,24 @@
       weekdays: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'],
       months: ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'],
       statusLabels: { present: 'Присутствует', remote: 'Удалённо', concediu: 'Отпуск', medical: 'Больничный', absent: 'Отсутствует', weekend: 'Выходной', no_data: 'Нет данных' },
+      checkinStatuses: { auto: 'В работе (авто)', on_time: 'На месте', late: 'Немного опаздывает' },
+      morningAutoPrompt: 'Мы начинаем отсчёт с {start}. Ты на месте или немного опаздываешь?',
+      morningOnTimeBtn: 'На месте',
+      morningLateBtn: 'Опаздываю',
+      morningLateBanner: 'Статус: «Немного опаздывает» (~{eta}). Отметь, когда придёшь, или скорректируй время старта.',
+      lateArrivedNowBtn: 'Я уже на месте',
+      adjustStartBtn: 'Изменить время старта',
+      lateEtaTitle: 'Немного опаздываю',
+      adjustStartTitle: 'Фактическое время старта',
+      lateEtaLabel: 'Примерно во сколько будешь на месте?',
+      adjustStartLabel: 'Укажи фактическое время старта',
+      expectedArrivalLbl: 'Ожид.',
+      autoTag: 'авто',
+      inProgressElapsed: 'В работе',
+      morningConfirmedToast: 'Статус обновлён: «На месте»',
+      lateSavedToast: 'Статус обновлён: «Немного опаздывает»',
+      startAdjustedToast: 'Время старта обновлено',
+      invalidTimeErr: 'Укажите корректное время (ЧЧ:ММ).',
       leaveTitles: { concediu: 'Отпуск', medical: 'Больничный', remote: 'Удалёнка', absent: 'Отсутствие' },
       guide: [
         { icon: 'clock', tone: 'green', title: 'Приход и уход', impact: 'Норма 8 ч', text: 'Нажмите «Присутствую на работе» в начале смены и «Я ушёл» (завершить рабочий день) в конце. Если нажали случайно — верните статус кнопкой «Я ещё на работе».' },
@@ -493,6 +511,24 @@
       weekdays: ['Lu', 'Ma', 'Mi', 'Jo', 'Vi', 'Sâ', 'Du'],
       months: ['Ianuarie','Februarie','Martie','Aprilie','Mai','Iunie','Iulie','August','Septembrie','Octombrie','Noiembrie','Decembrie'],
       statusLabels: { present: 'Prezent', remote: 'La distanță', concediu: 'Concediu', medical: 'Medical', absent: 'Absent', weekend: 'Weekend', no_data: 'Fără date' },
+      checkinStatuses: { auto: 'În lucru (auto)', on_time: 'La birou', late: 'Întârzie puțin' },
+      morningAutoPrompt: 'Începem pontajul de la {start}. Ești la birou sau întârzii puțin?',
+      morningOnTimeBtn: 'La birou',
+      morningLateBtn: 'Întârzii',
+      morningLateBanner: 'Status: «Întârzie puțin» (~{eta}). Confirmă când ajungi sau corectează ora reală de start.',
+      lateArrivedNowBtn: 'Am ajuns la birou',
+      adjustStartBtn: 'Modifică ora de start',
+      lateEtaTitle: 'Întârzii puțin',
+      adjustStartTitle: 'Ora reală de start',
+      lateEtaLabel: 'Aproximativ la ce oră vei ajunge?',
+      adjustStartLabel: 'Indică ora reală de start',
+      expectedArrivalLbl: 'Est.',
+      autoTag: 'auto',
+      inProgressElapsed: 'În lucru',
+      morningConfirmedToast: 'Status actualizat: «La birou»',
+      lateSavedToast: 'Status actualizat: «Întârzie puțin»',
+      startAdjustedToast: 'Ora de start a fost actualizată',
+      invalidTimeErr: 'Introduceți o oră validă (HH:MM).',
       leaveTitles: { concediu: 'Concediu', medical: 'Medical', remote: 'La distanță', absent: 'Absență' },
       guide: [
         { icon: 'clock', tone: 'green', title: 'Sosire și plecare', impact: 'Normă 8 h', text: 'Apăsați «Sunt la lucru» la începutul programului și «Am plecat» la final. Puteți reveni oricând cu «Încă sunt la lucru».' },
@@ -673,6 +709,24 @@
       weekdays: ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'],
       months: ['January','February','March','April','May','June','July','August','September','October','November','December'],
       statusLabels: { present: 'Present', remote: 'Remote', concediu: 'Vacation', medical: 'Sick Leave', absent: 'Absent', weekend: 'Weekend', no_data: 'No Data' },
+      checkinStatuses: { auto: 'At work (auto)', on_time: 'At work', late: 'Running late' },
+      morningAutoPrompt: 'We are starting work tracking from {start}. Are you at work or running a bit late?',
+      morningOnTimeBtn: 'At work',
+      morningLateBtn: 'Running late',
+      morningLateBanner: 'Status: "Running late" (~{eta}). Confirm when you arrive or adjust your actual start time.',
+      lateArrivedNowBtn: "I've arrived",
+      adjustStartBtn: 'Adjust start time',
+      lateEtaTitle: 'Running late',
+      adjustStartTitle: 'Actual start time',
+      lateEtaLabel: 'Roughly what time will you arrive?',
+      adjustStartLabel: 'Enter actual start time',
+      expectedArrivalLbl: 'ETA',
+      autoTag: 'auto',
+      inProgressElapsed: 'Active',
+      morningConfirmedToast: 'Status updated: "At work"',
+      lateSavedToast: 'Status updated: "Running late"',
+      startAdjustedToast: 'Start time updated',
+      invalidTimeErr: 'Please enter a valid time (HH:MM).',
       leaveTitles: { concediu: 'Vacation', medical: 'Sick Leave', remote: 'Remote', absent: 'Absence' },
       guide: [
         { icon: 'clock', tone: 'green', title: 'Check-In & Check-Out', impact: '8h Norm', text: 'Tap "Check In" at shift start and "Leave" when finishing. You can revert with "Still at Work" anytime.' },
@@ -1242,8 +1296,40 @@
     if (endpoint === '/api/webapp/checkin') {
       d.today.is_checked_in = true;
       d.today.is_departed = false;
-      d.today.arrival_time = hmNow;
+      if (d.today.checkin_status === 'late') {
+        d.today.arrival_time = hmNow;
+      } else {
+        d.today.checkin_status = 'on_time';
+        d.today.arrival_time = d.today.arrival_time || d.schedule.work_start || '09:00';
+      }
+      d.today.arrival_marked_by = 'self';
       d.today.departure_time = null;
+      return d;
+    }
+    if (endpoint === '/api/webapp/morning/confirm') {
+      d.today.is_checked_in = true;
+      d.today.status = 'present';
+      d.today.checkin_status = 'on_time';
+      d.today.expected_arrival_time = null;
+      d.today.arrival_time = d.today.arrival_time || d.schedule.work_start || '09:00';
+      d.today.arrival_marked_by = 'self';
+      return d;
+    }
+    if (endpoint === '/api/webapp/morning/late') {
+      const eta = body.expected_arrival_time || '09:30';
+      d.today.is_checked_in = true;
+      d.today.status = 'present';
+      d.today.checkin_status = 'late';
+      d.today.expected_arrival_time = eta;
+      d.today.arrival_time = eta;
+      d.today.arrival_marked_by = 'self';
+      return d;
+    }
+    if (endpoint === '/api/webapp/arrival/adjust') {
+      const arr = body.arrival_time === 'now' ? hmNow : (body.arrival_time || hmNow);
+      d.today.is_checked_in = true;
+      d.today.arrival_time = arr;
+      d.today.arrival_marked_by = 'self';
       return d;
     }
     if (endpoint === '/api/webapp/checkout') {
@@ -1467,8 +1553,15 @@
     if (!td) return;
 
     const badge = $('heroStatusBadge');
-    badge.setAttribute('data-status', td.status);
-    badge.textContent = (tr('statusLabels') || {})[td.status] || td.status_label || td.status;
+    const isLateToday = td.status === 'present' && td.checkin_status === 'late';
+    const isAutoToday = td.status === 'present' && td.checkin_status === 'auto';
+    const csMap = tr('checkinStatuses') || {};
+    badge.setAttribute('data-status', isLateToday ? 'late' : (isAutoToday ? 'auto' : td.status));
+    badge.textContent = (td.status === 'present' && td.checkin_status && csMap[td.checkin_status])
+      || td.display_status_label
+      || (tr('statusLabels') || {})[td.status]
+      || td.status_label
+      || td.status;
 
     $('heroHoursVal').textContent = `${td.worked_hours} ${tr('unitH')}`;
     $('heroHoursSub').textContent = tr('normSub')
@@ -1480,7 +1573,23 @@
     const meta = $('heroMetaStrip');
     meta.textContent = '';
     const items = [];
-    if (td.arrival_time) items.push(`${tr('arrivalLbl')}: ${td.arrival_time}`);
+    if (td.arrival_time) {
+      const aTag = td.arrival_marked_by === 'auto' ? ` (${tr('autoTag')})` : '';
+      const arrTxt = (isLateToday && td.expected_arrival_time === td.arrival_time) ? `~${td.arrival_time}` : td.arrival_time;
+      items.push(`${tr('arrivalLbl')}: ${arrTxt}${aTag}`);
+    }
+    if (isLateToday && td.expected_arrival_time && td.expected_arrival_time !== td.arrival_time) {
+      items.push(`${tr('expectedArrivalLbl')}: ~${td.expected_arrival_time}`);
+    }
+    if (!td.is_departed && (td.status === 'present' || td.status === 'remote') && td.arrival_time && typeof sch.now_seconds_of_day === 'number') {
+      const startSec = typeof td.arrival_start_seconds === 'number'
+        ? td.arrival_start_seconds
+        : (Number(td.arrival_time.slice(0, 2)) * 3600 + Number(td.arrival_time.slice(3, 5)) * 60);
+      const elapsedSec = Math.max(0, sch.now_seconds_of_day - startSec);
+      const eh = Math.floor(elapsedSec / 3600);
+      const em = Math.floor((elapsedSec % 3600) / 60);
+      items.push(`${tr('inProgressElapsed')}: ${String(eh).padStart(2, '0')}:${String(em).padStart(2, '0')}`);
+    }
     if (td.departure_time) items.push(`${tr('departureLbl')}: ${td.departure_time}`);
     if (td.remote_rest_from) items.push(`${tr('remoteRestLbl')}: ${td.remote_rest_from}`);
     if (td.partial_leave_display) items.push(`${tr('partialLbl')}: ${td.partial_leave_display}`);
@@ -1492,6 +1601,24 @@
       sp.textContent = txt;
       meta.appendChild(sp);
     });
+
+    // Morning auto-start / late check-in bar
+    const mBar = $('morningCheckinBar');
+    if (mBar) {
+      const showAuto = isAutoToday && !td.is_departed;
+      const showLate = isLateToday && !td.is_departed;
+      mBar.classList.toggle('hidden', !showAuto && !showLate);
+      mBar.classList.toggle('is-late', showLate);
+      if (showAuto) {
+        $('morningCheckinText').textContent = tr('morningAutoPrompt').replace('{start}', td.arrival_time || sch.work_start || '09:00');
+      } else if (showLate) {
+        $('morningCheckinText').textContent = tr('morningLateBanner').replace('{eta}', td.expected_arrival_time || td.arrival_time || '—');
+      }
+      $('btnMorningOnTime')?.classList.toggle('hidden', !showAuto);
+      $('btnMorningLate')?.classList.toggle('hidden', !showAuto);
+      $('btnLateArrivedNow')?.classList.toggle('hidden', !showLate);
+      $('btnAdjustStartTime')?.classList.toggle('hidden', !showLate);
+    }
 
     // Quick presence buttons
     const canCheckIn = !td.is_checked_in && !td.is_departed && (td.status === 'present' || td.status === 'remote');
@@ -1991,7 +2118,12 @@
       let timeTxt = '';
       if (b === 'in_office') {
         const parts = [];
-        if (emp.arrival_time) parts.push(`${tr('arrivalLbl')} ${emp.arrival_time}`);
+        if (emp.checkin_status === 'late') {
+          const etaVal = emp.expected_arrival_time || emp.arrival_time;
+          if (etaVal) parts.push(`${tr('expectedArrivalLbl')} ~${etaVal}`);
+        } else if (emp.arrival_time) {
+          parts.push(`${tr('arrivalLbl')} ${emp.arrival_time}`);
+        }
         if (emp.remote_rest_from && (!nowHm || nowHm < emp.remote_rest_from)) {
           parts.push(`${tr('rosterRemoteLater')} ${emp.remote_rest_from}`);
         }
@@ -2014,9 +2146,12 @@
 
       const badge = document.createElement('span');
       badge.className = 'status-badge';
-      badge.setAttribute('data-bucket', b);
-      badge.setAttribute('data-status', b === 'remote' ? 'remote' : (b === 'in_office' ? 'present' : emp.status));
-      if (b === 'in_office') badge.textContent = tr('rosterStatusInOffice');
+      const isLateEmp = b === 'in_office' && emp.checkin_status === 'late';
+      const csLabels = tr('checkinStatuses') || {};
+      badge.setAttribute('data-bucket', isLateEmp ? 'late' : b);
+      badge.setAttribute('data-status', isLateEmp ? 'late' : (b === 'remote' ? 'remote' : (b === 'in_office' ? 'present' : emp.status)));
+      if (isLateEmp) badge.textContent = csLabels.late || emp.display_status_label || tr('rosterStatusInOffice');
+      else if (b === 'in_office') badge.textContent = (emp.checkin_status === 'auto' && csLabels.auto) ? csLabels.auto : tr('rosterStatusInOffice');
       else if (b === 'remote') badge.textContent = tr('rosterStatusRemote');
       else if (b === 'out_now') badge.textContent = tr('rosterStatusOutNow');
       else if (b === 'departed') badge.textContent = tr('rosterStatusDeparted');
@@ -2115,6 +2250,7 @@
     if (id === 'leaveModal') clearCommentError('leaveComment', 'leaveCommentErr');
     if (id === 'exitModal') clearCommentError('exitComment', 'exitCommentErr');
     if (id === 'extraModal') clearCommentError('extraComment', 'extraCommentErr');
+    if (id === 'lateEtaModal') clearCommentError('lateTimeInput', 'lateTimeErr');
     $(id)?.classList.remove('hidden');
     resetDocumentScroll();
   }
@@ -2174,6 +2310,75 @@
     const [h, m] = (hm || '14:00').split(':').map(Number);
     const total = Math.min(23 * 60 + 55, h * 60 + m + addMins);
     return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+  }
+
+  function roundUp5AddMinutesHm(hm, addMins) {
+    const [h, m] = (hm || '09:00').split(':').map(Number);
+    const rawTotal = h * 60 + m + addMins;
+    const rounded = Math.ceil(rawTotal / 5) * 5;
+    const total = Math.min(23 * 60 + 55, Math.max(0, rounded));
+    return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+  }
+
+  function currentLocalHm() {
+    const now = new Date();
+    return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  }
+
+  function openLateEtaModal(mode) {
+    state.lateModalMode = mode === 'adjust' ? 'adjust' : 'eta';
+    const td = state.data?.today || {};
+    const sch = state.data?.schedule || {};
+    const nowHm = sch.now_hm || currentLocalHm();
+    const startHm = sch.work_start || '09:00';
+
+    const titleEl = $('lateEtaModalTitle');
+    const labelEl = $('lateTimeInputLabel');
+    const inputEl = $('lateTimeInput');
+    const presetsEl = $('lateTimePresets');
+    clearCommentError('lateTimeInput', 'lateTimeErr');
+
+    if (titleEl) titleEl.textContent = tr(state.lateModalMode === 'adjust' ? 'adjustStartTitle' : 'lateEtaTitle');
+    if (labelEl) labelEl.textContent = tr(state.lateModalMode === 'adjust' ? 'adjustStartLabel' : 'lateEtaLabel');
+
+    let presets = [];
+    let defaultVal = nowHm;
+    if (state.lateModalMode === 'eta') {
+      presets = [15, 30, 45, 60].map((mins) => {
+        const hm = roundUp5AddMinutesHm(nowHm, mins);
+        return { hm, label: `+${mins} ${tr('unitMin')} · ${hm}` };
+      });
+      defaultVal = td.expected_arrival_time || (presets[1] ? presets[1].hm : roundUp5AddMinutesHm(nowHm, 30));
+    } else {
+      const seen = new Set();
+      [startHm, addMinutesHm(startHm, 15), addMinutesHm(startHm, 30), nowHm].forEach((hm) => {
+        if (hm && !seen.has(hm)) {
+          seen.add(hm);
+          presets.push({ hm, label: hm });
+        }
+      });
+      defaultVal = td.arrival_time || td.expected_arrival_time || nowHm;
+    }
+
+    if (inputEl) inputEl.value = defaultVal;
+    if (presetsEl) {
+      presetsEl.textContent = '';
+      presets.forEach((p) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'dt-preset-btn mono';
+        btn.textContent = p.label;
+        btn.classList.toggle('active', p.hm === defaultVal);
+        btn.addEventListener('click', () => {
+          if (inputEl) inputEl.value = p.hm;
+          clearCommentError('lateTimeInput', 'lateTimeErr');
+          presetsEl.querySelectorAll('.dt-preset-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        });
+        presetsEl.appendChild(btn);
+      });
+    }
+
+    openModal('lateEtaModal');
   }
 
   function updateAllTimeCalcs() {
@@ -2472,6 +2677,58 @@
     });
     $('btnReturnToWork').addEventListener('click', () => {
       handleReturnFromExit(state.data?.open_exit?.id);
+    });
+
+    // Morning auto-start confirmation, late ETA & actual start adjustment
+    $('btnMorningOnTime')?.addEventListener('click', async () => {
+      try {
+        state.data = await apiCall('/api/webapp/morning/confirm', {});
+        renderAll();
+        showToast(tr('morningConfirmedToast'));
+      } catch (err) { showToast(err.message, true); }
+    });
+    $('btnMorningLate')?.addEventListener('click', () => openLateEtaModal('eta'));
+    $('btnLateArrivedNow')?.addEventListener('click', async () => {
+      try {
+        state.data = await apiCall('/api/webapp/arrival/adjust', { arrival_time: 'now' });
+        renderAll();
+        showToast(tr('startAdjustedToast'));
+      } catch (err) { showToast(err.message, true); }
+    });
+    $('btnAdjustStartTime')?.addEventListener('click', () => openLateEtaModal('adjust'));
+    $('lateTimeInput')?.addEventListener('input', () => clearCommentError('lateTimeInput', 'lateTimeErr'));
+    $('lateEtaForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const inp = $('lateTimeInput');
+      const errEl = $('lateTimeErr');
+      const val = (inp ? inp.value : '').trim();
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(val)) {
+        const msg = tr('invalidTimeErr');
+        if (inp) {
+          inp.classList.add('input-error');
+          try { inp.focus({ preventScroll: true }); } catch (_) { inp.focus(); }
+        }
+        if (errEl) {
+          errEl.textContent = msg;
+          errEl.classList.remove('hidden');
+        }
+        showToast(msg, true);
+        return;
+      }
+      clearCommentError('lateTimeInput', 'lateTimeErr');
+      try {
+        if (state.lateModalMode === 'adjust') {
+          state.data = await apiCall('/api/webapp/arrival/adjust', { arrival_time: val });
+          closeModal('lateEtaModal');
+          renderAll();
+          showToast(tr('startAdjustedToast'));
+        } else {
+          state.data = await apiCall('/api/webapp/morning/late', { expected_arrival_time: val });
+          closeModal('lateEtaModal');
+          renderAll();
+          showToast(tr('lateSavedToast'));
+        }
+      } catch (err) { showToast(err.message, true); }
     });
 
     // Category tiles -> Leave modal & Extra modal

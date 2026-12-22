@@ -315,10 +315,23 @@ def build_romanian_html_report(
             if arr_disp or rd.departure_time or sess_list:
                 if rd.has_multiple_sessions:
                     row_mode = "Intervale multiple"
-                    row_by = "Administrator" if rd.arrival_marked_by == "admin" else "Angajat"
+                    row_by = (
+                        "Administrator"
+                        if rd.arrival_marked_by == "admin"
+                        else ("Automat" if rd.arrival_marked_by == "auto" else "Angajat")
+                    )
                 elif arr_disp:
-                    row_mode = "Interval sosire" if rd.arrival_mode == "range" else "Oră exactă"
-                    row_by = "Administrator" if rd.arrival_marked_by == "admin" else "Angajat"
+                    if rd.checkin_status == "late":
+                        row_mode = "Întârzie puțin"
+                    elif rd.arrival_marked_by == "auto":
+                        row_mode = "Start automat"
+                    else:
+                        row_mode = "Interval sosire" if rd.arrival_mode == "range" else "Oră exactă"
+                    row_by = (
+                        "Administrator"
+                        if rd.arrival_marked_by == "admin"
+                        else ("Automat" if rd.arrival_marked_by == "auto" else "Angajat")
+                    )
                 else:
                     if rd.departure_marked_by == "auto":
                         row_mode = "Auto-încheiere"
@@ -329,6 +342,9 @@ def build_romanian_html_report(
                     else:
                         row_mode = "Plecare"
                         row_by = "Angajat"
+                arr_display_log = sess_disp or arr_disp or arr_auto or "—"
+                if rd.checkin_status == "late" and rd.expected_arrival_time and rd.expected_arrival_time not in arr_display_log:
+                    arr_display_log = f"{arr_display_log} (est. ~{rd.expected_arrival_time})"
                 arrival_rows.append(
                     {
                         "d": d_str,
@@ -336,10 +352,11 @@ def build_romanian_html_report(
                         "ym": ym,
                         "uid": u.id,
                         "name": u.full_name,
-                        "arr": sess_disp or arr_disp or arr_auto or "—",
+                        "arr": arr_display_log,
                         "mode": row_mode,
                         "by": row_by,
                         "st": rd.status,
+                        "cs": rd.checkin_status or "",
                         "dep": dep_disp,
                         "wm": rd.worked_minutes,
                         "n": rd.note or "",
@@ -358,6 +375,10 @@ def build_romanian_html_report(
                 cell["ab"] = rd.arrival_marked_by or "self"
             elif arr_auto:
                 cell["aa"] = arr_auto
+            if rd.checkin_status:
+                cell["cs"] = rd.checkin_status
+            if rd.expected_arrival_time:
+                cell["eta"] = rd.expected_arrival_time
             if sess_list:
                 cell["ss"] = sess_list
                 cell["sd"] = sess_disp
@@ -756,6 +777,8 @@ def build_romanian_html_report(
       border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap;
     }}
     .pill-present {{ background: var(--emerald-bg); color: var(--emerald); }}
+    .pill-late {{ background: var(--amber-bg); color: var(--amber); }}
+    .pill-auto {{ background: #e2e8f0; color: #334155; }}
     .pill-remote {{ background: var(--sky-bg); color: var(--sky); }}
     .pill-concediu {{ background: var(--amber-bg); color: var(--amber); }}
     .pill-medical {{ background: var(--rose-bg); color: var(--rose); }}
@@ -1375,7 +1398,12 @@ def build_romanian_html_report(
       const g = new Date(iso + "T00:00:00").getDay();
       return g === 0 || g === 6;
     }};
-    const statusPill = (st) => `<span class="pill pill-${{esc(st)}}">${{esc(ST_LABEL[st] || st)}}</span>`;
+    const statusPill = (st, cs) => {{
+      if (st === "present" && cs === "late") return `<span class="pill pill-late">Întârzie puțin</span>`;
+      if (st === "present" && cs === "auto") return `<span class="pill pill-auto">În lucru (auto)</span>`;
+      if (st === "present" && cs === "on_time") return `<span class="pill pill-present">La birou</span>`;
+      return `<span class="pill pill-${{esc(st)}}">${{esc(ST_LABEL[st] || st)}}</span>`;
+    }};
 
     const todayYm = (DATA.meta.today || "").slice(0, 7);
     const initialMonthIdx = Math.max(0, DATA.months.findIndex((m) => m.ym === todayYm));
@@ -1787,17 +1815,21 @@ def build_romanian_html_report(
       }}
       return rows.map((r) => {{
         const c = r.c;
+        const abPill = c.ab === "admin"
+          ? `<span class="pill pill-admin">admin</span>`
+          : (c.ab === "auto" ? `<span class="pill pill-auto">auto</span>` : `<span class="pill pill-present">angajat</span>`);
+        const etaNote = (c.cs === "late" && c.eta && c.eta !== c.a) ? ` <span class="mono" style="color:var(--amber)">(est. ~${{esc(c.eta)}})</span>` : "";
         const arrCell = c.sd && c.ss && c.ss.length > 1
-          ? `<strong class="mono">${{esc(c.sd)}}</strong> <span class="pill pill-present">${{c.ss.length}}×</span>`
+          ? `<strong class="mono">${{esc(c.sd)}}</strong> <span class="pill pill-present">${{c.ss.length}}×</span>${{etaNote}}`
           : (c.a
-            ? `<strong class="mono">${{esc(c.a)}}</strong> <span class="pill pill-admin">${{c.ab === "admin" ? "admin" : "angajat"}}</span>`
+            ? `<strong class="mono">${{esc(c.cs === "late" && c.eta === c.a ? "~" + c.a : c.a)}}</strong> ${{abPill}}${{etaNote}}`
             : (c.aa ? `<span class="mono" style="color:var(--muted)">${{esc(c.aa)}}</span>` : "—"));
         const noteCell = `${{c.ov ? '<span class="pill pill-admin">✎ admin</span> ' : ''}}${{esc(c.n || "")}}`;
         return `<tr>
           <td class="mono">${{dmy(r.d)}}</td>
           <td>${{wdOf(r.d)}}</td>
           <td><strong>${{esc(r.u.name)}}</strong></td>
-          <td>${{statusPill(c.s)}}</td>
+          <td>${{statusPill(c.s, c.cs)}}</td>
           <td>${{arrCell}}</td>
           <td class="mono">${{esc(c.dep || "—")}}</td>
           <td>${{esc(r.exText || "—")}}</td>
@@ -1833,9 +1865,9 @@ def build_romanian_html_report(
         <td><strong>${{esc(a.name)}}</strong></td>
         <td class="mono"><strong>${{esc(a.arr)}}</strong></td>
         <td>${{esc(a.mode)}}</td>
-        <td><span class="pill ${{a.by === 'Administrator' ? 'pill-admin' : 'pill-present'}}">${{esc(a.by)}}</span></td>
+        <td><span class="pill ${{a.by === 'Administrator' ? 'pill-admin' : (a.by === 'Automat' || a.by === 'Auto' ? 'pill-auto' : 'pill-present')}}">${{esc(a.by)}}</span></td>
         <td class="mono">${{esc(a.dep || "—")}}</td>
-        <td>${{statusPill(a.st)}}</td>
+        <td>${{statusPill(a.st, a.cs)}}</td>
         <td class="num mono"><strong>${{fmtH(a.wm)}} h</strong></td>
         <td>${{esc(a.n || "—")}}</td>
       </tr>`).join("");

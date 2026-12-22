@@ -218,7 +218,12 @@
       userAutoClearSavedToast: 'Время авто-сброса обновлено',
       fioOnlyHint: 'Только настоящее ФИО (имя и фамилия), без никнеймов и цифр.',
       fioInvalidErr: 'Укажите настоящее ФИО (минимум имя и фамилия, только буквы без цифр и никнеймов).',
-      statuses: { present: 'Присутствует', remote: 'Удалённо', concediu: 'Отпуск', medical: 'Больничный', absent: 'Отсутствует', weekend: 'Выходной', no_data: 'Нет данных' }
+      statuses: { present: 'Присутствует', remote: 'Удалённо', concediu: 'Отпуск', medical: 'Больничный', absent: 'Отсутствует', weekend: 'Выходной', no_data: 'Нет данных' },
+      checkinStatuses: { auto: 'В работе (авто)', on_time: 'На месте', late: 'Немного опаздывает' },
+      checkinStatusLbl: 'Утренний статус',
+      checkinStatusNone: 'Обычный (без отметки)',
+      autoTag: 'авто',
+      expectedShort: 'ожид.'
     },
     ro: {
       brandSub: 'HR · Evidența timpului',
@@ -423,7 +428,12 @@
       userAutoClearSavedToast: 'Ora de auto-reset a fost actualizată',
       fioOnlyHint: 'Doar nume și prenume real, fără porecle sau cifre.',
       fioInvalidErr: 'Introduceți numele și prenumele real (minim 2 cuvinte, doar litere).',
-      statuses: { present: 'Prezent', remote: 'La distanță', concediu: 'Concediu', medical: 'Medical', absent: 'Absent', weekend: 'Weekend', no_data: 'Fără date' }
+      statuses: { present: 'Prezent', remote: 'La distanță', concediu: 'Concediu', medical: 'Medical', absent: 'Absent', weekend: 'Weekend', no_data: 'Fără date' },
+      checkinStatuses: { auto: 'În lucru (auto)', on_time: 'La birou', late: 'Întârzie puțin' },
+      checkinStatusLbl: 'Status dimineață',
+      checkinStatusNone: 'Normal (fără marcaj)',
+      autoTag: 'auto',
+      expectedShort: 'est.'
     },
     en: {
       brandSub: 'HR · Time Tracking',
@@ -628,7 +638,12 @@
       userAutoClearSavedToast: 'Auto-clear time updated',
       fioOnlyHint: 'Real full name only (first and last name), no nicknames or digits.',
       fioInvalidErr: 'Enter a real full name (at least first and last name, letters only).',
-      statuses: { present: 'Present', remote: 'Remote', concediu: 'Vacation', medical: 'Sick Leave', absent: 'Absent', weekend: 'Weekend', no_data: 'No data' }
+      statuses: { present: 'Present', remote: 'Remote', concediu: 'Vacation', medical: 'Sick Leave', absent: 'Absent', weekend: 'Weekend', no_data: 'No data' },
+      checkinStatuses: { auto: 'At work (auto)', on_time: 'At work', late: 'Running late' },
+      checkinStatusLbl: 'Morning Status',
+      checkinStatusNone: 'Default (unmarked)',
+      autoTag: 'auto',
+      expectedShort: 'ETA'
     }
   };
 
@@ -1278,20 +1293,30 @@
 
       const tdSt = document.createElement('td');
       const badge = document.createElement('span');
-      badge.className = `badge ${c.status || 'neutral'}`;
-      badge.textContent = (tr('statuses') || {})[c.status] || c.status;
+      const isLateCs = c.status === 'present' && c.checkin_status === 'late';
+      const isAutoCs = c.status === 'present' && c.checkin_status === 'auto';
+      const csLabels = tr('checkinStatuses') || {};
+      badge.className = `badge ${isLateCs ? 'late' : (isAutoCs ? 'auto' : (c.status || 'neutral'))}`;
+      badge.textContent = (c.status === 'present' && c.checkin_status && csLabels[c.checkin_status])
+        || c.display_status_label
+        || (tr('statuses') || {})[c.status]
+        || c.status;
       tdSt.appendChild(badge);
 
       const tdArr = document.createElement('td');
       tdArr.className = 'mono';
       const arrHm = c.arrival_time || '';
-      if (arrHm && isLateArrival(arrHm)) {
+      const arrAutoSfx = c.arrival_marked_by === 'auto' ? ` (${tr('autoTag') || 'auto'})` : '';
+      const etaSfx = (isLateCs && c.expected_arrival_time && c.expected_arrival_time !== arrHm)
+        ? ` (${tr('expectedShort') || 'ETA'} ~${c.expected_arrival_time})`
+        : '';
+      if (arrHm && (isLateCs || isLateArrival(arrHm))) {
         const sp = document.createElement('span');
         sp.className = 'late-time-flag';
-        sp.textContent = arrHm;
+        sp.textContent = `${(isLateCs && c.expected_arrival_time === arrHm) ? '~' : ''}${arrHm}${etaSfx}${arrAutoSfx}`;
         tdArr.appendChild(sp);
       } else {
-        tdArr.textContent = arrHm || '—';
+        tdArr.textContent = arrHm ? `${arrHm}${arrAutoSfx}` : '—';
       }
 
       const tdDep = document.createElement('td');
@@ -1376,9 +1401,17 @@
       dates.forEach((dObj) => {
         const td = document.createElement('td');
         const c = (r.cells && r.cells[dObj.iso]) || { status: dObj.is_weekend ? 'weekend' : 'no_data', worked_hours: 0 };
+        const isLateCell = c.status === 'present' && c.checkin_status === 'late';
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `m-cell-btn ${c.status || ''}`;
+        btn.className = `m-cell-btn ${isLateCell ? 'concediu' : (c.status || '')}`;
+        const csLabels = tr('checkinStatuses') || {};
+        const stTitle = (c.status === 'present' && c.checkin_status && csLabels[c.checkin_status])
+          || c.display_status_label
+          || (tr('statuses') || {})[c.status]
+          || c.status
+          || '';
+        btn.title = `${stTitle}${c.arrival_time ? ' · ' + c.arrival_time : ''}`;
         btn.textContent = c.is_weekend ? '·' : (c.worked_hours > 0 ? String(c.worked_hours) : (c.status || '').slice(0, 2).toUpperCase());
         btn.addEventListener('click', () => openCellModal(r.user, dObj.iso, c));
         td.appendChild(btn);
@@ -1789,6 +1822,15 @@
     $('cellWorkDate').value = workDate;
     $('cellModalSub').textContent = `${user.full_name} · ${workDate}`;
     $('cellStatus').value = ['present','remote','concediu','medical','absent'].includes(cell.status) ? cell.status : 'present';
+    const csSel = $('cellCheckinStatus');
+    if (csSel) {
+      const csLabels = tr('checkinStatuses') || {};
+      Array.from(csSel.options).forEach((opt) => {
+        if (opt.value === '') opt.textContent = tr('checkinStatusNone');
+        else if (csLabels[opt.value]) opt.textContent = csLabels[opt.value];
+      });
+      csSel.value = cell.checkin_status || '';
+    }
     $('cellArrival').value = cell.arrival_time || '';
     $('cellDeparture').value = cell.departure_time || '';
     $('cellDeducted').value = String(cell.deducted_minutes || 0);
@@ -1909,14 +1951,26 @@
     const mapped = rows.map((r, idx) => {
       const c = (r.cells && r.cells[dayKey]) || {};
       const stKey = c.status || r.user.today_status || 'no_data';
-      const stLbl = (dict.statuses && dict.statuses[stKey]) || stKey;
+      const csKey = c.checkin_status || (dayKey === (state.data && state.data.period && state.data.period.today) ? r.user.today_checkin_status : null);
+      const etaVal = c.expected_arrival_time || (dayKey === (state.data && state.data.period && state.data.period.today) ? r.user.today_expected_arrival : null);
+      const stLbl = (stKey === 'present' && csKey && dict.checkinStatuses && dict.checkinStatuses[csKey])
+        || c.display_status_label
+        || (dict.statuses && dict.statuses[stKey])
+        || stKey;
+      const rawArr = c.arrival_time || '';
+      const arrAuto = c.arrival_marked_by === 'auto' ? ` (${dict.autoTag || 'auto'})` : '';
+      const arrFormatted = rawArr
+        ? ((csKey === 'late' && etaVal && etaVal !== rawArr)
+          ? `${rawArr} (${dict.expectedShort || 'ETA'} ~${etaVal})${arrAuto}`
+          : `${csKey === 'late' && etaVal === rawArr ? '~' : ''}${rawArr}${arrAuto}`)
+        : '—';
       return {
         num: idx + 1,
         name: r.user.full_name,
         dept: deptLabel(r.user.department_key),
         pos: posLabel(r.user.department_key, r.user.position_key),
         status: stLbl,
-        arrival: c.arrival_time || '—',
+        arrival: arrFormatted,
         partial: c.partial_leave_display || (c.remote_rest_from ? `RM ${c.remote_rest_from}` : '—'),
         worked: Number(r.total_worked_hours ?? c.worked_hours ?? 0),
         extra: Number(r.total_extra_hours ?? c.extra_hours ?? 0),
@@ -2609,6 +2663,7 @@
       const uid = Number($('cellUserId').value);
       const workDate = $('cellWorkDate').value;
       const status = $('cellStatus').value;
+      const checkinStatus = $('cellCheckinStatus') ? ($('cellCheckinStatus').value || null) : null;
       const ded = Number($('cellDeducted').value || 0);
       const ov = $('cellOverride').value !== '' ? Number($('cellOverride').value) : null;
       const arr = $('cellArrival').value || null;
@@ -2619,6 +2674,7 @@
         const row = state.data.rows.find((r) => r.user.id === uid);
         if (row && row.cells[workDate]) {
           row.cells[workDate].status = status;
+          row.cells[workDate].checkin_status = status === 'present' ? checkinStatus : null;
           row.cells[workDate].deducted_minutes = ded;
           row.cells[workDate].arrival_time = arr;
           row.cells[workDate].departure_time = dep;
@@ -2637,6 +2693,7 @@
           deducted_minutes: ded, worked_minutes_override: ov, note,
           update_arrival: true, arrival_mode: arr ? 'exact' : null, arrival_time: arr,
           update_departure: true, departure_time: dep,
+          update_checkin_status: true, checkin_status: status === 'present' ? checkinStatus : null,
         });
         $('cellModal').classList.add('hidden');
         await loadDashboard();

@@ -28,6 +28,8 @@ VALID_DAY_SCOPES: tuple[str, ...] = ("full", "partial", "rest_of_day")
 VALID_EXIT_REASONS: tuple[str, ...] = ("business", "personal")
 VALID_AFTER_EXIT_MODES: tuple[str, ...] = ("return", "remote_rest", "absent_rest")
 VALID_ARRIVAL_MODES: tuple[str, ...] = ("exact", "range")
+VALID_CHECKIN_STATUSES: tuple[str, ...] = ("auto", "on_time", "late")
+VALID_ARRIVAL_MARKERS: tuple[str, ...] = ("self", "admin", "auto")
 VALID_DEPARTURE_MARKERS: tuple[str, ...] = ("self", "admin", "auto")
 VALID_AUTO_CLEAR_SCOPES: tuple[str, ...] = ("all", "selected")
 DEFAULT_AUTO_CLEAR_ENABLED: bool = True
@@ -230,6 +232,8 @@ class DailyTimesheet:
     departure_time: str | None = None
     departure_marked_by: str | None = None
     departure_marked_by_id: int | None = None
+    checkin_status: str | None = None
+    expected_arrival_time: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -443,6 +447,8 @@ class Database:
                     departure_time TEXT,
                     departure_marked_by TEXT,
                     departure_marked_by_id INTEGER,
+                    checkin_status TEXT,
+                    expected_arrival_time TEXT,
                     UNIQUE(user_id, work_date)
                 );
 
@@ -686,6 +692,8 @@ class Database:
                 ("departure_time", "TEXT"),
                 ("departure_marked_by", "TEXT"),
                 ("departure_marked_by_id", "INTEGER"),
+                ("checkin_status", "TEXT"),
+                ("expected_arrival_time", "TEXT"),
             ):
                 if col_name not in ts_cols:
                     await self.conn.execute(
@@ -2788,6 +2796,16 @@ class Database:
                 if ("departure_marked_by_id" in keys and row["departure_marked_by_id"] is not None)
                 else None
             ),
+            checkin_status=(
+                str(row["checkin_status"])
+                if ("checkin_status" in keys and row["checkin_status"] is not None)
+                else None
+            ),
+            expected_arrival_time=(
+                str(row["expected_arrival_time"])
+                if ("expected_arrival_time" in keys and row["expected_arrival_time"] is not None)
+                else None
+            ),
         )
 
     @staticmethod
@@ -3071,6 +3089,16 @@ class Database:
             today_str = now_dt.date().isoformat()
             if scope == "full":
                 for d_str in target_dates:
+                    if event_type in ("medical", "concediu", "absent"):
+                        # Убираем неподтверждённый авто-старт (09:00), чтобы больничный/отпуск не считался отработанными часами
+                        await self.conn.execute(
+                            """
+                            DELETE FROM presence_sessions
+                            WHERE user_id = ? AND work_date = ?
+                              AND start_marked_by = 'auto' AND end_time IS NULL
+                            """,
+                            (user_id, d_str),
+                        )
                     # Если сотрудник отработал часть сегодняшнего дня в офисе, а затем ушёл на больничный/отпуск —
                     # закрываем открытую сессию присутствия на текущем времени, чтобы отработанные часы сохранились.
                     if event_type in ("medical", "concediu") and d_str == today_str:
@@ -3080,34 +3108,75 @@ class Database:
                             close_hm=now_hm,
                             now_iso=now_iso,
                         )
-                    await self.conn.execute(
-                        """
-                        INSERT INTO daily_timesheets (
-                            user_id, work_date, status, deducted_minutes,
-                            worked_minutes_override, note, is_manual_override,
-                            updated_by_telegram_id, updated_at
+                    if event_type in ("medical", "concediu", "absent"):
+                        await self.conn.execute(
+                            """
+                            INSERT INTO daily_timesheets (
+                                user_id, work_date, status, deducted_minutes,
+                                worked_minutes_override, note, is_manual_override,
+                                updated_by_telegram_id, updated_at,
+                                checkin_status, expected_arrival_time
+                            )
+                            VALUES (?, ?, ?, 0, NULL, ?, 0, ?, ?, NULL, NULL)
+                            ON CONFLICT(user_id, work_date) DO UPDATE SET
+                                status = excluded.status,
+                                worked_minutes_override = NULL,
+                                note = CASE
+                                    WHEN excluded.note != '' THEN excluded.note
+                                    ELSE daily_timesheets.note
+                                END,
+                                is_manual_override = 0,
+                                updated_by_telegram_id = excluded.updated_by_telegram_id,
+                                updated_at = excluded.updated_at,
+                                checkin_status = NULL,
+                                expected_arrival_time = NULL,
+                                arrival_mode = CASE WHEN daily_timesheets.arrival_marked_by = 'auto' THEN NULL ELSE daily_timesheets.arrival_mode END,
+                                arrival_time = CASE WHEN daily_timesheets.arrival_marked_by = 'auto' THEN NULL ELSE daily_timesheets.arrival_time END,
+                                arrival_time_end = CASE WHEN daily_timesheets.arrival_marked_by = 'auto' THEN NULL ELSE daily_timesheets.arrival_time_end END,
+                                arrival_marked_by = CASE WHEN daily_timesheets.arrival_marked_by = 'auto' THEN NULL ELSE daily_timesheets.arrival_marked_by END,
+                                arrival_marked_by_id = CASE WHEN daily_timesheets.arrival_marked_by = 'auto' THEN NULL ELSE daily_timesheets.arrival_marked_by_id END
+                            """,
+                            (
+                                user_id,
+                                d_str,
+                                event_type,
+                                cleaned_comment,
+                                actor_telegram_id,
+                                now_iso,
+                            ),
                         )
-                        VALUES (?, ?, ?, 0, NULL, ?, 0, ?, ?)
-                        ON CONFLICT(user_id, work_date) DO UPDATE SET
-                            status = excluded.status,
-                            worked_minutes_override = NULL,
-                            note = CASE
-                                WHEN excluded.note != '' THEN excluded.note
-                                ELSE daily_timesheets.note
-                            END,
-                            is_manual_override = 0,
-                            updated_by_telegram_id = excluded.updated_by_telegram_id,
-                            updated_at = excluded.updated_at
-                        """,
-                        (
-                            user_id,
-                            d_str,
-                            event_type,
-                            cleaned_comment,
-                            actor_telegram_id,
-                            now_iso,
-                        ),
-                    )
+                    else:
+                        await self.conn.execute(
+                            """
+                            INSERT INTO daily_timesheets (
+                                user_id, work_date, status, deducted_minutes,
+                                worked_minutes_override, note, is_manual_override,
+                                updated_by_telegram_id, updated_at,
+                                checkin_status, expected_arrival_time
+                            )
+                            VALUES (?, ?, ?, 0, NULL, ?, 0, ?, ?, NULL, NULL)
+                            ON CONFLICT(user_id, work_date) DO UPDATE SET
+                                status = excluded.status,
+                                worked_minutes_override = NULL,
+                                note = CASE
+                                    WHEN excluded.note != '' THEN excluded.note
+                                    ELSE daily_timesheets.note
+                                END,
+                                is_manual_override = 0,
+                                updated_by_telegram_id = excluded.updated_by_telegram_id,
+                                updated_at = excluded.updated_at,
+                                checkin_status = NULL,
+                                expected_arrival_time = NULL
+                            """,
+                            (
+                                user_id,
+                                d_str,
+                                event_type,
+                                cleaned_comment,
+                                actor_telegram_id,
+                                now_iso,
+                            ),
+                        )
             else:
                 # Для части дня / остатка дня не перетираем полный статус дня на 0 часов —
                 # гарантируем наличие строки 'present' (или сохраняем текущий статус),
@@ -3806,7 +3875,12 @@ class Database:
                 (user_id, work_date),
             )
             ts_row = await ts_cur.fetchone()
-            if ts_row and ts_row["arrival_time"] and not ts_row["departure_time"]:
+            if (
+                ts_row
+                and ts_row["arrival_time"]
+                and not ts_row["departure_time"]
+                and ts_row["arrival_marked_by"] != "auto"
+            ):
                 arr_hm = str(ts_row["arrival_time"])
                 if close_hm > arr_hm:
                     await self.conn.execute(
@@ -3839,6 +3913,10 @@ class Database:
         actor_telegram_id: int | None = None,
         note: str = "",
         force_present: bool = True,
+        checkin_status: str | None = None,
+        expected_arrival_time: str | None = None,
+        update_checkin_status: bool = False,
+        replace_existing_start: bool = False,
         now: datetime | None = None,
     ) -> DailyTimesheet:
         """
@@ -3848,8 +3926,10 @@ class Database:
         """
         if arrival_mode not in VALID_ARRIVAL_MODES:
             raise ValueError(f"Invalid arrival mode: {arrival_mode}")
-        if marked_by not in ("self", "admin"):
+        if marked_by not in VALID_ARRIVAL_MARKERS:
             raise ValueError(f"Invalid arrival marked_by: {marked_by}")
+        if update_checkin_status and checkin_status is not None and checkin_status not in VALID_CHECKIN_STATUSES:
+            raise ValueError(f"Invalid checkin_status: {checkin_status}")
         date.fromisoformat(work_date)
 
         norm_start = normalize_arrival_hhmm(arrival_time)
@@ -3860,6 +3940,9 @@ class Database:
             norm_end = normalize_arrival_hhmm(arrival_time_end)
             if norm_end <= norm_start:
                 raise ValueError("Arrival period end must be after start")
+        norm_eta: str | None = None
+        if expected_arrival_time:
+            norm_eta = normalize_arrival_hhmm(expected_arrival_time)
 
         cleaned_note = " ".join(note.split())[:250]
         now_dt = now or self.settings.now()
@@ -3915,7 +3998,20 @@ class Database:
             eff_arr_marked_by = marked_by
             clear_dep = False
 
-            if marked_by == "self":
+            if replace_existing_start and sessions:
+                await self.conn.execute(
+                    """
+                    UPDATE presence_sessions
+                    SET start_time = ?, start_marked_by = ?
+                    WHERE id = ?
+                    """,
+                    (norm_start, marked_by, sessions[0].id),
+                )
+                eff_arr_mode = arrival_mode
+                eff_arr_start = norm_start
+                eff_arr_end = norm_end
+                eff_arr_marked_by = marked_by
+            elif marked_by in ("self", "auto"):
                 if open_sessions:
                     # Уже открыта активная сессия — не стираем более ранний приход
                     first_s = sessions[0]
@@ -3928,8 +4024,8 @@ class Database:
                             if existing_row["arrival_time_end"]
                             else None
                         )
-                        eff_arr_marked_by = str(existing_row["arrival_marked_by"] or "self")
-                    clear_dep = True
+                        eff_arr_marked_by = str(existing_row["arrival_marked_by"] or marked_by)
+                    clear_dep = marked_by == "self"
                 elif closed_sessions:
                     # Сотрудник уже был в офисе (например, 09:00–12:00), ушёл, а теперь вернулся в 15:00!
                     await self.conn.execute(
@@ -3938,9 +4034,9 @@ class Database:
                             user_id, work_date, start_time, end_time,
                             start_marked_by, end_marked_by, note, created_at
                         )
-                        VALUES (?, ?, ?, NULL, 'self', NULL, ?, ?)
+                        VALUES (?, ?, ?, NULL, ?, NULL, ?, ?)
                         """,
-                        (user_id, work_date, norm_start, cleaned_note, now_iso),
+                        (user_id, work_date, norm_start, marked_by, cleaned_note, now_iso),
                     )
                     # Сохраняем самый ранний приход дня (09:00)
                     earliest = min(s.start_time for s in closed_sessions)
@@ -3957,9 +4053,9 @@ class Database:
                             else None
                         )
                         eff_arr_marked_by = (
-                            str(existing_row["arrival_marked_by"] or "self")
+                            str(existing_row["arrival_marked_by"] or marked_by)
                             if existing_row and existing_row["arrival_marked_by"]
-                            else "self"
+                            else marked_by
                         )
                     clear_dep = True
                 else:
@@ -3970,9 +4066,9 @@ class Database:
                             user_id, work_date, start_time, end_time,
                             start_marked_by, end_marked_by, note, created_at
                         )
-                        VALUES (?, ?, ?, NULL, 'self', NULL, ?, ?)
+                        VALUES (?, ?, ?, NULL, ?, NULL, ?, ?)
                         """,
-                        (user_id, work_date, norm_start, cleaned_note, now_iso),
+                        (user_id, work_date, norm_start, marked_by, cleaned_note, now_iso),
                     )
                     clear_dep = True
             else:
@@ -4060,6 +4156,31 @@ class Database:
                 if clear_dep
                 else ""
             )
+            eff_cs = (
+                checkin_status
+                if update_checkin_status
+                else (
+                    str(existing_row["checkin_status"])
+                    if (existing_row is not None and "checkin_status" in existing_row.keys() and existing_row["checkin_status"] is not None)
+                    else None
+                )
+            )
+            eff_eta = (
+                norm_eta
+                if update_checkin_status
+                else (
+                    str(existing_row["expected_arrival_time"])
+                    if (existing_row is not None and "expected_arrival_time" in existing_row.keys() and existing_row["expected_arrival_time"] is not None)
+                    else None
+                )
+            )
+            cs_update_sql = (
+                """,
+                    checkin_status = excluded.checkin_status,
+                    expected_arrival_time = excluded.expected_arrival_time"""
+                if update_checkin_status
+                else ""
+            )
             await self.conn.execute(
                 f"""
                 INSERT INTO daily_timesheets (
@@ -4067,9 +4188,10 @@ class Database:
                     worked_minutes_override, note, is_manual_override,
                     updated_by_telegram_id, updated_at,
                     arrival_mode, arrival_time, arrival_time_end,
-                    arrival_marked_by, arrival_marked_by_id
+                    arrival_marked_by, arrival_marked_by_id,
+                    checkin_status, expected_arrival_time
                 )
-                VALUES (?, ?, 'present', ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, 'present', ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(user_id, work_date) DO UPDATE SET
                     status = {status_expr},
                     note = CASE
@@ -4086,7 +4208,7 @@ class Database:
                     arrival_time = excluded.arrival_time,
                     arrival_time_end = excluded.arrival_time_end,
                     arrival_marked_by = excluded.arrival_marked_by,
-                    arrival_marked_by_id = excluded.arrival_marked_by_id{dep_reset_sql}
+                    arrival_marked_by_id = excluded.arrival_marked_by_id{dep_reset_sql}{cs_update_sql}
                 """,
                 (
                     user_id,
@@ -4101,6 +4223,8 @@ class Database:
                     eff_arr_end,
                     eff_arr_marked_by,
                     actor_telegram_id,
+                    eff_cs,
+                    eff_eta,
                 ),
             )
             # Если приход принудительно переводит день в 'present', убираем конфликтующий отпуск/больничный/удалёнку за эту дату
@@ -4174,6 +4298,338 @@ class Database:
                     ),
                 )
 
+    async def auto_start_user_workday(
+        self,
+        user_id: int,
+        work_date: str,
+        *,
+        start_time: str,
+        now: datetime | None = None,
+    ) -> bool:
+        """
+        Автоматически запускает отсчёт рабочего дня (например, с 09:00),
+        если за эту дату ещё нет ручной отметки, ухода, отпуска/больничного/удалёнки.
+        """
+        date.fromisoformat(work_date)
+        norm_start = normalize_arrival_hhmm(start_time)
+        now_dt = now or self.settings.now()
+        now_iso = now_dt.isoformat()
+
+        async with self._lock:
+            cur = await self.conn.execute(
+                "SELECT * FROM daily_timesheets WHERE user_id = ? AND work_date = ?",
+                (user_id, work_date),
+            )
+            existing = await cur.fetchone()
+            await cur.close()
+            if existing is not None:
+                keys = existing.keys()
+                ex_status = str(existing["status"] or "present")
+                ex_dep = existing["departure_time"] if "departure_time" in keys else None
+                ex_arr = existing["arrival_time"] if "arrival_time" in keys else None
+                ex_cs = existing["checkin_status"] if "checkin_status" in keys else None
+                if ex_status != "present" or ex_dep or ex_arr or ex_cs is not None:
+                    return False
+
+            sessions = await self._get_presence_sessions_unlocked(user_id, work_date)
+            if sessions:
+                return False
+
+            ded_cur = await self.conn.execute(
+                """
+                SELECT COALESCE(SUM(duration_minutes), 0) AS total_deducted
+                FROM office_exits
+                WHERE user_id = ? AND work_date = ?
+                  AND is_deductible = 1 AND duration_minutes IS NOT NULL
+                """,
+                (user_id, work_date),
+            )
+            ded_row = await ded_cur.fetchone()
+            init_deducted = max(0, int(ded_row["total_deducted"] or 0)) if ded_row else 0
+
+            await self.conn.execute(
+                """
+                INSERT INTO presence_sessions (
+                    user_id, work_date, start_time, end_time,
+                    start_marked_by, end_marked_by, note, created_at
+                )
+                VALUES (?, ?, ?, NULL, 'auto', NULL, '', ?)
+                """,
+                (user_id, work_date, norm_start, now_iso),
+            )
+            await self.conn.execute(
+                """
+                INSERT INTO daily_timesheets (
+                    user_id, work_date, status, deducted_minutes,
+                    worked_minutes_override, note, is_manual_override,
+                    updated_by_telegram_id, updated_at,
+                    arrival_mode, arrival_time, arrival_time_end,
+                    arrival_marked_by, arrival_marked_by_id,
+                    checkin_status, expected_arrival_time
+                )
+                VALUES (?, ?, 'present', ?, NULL, '', 0, NULL, ?, 'exact', ?, NULL, 'auto', NULL, 'auto', NULL)
+                ON CONFLICT(user_id, work_date) DO UPDATE SET
+                    status = 'present',
+                    updated_at = excluded.updated_at,
+                    arrival_mode = 'exact',
+                    arrival_time = excluded.arrival_time,
+                    arrival_time_end = NULL,
+                    arrival_marked_by = 'auto',
+                    arrival_marked_by_id = NULL,
+                    checkin_status = 'auto',
+                    expected_arrival_time = NULL
+                """,
+                (user_id, work_date, init_deducted, now_iso, norm_start),
+            )
+            await self.conn.commit()
+            return True
+
+    async def confirm_morning_on_time(
+        self,
+        user_id: int,
+        work_date: str,
+        *,
+        default_start_time: str,
+        actor_telegram_id: int | None = None,
+        now: datetime | None = None,
+    ) -> DailyTimesheet:
+        """Подтверждает статус «На месте», сохраняя старт с 09:00 (или текущего времени, если ещё не запущено)."""
+        date.fromisoformat(work_date)
+        norm_default = normalize_arrival_hhmm(default_start_time)
+        now_dt = now or self.settings.now()
+        now_iso = now_dt.isoformat()
+
+        async with self._lock:
+            cur = await self.conn.execute(
+                "SELECT * FROM daily_timesheets WHERE user_id = ? AND work_date = ?",
+                (user_id, work_date),
+            )
+            existing = await cur.fetchone()
+            await cur.close()
+
+            eff_start = norm_default
+            clear_dep = False
+            if existing is not None:
+                keys = existing.keys()
+                ex_arr = str(existing["arrival_time"]) if existing["arrival_time"] else None
+                ex_cs = str(existing["checkin_status"]) if ("checkin_status" in keys and existing["checkin_status"]) else None
+                ex_dep_by = str(existing["departure_marked_by"]) if ("departure_marked_by" in keys and existing["departure_marked_by"]) else None
+                if ex_arr and ex_cs in (None, "auto", "on_time"):
+                    eff_start = ex_arr
+                if ex_dep_by == "auto":
+                    clear_dep = True
+
+            sessions = await self._get_presence_sessions_unlocked(user_id, work_date)
+            if not sessions:
+                await self.conn.execute(
+                    """
+                    INSERT INTO presence_sessions (
+                        user_id, work_date, start_time, end_time,
+                        start_marked_by, end_marked_by, note, created_at
+                    )
+                    VALUES (?, ?, ?, NULL, 'self', NULL, '', ?)
+                    """,
+                    (user_id, work_date, eff_start, now_iso),
+                )
+            else:
+                s0 = sessions[0]
+                new_s0_start = eff_start if s0.start_marked_by == "auto" else s0.start_time
+                await self.conn.execute(
+                    """
+                    UPDATE presence_sessions
+                    SET start_time = ?, start_marked_by = 'self'
+                    WHERE id = ?
+                    """,
+                    (new_s0_start, s0.id),
+                )
+
+            ded_cur = await self.conn.execute(
+                """
+                SELECT COALESCE(SUM(duration_minutes), 0) AS total_deducted
+                FROM office_exits
+                WHERE user_id = ? AND work_date = ?
+                  AND is_deductible = 1 AND duration_minutes IS NOT NULL
+                """,
+                (user_id, work_date),
+            )
+            ded_row = await ded_cur.fetchone()
+            init_deducted = max(0, int(ded_row["total_deducted"] or 0)) if ded_row else 0
+
+            dep_reset_sql = (
+                """,
+                    departure_time = NULL,
+                    departure_marked_by = NULL,
+                    departure_marked_by_id = NULL"""
+                if clear_dep
+                else ""
+            )
+            await self.conn.execute(
+                f"""
+                INSERT INTO daily_timesheets (
+                    user_id, work_date, status, deducted_minutes,
+                    worked_minutes_override, note, is_manual_override,
+                    updated_by_telegram_id, updated_at,
+                    arrival_mode, arrival_time, arrival_time_end,
+                    arrival_marked_by, arrival_marked_by_id,
+                    checkin_status, expected_arrival_time
+                )
+                VALUES (?, ?, 'present', ?, NULL, '', 0, ?, ?, 'exact', ?, NULL, 'self', ?, 'on_time', NULL)
+                ON CONFLICT(user_id, work_date) DO UPDATE SET
+                    status = 'present',
+                    updated_by_telegram_id = excluded.updated_by_telegram_id,
+                    updated_at = excluded.updated_at,
+                    arrival_mode = 'exact',
+                    arrival_time = excluded.arrival_time,
+                    arrival_time_end = NULL,
+                    arrival_marked_by = 'self',
+                    arrival_marked_by_id = excluded.arrival_marked_by_id,
+                    checkin_status = 'on_time',
+                    expected_arrival_time = NULL{dep_reset_sql}
+                """,
+                (user_id, work_date, init_deducted, actor_telegram_id, now_iso, eff_start, actor_telegram_id),
+            )
+            await self._exclude_date_from_leave_events_unlocked(user_id, work_date)
+            await self.conn.commit()
+            sel = await self.conn.execute(
+                "SELECT * FROM daily_timesheets WHERE user_id = ? AND work_date = ?",
+                (user_id, work_date),
+            )
+            row = await sel.fetchone()
+            await sel.close()
+            assert row is not None
+            return self._row_to_timesheet(row)
+
+    async def mark_morning_late(
+        self,
+        user_id: int,
+        work_date: str,
+        *,
+        expected_arrival_time: str | None = None,
+        actual_arrival_time: str | None = None,
+        default_start_time: str | None = None,
+        actor_telegram_id: int | None = None,
+        now: datetime | None = None,
+    ) -> DailyTimesheet:
+        """Фиксирует статус «Немного опаздывает», ожидаемое время (ETA) и/или фактическое время старта."""
+        date.fromisoformat(work_date)
+        norm_eta = normalize_arrival_hhmm(expected_arrival_time) if expected_arrival_time else None
+        norm_actual = normalize_arrival_hhmm(actual_arrival_time) if actual_arrival_time else None
+        now_dt = now or self.settings.now()
+        now_iso = now_dt.isoformat()
+
+        async with self._lock:
+            cur = await self.conn.execute(
+                "SELECT * FROM daily_timesheets WHERE user_id = ? AND work_date = ?",
+                (user_id, work_date),
+            )
+            existing = await cur.fetchone()
+            await cur.close()
+
+            ex_eta = (
+                str(existing["expected_arrival_time"])
+                if (existing is not None and "expected_arrival_time" in existing.keys() and existing["expected_arrival_time"])
+                else None
+            )
+            ex_arr = (
+                str(existing["arrival_time"])
+                if (existing is not None and existing["arrival_time"])
+                else None
+            )
+            ex_arr_by = (
+                str(existing["arrival_marked_by"])
+                if (existing is not None and existing["arrival_marked_by"])
+                else None
+            )
+
+            eff_eta = norm_eta if norm_eta is not None else ex_eta
+            eff_arr = (
+                norm_actual
+                or norm_eta
+                or ex_arr
+                or normalize_arrival_hhmm(default_start_time or self.settings.work_start_str)
+            )
+            eff_marker = "self" if (norm_actual or norm_eta) else (ex_arr_by or "auto")
+
+            sessions = await self._get_presence_sessions_unlocked(user_id, work_date)
+            if not sessions:
+                await self.conn.execute(
+                    """
+                    INSERT INTO presence_sessions (
+                        user_id, work_date, start_time, end_time,
+                        start_marked_by, end_marked_by, note, created_at
+                    )
+                    VALUES (?, ?, ?, NULL, ?, NULL, '', ?)
+                    """,
+                    (user_id, work_date, eff_arr, eff_marker, now_iso),
+                )
+            else:
+                await self.conn.execute(
+                    """
+                    UPDATE presence_sessions
+                    SET start_time = ?, start_marked_by = ?
+                    WHERE id = ?
+                    """,
+                    (eff_arr, eff_marker, sessions[0].id),
+                )
+
+            ded_cur = await self.conn.execute(
+                """
+                SELECT COALESCE(SUM(duration_minutes), 0) AS total_deducted
+                FROM office_exits
+                WHERE user_id = ? AND work_date = ?
+                  AND is_deductible = 1 AND duration_minutes IS NOT NULL
+                """,
+                (user_id, work_date),
+            )
+            ded_row = await ded_cur.fetchone()
+            init_deducted = max(0, int(ded_row["total_deducted"] or 0)) if ded_row else 0
+
+            await self.conn.execute(
+                """
+                INSERT INTO daily_timesheets (
+                    user_id, work_date, status, deducted_minutes,
+                    worked_minutes_override, note, is_manual_override,
+                    updated_by_telegram_id, updated_at,
+                    arrival_mode, arrival_time, arrival_time_end,
+                    arrival_marked_by, arrival_marked_by_id,
+                    checkin_status, expected_arrival_time
+                )
+                VALUES (?, ?, 'present', ?, NULL, '', 0, ?, ?, 'exact', ?, NULL, ?, ?, 'late', ?)
+                ON CONFLICT(user_id, work_date) DO UPDATE SET
+                    status = 'present',
+                    updated_by_telegram_id = excluded.updated_by_telegram_id,
+                    updated_at = excluded.updated_at,
+                    arrival_mode = 'exact',
+                    arrival_time = excluded.arrival_time,
+                    arrival_time_end = NULL,
+                    arrival_marked_by = excluded.arrival_marked_by,
+                    arrival_marked_by_id = excluded.arrival_marked_by_id,
+                    checkin_status = 'late',
+                    expected_arrival_time = excluded.expected_arrival_time
+                """,
+                (
+                    user_id,
+                    work_date,
+                    init_deducted,
+                    actor_telegram_id,
+                    now_iso,
+                    eff_arr,
+                    eff_marker,
+                    actor_telegram_id,
+                    eff_eta,
+                ),
+            )
+            await self._exclude_date_from_leave_events_unlocked(user_id, work_date)
+            await self.conn.commit()
+            sel = await self.conn.execute(
+                "SELECT * FROM daily_timesheets WHERE user_id = ? AND work_date = ?",
+                (user_id, work_date),
+            )
+            row = await sel.fetchone()
+            await sel.close()
+            assert row is not None
+            return self._row_to_timesheet(row)
+
     async def clear_arrival(
         self,
         user_id: int,
@@ -4193,6 +4649,8 @@ class Database:
                     arrival_time_end = NULL,
                     arrival_marked_by = NULL,
                     arrival_marked_by_id = NULL,
+                    checkin_status = NULL,
+                    expected_arrival_time = NULL,
                     updated_at = ?
                 WHERE user_id = ? AND work_date = ?
                 """,
@@ -4221,6 +4679,9 @@ class Database:
         update_arrival: bool = False,
         departure_time: str | None = None,
         update_departure: bool = False,
+        checkin_status: str | None = None,
+        expected_arrival_time: str | None = None,
+        update_checkin_status: bool = False,
         now: datetime | None = None,
     ) -> DailyTimesheet:
         if status not in VALID_TIMESHEET_STATUSES:
@@ -4260,6 +4721,20 @@ class Database:
         norm_dep: str | None = None
         if update_departure and departure_time:
             norm_dep = normalize_arrival_hhmm(departure_time)
+
+        norm_cs: str | None = None
+        norm_eta: str | None = None
+        should_write_cs = False
+        if status != "present":
+            should_write_cs = True
+            norm_cs = None
+            norm_eta = None
+        elif update_checkin_status:
+            if checkin_status is not None and checkin_status != "" and checkin_status not in VALID_CHECKIN_STATUSES:
+                raise ValueError(f"Invalid checkin_status: {checkin_status}")
+            should_write_cs = True
+            norm_cs = checkin_status or None
+            norm_eta = normalize_arrival_hhmm(expected_arrival_time) if expected_arrival_time else None
 
         async with self._lock:
             if update_arrival:
@@ -4332,6 +4807,29 @@ class Database:
                         now_iso,
                     ),
                 )
+            if should_write_cs:
+                if status != "present" or norm_cs in (None, "on_time"):
+                    await self.conn.execute(
+                        """
+                        UPDATE daily_timesheets
+                        SET checkin_status = ?, expected_arrival_time = ?
+                        WHERE user_id = ? AND work_date = ?
+                        """,
+                        (norm_cs, norm_eta, user_id, work_date),
+                    )
+                else:
+                    await self.conn.execute(
+                        """
+                        UPDATE daily_timesheets
+                        SET checkin_status = ?,
+                            expected_arrival_time = CASE
+                                WHEN ? IS NOT NULL THEN ?
+                                ELSE expected_arrival_time
+                            END
+                        WHERE user_id = ? AND work_date = ?
+                        """,
+                        (norm_cs, norm_eta, norm_eta, user_id, work_date),
+                    )
             if update_departure:
                 dep_marker = "admin" if norm_dep else None
                 dep_marker_id = admin_telegram_id if norm_dep else None

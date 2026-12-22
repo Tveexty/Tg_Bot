@@ -635,14 +635,41 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "exit_comment_required_prompt": "✍️ <b>Обязательно напишите комментарий</b> (причину выхода / куда направляетесь), чтобы сохранить запись:",
 
         "bc_morning_text": (
-            "☀️ <b>Доброе утро, {name}!</b>\n"
-            "Начало рабочего дня ({work_start}). Вы сегодня в офисе?"
+            "🕘 <b>Мы начинаем отсчёт с {work_start}.</b>\n"
+            "{name}, ты на месте или немного опаздываешь?"
         ),
-        "bc_morning_btn_office": "🏢 Да, я в офисе",
+        "bc_morning_btn_office": "✅ На месте",
+        "bc_morning_btn_late": "⏰ Опаздываю",
         "bc_morning_btn_remote": "🏠 Удалённо",
-        "bc_morning_office_done": "✅ <b>Отлично, отметили вас в офисе ({hm}).</b>\nПродуктивного дня!",
+        "bc_morning_office_done": (
+            "✅ <b>Статус обновлён: «На месте».</b>\n"
+            "Отсчёт рабочего времени продолжается с <b>{hm}</b>. Продуктивного дня!"
+        ),
         "bc_morning_remote_done": "🏠 <b>Отлично, отметили удалённую работу на сегодня ({date}).</b>\nПродуктивного дня!",
         "bc_morning_remote_comment": "Утренняя отметка: удалённо",
+        "bc_morning_late_eta_prompt": (
+            "⏰ <b>Статус зафиксирован: «Немного опаздывает».</b>\n"
+            "Напиши, примерно во сколько будешь на месте (например, <code>09:30</code>, <code>9.45</code> или <code>+20</code>), либо выбери вариант ниже:"
+        ),
+        "bc_morning_late_saved": (
+            "⏰ <b>Статус: «Немного опаздывает» (~{eta}).</b>\n"
+            "Когда придёшь, нажми «✅ Я уже на месте» или скорректируй фактическое время старта."
+        ),
+        "bc_late_btn_arrived_now": "✅ Я уже на месте",
+        "bc_late_btn_adjust_time": "✏️ Указать фактическое время старта",
+        "bc_late_adjust_prompt": (
+            "✏️ Введи фактическое время старта работы (например, <code>09:25</code> или <code>9.40</code>):"
+        ),
+        "bc_late_actual_saved": (
+            "✅ <b>Фактическое время старта сохранено: {hm}.</b>\n"
+            "Статус в отчёте: «Немного опаздывает»."
+        ),
+        "bc_late_time_invalid": (
+            "⚠️ Не удалось распознать время. Введите в формате <code>09:30</code>, <code>9.45</code> или <code>+20</code>."
+        ),
+        "checkin_status_auto": "В работе (авто)",
+        "checkin_status_on_time": "На месте",
+        "checkin_status_late": "Немного опаздывает",
 
         "bc_evening_text": (
             "🌇 <b>{name}, рабочий день закончился ({work_end}).</b>\n"
@@ -1545,14 +1572,41 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "exit_comment_required_prompt": "✍️ <b>Please enter a mandatory comment</b> (reason / details) to save this exit:",
 
         "bc_morning_text": (
-            "☀️ <b>Good morning, {name}!</b>\n"
-            "The workday has started ({work_start}). Are you in the office today?"
+            "🕘 <b>We are starting work tracking from {work_start}.</b>\n"
+            "{name}, are you at work or running a bit late?"
         ),
-        "bc_morning_btn_office": "🏢 Yes, in office",
+        "bc_morning_btn_office": "✅ At work",
+        "bc_morning_btn_late": "⏰ Running late",
         "bc_morning_btn_remote": "🏠 Remote",
-        "bc_morning_office_done": "✅ <b>Checked in at the office ({hm}).</b>\nHave a productive day!",
+        "bc_morning_office_done": (
+            "✅ <b>Status updated: \"At work\".</b>\n"
+            "Work tracking continues from <b>{hm}</b>. Have a productive day!"
+        ),
         "bc_morning_remote_done": "🏠 <b>Marked as working remotely today ({date}).</b>\nHave a productive day!",
         "bc_morning_remote_comment": "Morning check-in: remote",
+        "bc_morning_late_eta_prompt": (
+            "⏰ <b>Status saved: \"Running late\".</b>\n"
+            "Reply with your estimated arrival time (e.g., <code>09:30</code>, <code>9.45</code>, or <code>+20</code>), or pick an option below:"
+        ),
+        "bc_morning_late_saved": (
+            "⏰ <b>Status: \"Running late\" (~{eta}).</b>\n"
+            "Once you arrive, tap \"✅ I've arrived\" or adjust your actual start time."
+        ),
+        "bc_late_btn_arrived_now": "✅ I've arrived",
+        "bc_late_btn_adjust_time": "✏️ Set actual start time",
+        "bc_late_adjust_prompt": (
+            "✏️ Enter your actual start time (e.g., <code>09:25</code> or <code>9.40</code>):"
+        ),
+        "bc_late_actual_saved": (
+            "✅ <b>Actual start time saved: {hm}.</b>\n"
+            "Report status: \"Running late\"."
+        ),
+        "bc_late_time_invalid": (
+            "⚠️ Could not parse the time. Please enter it as <code>09:30</code>, <code>9.45</code>, or <code>+20</code>."
+        ),
+        "checkin_status_auto": "At work (auto)",
+        "checkin_status_on_time": "At work",
+        "checkin_status_late": "Running late",
 
         "bc_evening_text": (
             "🌇 <b>{name}, the workday has ended ({work_end}).</b>\n"
@@ -2455,14 +2509,41 @@ TRANSLATIONS: dict[LangCode, dict[str, str]] = {
         "exit_comment_required_prompt": "✍️ <b>Scrieți obligatoriu un comentariu</b> (motivul ieșirii / detalii) pentru a salva înregistrarea:",
 
         "bc_morning_text": (
-            "☀️ <b>Bună dimineața, {name}!</b>\n"
-            "Începutul zilei de lucru ({work_start}). Sunteți la birou astăzi?"
+            "🕘 <b>Începem pontajul de la {work_start}.</b>\n"
+            "{name}, ești la birou sau întârzii puțin?"
         ),
-        "bc_morning_btn_office": "🏢 Da, sunt la birou",
+        "bc_morning_btn_office": "✅ La birou",
+        "bc_morning_btn_late": "⏰ Întârzii",
         "bc_morning_btn_remote": "🏠 Remote",
-        "bc_morning_office_done": "✅ <b>V-am marcat la birou ({hm}).</b>\nO zi productivă!",
+        "bc_morning_office_done": (
+            "✅ <b>Status actualizat: «La birou».</b>\n"
+            "Pontajul continuă de la <b>{hm}</b>. O zi productivă!"
+        ),
         "bc_morning_remote_done": "🏠 <b>V-am marcat lucru la distanță pentru astăzi ({date}).</b>\nO zi productivă!",
         "bc_morning_remote_comment": "Confirmare dimineață: remote",
+        "bc_morning_late_eta_prompt": (
+            "⏰ <b>Status înregistrat: «Întârzie puțin».</b>\n"
+            "Scrie aproximativ la ce oră vei ajunge (de ex. <code>09:30</code>, <code>9.45</code> sau <code>+20</code>), sau alege o opțiune mai jos:"
+        ),
+        "bc_morning_late_saved": (
+            "⏰ <b>Status: «Întârzie puțin» (~{eta}).</b>\n"
+            "Când ajungi, apasă «✅ Am ajuns la birou» sau corectează ora reală de start."
+        ),
+        "bc_late_btn_arrived_now": "✅ Am ajuns la birou",
+        "bc_late_btn_adjust_time": "✏️ Indică ora reală de start",
+        "bc_late_adjust_prompt": (
+            "✏️ Introdu ora reală de începere a lucrului (de ex. <code>09:25</code> sau <code>9.40</code>):"
+        ),
+        "bc_late_actual_saved": (
+            "✅ <b>Ora reală de start a fost salvată: {hm}.</b>\n"
+            "Status în raport: «Întârzie puțin»."
+        ),
+        "bc_late_time_invalid": (
+            "⚠️ Nu am putut recunoaște ora. Introduceți în formatul <code>09:30</code>, <code>9.45</code> sau <code>+20</code>."
+        ),
+        "checkin_status_auto": "În lucru (auto)",
+        "checkin_status_on_time": "La birou",
+        "checkin_status_late": "Întârzie puțin",
 
         "bc_evening_text": (
             "🌇 <b>{name}, ziua de lucru s-a încheiat ({work_end}).</b>\n"
