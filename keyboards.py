@@ -126,8 +126,16 @@ def main_menu_keyboard(
     - Для всех сотрудников: кнопка открытия Mini App (с передачей initData).
     - Для администраторов: дополнительно кнопки «Веб-Админка» и «Админ-панель».
     """
-    del work_day, has_open_exit  # Параметры оставлены для обратной совместимости сигнатуры
+    del work_day  # Параметр оставлен для обратной совместимости сигнатуры
     builder = InlineKeyboardBuilder()
+
+    if has_open_exit:
+        builder.row(
+            InlineKeyboardButton(
+                text=t("btn_exit_return", lang),
+                callback_data="ex:return",
+            )
+        )
 
     effective_app_url = (
         webapp_url if (webapp_url and webapp_url.startswith("https://")) else _DEFAULT_WEBAPP_URL

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="/app/style.css?v=14" />
+  <link rel="stylesheet" href="/app/style.css?v=15" />
 </head>
 <body>
   <div id="app" class="portal-shell">
@@ -322,6 +322,10 @@
                 <button type="button" class="btn btn-outline action-rich-btn hidden" id="btnUndoCheckOut">
                   <span class="action-btn-title" data-i18n="undoCheckOutBtn">Я ещё на работе</span>
                   <span class="action-btn-sub" data-i18n="undoCheckOutBtnSub">Отменить завершение дня</span>
+                </button>
+                <button type="button" class="btn btn-primary action-rich-btn hidden" id="btnReturnToWorkHero">
+                  <span class="action-btn-title" data-i18n="returnBtn">Я вернулся на работу</span>
+                  <span class="action-btn-sub" data-i18n="returnBtnSub">Продолжить рабочий день</span>
                 </button>
                 <button type="button" class="btn btn-gold-outline action-rich-btn" id="btnOpenExitModal">
                   <span class="action-btn-title" data-i18n="exitBtn">Выход из офиса</span>
@@ -889,6 +893,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="/app/app.js?v=14"></script>
+  <script src="/app/app.js?v=15"></script>
 </body>
 </html>

@@ -49,6 +49,7 @@ from services.chat_cleaner import replace_ui_message, sync_chat_menu_button_for_
 from services.daily_broadcast_service import auto_start_workday_if_due
 from services.reports import ReportService
 from services.timesheet_service import (
+    build_workday_timeline,
     classify_presence_bucket,
     compute_department_breakdown,
     effective_status_label,
@@ -529,6 +530,9 @@ async def _build_state_payload(
             except ValueError:
                 pass
 
+        day_tl = build_workday_timeline(
+            rd, settings, today_str=today_str, now_hm=now.strftime("%H:%M"), lang=lang
+        )
         month_days.append(
             {
                 "date": d_str,
@@ -563,6 +567,9 @@ async def _build_state_payload(
                 "departure_marked_by": rd.departure_marked_by,
                 "sessions": _serialize_sessions(rd),
                 "sessions_display": rd.sessions_display,
+                "timeline_display": day_tl["timeline_display"],
+                "office_intervals_display": day_tl["intervals_display"],
+                "has_exit_return": day_tl["has_exit_return"],
                 "is_checked_in": rd.is_checked_in,
                 "is_departed": rd.is_departed,
             }
@@ -626,6 +633,9 @@ async def _build_state_payload(
         settings, report_service, lang, include_admin_details=is_admin
     )
 
+    today_tl = build_workday_timeline(
+        today_rd, settings, today_str=today_str, now_hm=now.strftime("%H:%M"), lang=lang
+    )
     return {
         "ok": True,
         "registered": True,
@@ -692,6 +702,10 @@ async def _build_state_payload(
             "departure_marked_by": today_rd.departure_marked_by,
             "sessions": _serialize_sessions(today_rd),
             "sessions_display": today_rd.sessions_display,
+            "timeline_display": today_tl["timeline_display"],
+            "office_intervals_display": today_tl["intervals_display"],
+            "timeline_events": today_tl["events"],
+            "has_exit_return": today_tl["has_exit_return"],
             "is_checked_in": today_rd.is_checked_in,
             "is_departed": today_rd.is_departed,
         },
@@ -1938,6 +1952,9 @@ def register_webapp_routes(
                 if rd.is_manual_override:
                     kpi["manual_edits"] += 1
 
+                tl = build_workday_timeline(
+                    rd, settings, today_str=today_str, now_hm=now.strftime("%H:%M"), lang=admin_lang
+                )
                 cells[d_str] = {
                     "status": rd.status,
                     "has_data": rd.has_data,
@@ -1969,6 +1986,10 @@ def register_webapp_routes(
                     "departure_marked_by": rd.departure_marked_by,
                     "sessions": _serialize_sessions(rd),
                     "sessions_display": rd.sessions_display,
+                    "timeline_display": tl["timeline_display"],
+                    "office_intervals_display": tl["intervals_display"],
+                    "timeline_events": tl["events"],
+                    "has_exit_return": tl["has_exit_return"],
                     "is_checked_in": rd.is_checked_in,
                     "is_departed": rd.is_departed,
                 }
@@ -2797,6 +2818,9 @@ def register_webapp_routes(
         employees = []
         for u in users:
             rd = matrix[u.id][today_str]
+            emp_tl = build_workday_timeline(
+                rd, settings, today_str=today_str, now_hm=settings.now().strftime("%H:%M"), lang=lang
+            )
             employees.append(
                 {
                     "id": u.id,
@@ -2816,6 +2840,8 @@ def register_webapp_routes(
                         "status_label": ts_status_label(rd.status, lang),
                         "arrival_time": rd.arrival_time,
                         "departure_time": rd.departure_time,
+                        "timeline_display": emp_tl["timeline_display"],
+                        "office_intervals_display": emp_tl["intervals_display"],
                         "worked_hours": rd.worked_hours,
                         "deducted_hours": rd.deducted_hours,
                         "extra_hours": rd.extra_hours,

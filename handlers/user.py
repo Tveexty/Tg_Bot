@@ -66,7 +66,7 @@ from services.chat_cleaner import (
     track_ui_message,
 )
 from services.reports import ReportService, split_telegram_text
-from services.timesheet_service import format_date_dmy, format_hours_str
+from services.timesheet_service import build_workday_timeline, format_date_dmy, format_hours_str
 
 router = Router(name="user")
 
@@ -175,10 +175,12 @@ async def _build_user_menu(user: User, db: Database):
         if (is_admin and user.telegram_id is not None)
         else None
     )
+    open_exit = await db.get_open_office_exit(user.id)
     return main_menu_keyboard(
         is_admin=is_admin,
         lang=user.language,
         webapp_url=settings.telegram_webapp_url,
+        has_open_exit=open_exit is not None,
         admin_web_url=magic_link,
         telegram_admin_url=settings.telegram_admin_panel_url if is_admin else None,
     )
@@ -2039,6 +2041,8 @@ async def handle_return_to_office(
             std_hours=format_hours_str(settings.standard_work_minutes),
         )
 
+    tl = build_workday_timeline(resolved, settings, lang=user.language)
+    tl_line = f"\n🕒 <b>{html.escape(tl['timeline_display'])}</b>" if tl["timeline_display"] else ""
     kb = await _build_user_menu(user, db)
     await _reply_clean(
         message,
@@ -2050,9 +2054,65 @@ async def handle_return_to_office(
             end_hm=format_hm(ex.end_time, settings.tz),
             duration=dur_str,
             deduction_note=deduction_note,
-        ),
+        )
+        + tl_line,
         reply_markup=kb,
     )
+
+
+@router.callback_query(F.data == "ex:return")
+async def cb_return_to_office(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+    report_service: ReportService,
+) -> None:
+    await state.clear()
+    user = await _get_registered_user(callback.from_user.id, db)
+    if user is None:
+        lang = detect_lang(callback.from_user.language_code)
+        await callback.answer(t("register_first_alert", lang), show_alert=True)
+        return
+    try:
+        ex = await db.close_open_office_exit(user.id)
+    except ValueError as exc:
+        await callback.answer(_err_text(exc, user.language), show_alert=True)
+        return
+    log_activity("BOT", "ВЕРНУЛСЯ В ОФИС (inline)", user=user, details=f"дата={ex.work_date}, {ex.duration_minutes or 0} мин")
+
+    resolved = await report_service.timesheet.resolve_user_day(user.id, ex.work_date)
+    dur_str = format_duration_loc(ex.duration_minutes or 0, user.language)
+    if ex.is_deductible:
+        deduction_note = t(
+            "exit_return_deducted",
+            user.language,
+            net_hours=format_hours_str(resolved.worked_minutes),
+        )
+    else:
+        deduction_note = t(
+            "exit_return_not_deducted",
+            user.language,
+            std_hours=format_hours_str(settings.standard_work_minutes),
+        )
+    tl = build_workday_timeline(resolved, settings, lang=user.language)
+    tl_line = f"\n🕒 <b>{html.escape(tl['timeline_display'])}</b>" if tl["timeline_display"] else ""
+    kb = await _build_user_menu(user, db)
+    await _replace_callback_ui(
+        callback,
+        db,
+        t(
+            "exit_returned_msg",
+            user.language,
+            start_hm=format_hm(ex.start_time, settings.tz),
+            end_hm=format_hm(ex.end_time, settings.tz),
+            duration=dur_str,
+            deduction_note=deduction_note,
+        )
+        + tl_line,
+        reply_markup=kb,
+    )
+    await callback.answer()
 
 
 # ----------------------------------------------------------------------

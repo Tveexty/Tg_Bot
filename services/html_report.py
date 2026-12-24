@@ -8,6 +8,7 @@ from typing import Any, Sequence
 
 from config import Settings, format_hm
 from database import LeaveEvent, OfficeExit, User
+from services.timesheet_service import build_workday_timeline
 
 MONTHS_RO: tuple[str, ...] = (
     "Ianuarie",
@@ -309,11 +310,21 @@ def build_romanian_html_report(
             ]
             sess_disp = rd.sessions_display or ""
 
+            tl = build_workday_timeline(
+                rd, settings, today_str=today_str, now_hm=now_hm, lang="ro"
+            )
             if arr_disp:
                 u_arrivals += 1
                 kpi_arrivals_count += 1
-            if arr_disp or rd.departure_time or sess_list:
-                if rd.has_multiple_sessions:
+            if arr_disp or rd.departure_time or sess_list or rd.exits:
+                if tl["has_exit_return"] and not rd.has_multiple_sessions:
+                    row_mode = "Ieșit din oficiu" if rd.open_exit is not None else "Ieșire / Revenire"
+                    row_by = (
+                        "Administrator"
+                        if rd.arrival_marked_by == "admin"
+                        else ("Automat" if rd.arrival_marked_by == "auto" else "Angajat")
+                    )
+                elif rd.has_multiple_sessions:
                     row_mode = "Intervale multiple"
                     row_by = (
                         "Administrator"
@@ -342,26 +353,31 @@ def build_romanian_html_report(
                     else:
                         row_mode = "Plecare"
                         row_by = "Angajat"
-                arr_display_log = sess_disp or arr_disp or arr_auto or "—"
+                arr_display_log = (
+                    tl["intervals_display"]
+                    if (tl["has_exit_return"] and tl["intervals_display"])
+                    else (sess_disp or arr_disp or arr_auto or "—")
+                )
                 if rd.checkin_status == "late" and rd.expected_arrival_time and rd.expected_arrival_time not in arr_display_log:
                     arr_display_log = f"{arr_display_log} (est. ~{rd.expected_arrival_time})"
-                arrival_rows.append(
-                    {
-                        "d": d_str,
-                        "dmy": _dmy(d_str),
-                        "ym": ym,
-                        "uid": u.id,
-                        "name": u.full_name,
-                        "arr": arr_display_log,
-                        "mode": row_mode,
-                        "by": row_by,
-                        "st": rd.status,
-                        "cs": rd.checkin_status or "",
-                        "dep": dep_disp,
-                        "wm": rd.worked_minutes,
-                        "n": rd.note or "",
-                    }
-                )
+                arr_entry: dict[str, Any] = {
+                    "d": d_str,
+                    "dmy": _dmy(d_str),
+                    "ym": ym,
+                    "uid": u.id,
+                    "name": u.full_name,
+                    "arr": arr_display_log,
+                    "mode": row_mode,
+                    "by": row_by,
+                    "st": rd.status,
+                    "cs": rd.checkin_status or "",
+                    "dep": dep_disp,
+                    "wm": rd.worked_minutes,
+                    "n": rd.note or "",
+                }
+                if tl["has_exit_return"] and tl["timeline_display"]:
+                    arr_entry["tl"] = tl["timeline_display"]
+                arrival_rows.append(arr_entry)
 
             cell: dict[str, Any] = {
                 "s": rd.status,
@@ -382,6 +398,11 @@ def build_romanian_html_report(
             if sess_list:
                 cell["ss"] = sess_list
                 cell["sd"] = sess_disp
+            if tl["has_exit_return"]:
+                if tl["timeline_display"]:
+                    cell["tl"] = tl["timeline_display"]
+                if tl["intervals_display"]:
+                    cell["wi"] = tl["intervals_display"]
             if dep_exact:
                 cell["de"] = 1
             if rd.is_manual_override:
@@ -1650,10 +1671,10 @@ def build_romanian_html_report(
           const hrsHtml = (c.wm > 0)
             ? `<span class="mc-hrs mono">${{fmtH(c.wm)}}h</span>`
             : `<span class="mc-hrs">—</span>`;
-          const arrLabel = (c.sd && c.ss && c.ss.length > 1)
+          const arrLabel = c.wi || ((c.sd && c.ss && c.ss.length > 1)
             ? c.sd
-            : (c.a ? (c.dep_exact ? `${{c.a}}→${{c.dep_exact}}` : c.a) : (c.sd || ""));
-          const arrHtml = arrLabel ? `<span class="mc-arr mono" title="${{esc(arrLabel)}}">${{esc(arrLabel)}}</span>` : "";
+            : (c.a ? (c.dep_exact ? `${{c.a}}→${{c.dep_exact}}` : c.a) : (c.sd || "")));
+          const arrHtml = arrLabel ? `<span class="mc-arr mono" title="${{esc(c.tl || arrLabel)}}">${{esc(arrLabel)}}</span>` : "";
           const dot = (c.ov || (c.ex && c.ex.length)) ? `<span class="mc-dot" title="Detalii / ieșiri / editare"></span>` : "";
           return `<td class="m-cell col-day st-${{esc(c.s)}}" data-uid="${{u.id}}" data-date="${{d}}">
             <span class="mc-code">${{esc(code)}}${{c.dm > 0 ? '*' : ''}}${{dot}}</span>
@@ -1703,9 +1724,14 @@ def build_romanian_html_report(
       if (!u || !c) return;
       $("dmTitle").textContent = u.name;
       $("dmSub").textContent = `${{dmy(dIso)}} (${{wdOf(dIso)}}) · ${{ST_LABEL[c.s] || c.s}}`;
+      const byLbl = c.ab === "admin" ? "Administrator" : (c.ab === "auto" ? "Automat" : "Angajat");
+      const byCls = c.ab === "admin" ? "pill-admin" : (c.ab === "auto" ? "pill-auto" : "pill-present");
       const arrVal = c.a
-        ? `${{esc(c.a)}} <span class="pill pill-admin">${{c.ab === "admin" ? "Administrator" : "Angajat"}}</span>`
+        ? `${{esc(c.a)}} <span class="pill ${{byCls}}">${{byLbl}}</span>`
         : (c.aa ? esc(c.aa) : "—");
+      const timelineHtml = c.tl
+        ? `<div class="ex-item" style="margin-top:10px"><strong>Cronologia zilei:</strong><div class="mono" style="margin-top:3px">${{esc(c.tl)}}</div></div>`
+        : "";
       const sessionsHtml = (c.ss && c.ss.length)
         ? `<div style="margin-top:10px"><strong style="font-size:12.5px">Intervale de prezență în oficiu:</strong>` +
           c.ss.map((sess, idx) => {{
@@ -1725,12 +1751,13 @@ def build_romanian_html_report(
         : "";
       $("dmContent").innerHTML = `
         <div class="detail-grid">
-          <div class="detail-box"><span class="detail-k">Status zi</span><span class="detail-v">${{statusPill(c.s)}}</span></div>
+          <div class="detail-box"><span class="detail-k">Status zi</span><span class="detail-v">${{statusPill(c.s, c.cs)}}</span></div>
           <div class="detail-box"><span class="detail-k">Ore lucrate / Deduceri</span><span class="detail-v mono">${{fmtH(c.wm)}} h${{c.dm > 0 ? ' (ded. −' + fmtH(c.dm) + ' h)' : ''}}</span></div>
           <div class="detail-box"><span class="detail-k">Ora sosirii</span><span class="detail-v mono">${{arrVal}}</span></div>
           <div class="detail-box"><span class="detail-k">Ora plecării</span><span class="detail-v mono">${{esc(c.dep || "—")}}</span></div>
         </div>
         ${{c.ov ? '<span class="pill pill-admin">✎ Modificat manual de administrator</span>' : ''}}
+        ${{timelineHtml}}
         ${{sessionsHtml}}
         ${{exitsHtml}}
         ${{noteHtml}}
@@ -1819,11 +1846,14 @@ def build_romanian_html_report(
           ? `<span class="pill pill-admin">admin</span>`
           : (c.ab === "auto" ? `<span class="pill pill-auto">auto</span>` : `<span class="pill pill-present">angajat</span>`);
         const etaNote = (c.cs === "late" && c.eta && c.eta !== c.a) ? ` <span class="mono" style="color:var(--amber)">(est. ~${{esc(c.eta)}})</span>` : "";
-        const arrCell = c.sd && c.ss && c.ss.length > 1
-          ? `<strong class="mono">${{esc(c.sd)}}</strong> <span class="pill pill-present">${{c.ss.length}}×</span>${{etaNote}}`
-          : (c.a
-            ? `<strong class="mono">${{esc(c.cs === "late" && c.eta === c.a ? "~" + c.a : c.a)}}</strong> ${{abPill}}${{etaNote}}`
-            : (c.aa ? `<span class="mono" style="color:var(--muted)">${{esc(c.aa)}}</span>` : "—"));
+        const tlSub = c.tl ? `<div class="mono" style="font-size:11px;color:var(--muted);margin-top:2px">${{esc(c.tl)}}</div>` : "";
+        const arrCell = c.wi
+          ? `<strong class="mono">${{esc(c.wi)}}</strong>${{etaNote}}${{tlSub}}`
+          : (c.sd && c.ss && c.ss.length > 1
+            ? `<strong class="mono">${{esc(c.sd)}}</strong> <span class="pill pill-present">${{c.ss.length}}×</span>${{etaNote}}${{tlSub}}`
+            : (c.a
+              ? `<strong class="mono">${{esc(c.cs === "late" && c.eta === c.a ? "~" + c.a : c.a)}}</strong> ${{abPill}}${{etaNote}}${{tlSub}}`
+              : (c.aa ? `<span class="mono" style="color:var(--muted)">${{esc(c.aa)}}</span>${{tlSub}}` : "—")));
         const noteCell = `${{c.ov ? '<span class="pill pill-admin">✎ admin</span> ' : ''}}${{esc(c.n || "")}}`;
         return `<tr>
           <td class="mono">${{dmy(r.d)}}</td>
@@ -1863,7 +1893,7 @@ def build_romanian_html_report(
       return rows.map((a) => `<tr>
         <td class="mono">${{esc(a.dmy)}}</td>
         <td><strong>${{esc(a.name)}}</strong></td>
-        <td class="mono"><strong>${{esc(a.arr)}}</strong></td>
+        <td class="mono"><strong>${{esc(a.arr)}}</strong>${{a.tl ? `<div style="font-size:11px;color:var(--muted)">${{esc(a.tl)}}</div>` : ""}}</td>
         <td>${{esc(a.mode)}}</td>
         <td><span class="pill ${{a.by === 'Administrator' ? 'pill-admin' : (a.by === 'Automat' || a.by === 'Auto' ? 'pill-auto' : 'pill-present')}}">${{esc(a.by)}}</span></td>
         <td class="mono">${{esc(a.dep || "—")}}</td>
@@ -1972,9 +2002,9 @@ def build_romanian_html_report(
           else if (c.s === "concediu") cc++;
           else if (c.s === "medical") cm++;
           const code = (ST_CODE[c.s] || c.s) + (c.dm > 0 && (c.s === "present" || c.s === "remote") ? "*" : "");
-          const signTime = (c.sd && c.ss && c.ss.length > 1)
+          const signTime = c.wi || ((c.sd && c.ss && c.ss.length > 1)
             ? c.sd
-            : (c.a ? (c.dep_exact ? `${{c.a}}→${{c.dep_exact}}` : c.a) : (c.sd || ""));
+            : (c.a ? (c.dep_exact ? `${{c.a}}→${{c.dep_exact}}` : c.a) : (c.sd || "")));
           const arr = signTime ? `<span class="sign-arr-sub">${{esc(signTime)}}</span>` : "";
           return `<td class="num col-day sign-day-cell st-${{esc(c.s)}}">${{esc(code)}}${{arr}}</td>`;
         }}).join("");

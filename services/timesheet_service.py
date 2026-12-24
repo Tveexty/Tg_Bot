@@ -354,6 +354,214 @@ def effective_status_label(rd: ResolvedDay, lang: str = DEFAULT_LANGUAGE) -> str
     return ts_status_label(rd.status, lc)
 
 
+def build_workday_timeline(
+    rd: ResolvedDay,
+    settings: Settings,
+    *,
+    today_str: str | None = None,
+    now_hm: str | None = None,
+    lang: str = DEFAULT_LANGUAGE,
+) -> dict[str, Any]:
+    """Build structured workday intervals and human-readable start -> exit -> return -> continue timeline."""
+    lc = normalize_lang(lang)
+    tz = settings.tz
+    eff_today = today_str or settings.today_str()
+    eff_now_hm = now_hm or settings.now().strftime("%H:%M")
+
+    session_slices = tuple(
+        SessionSlice(
+            start_time=s.start_time,
+            end_time=s.end_time,
+            start_marked_by=s.start_marked_by,
+            end_marked_by=s.end_marked_by,
+        )
+        for s in (rd.sessions or ())
+    )
+    arr_hm = rd.arrival_time if (rd.arrival_time and ":" in rd.arrival_time and "–" not in rd.arrival_time) else None
+    start_hm = (
+        arr_hm
+        or earliest_session_start(session_slices)
+        or (
+            settings.work_start_str
+            if (rd.status in ("present", "remote") and rd.has_data and rd.work_date <= eff_today)
+            else None
+        )
+    )
+    if not start_hm or (
+        rd.status not in ("present", "remote") and not rd.sessions and not rd.exits
+    ):
+        return {
+            "events": [],
+            "office_intervals": [],
+            "intervals_display": "",
+            "timeline_display": "",
+            "has_exit_return": False,
+        }
+
+    if lc == "ro":
+        lbl_start, lbl_exit, lbl_ret = "Start", "Ieșire", "Revenire"
+        lbl_out, lbl_working, lbl_dep = "(în afara oficiului)", "În lucru", "Plecare"
+        lbl_until, lbl_remote, out_sfx = "până la", "La distanță din", " (în afara oficiului)"
+    elif lc == "en":
+        lbl_start, lbl_exit, lbl_ret = "Start", "Exit", "Return"
+        lbl_out, lbl_working, lbl_dep = "(out of office)", "Working", "Left"
+        lbl_until, lbl_remote, out_sfx = "until", "Remote from", " (out)"
+    else:
+        lbl_start, lbl_exit, lbl_ret = "Старт", "Выход", "Возврат"
+        lbl_out, lbl_working, lbl_dep = "(вне офиса)", "В работе", "Уход"
+        lbl_until, lbl_remote, out_sfx = "до", "Удалённо с", " (вне офиса)"
+
+    # Base office intervals
+    if len(rd.sessions) > 1:
+        intervals: list[list[str | None]] = [[s.start_time, s.end_time] for s in rd.sessions]
+    else:
+        intervals = [[start_hm, rd.departure_time]]
+
+    events: list[dict[str, Any]] = [{"type": "start", "time": start_hm}]
+    sorted_exits = sorted(rd.exits, key=lambda e: (e.start_time or "", e.id or 0))
+    out_now = False
+    ended_absent_rest = False
+    remote_rest_hm: str | None = rd.remote_rest_from
+
+    for ex in sorted_exits:
+        ex_start = format_hm(ex.start_time, tz)
+        ex_mode = str(getattr(ex, "after_exit_mode", "return") or "return").strip().lower()
+        ex_will_ret = bool(getattr(ex, "will_return", True))
+        ex_end = format_hm(ex.end_time, tz) if ex.end_time else None
+        raw_ret = getattr(ex, "returned_at", None)
+        ret_hm = format_hm(raw_ret, tz) if raw_ret else ex_end
+        reason = getattr(ex, "reason_type", "business")
+        comment = getattr(ex, "comment", "") or ""
+
+        if ex_mode == "remote_rest":
+            if intervals and intervals[-1][1] is None:
+                intervals[-1][1] = ex_start
+            remote_rest_hm = remote_rest_hm or ex_start
+            events.append({"type": "remote_rest", "time": ex_start, "reason": reason, "comment": comment})
+            continue
+
+        if ex_mode == "absent_rest":
+            if intervals and intervals[-1][1] is None:
+                intervals[-1][1] = ex_start
+            ended_absent_rest = True
+            events.append({"type": "departure", "time": ex_start, "reason": reason, "comment": comment})
+            continue
+
+        # Standard returnable exit (ex_mode == "return" or ex_will_ret)
+        if ex.end_time is None:
+            # Currently out of office
+            out_now = True
+            target_idx = len(intervals) - 1
+            for i in range(len(intervals) - 1, -1, -1):
+                s_i, e_i = intervals[i]
+                if e_i is None and (s_i or "") <= ex_start:
+                    target_idx = i
+                    break
+            if intervals:
+                s_i, e_i = intervals[target_idx]
+                if e_i is None:
+                    if s_i and ex_start >= s_i:
+                        intervals[target_idx][1] = ex_start
+                    else:
+                        intervals.pop(target_idx)
+            events.append({"type": "exit", "time": ex_start, "open": True, "reason": reason, "comment": comment})
+            continue
+
+        # Returned exit: split containing interval into (seg_start, ex_start) and (ret_hm, seg_end)
+        eff_ret = ret_hm if (ret_hm and ret_hm >= ex_start) else ex_start
+        split_idx: int | None = None
+        for i, (seg_s, seg_e) in enumerate(intervals):
+            if seg_s and seg_s <= ex_start and (seg_e is None or ex_start <= seg_e):
+                split_idx = i
+                break
+        if split_idx is None and intervals:
+            split_idx = len(intervals) - 1
+        if split_idx is not None:
+            seg_s, seg_e = intervals[split_idx]
+            replacement: list[list[str | None]] = []
+            if seg_s and ex_start >= seg_s:
+                replacement.append([seg_s, ex_start])
+            if seg_e is None or eff_ret <= seg_e:
+                replacement.append([eff_ret, seg_e])
+            intervals[split_idx : split_idx + 1] = replacement
+        events.append({"type": "exit", "time": ex_start, "open": False, "reason": reason, "comment": comment})
+        events.append({"type": "return", "time": eff_ret, "reason": reason, "comment": comment})
+
+    # If split presence sessions exist without explicit office_exits, emit session boundaries
+    if not sorted_exits and len(rd.sessions) > 1:
+        for i, sess in enumerate(rd.sessions):
+            if sess.end_time and i < len(rd.sessions) - 1:
+                events.append({"type": "departure", "time": sess.end_time})
+                events.append({"type": "return", "time": rd.sessions[i + 1].start_time})
+            elif sess.end_time and i == len(rd.sessions) - 1:
+                events.append({"type": "departure", "time": sess.end_time})
+    elif rd.departure_time and not ended_absent_rest and not out_now:
+        events.append({"type": "departure", "time": rd.departure_time})
+    elif not out_now and not remote_rest_hm and not ended_absent_rest and (
+        rd.work_date < eff_today
+        or (rd.work_date == eff_today and eff_now_hm >= settings.work_end_str)
+    ):
+        if any(e["type"] == "return" for e in events) or sorted_exits:
+            events.append({"type": "departure", "time": settings.work_end_str, "scheduled": True})
+
+    # Format compact office intervals string
+    fmt_parts: list[str] = []
+    for s_i, e_i in intervals:
+        if not s_i:
+            continue
+        if e_i:
+            fmt_parts.append(f"{s_i}–{e_i}")
+        elif out_now:
+            continue
+        elif rd.work_date < eff_today or (rd.work_date == eff_today and eff_now_hm >= settings.work_end_str):
+            fmt_parts.append(f"{s_i}–{settings.work_end_str}")
+        else:
+            fmt_parts.append(f"{s_i}–...")
+    intervals_display = "; ".join(fmt_parts)
+    if out_now and intervals_display:
+        intervals_display = f"{intervals_display}{out_sfx}"
+    elif out_now:
+        intervals_display = lbl_out.strip("()")
+    if remote_rest_hm:
+        rm_part = f"{remote_rest_hm}–{settings.work_end_str} (RM)"
+        intervals_display = f"{intervals_display}; {rm_part}" if intervals_display else rm_part
+
+    # Format human-readable step-by-step timeline
+    tl_steps: list[str] = []
+    has_dep = False
+    has_rm = False
+    for ev in events:
+        et = ev["type"]
+        tm = ev["time"]
+        if et == "start":
+            tl_steps.append(f"{lbl_start} {tm}")
+        elif et == "exit":
+            if ev.get("open"):
+                tl_steps.append(f"{lbl_exit} {tm} {lbl_out}")
+            else:
+                tl_steps.append(f"{lbl_exit} {tm}")
+        elif et == "return":
+            tl_steps.append(f"{lbl_ret} {tm}")
+        elif et == "remote_rest":
+            has_rm = True
+            tl_steps.append(f"{lbl_remote} {tm} {lbl_until} {settings.work_end_str}")
+        elif et == "departure":
+            has_dep = True
+            tl_steps.append(f"{lbl_dep} {tm}")
+
+    if not out_now and not has_dep and not has_rm and not ended_absent_rest:
+        tl_steps.append(lbl_working)
+
+    has_exit_return = bool(rd.exits) or len(rd.sessions) > 1
+    return {
+        "events": events,
+        "office_intervals": [{"start": s_i, "end": e_i} for s_i, e_i in intervals if s_i],
+        "intervals_display": intervals_display,
+        "timeline_display": " → ".join(tl_steps),
+        "has_exit_return": has_exit_return,
+    }
+
+
 def get_active_remote_window(rd: ResolvedDay, now_hm: str) -> str | None:
     """Return active partial remote interval 'HH:MM–HH:MM' covering now_hm, if any."""
     for lv in rd.partial_leaves:
@@ -850,7 +1058,15 @@ class TimesheetService:
             else:
                 lines.append(f"🏁 Уход с работы: <b>{resolved.departure_time}</b>{dep_tag}")
 
-        if resolved.sessions_display and (resolved.has_multiple_sessions or resolved.departure_time):
+        tl = build_workday_timeline(resolved, self.settings, today_str=today_str, lang=lc)
+        if tl["has_exit_return"] and tl["timeline_display"]:
+            if lc == "ro":
+                lines.append(f"🕒 Cronologie: <b>{html.escape(tl['timeline_display'])}</b>")
+            elif lc == "en":
+                lines.append(f"🕒 Timeline: <b>{html.escape(tl['timeline_display'])}</b>")
+            else:
+                lines.append(f"🕒 Хронология: <b>{html.escape(tl['timeline_display'])}</b>")
+        elif resolved.sessions_display and (resolved.has_multiple_sessions or resolved.departure_time):
             if lc == "ro":
                 lines.append(f"🕒 Intervale în oficiu: <b>{resolved.sessions_display}</b>")
             elif lc == "en":
@@ -935,8 +1151,14 @@ class TimesheetService:
             rd = matrix[u.id][today_str]
             name = html.escape(u.full_name)
             hrs = format_hours_str(rd.worked_minutes)
+            tl = build_workday_timeline(
+                rd, self.settings, today_str=today_str, now_hm=now.strftime("%H:%M"), lang=lc
+            )
             arr_auto_sfx = f" ({auto_lbl})" if rd.arrival_marked_by == "auto" else ""
-            arr_tag = f" · 🕘 {rd.arrival_display}{arr_auto_sfx}" if rd.arrival_display else ""
+            if tl["has_exit_return"] and tl["intervals_display"]:
+                arr_tag = f" · 🕒 {tl['intervals_display']}"
+            else:
+                arr_tag = f" · 🕘 {rd.arrival_display}{arr_auto_sfx}" if rd.arrival_display else ""
             if rd.open_exit is not None:
                 s_hm = format_hm(rd.open_exit.start_time, self.settings.tz)
                 icon = "💼" if rd.open_exit.reason_type == "business" else "👤"
@@ -1415,6 +1637,10 @@ class TimesheetService:
                     counts[rd.status] += 1
 
                 has_multi_sess = bool(rd.sessions_display and len(rd.sessions) > 1)
+                tl = build_workday_timeline(
+                    rd, self.settings, today_str=today_str, now_hm=now_hm, lang=lc
+                )
+                has_timeline = bool(tl["has_exit_return"] and tl["intervals_display"])
                 is_work_or_partial = rd.status in ("present", "remote") or (
                     rd.status in ("concediu", "medical") and rd.worked_minutes > 0
                 )
@@ -1427,8 +1653,8 @@ class TimesheetService:
                         val = f"{val} ({late_short})"
                     if rd.deducted_minutes > 0 and rd.status in ("present", "remote"):
                         val = f"{val}*"
-                    if has_multi_sess and is_work_or_partial:
-                        val = f"{val}\n{rd.sessions_display}"
+                    if (has_multi_sess or has_timeline) and is_work_or_partial:
+                        val = f"{val}\n{tl['intervals_display'] if has_timeline else rd.sessions_display}"
                         row_has_extra = True
                         has_any_arrival = True
                     else:
@@ -1447,8 +1673,8 @@ class TimesheetService:
                     val = effective_status_label(rd, lc)
                     if rd.deducted_minutes > 0 and rd.status in ("present", "remote"):
                         val = f"{val} (-{format_hours_str(rd.deducted_minutes)}{unit_h})"
-                    if has_multi_sess and is_work_or_partial:
-                        val = f"{val}\n{rd.sessions_display}"
+                    if (has_multi_sess or has_timeline) and is_work_or_partial:
+                        val = f"{val}\n{tl['intervals_display'] if has_timeline else rd.sessions_display}"
                         row_has_extra = True
                         has_any_arrival = True
                     else:
@@ -1786,7 +2012,12 @@ class TimesheetService:
             if is_single_day:
                 only_rd = matrix[u.id][dates[0]]
                 auto_short = "авто" if lc == "ru" else "auto"
-                if only_rd.sessions_display and len(only_rd.sessions) > 1:
+                only_tl = build_workday_timeline(
+                    only_rd, self.settings, today_str=today_str, now_hm=now_hm, lang=lc
+                )
+                if only_tl["has_exit_return"] and only_tl["intervals_display"]:
+                    arr_str = only_tl["intervals_display"]
+                elif only_rd.sessions_display and len(only_rd.sessions) > 1:
                     arr_str = only_rd.sessions_display
                 elif only_rd.arrival_display:
                     if only_rd.arrival_marked_by == "admin":
@@ -2169,10 +2400,20 @@ class TimesheetService:
                 dep_val = format_departure_str(
                     rd, self.settings, today_str=today_str, now_hm=now_hm, lang=lc
                 )
-                sessions_val = rd.sessions_display or (
-                    f"{rd.arrival_time}–{rd.departure_time}"
-                    if (rd.arrival_time and rd.departure_time)
-                    else "—"
+                tl = build_workday_timeline(
+                    rd, self.settings, today_str=today_str, now_hm=now_hm, lang=lc
+                )
+                sessions_val = (
+                    tl["timeline_display"]
+                    if (tl["has_exit_return"] and tl["timeline_display"])
+                    else (
+                        rd.sessions_display
+                        or (
+                            f"{rd.arrival_time}–{rd.departure_time}"
+                            if (rd.arrival_time and rd.departure_time)
+                            else "—"
+                        )
+                    )
                 )
                 ex_val = format_exits_summary(rd.exits, self.settings, lang=lc)
                 note_parts = [p for p in (rd.partial_leave_display, rd.note) if p]
@@ -2250,7 +2491,7 @@ class TimesheetService:
             c_empty.alignment = pal["align_center"]
             ws.row_dimensions[2].height = 24
 
-        widths = [13, 16, 7, 24, 20, 22, 17, 15, 14, 15, 26, 32, 12, 13, 11, 30]
+        widths = [13, 16, 7, 24, 20, 22, 17, 15, 14, 15, 44, 34, 12, 13, 11, 30]
         for col_i, w in enumerate(widths, start=1):
             ws.column_dimensions[get_column_letter(col_i)].width = w
         ws.freeze_panes = "A2"

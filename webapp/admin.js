@@ -223,7 +223,9 @@
       checkinStatusLbl: 'Утренний статус',
       checkinStatusNone: 'Обычный (без отметки)',
       autoTag: 'авто',
-      expectedShort: 'ожид.'
+      expectedShort: 'ожид.',
+      timelineCol: 'Хронология',
+      exitOutShort: 'вне офиса'
     },
     ro: {
       brandSub: 'HR · Evidența timpului',
@@ -433,7 +435,9 @@
       checkinStatusLbl: 'Status dimineață',
       checkinStatusNone: 'Normal (fără marcaj)',
       autoTag: 'auto',
-      expectedShort: 'est.'
+      expectedShort: 'est.',
+      timelineCol: 'Cronologie',
+      exitOutShort: 'în afara oficiului'
     },
     en: {
       brandSub: 'HR · Time Tracking',
@@ -643,7 +647,9 @@
       checkinStatusLbl: 'Morning Status',
       checkinStatusNone: 'Default (unmarked)',
       autoTag: 'auto',
-      expectedShort: 'ETA'
+      expectedShort: 'ETA',
+      timelineCol: 'Timeline',
+      exitOutShort: 'out of office'
     }
   };
 
@@ -1310,7 +1316,10 @@
       const etaSfx = (isLateCs && c.expected_arrival_time && c.expected_arrival_time !== arrHm)
         ? ` (${tr('expectedShort') || 'ETA'} ~${c.expected_arrival_time})`
         : '';
-      if (arrHm && (isLateCs || isLateArrival(arrHm))) {
+      if (c.has_exit_return && c.office_intervals_display) {
+        tdArr.textContent = c.office_intervals_display;
+        if (c.timeline_display) tdArr.title = c.timeline_display;
+      } else if (arrHm && (isLateCs || isLateArrival(arrHm))) {
         const sp = document.createElement('span');
         sp.className = 'late-time-flag';
         sp.textContent = `${(isLateCs && c.expected_arrival_time === arrHm) ? '~' : ''}${arrHm}${etaSfx}${arrAutoSfx}`;
@@ -1325,7 +1334,22 @@
 
       const tdExits = document.createElement('td');
       tdExits.className = 'mono col-exits';
-      tdExits.textContent = c.exits && c.exits.length ? String(c.exits.length) : '—';
+      if (c.exits && c.exits.length) {
+        tdExits.textContent = c.exits.map((ex) => {
+          const s = ex.start_hm || '';
+          const e = ex.end_hm || (ex.is_open ? '...' : '');
+          return e ? `${s}–${e}` : s;
+        }).join(', ');
+        const tipParts = c.exits.map((ex) => {
+          const s = ex.start_hm || '';
+          const e = ex.end_hm || tr('exitOutShort') || 'out';
+          return `${s}–${e}${ex.comment ? ' (' + ex.comment + ')' : ''}`;
+        });
+        if (c.timeline_display) tipParts.unshift(c.timeline_display);
+        tdExits.title = tipParts.join('\n');
+      } else {
+        tdExits.textContent = '—';
+      }
 
       const tdPartial = document.createElement('td');
       tdPartial.className = 'mono col-partial';
@@ -1959,11 +1983,13 @@
         || stKey;
       const rawArr = c.arrival_time || '';
       const arrAuto = c.arrival_marked_by === 'auto' ? ` (${dict.autoTag || 'auto'})` : '';
-      const arrFormatted = rawArr
-        ? ((csKey === 'late' && etaVal && etaVal !== rawArr)
-          ? `${rawArr} (${dict.expectedShort || 'ETA'} ~${etaVal})${arrAuto}`
-          : `${csKey === 'late' && etaVal === rawArr ? '~' : ''}${rawArr}${arrAuto}`)
-        : '—';
+      const arrFormatted = (c.has_exit_return && c.office_intervals_display)
+        ? c.office_intervals_display
+        : (rawArr
+          ? ((csKey === 'late' && etaVal && etaVal !== rawArr)
+            ? `${rawArr} (${dict.expectedShort || 'ETA'} ~${etaVal})${arrAuto}`
+            : `${csKey === 'late' && etaVal === rawArr ? '~' : ''}${rawArr}${arrAuto}`)
+          : '—');
       return {
         num: idx + 1,
         name: r.user.full_name,
@@ -1971,6 +1997,7 @@
         pos: posLabel(r.user.department_key, r.user.position_key),
         status: stLbl,
         arrival: arrFormatted,
+        timeline: c.has_exit_return ? (c.timeline_display || '') : '',
         partial: c.partial_leave_display || (c.remote_rest_from ? `RM ${c.remote_rest_from}` : '—'),
         worked: Number(r.total_worked_hours ?? c.worked_hours ?? 0),
         extra: Number(r.total_extra_hours ?? c.extra_hours ?? 0),
@@ -2181,11 +2208,11 @@
           ]
         : [
             { label: '№', w: 0.04, key: 'num', mono: true },
-            { label: snap.dict.thEmployee || 'Сотрудник', w: 0.22, key: 'name' },
-            { label: snap.dict.thDepartment || 'Департамент', w: 0.19, key: 'dept' },
-            { label: snap.dict.thStatus || 'Статус', w: 0.13, key: 'status' },
-            { label: snap.dict.thArrival || 'Приход', w: 0.09, key: 'arrival', mono: true },
-            { label: snap.dict.thPartial || 'Часть дня', w: 0.14, key: 'partial', mono: true },
+            { label: snap.dict.thEmployee || 'Сотрудник', w: 0.21, key: 'name' },
+            { label: snap.dict.thDepartment || 'Департамент', w: 0.16, key: 'dept' },
+            { label: snap.dict.thStatus || 'Статус', w: 0.12, key: 'status' },
+            { label: snap.dict.thArrival || 'Приход', w: 0.16, key: 'arrival', mono: true },
+            { label: snap.dict.thPartial || 'Часть дня', w: 0.12, key: 'partial', mono: true },
             { label: snap.dict.thHours || 'Часы', w: 0.10, key: 'workedFmt', mono: true },
             ...(snap.includeExtra ? [{ label: 'Extra', w: 0.09, key: 'extraFmt', mono: true }] : []),
           ];
@@ -2275,7 +2302,7 @@
         <td><strong>${escapeHtml(r.name)}</strong><div class="sub">${escapeHtml(r.pos)}</div></td>
         <td>${escapeHtml(r.dept)}</td>
         <td>${escapeHtml(r.status)}</td>
-        ${format === 'brief' ? '' : `<td class="mono">${escapeHtml(r.arrival)}</td><td class="mono">${escapeHtml(r.partial)}</td>`}
+        ${format === 'brief' ? '' : `<td class="mono">${escapeHtml(r.arrival)}${r.timeline ? `<div class="sub">${escapeHtml(r.timeline)}</div>` : ''}</td><td class="mono">${escapeHtml(r.partial)}</td>`}
         <td class="mono">${r.worked} ${escapeHtml(snap.unitH)}</td>
         ${snap.includeExtra ? `<td class="mono">${r.extra > 0 ? `+${r.extra} ${escapeHtml(snap.unitH)}` : '—'}</td>` : ''}
       </tr>`).join('');

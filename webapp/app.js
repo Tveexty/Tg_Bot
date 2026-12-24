@@ -252,6 +252,9 @@
       exitBtn: 'Выход из офиса',
       exitBtnSub: 'Отлучиться / остаток удалённо',
       returnBtn: 'Я вернулся на работу',
+      returnBtnSub: 'Продолжить рабочий день',
+      timelineLbl: 'Хронология',
+      outElapsedPrefix: 'Вне офиса с',
       onbNameHint: 'Укажите только настоящие Фамилию и Имя — без никнеймов, цифр и @username.',
       errNameFio: 'Введите только настоящие Фамилию и Имя через пробел (только буквы, без никнеймов, цифр и @username).',
       hoursToday: 'Сегодня',
@@ -450,6 +453,9 @@
       exitBtn: 'Ieșire din oficiu',
       exitBtnSub: 'Temporar / restul la distanță',
       returnBtn: 'M-am întors la lucru',
+      returnBtnSub: 'Continuă ziua de lucru',
+      timelineLbl: 'Cronologie',
+      outElapsedPrefix: 'În afara oficiului din',
       onbNameHint: 'Introduceți doar Numele și Prenumele real — fără porecle, cifre sau @username.',
       errNameFio: 'Introduceți doar Numele și Prenumele real (doar litere, fără porecle, cifre sau @username).',
       hoursToday: 'Astăzi',
@@ -648,6 +654,9 @@
       exitBtn: 'Step Out of Office',
       exitBtnSub: 'Temporary / remote rest',
       returnBtn: 'I Returned to Work',
+      returnBtnSub: 'Continue workday',
+      timelineLbl: 'Timeline',
+      outElapsedPrefix: 'Out of office since',
       onbNameHint: 'Enter your real First and Last Name only — no nicknames, digits, or @handles.',
       errNameFio: 'Please enter only your real First and Last Name (letters only, no nicknames, digits, or @handles).',
       hoursToday: 'Today',
@@ -1410,6 +1419,8 @@
         end_hm: body.mode === 'hours' ? (body.end_hm || '15:00') : null,
         duration_minutes: body.mode === 'hours' ? 60 : null,
         is_open: body.mode !== 'hours',
+        is_returned: body.mode === 'hours',
+        can_return: true,
         is_deductible: body.reason_type === 'personal',
         will_return: true,
         after_exit_mode: 'return',
@@ -1417,15 +1428,44 @@
       };
       d.today.exits.push(ex);
       if (ex.is_open) d.open_exit = ex;
+      const arr0 = d.today.arrival_time || d.schedule.work_start || '09:00';
+      d.today.has_exit_return = true;
+      if (ex.is_open) {
+        d.today.office_intervals_display = `${arr0}–${ex.start_hm}`;
+        d.today.timeline_display = state.lang === 'ro'
+          ? `Start ${arr0} → Ieșire ${ex.start_hm} (în afara oficiului)`
+          : state.lang === 'en'
+            ? `Start ${arr0} → Exit ${ex.start_hm} (out of office)`
+            : `Старт ${arr0} → Выход ${ex.start_hm} (вне офиса)`;
+      } else {
+        d.today.office_intervals_display = `${arr0}–${ex.start_hm}; ${ex.end_hm}–...`;
+        d.today.timeline_display = state.lang === 'ro'
+          ? `Start ${arr0} → Ieșire ${ex.start_hm} → Revenire ${ex.end_hm} → În lucru`
+          : state.lang === 'en'
+            ? `Start ${arr0} → Exit ${ex.start_hm} → Return ${ex.end_hm} → Working`
+            : `Старт ${arr0} → Выход ${ex.start_hm} → Возврат ${ex.end_hm} → В работе`;
+      }
       return d;
     }
     if (endpoint === '/api/webapp/exit/return') {
-      if (d.open_exit) {
-        d.open_exit.is_open = false;
-        d.open_exit.end_hm = hmNow;
-        d.open_exit.duration_minutes = 30;
-        d.open_exit = null;
+      const target = d.open_exit || d.today.exits.find((x) => x.id === body.exit_id) || d.today.exits[d.today.exits.length - 1];
+      if (target) {
+        target.is_open = false;
+        target.is_returned = true;
+        target.can_return = false;
+        target.end_hm = hmNow;
+        target.returned_hm = hmNow;
+        target.duration_minutes = target.duration_minutes || 30;
+        const arr0 = d.today.arrival_time || d.schedule.work_start || '09:00';
+        d.today.has_exit_return = true;
+        d.today.office_intervals_display = `${arr0}–${target.start_hm}; ${hmNow}–...`;
+        d.today.timeline_display = state.lang === 'ro'
+          ? `Start ${arr0} → Ieșire ${target.start_hm} → Revenire ${hmNow} → În lucru`
+          : state.lang === 'en'
+            ? `Start ${arr0} → Exit ${target.start_hm} → Return ${hmNow} → Working`
+            : `Старт ${arr0} → Выход ${target.start_hm} → Возврат ${hmNow} → В работе`;
       }
+      d.open_exit = null;
       return d;
     }
     if (endpoint === '/api/webapp/extra') {
@@ -1553,15 +1593,21 @@
     if (!td) return;
 
     const badge = $('heroStatusBadge');
+    const openEx = d.open_exit;
     const isLateToday = td.status === 'present' && td.checkin_status === 'late';
     const isAutoToday = td.status === 'present' && td.checkin_status === 'auto';
     const csMap = tr('checkinStatuses') || {};
-    badge.setAttribute('data-status', isLateToday ? 'late' : (isAutoToday ? 'auto' : td.status));
-    badge.textContent = (td.status === 'present' && td.checkin_status && csMap[td.checkin_status])
-      || td.display_status_label
-      || (tr('statusLabels') || {})[td.status]
-      || td.status_label
-      || td.status;
+    if (openEx) {
+      badge.setAttribute('data-status', 'out_now');
+      badge.textContent = tr('rosterStatusOutNow');
+    } else {
+      badge.setAttribute('data-status', isLateToday ? 'late' : (isAutoToday ? 'auto' : td.status));
+      badge.textContent = (td.status === 'present' && td.checkin_status && csMap[td.checkin_status])
+        || td.display_status_label
+        || (tr('statusLabels') || {})[td.status]
+        || td.status_label
+        || td.status;
+    }
 
     $('heroHoursVal').textContent = `${td.worked_hours} ${tr('unitH')}`;
     $('heroHoursSub').textContent = tr('normSub')
@@ -1573,7 +1619,9 @@
     const meta = $('heroMetaStrip');
     meta.textContent = '';
     const items = [];
-    if (td.arrival_time) {
+    if (td.has_exit_return && td.timeline_display) {
+      items.push(td.timeline_display);
+    } else if (td.arrival_time) {
       const aTag = td.arrival_marked_by === 'auto' ? ` (${tr('autoTag')})` : '';
       const arrTxt = (isLateToday && td.expected_arrival_time === td.arrival_time) ? `~${td.arrival_time}` : td.arrival_time;
       items.push(`${tr('arrivalLbl')}: ${arrTxt}${aTag}`);
@@ -1581,7 +1629,7 @@
     if (isLateToday && td.expected_arrival_time && td.expected_arrival_time !== td.arrival_time) {
       items.push(`${tr('expectedArrivalLbl')}: ~${td.expected_arrival_time}`);
     }
-    if (!td.is_departed && (td.status === 'present' || td.status === 'remote') && td.arrival_time && typeof sch.now_seconds_of_day === 'number') {
+    if (!td.is_departed && !openEx && (td.status === 'present' || td.status === 'remote') && td.arrival_time && typeof sch.now_seconds_of_day === 'number') {
       const startSec = typeof td.arrival_start_seconds === 'number'
         ? td.arrival_start_seconds
         : (Number(td.arrival_time.slice(0, 2)) * 3600 + Number(td.arrival_time.slice(3, 5)) * 60);
@@ -1590,7 +1638,7 @@
       const em = Math.floor((elapsedSec % 3600) / 60);
       items.push(`${tr('inProgressElapsed')}: ${String(eh).padStart(2, '0')}:${String(em).padStart(2, '0')}`);
     }
-    if (td.departure_time) items.push(`${tr('departureLbl')}: ${td.departure_time}`);
+    if (td.departure_time && !(td.has_exit_return && td.timeline_display)) items.push(`${tr('departureLbl')}: ${td.departure_time}`);
     if (td.remote_rest_from) items.push(`${tr('remoteRestLbl')}: ${td.remote_rest_from}`);
     if (td.partial_leave_display) items.push(`${tr('partialLbl')}: ${td.partial_leave_display}`);
     if (td.extra_hours > 0) items.push(`${tr('extraLbl')}: +${td.extra_hours} ${tr('unitH')}`);
@@ -1605,8 +1653,8 @@
     // Morning auto-start / late check-in bar
     const mBar = $('morningCheckinBar');
     if (mBar) {
-      const showAuto = isAutoToday && !td.is_departed;
-      const showLate = isLateToday && !td.is_departed;
+      const showAuto = isAutoToday && !td.is_departed && !openEx;
+      const showLate = isLateToday && !td.is_departed && !openEx;
       mBar.classList.toggle('hidden', !showAuto && !showLate);
       mBar.classList.toggle('is-late', showLate);
       if (showAuto) {
@@ -1621,20 +1669,26 @@
     }
 
     // Quick presence buttons
-    const canCheckIn = !td.is_checked_in && !td.is_departed && (td.status === 'present' || td.status === 'remote');
+    const canCheckIn = !td.is_checked_in && !td.is_departed && !openEx && (td.status === 'present' || td.status === 'remote');
     const canCheckOut = !td.is_departed && (td.status === 'present' || td.status === 'remote');
+    const canExit = !td.is_departed && !openEx && (td.status === 'present' || td.status === 'remote');
     $('btnCheckIn').classList.toggle('hidden', !canCheckIn);
     $('btnCheckOut').classList.toggle('hidden', !canCheckOut);
     $('btnUndoCheckOut').classList.toggle('hidden', !td.is_departed);
+    $('btnReturnToWorkHero')?.classList.toggle('hidden', !openEx);
+    $('btnOpenExitModal')?.classList.toggle('hidden', !canExit);
 
     // Open exit banner
-    const openEx = d.open_exit;
     if (openEx) {
       $('openExitBanner').classList.remove('hidden');
       $('openExitTitle').textContent = openEx.reason_type === 'business'
         ? `${tr('exitBusiness')} (${openEx.start_hm || ''})`
         : `${tr('exitPersonal')} (${openEx.start_hm || ''})`;
-      $('openExitSub').textContent = openEx.comment || `${openEx.start_hm || ''} → ...`;
+      const elMin = Number(openEx.elapsed_minutes || 0);
+      const elTxt = `${String(Math.floor(elMin / 60)).padStart(2, '0')}:${String(elMin % 60).padStart(2, '0')}`;
+      const parts = [`${tr('outElapsedPrefix')} ${openEx.start_hm || ''} · ${elTxt}`];
+      if (openEx.comment) parts.push(openEx.comment);
+      $('openExitSub').textContent = parts.join(' · ');
     } else {
       $('openExitBanner').classList.add('hidden');
     }
@@ -1678,7 +1732,7 @@
         main.append(title, sub);
         row.appendChild(main);
 
-        if (ex.is_open) {
+        if (ex.is_open || (ex.can_return && ex.will_return !== false && ex.after_exit_mode === 'return')) {
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'btn btn-primary btn-sm';
@@ -2676,6 +2730,9 @@
       catch (err) { showToast(err.message, true); }
     });
     $('btnReturnToWork').addEventListener('click', () => {
+      handleReturnFromExit(state.data?.open_exit?.id);
+    });
+    $('btnReturnToWorkHero')?.addEventListener('click', () => {
       handleReturnFromExit(state.data?.open_exit?.id);
     });
 
